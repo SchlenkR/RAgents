@@ -59,6 +59,21 @@ test("SDK requests retain routing, mapped effort, cache boundaries and context l
 	assert.equal(requests[1]!.headers.has("x-session-id"), false);
 });
 
+test("Gemini requests carry explicit cache breakpoints without a TTL, other models none", async (t) => {
+	const bodies: Array<Record<string, any>> = [];
+	t.mock.method(globalThis, "fetch", async (_input: unknown, init: RequestInit) => {
+		bodies.push(JSON.parse(String(init.body)));
+		return response([chunk({ content: "Hello" }, "stop")]);
+	});
+	for (const id of ["google/gemini-test", "openai/test"]) {
+		const result = await streamSimple({ ...model, id }, { ...context, systemPrompt: "System rules" }, { apiKey: "test-only", cacheRetention: "long" }).result();
+		assert.equal(result.errorMessage, undefined);
+	}
+	assert.deepEqual(bodies[0]!.messages[0].content[0].cache_control, { type: "ephemeral" });
+	assert.deepEqual(bodies[0]!.messages[1].content[0].cache_control, { type: "ephemeral" });
+	assert.equal(JSON.stringify(bodies[1]).includes("cache_control"), false);
+});
+
 test("parallel tool results carry one cache boundary, so the request stays at system, last tool and one message mark", async (t) => {
 	const bodies: Array<Record<string, any>> = [];
 	t.mock.method(globalThis, "fetch", async (_input: unknown, init: RequestInit) => {

@@ -47,9 +47,7 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 	try {
 		const retention = options?.cacheRetention ?? (getProviderEnvValue("AGENT_CACHE_RETENTION", options?.env) === "long" ? "long" : "short");
 		const sessionId = retention !== "none" ? options?.sessionId : undefined;
-		const cacheControl = model.sdk === undefined && retention !== "none" && (model.compat?.cacheControlFormat === "anthropic" || model.id.startsWith("anthropic/"))
-			? { type: "ephemeral" as const, ...(retention === "long" ? { ttl: "1h" as const } : {}) }
-			: undefined;
+		const cacheControl = model.sdk === undefined && retention !== "none" ? explicitCacheControl(model, retention) : undefined;
 		const messages = convertMessages(context, model, cacheControl);
 		const effort = options?.reasoningEffort;
 		const offEffort = model.thinkingLevelMap?.off;
@@ -288,6 +286,14 @@ function convertUsage(usage: LanguageModelUsage, model: Model<"openai-completion
 }
 
 type Reasoning = { effort: string } | { enabled: false };
+
+/** Anthropic and Gemini cache only behind explicit breakpoints (Gemini's implicit cache misses after pauses); Gemini keeps a fixed 5-minute TTL. */
+function explicitCacheControl(model: Model<"openai-completions">, retention: "short" | "long"): { type: "ephemeral"; ttl?: "1h" } | undefined {
+	if (model.compat?.cacheControlFormat === "anthropic" || model.id.startsWith("anthropic/"))
+		return { type: "ephemeral", ...(retention === "long" ? { ttl: "1h" as const } : {}) };
+	if (model.id.startsWith("google/gemini")) return { type: "ephemeral" };
+	return undefined;
+}
 
 type ProviderOptions = NonNullable<Parameters<typeof streamText>[0]["providerOptions"]>;
 
