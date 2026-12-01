@@ -171,14 +171,25 @@ Git for Windows and MSYS2 projects:
 
 const sha256Of = (buffer: Buffer): string => createHash("sha256").update(buffer).digest("hex");
 
+/** GitHub release downloads from Actions runners fail now and then with odd statuses such as 618, so failed attempts repeat with a growing pause. */
+const fetchWithRetry = async (url: string, log: (line: string) => void, attempts = 5): Promise<Response> => {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url).catch((error: unknown) => new Error(String(error)));
+    if (response instanceof Response && response.ok) return response;
+    const reason = response instanceof Response ? `status ${response.status}` : response.message;
+    if (attempt === attempts) throw new Error(`${url} failed after ${attempts} attempts: ${reason}`);
+    log(`== ${path.posix.basename(new URL(url).pathname)}: ${reason}, retrying`);
+    await new Promise((resolve) => setTimeout(resolve, 2000 * 2 ** attempt));
+  }
+};
+
 /** Downloads an archive into the cache once and checks it against the pinned hash on every use. */
 export const cachedArchive = async (url: string, sha256: string, cache: string, log: (line: string) => void): Promise<string> => {
   const asset = path.posix.basename(new URL(url).pathname);
   const file = path.join(cache, asset);
   if (!existsSync(file)) {
     log(`== downloading ${asset}`);
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url} responded with ${response.status}`);
+    const response = await fetchWithRetry(url, log);
     const downloaded = Buffer.from(await response.arrayBuffer());
     const hash = sha256Of(downloaded);
     if (hash !== sha256) throw new Error(`${asset} has the SHA-256 ${hash}, expected is ${sha256}`);
