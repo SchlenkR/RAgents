@@ -479,6 +479,37 @@ test("compaction retains only the actor's own or inherited finished tool results
     }
 });
 
+test("an instruction-change checkpoint must start at the new turn input and discard old tool results", () => {
+    const setup = manualRun();
+    try {
+        const actorId = setup.spawn("worker");
+        const first = setup.turn(actorId, "First task.");
+        first.step([fauxToolCall("lookup", {}, { id: "lookup-1" })], "toolUse");
+        first.call("lookup-1", "Earlier result.");
+        first.finish();
+        const second = setup.turn(actorId, "Continue.");
+        const events = setup.runtime.events(setup.run.id);
+        const inputs = events.filter((event) => event.type === "model.input.presented");
+        const result = events.find((event) => event.type === "model.tool-result.presented")!;
+        const turnId = second.turnId;
+        const checkpoint = {
+            turnId, summary: "Previous work summarized.", tokensBefore: 10, model: "manual", provider: "faux",
+            readFiles: [], modifiedFiles: [], reason: "instructions-changed" as const, instructionFingerprint: "b".repeat(64),
+        };
+        const compact = (firstKeptEventId: string, retainedToolResultIds?: string[]) =>
+            setup.runtime.compactContext({ actorId, commandId: "checkpoint", turnId }, setup.run.id, actorId,
+                { ...checkpoint, firstKeptEventId, ...(retainedToolResultIds ? { retainedToolResultIds } : {}) });
+        assert.throws(() => compact(inputs[0]!.eventId), /opening input/);
+        assert.throws(() => compact(inputs[1]!.eventId, [result.eventId]), /opening input/);
+        compact(inputs[1]!.eventId);
+        assert.throws(() => second.compact(inputs[0]!.eventId), /precedes the latest instruction change/);
+        assert.throws(() => second.compact(inputs[1]!.eventId, [result.eventId]), /precedes the latest instruction change/);
+        assert.doesNotMatch(JSON.stringify(setup.contextOf(actorId).messages), /Earlier result|First task/);
+    } finally {
+        setup.journal.close();
+    }
+});
+
 test("model context: a fork spawned in the running turn of its source takes the finished turns only, nothing of the running one", () => {
     const setup = manualRun();
     try {

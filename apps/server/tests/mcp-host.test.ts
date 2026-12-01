@@ -290,10 +290,19 @@ test("tool list notifications update the cache and failed observation retains to
   assert.ok(watch);
   await watch.options.onProgress?.(connected([tool("echo", true), tool("later")]));
   assert.deepEqual((fixture.mcp.tools("one") as readonly RunFunction[]).map((fn) => fn.name), ["mcp__fixture__echo", "mcp__fixture__later"]);
+  const instructions = fixture.mcp.prompt("one", true);
+  assert.match(instructions, /Use the fixture for native calls/);
+  const updated = { ...fixture.mcp.snapshot("one").servers[0]!, protocolVersion: "changed" };
+  await watch.options.onProgress?.({ servers: [updated] });
+  assert.equal(fixture.mcp.prompt("one", true), instructions);
+  await watch.options.onProgress?.({ servers: [{ ...updated, instructions: "Use the revised lookup procedure." }] });
+  const changed = fixture.mcp.prompt("one", true);
+  assert.match(changed, /Use the revised lookup procedure/);
   watch.failed(new Error(`Executor connection lost: ${privateValue}`));
   await until(() => fixture.mcp.snapshot("one").servers[0]?.state === "failed", "failed MCP observation");
   assert.deepEqual((fixture.mcp.tools("one") as readonly RunFunction[]).map((fn) => fn.name), ["mcp__fixture__echo", "mcp__fixture__later"]);
   assert.match(fixture.mcp.prompt("one"), /MCP fixture: failed: Executor connection lost/);
+  assert.equal(fixture.mcp.prompt("one", true), changed);
   assert.doesNotMatch(fixture.mcp.prompt("one"), /private-connection-value/);
   await fixture.mcp.close("one");
   assert.ok(watch.options.signal?.aborted);
@@ -309,8 +318,10 @@ test("ambiguous MCP name separators stay collision-free and stable when server l
   const fixture = await runtimeFixture(t, { servers: definitions, connect: async () => snapshot });
   const first = await fixture.mcp.tools("one");
   assert.equal(new Set(first.map((fn) => fn.name)).size, 2);
+  const instructions = fixture.mcp.prompt("one", true);
   await fixture.watches.get("one")!.options.onProgress?.({ servers: [...snapshot.servers].reverse() });
   const second = fixture.mcp.tools("one") as readonly RunFunction[];
+  assert.equal(fixture.mcp.prompt("one", true), instructions);
   assert.deepEqual(Object.fromEntries(first.map((fn) => [fn.description, fn.name])), Object.fromEntries(second.map((fn) => [fn.description, fn.name])));
 });
 

@@ -26,6 +26,8 @@ import {
     type ModelRuntime,
     modelOutputReserve,
     prepareCompaction,
+    prepareInstructionCompaction,
+    instructionHistoryStart,
     retainedToolResultMessage,
     type Skill,
     type ThinkingLevel,
@@ -46,6 +48,7 @@ import { ignoredFieldsNotice } from "../agents/toolset.ts";
 import type { RunFunction } from "../agents/tools.ts";
 import { assertJsonValue, type JsonValue } from "../domain/json.ts";
 import { addUsage, emptyUsage, type TurnUsage } from "../domain/model.ts";
+import { canonicalHash } from "../runtime/canonical-hash.ts";
 import type { CompletedModelStep } from "../runtime/decisions/turns.ts";
 import type { AgentHook } from "./agent-hooks.ts";
 import { prepareInputAttachments } from "./attachments.ts";
@@ -64,7 +67,7 @@ export type AgentTurnOptions = {
     hooks: readonly AgentHook[];
     preload: SkillPreload | null;
     settings: AgentSettings;
-    track: <T>(operation: PromiseLike<T> | T) => Promise<T>;
+    track: <T>(operation: PromiseLike<T> | T, signal?: AbortSignal) => Promise<T>;
     onDiagnostic: (message: string) => void;
 };
 
@@ -140,6 +143,9 @@ export class AgentTurn {
     #modelFailure: string | null = null;
     #pendingText = "";
     #systemPrompt = "";
+    #instructionFingerprint = "";
+    #lastRequestFingerprint: string | undefined;
+    #checkedInstructions = false;
     #contextKey: string | undefined;
     #lastAssistant: AssistantMessage | undefined;
     #retryAttempt = 0;
@@ -160,7 +166,7 @@ export class AgentTurn {
     async run(onAccepted: () => void): Promise<void> {
         const { request, signal, model } = this.#options;
         const tools = this.#toolsOf(request);
-        this.#setSystemPrompt(request.systemPrompt, tools);
+        this.#setSystemPrompt(request.systemPrompt, tools, request.instructionPrompt);
         await this.#refreshTools(tools);
         const prepared = await prepareInputAttachments(request, model.input);
 
@@ -215,6 +221,28 @@ export class AgentTurn {
         return { failure: this.#failure ?? this.#modelFailure, usage: this.#usage };
     }
 
+    idleCompaction(): TurnResult["compactWhenIdle"] {
+        const threshold = this.#options.model.compaction?.idleThreshold;
+        if (threshold === undefined || this.#failure || this.#modelFailure)
+            return undefined;
+
+        const log = this.#request.modelContext().entries;
+        return async (signal, finishedEventId) => {
+            if (signal.aborted || log.at(-1)?.kind === "compaction" || estimateContextUsage(log).tokens <= threshold)
+                return;
+            const lifetime = new AbortController();
+            const idleSignal = AbortSignal.any([signal, lifetime.signal]);
+            try {
+                await this.#options.track(this.#writeCompaction(this.#contextEntries(log), [], idleSignal, { kind: "idle", finishedEventId }), idleSignal);
+            } catch (error) {
+                if (!idleSignal.aborted)
+                    this.#options.onDiagnostic(`Compaction of the model context failed: ${errorMessage(error)}`);
+            } finally {
+                lifetime.abort();
+            }
+        };
+    }
+
     abortedResult(): TurnResult {
         return { failure: this.#failure ?? "The agent turn was aborted.", usage: this.#usage };
     }
@@ -244,6 +272,7 @@ export class AgentTurn {
             streamFn: (streamModel, context, options) => {
                 const maxRetries = options?.maxRetries ?? settings.providerRequest.maxRetries;
 
+                this.#lastRequestFingerprint = this.#instructionFingerprint;
                 return modelRuntime.streamSimple(streamModel, context, {
                     ...options,
                     timeoutMs: options?.timeoutMs ?? settings.providerRequest.timeoutMs,
@@ -278,9 +307,13 @@ export class AgentTurn {
             : `No function ${name} is available to you.`;
     }
 
-    #setSystemPrompt(prompt: string, tools: readonly AgentTool[]) {
+    #setSystemPrompt(prompt: string, tools: readonly AgentTool[], instructionPrompt = prompt) {
         const skills = tools.some((tool) => tool.name === "read") ? formatSkillsForPrompt(this.#options.skills) : "";
         this.#systemPrompt = `${prompt}${skills}`;
+        if (this.#agent) this.#agent.state.systemPrompt = this.#systemPrompt;
+        const definitions = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
+            .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+        this.#instructionFingerprint = canonicalHash({ systemPrompt: instructionPrompt + skills, tools: JSON.parse(JSON.stringify(definitions)) });
     }
 
     async #refreshTools(tools: AgentTool[]) {
@@ -298,7 +331,7 @@ export class AgentTurn {
 
         Object.assign(request, snapshot);
         tools.splice(0, tools.length, ...this.#toolsOf(request));
-        this.#setSystemPrompt(snapshot.systemPrompt, tools);
+        this.#setSystemPrompt(snapshot.systemPrompt, tools, snapshot.instructionPrompt);
     }
 
     #toolsOf(request: TurnRequest<"agent">): AgentTool[] {
@@ -363,6 +396,24 @@ export class AgentTurn {
 
     /** The projection of the journal plus the hidden notes of the hooks for this one call. */
     async #contextForModelCall(signal: AbortSignal | undefined): Promise<AgentMessage[]> {
+        if (!this.#checkedInstructions && this.#options.model.compaction?.onInstructionChange) {
+            const entries = this.#contextEntries();
+            const cut = entries.findIndex((entry) => !this.#priorContextIds.has(entry.id));
+            if (cut < 0) throw new Error("The current turn has no opening input in the model context.");
+            const history = activeContextEntries(entries.slice(0, cut));
+            if (history.some((entry) => entry.instructionFingerprint !== undefined && entry.instructionFingerprint !== this.#instructionFingerprint)) {
+                const attempt = signal ? AbortSignal.any([signal, this.#options.signal]) : this.#options.signal;
+                try {
+                    await this.#writeCompaction(entries, [], attempt, { kind: "instructions-changed", firstKeptId: entries[cut]!.id });
+                } catch (error) {
+                    if (attempt.aborted) throw error;
+                    this.#options.onDiagnostic(`Compaction after the instructions changed failed: ${errorMessage(error)}`);
+                    this.#failure = `The instructions changed and the history could not be summarized: ${compactionFailureReason(error)} Send another message to try again.`;
+                    throw new Error(this.#failure);
+                }
+            }
+            this.#checkedInstructions = true;
+        }
         const notes: AgentMessage[] = [];
 
         for (const hook of this.#options.hooks) {
@@ -569,7 +620,7 @@ export class AgentTurn {
             if (inputId === undefined && message.content !== EMPTY_RESPONSE_NUDGE)
                 throw new Error("The agent loop added a user message that no input and no nudge explains.");
 
-            request.recordContext({ kind: "input", inputId: inputId ?? null, content: message.content });
+            request.recordContext({ kind: "input", inputId: inputId ?? null, content: message.content, instructionFingerprint: this.#instructionFingerprint });
             return;
         }
 
@@ -598,7 +649,7 @@ export class AgentTurn {
         this.#pendingText = "";
         this.#uniqueToolCallIds(message);
         const { role: _role, ...step } = message;
-        request.recordContext({ kind: "step", step: step as unknown as CompletedModelStep });
+        request.recordContext({ kind: "step", step: { ...step as unknown as CompletedModelStep, instructionFingerprint: this.#instructionFingerprint } });
         this.#lastAssistant = message;
 
         if (message.stopReason !== "error" && !isContextOverflow(message, this.#options.model.contextWindow)) {
@@ -699,10 +750,10 @@ export class AgentTurn {
     }
 
     /** After a context overflow compacts and retries once; over the threshold of the turn's model compacts without a retry. */
-    async #checkCompaction(assistant: AssistantMessage | undefined, skipAborted = true, notes: readonly AgentMessage[] = []): Promise<boolean> {
+    async #checkCompaction(assistant: AssistantMessage | undefined, afterResponse = true, notes: readonly AgentMessage[] = []): Promise<boolean> {
         const { model } = this.#options;
 
-        if (skipAborted && assistant?.stopReason === "aborted")
+        if (afterResponse && (assistant?.stopReason === "aborted" || (model.compaction?.idleThreshold !== undefined && !this.#modelFailure)))
             return false;
 
         const contextWindow = model.contextWindow ?? 0;
@@ -727,8 +778,8 @@ export class AgentTurn {
         return this.#nextRequestTokens(notes) > effectiveCompactionThreshold(model, this.#options.thinkingLevel) ? this.#compact(false, notes) : false;
     }
 
-    #contextEntries(): ContextLogEntry[] {
-        return this.#request.modelContext().entries.map((entry) => {
+    #contextEntries(entries = this.#request.modelContext().entries): ContextLogEntry[] {
+        return entries.map((entry) => {
             if (this.#options.model.reasoningReplay !== "current-turn" || !this.#priorContextIds.has(entry.id)
                 || entry.kind !== "message" || entry.message.role !== "assistant") return entry;
             return { ...entry, message: { ...entry.message,
@@ -753,131 +804,152 @@ export class AgentTurn {
     }
 
     async #compact(retry: boolean, requestNotes: readonly AgentMessage[] = []): Promise<boolean> {
-        const { model, modelRuntime, thinkingLevel } = this.#options;
-        const compaction = compactionOf(model);
-        const entries = this.#contextEntries();
         const abort = new AbortController();
         this.#compactionAbort = abort;
         this.#compactionFailure = null;
-
+        const signal = AbortSignal.any([abort.signal, this.#options.signal]);
         try {
-            const initial = prepareCompaction(entries, compaction.values);
-            const lastEntry = entries.at(-1);
-            const canCloseLoop = entries.some((entry) => entry.kind === "message" && entry.message.role === "assistant" && entry.message.content.length > 0)
-                && lastEntry?.kind === "message" && (lastEntry.message.role === "assistant" || lastEntry.message.role === "toolResult");
-            if (!initial && !canCloseLoop) {
-                this.#compactionFailure = "there is no context to compact.";
-                if (!abort.signal.aborted && !this.#options.signal.aborted)
-                    this.#options.onDiagnostic("Compaction of the model context failed: there is no context to compact.");
-                if (retry)
-                    this.#modelFailure = "Context overflow recovery failed: there is no context to compact. Send another message to continue.";
-                return false;
-            }
-            const retained = new Set<string>();
-            const notes: string[] = [];
-            for (const hook of this.#options.hooks) {
-                const contribution = await this.#options.track(hook.beforeCompaction?.({
-                    signal: AbortSignal.any([abort.signal, this.#options.signal]),
-                    modelReadsImages: model.input.includes("image"),
-                    retentionTokens: Math.floor(compaction.values.keepRecentTokens / 2),
-                    firstKeptEventId: initial?.firstKeptId ?? lastEntry!.id,
-                    toolNames: this.#agent?.state.tools.map((tool) => tool.name) ?? [],
-                    kept: this.#request.hookState.kept(hook.id),
-                    keep: (value) => {
-                        if (!this.#active) throw new Error(`The hook ${hook.id} is stale: its agent turn has ended.`);
-                        this.#request.hookState.keep(hook.id, value);
-                    },
-                }));
-                for (const id of contribution?.toolResultIds ?? []) retained.add(id);
-                if (contribution?.contextNotes) notes.push(contribution.contextNotes);
-            }
-            const retention = {
-                toolResultIds: [...retained],
-                ...(notes.length > 0 ? { contextNotes: notes.join("\n\n") } : {}),
-            };
-            let preparation = prepareCompaction(entries, compaction.values, retention);
-            const keptTokens = preparation ? entries.slice(entries.findIndex((entry) => entry.id === preparation!.firstKeptId))
-                .reduce((sum, entry) => sum + (entry.kind === "message" ? estimateTokens(entry.message) : 0), 0) : Infinity;
-            const retentionTokens = contextToolResults(entries).filter((result) => retained.has(result.entryId))
-                .reduce((sum, result) => sum + estimateTokens(retainedToolResultMessage(result)), Math.ceil(notes.join("\n\n").length / 4));
-            const continuation: ContextLogEntry & { kind: "message"; message: UserMessage } = { kind: "message", id: `compaction-continuation:${this.#request.turnId}:${entries.length}`, message: {
-                role: "user", content: "Continue the current task from the checkpoint. Completed tool calls need no repetition.", timestamp: Date.now(),
-            } };
-            const closeLoop = canCloseLoop && keptTokens > compaction.values.keepRecentTokens - retentionTokens;
-            if (closeLoop) {
-                entries.push(continuation);
-                preparation = prepareCompaction(entries, compaction.values, { ...retention, firstKeptId: continuation.id });
-            }
-            if (!preparation) throw new Error("The compaction has no history after retaining tool results.");
-            const auth = await modelRuntime.getAuth(model);
-            const headers = auth?.auth.headers
-                ? Object.fromEntries(Object.entries(auth.auth.headers).filter((entry): entry is [string, string] => entry[1] !== null))
-                : undefined;
-            const result = await this.#options.track(compact(
-                preparation,
-                model,
-                auth?.auth.apiKey,
-                headers,
-                undefined,
-                AbortSignal.any([abort.signal, this.#options.signal]),
-                thinkingLevel,
-                async (streamModel, context, options) => {
-                    const stream = modelRuntime.streamSimple(streamModel, context, options);
-                    for await (const event of stream) {
-                        if ("delta" in event && event.delta)
-                            this.#request.progress?.();
-                    }
-                    return stream;
-                },
-                auth?.env,
-            ));
-
-            if (abort.signal.aborted || this.#options.signal.aborted || !this.#active)
-                return false;
-
-            const projected = [...entries, { kind: "compaction" as const, id: "compaction-result", timestamp: Date.now(), ...result }];
-            const nextTokens = this.#nextRequestTokens(requestNotes, projected);
-            if (nextTokens >= this.#nextRequestTokens(requestNotes) || nextTokens + modelOutputReserve(model, thinkingLevel) > model.contextWindow)
-                throw new Error("The summary and retained context do not reduce the request enough to fit the model window.");
-
-            if (closeLoop) {
-                this.#request.recordContext({ kind: "input", inputId: null, content: continuation.message.content });
-                result.firstKeptId = this.#request.modelContext().entries.at(-1)!.id;
-            }
-            this.#request.recordContext({
-                kind: "compaction",
-                compaction: {
-                    summary: result.summary,
-                    firstKeptEventId: result.firstKeptId,
-                    tokensBefore: result.tokensBefore,
-                    provider: model.provider,
-                    model: model.id,
-                    readFiles: result.readFiles,
-                    modifiedFiles: result.modifiedFiles,
-                    ...(result.retainedToolResultIds ? { retainedToolResultIds: result.retainedToolResultIds } : {}),
-                    threshold: { tokens: compaction.values.threshold, source: compaction.source },
-                },
-            });
+            await this.#writeCompaction(this.#contextEntries(), requestNotes, signal);
+            if (!this.#active || signal.aborted) return false;
             const messages = this.#request.modelContext().messages;
-
             if (this.#agent)
-                this.#agent.state.messages = retry ? withoutTrailingFailures(messages, model.contextWindow) : [...messages];
-
+                this.#agent.state.messages = retry ? withoutTrailingFailures(messages, this.#options.model.contextWindow) : [...messages];
             if (retry)
                 this.#modelFailure = null;
-
             return retry;
         } catch (error) {
-            if (!abort.signal.aborted && !this.#options.signal.aborted) {
+            if (!signal.aborted) {
                 this.#compactionFailure = compactionFailureReason(error);
                 this.#options.onDiagnostic(`Compaction of the model context failed: ${errorMessage(error)}`);
-                if (retry)
-                    this.#modelFailure = `Context overflow recovery failed: the summary could not be completed: ${this.#compactionFailure} Send another message to try again.`;
+                if (retry) {
+                    this.#modelFailure = this.#compactionFailure === "there is no context to compact."
+                        ? "Context overflow recovery failed: there is no context to compact. Send another message to continue."
+                        : `Context overflow recovery failed: the summary could not be completed: ${this.#compactionFailure} Send another message to try again.`;
+                }
             }
             return false;
         } finally {
             if (this.#compactionAbort === abort)
                 this.#compactionAbort = null;
         }
+    }
+
+    async #prepareBudgetCompaction(entries: ContextLogEntry[], signal: AbortSignal, finishedEventId?: string) {
+        const { model } = this.#options;
+        const compaction = compactionOf(model);
+        const initial = prepareCompaction(entries, compaction.values);
+        const lastEntry = entries.at(-1);
+        const canCloseLoop = entries.some((entry) => entry.kind === "message" && entry.message.role === "assistant" && entry.message.content.length > 0)
+            && lastEntry?.kind === "message" && (lastEntry.message.role === "assistant" || lastEntry.message.role === "toolResult");
+        if (!initial && !canCloseLoop)
+            throw new Error("there is no context to compact.");
+        const archived = new Set(entries.slice(0, instructionHistoryStart(entries))
+            .filter((entry) => entry.kind === "message" && entry.message.role === "toolResult").map((entry) => entry.id));
+        const retained = new Set<string>();
+        const notes: string[] = [];
+        for (const hook of this.#options.hooks) {
+            const contribution = await this.#options.track(hook.beforeCompaction?.({
+                signal,
+                modelReadsImages: model.input.includes("image"),
+                retentionTokens: Math.floor(compaction.values.keepRecentTokens / 2),
+                firstKeptEventId: initial?.firstKeptId ?? lastEntry!.id,
+                toolNames: this.#agent?.state.tools.map((tool) => tool.name) ?? [],
+                kept: this.#request.hookState.kept(hook.id),
+                keep: (value) => {
+                    signal.throwIfAborted();
+                    if (!finishedEventId && !this.#active) throw new Error(`The hook ${hook.id} is stale: its agent turn has ended.`);
+                    this.#request.hookState.keep(hook.id, value);
+                },
+            }));
+            signal.throwIfAborted();
+            for (const id of contribution?.toolResultIds ?? []) {
+                if (!archived.has(id)) retained.add(id);
+            }
+            if (contribution?.contextNotes) notes.push(contribution.contextNotes);
+        }
+        const retention = {
+            toolResultIds: [...retained],
+            ...(notes.length > 0 ? { contextNotes: notes.join("\n\n") } : {}),
+        };
+        let preparation = prepareCompaction(entries, compaction.values, retention);
+        const keptTokens = preparation ? entries.slice(entries.findIndex((entry) => entry.id === preparation!.firstKeptId))
+            .reduce((sum, entry) => sum + (entry.kind === "message" ? estimateTokens(entry.message) : 0), 0) : Infinity;
+        const retentionTokens = contextToolResults(entries).filter((result) => retained.has(result.entryId))
+            .reduce((sum, result) => sum + estimateTokens(retainedToolResultMessage(result)), Math.ceil(notes.join("\n\n").length / 4));
+        const continuation: ContextLogEntry & { kind: "message"; message: UserMessage } = { kind: "message", id: `compaction-continuation:${this.#request.turnId}:${entries.length}`, message: {
+            role: "user", content: "Continue the current task from the checkpoint. Completed tool calls need no repetition.", timestamp: Date.now(),
+        } };
+        const closeLoop = canCloseLoop && keptTokens > compaction.values.keepRecentTokens - retentionTokens;
+        if (closeLoop) {
+            preparation = prepareCompaction([...entries, continuation], compaction.values, { ...retention, firstKeptId: continuation.id });
+        }
+        if (!preparation) throw new Error("The compaction has no history after retaining tool results.");
+        if (closeLoop && finishedEventId) preparation.firstKeptId = finishedEventId;
+        return { preparation, continuation: closeLoop && !finishedEventId ? continuation : undefined };
+    }
+
+    async #writeCompaction(entries: ContextLogEntry[], requestNotes: readonly AgentMessage[], signal: AbortSignal,
+        trigger?: { kind: "idle"; finishedEventId: string } | { kind: "instructions-changed"; firstKeptId: string }) {
+        const { model, modelRuntime, thinkingLevel } = this.#options;
+        const compaction = compactionOf(model);
+        const changed = trigger?.kind === "instructions-changed";
+        const { preparation, continuation } = changed
+            ? { preparation: prepareInstructionCompaction(entries, trigger.firstKeptId, compaction.values), continuation: undefined }
+            : await this.#prepareBudgetCompaction(entries, signal, trigger?.finishedEventId);
+        signal.throwIfAborted();
+        const auth = await modelRuntime.getAuth(model);
+        const headers = auth?.auth.headers
+            ? Object.fromEntries(Object.entries(auth.auth.headers).filter((entry): entry is [string, string] => entry[1] !== null))
+            : undefined;
+        const result = await this.#options.track(compact(
+            preparation,
+            model,
+            auth?.auth.apiKey,
+            headers,
+            undefined,
+            signal,
+            thinkingLevel,
+            async (streamModel, context, options) => {
+                signal.throwIfAborted();
+                const stream = modelRuntime.streamSimple(streamModel, context, options);
+                for await (const event of stream) {
+                    signal.throwIfAborted();
+                    if ("delta" in event && event.delta)
+                        this.#request.progress?.();
+                }
+                return stream;
+            },
+            auth?.env,
+            changed ? this.#systemPrompt : undefined,
+        ));
+
+        signal.throwIfAborted();
+        if (trigger?.kind !== "idle" && !this.#active) throw new Error("The agent turn ended during compaction.");
+        const retainedEntries = continuation ? [...entries, continuation] : entries;
+        const projected = [...retainedEntries, { kind: "compaction" as const, id: "compaction-result", timestamp: Date.now(), ...result }];
+        const nextTokens = this.#nextRequestTokens(requestNotes, projected);
+        if ((!changed && nextTokens >= this.#nextRequestTokens(requestNotes, entries)) || nextTokens + modelOutputReserve(model, thinkingLevel) > model.contextWindow)
+            throw new Error("The summary and retained context do not reduce the request enough to fit the model window.");
+
+        if (continuation) {
+            this.#request.recordContext({ kind: "input", inputId: null, content: continuation.message.content, instructionFingerprint: this.#instructionFingerprint });
+            result.firstKeptId = this.#request.modelContext().entries.at(-1)!.id;
+        }
+        this.#request.recordContext({
+            kind: "compaction",
+            compaction: {
+                summary: result.summary,
+                instructionFingerprint: changed ? this.#instructionFingerprint : this.#lastRequestFingerprint ?? this.#instructionFingerprint,
+                ...(changed ? { reason: "instructions-changed" as const } : {}),
+                firstKeptEventId: result.firstKeptId,
+                tokensBefore: result.tokensBefore,
+                provider: model.provider,
+                model: model.id,
+                readFiles: result.readFiles,
+                modifiedFiles: result.modifiedFiles,
+                ...(result.retainedToolResultIds ? { retainedToolResultIds: result.retainedToolResultIds } : {}),
+                threshold: { tokens: compaction.values.threshold, source: compaction.source },
+            },
+        });
     }
 }

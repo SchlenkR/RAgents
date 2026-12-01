@@ -5,6 +5,7 @@ import { estimateTokens } from "./compaction/compaction.ts";
 export interface ContextToolResult {
 	reference: string;
 	entryId: string;
+	instructionFingerprint?: string;
 	call: ToolCall | undefined;
 	message: ToolResultMessage;
 	tokens: number;
@@ -23,6 +24,7 @@ export function contextToolResults(entries: readonly ContextLogEntry[]): Context
 			const result: ContextToolResult = {
 				reference: `result-${results.length + 1}`,
 				entryId: entry.id,
+				...(entry.instructionFingerprint ? { instructionFingerprint: entry.instructionFingerprint } : {}),
 				call: calls.get(entry.message.toolCallId),
 				message: entry.message,
 				tokens: 0,

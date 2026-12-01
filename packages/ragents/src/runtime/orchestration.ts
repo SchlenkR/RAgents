@@ -500,7 +500,13 @@ export class Orchestration {
 
     /** The model context of an actor, extended by the events since the last call. */
     modelContext(runId: string, actorId: string) {
-        return this.#modelContexts.contextOf(runId, actorId);
+        const context = this.#modelContexts.contextOf(runId, actorId);
+        const running = this.#journal.select(runId, (state) => {
+            const actor = state.actors.get(actorId);
+            return actor && actor.kind !== "human" && actor.lifecycle.kind === "running";
+        });
+        if (!running) this.#modelContexts.forgetActor(runId, actorId);
+        return context;
     }
 
     /** How many actor contexts are held in memory. */
@@ -539,7 +545,7 @@ export class Orchestration {
         context: CommandContext,
         runId: string,
         actorId: string,
-        input: { turnId: string; inputId: string | null; content: string | readonly UserContent[] },
+        input: { turnId: string; inputId: string | null; content: string | readonly UserContent[]; instructionFingerprint?: string },
     ) {
         const content: ModelInputContent = typeof input.content === "string"
             ? input.content
@@ -550,7 +556,7 @@ export class Orchestration {
                     ? { type: "file" as const, mimeType: part.mimeType, filename: part.filename, hash }
                     : { type: part.type, mimeType: part.mimeType, hash };
             });
-        const payload = { turnId: input.turnId, inputId: input.inputId, content };
+        const payload = { ...input, content };
 
         return this.#run(context, runId, "model.input.present", { actorId, ...payload }, turns.presentModelInput(actorId, payload));
     }

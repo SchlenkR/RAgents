@@ -7,6 +7,8 @@ import { boundedToolResult } from "./tool-result-limit.ts";
 export interface ContextCompaction {
 	kind: "compaction";
 	id: string;
+	instructionFingerprint?: string;
+	reason?: "instructions-changed";
 	summary: string;
 	firstKeptId: string;
 	tokensBefore: number;
@@ -17,7 +19,7 @@ export interface ContextCompaction {
 }
 
 /** One entry of an agent's model context in the order the conversation produced it. */
-export type ContextLogEntry = { kind: "message"; id: string; message: AgentMessage } | ContextCompaction;
+export type ContextLogEntry = { kind: "message"; id: string; message: AgentMessage; instructionFingerprint?: string } | ContextCompaction;
 
 export function latestCompaction(entries: readonly ContextLogEntry[]): ContextCompaction | undefined {
 	for (let index = entries.length - 1; index >= 0; index--) {
@@ -25,6 +27,17 @@ export function latestCompaction(entries: readonly ContextLogEntry[]): ContextCo
 		if (entry.kind === "compaction") return entry;
 	}
 	return undefined;
+}
+
+export function instructionHistoryStart(entries: readonly ContextLogEntry[]): number {
+	for (let index = entries.length - 1; index >= 0; index--) {
+		const entry = entries[index];
+		if (entry.kind !== "compaction" || entry.reason !== "instructions-changed") continue;
+		const start = entries.findIndex((candidate) => candidate.id === entry.firstKeptId);
+		if (start < 0 || start >= index) throw new Error("The instruction-change checkpoint has no opening input.");
+		return start;
+	}
+	return 0;
 }
 
 /** The entries the model sees: the latest compaction, the entries it keeps, and everything after it. */
@@ -41,7 +54,8 @@ export function activeContextEntries(entries: readonly ContextLogEntry[], contex
 		compaction,
 		...preserved.map((result): ContextLogEntry => {
 			const message = retainedToolResultMessage(result);
-			return { kind: "message", id: result.entryId, message: { ...message, content: boundedToolResult(message.content, contextWindow) } };
+			return { kind: "message", id: result.entryId, ...(result.instructionFingerprint ? { instructionFingerprint: result.instructionFingerprint } : {}),
+				message: { ...message, content: boundedToolResult(message.content, contextWindow) } };
 		}),
 		...(firstKeptIndex < 0 ? [] : entries.slice(firstKeptIndex, compactionIndex).filter((entry) => entry.kind === "message")),
 		...entries.slice(compactionIndex + 1),

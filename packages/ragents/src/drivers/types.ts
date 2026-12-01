@@ -64,7 +64,7 @@ export type DriverEvent =
 
 /** What a driver writes into the model context of its agent, in the order the model sees it. */
 export type ModelContextRecord =
-    | { kind: "input"; inputId: string | null; content: string | readonly UserContent[] }
+    | { kind: "input"; inputId: string | null; content: string | readonly UserContent[]; instructionFingerprint?: string }
     | { kind: "step"; step: CompletedModelStep }
     | { kind: "tool-result"; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[] }
     | { kind: "compaction"; compaction: Omit<EventPayloads["context.compacted"], "turnId"> };
@@ -89,13 +89,14 @@ export type TurnRequest<Kind extends AutomatedDriverKind = AutomatedDriverKind> 
     attachments?: readonly TurnAttachment[];
     prompt: string;
     systemPrompt: string;
+    instructionPrompt?: string;
     /** The working directory of the workspace tools, as the model sees it; it may lie on another machine. */
     workspace: string;
     /** Stores an attached file in the run's storage, available through @attachments; returns its name there. */
     storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => Promise<string>;
     tools: readonly RunFunction[];
     allowedToolNames: readonly string[] | null;
-    refreshTools?: () => Promise<{ tools: readonly RunFunction[]; functionNames: readonly string[]; systemPrompt: string }>;
+    refreshTools?: () => Promise<{ tools: readonly RunFunction[]; functionNames: readonly string[]; systemPrompt: string; instructionPrompt?: string }>;
     emit: (event: DriverEvent) => void;
     recordTool?: (event: DriverToolEvent) => void;
     publish: (event: LiveEvent) => void;
@@ -105,6 +106,8 @@ export type TurnRequest<Kind extends AutomatedDriverKind = AutomatedDriverKind> 
 export type TurnResult = {
     failure: string | null;
     usage: TurnUsage;
+    /** Run only after this turn completes. New input aborts the attempt before its checkpoint. */
+    compactWhenIdle?: (signal: AbortSignal, finishedEventId: string) => Promise<void>;
 };
 
 export interface AgentDriver<Kind extends AutomatedDriverKind = AutomatedDriverKind> {

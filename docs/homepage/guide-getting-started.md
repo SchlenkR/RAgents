@@ -245,6 +245,8 @@ one file, including all model definitions.
 Aliases are optional. `host.MODEL_ALIASES` lists `alias`, `model` as `provider/model`, an optional
 default `thinking` level, optional `thinkingLevels` mapping offered levels onto target levels,
 and mandatory `compaction` values: `threshold`, `keepRecentTokens`, and `summaryTokens`.
+Set `compaction.idleThreshold` for earlier compaction between turns. Enable
+`compaction.onInstructionChange` to summarize earlier work when the agent's prompt or tools change.
 A target must name a configured model or the configured relay. `AGENT_PROVIDER: "alias"` makes
 role model keys name these aliases, and the interface, chat, and journal show their names.
 

@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { ModelRuntime } from "@ragents/agent";
-import { createAssistantMessageEventStream, registerFauxProvider, type AssistantMessage, type Context, type InputModality } from "@ragents/ai";
+import { createAssistantMessageEventStream, registerFauxProvider, type AssistantMessage, type Context, type InputModality, type ModelCompaction } from "@ragents/ai";
 import { turnModelContext } from "../src/agents/model-context.ts";
 import { defineRunFunction, type RunFunction } from "../src/agents/tools.ts";
 import { claimTurn } from "../src/agents/turn.ts";
@@ -165,14 +165,15 @@ export const nativeTool = (name: string, description = `Execute ${name}.`): RunF
 export const hooksOf = (...contributions: AgentContribution[]) => (context: { runId: string; agentId: string; workspace: string }): AgentHook[] =>
     contributions.map((contribution) => agentHookOf(contribution, { ...context, audience: "agent" }));
 
-export const scriptedRuntime = (id: string, respond: (context: Context) => AssistantMessage) => {
+export const scriptedRuntime = (id: string, respond: (context: Context) => AssistantMessage,
+    compaction: ModelCompaction = { threshold: 3_000, keepRecentTokens: 200, summaryTokens: 800 }) => {
     const setup = fauxModelRuntime(id);
     const model = setup.faux.getModel();
     setup.modelRuntime.registerProvider(model.provider, {
         baseUrl: model.baseUrl, apiKey: "faux-key", api: setup.faux.api,
         models: [{
             id, name: id, reasoning: false, input: model.input, cost: model.cost, maxTokens: 1_000, contextWindow: 4_000,
-            compaction: { threshold: 3_000, keepRecentTokens: 200, summaryTokens: 800 },
+            compaction,
         }],
     });
     setup.modelRuntime.streamSimple = (requestModel, context) => {

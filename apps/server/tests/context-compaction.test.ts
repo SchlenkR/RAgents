@@ -86,6 +86,30 @@ test("context_keep persists pins, enforces the model budget, and releases only t
   assert.throws(() => retainedResults(results, { budgetTokens: 1, modelReadsImages: true, kept: ["result-1"] }, 1), /allows 1/);
 });
 
+test("later compactions keep new results while archived pins remain available for explicit recall", async () => {
+  const harness = toolsHarness();
+  harness.invoke("context_keep", { references: ["result-2"] });
+  const boundary: ContextLogEntry = { kind: "message", id: "opening", message: { role: "user", content: "Continue.", timestamp: 4 } };
+  const checkpoint: ContextLogEntry = { kind: "compaction", id: "reset", summary: "Current state.", firstKeptId: boundary.id,
+    reason: "instructions-changed", instructionFingerprint: "b".repeat(64), timestamp: 5, readFiles: [], modifiedFiles: [], tokensBefore: 2000 };
+  harness.entries.push(boundary, checkpoint,
+    { kind: "message", id: "new-call", message: fauxAssistantMessage([fauxToolCall("read", { file_path: "src/next.ts" }, { id: "new-read" })]) },
+    { kind: "message", id: "new-result", message: { role: "toolResult", toolCallId: "new-read", toolName: "read", isError: false, timestamp: 6,
+      content: [{ type: "text", text: "New result." }] } },
+    { kind: "compaction", id: "regular", firstKeptId: "new-call", summary: "Progress.", readFiles: [], modifiedFiles: [], timestamp: 7, tokensBefore: 800 });
+  const contribution = compactionContribution(() => harness.scope.runtime);
+  const selection = await contribution.beforeCompaction!({ runId: "run", agentId: "worker", audience: "agent", workspace: "." }, {
+    modelReadsImages: true, signal: undefined, retentionTokens: 1000, firstKeptEventId: "new-call", toolNames: ["context_list", "context_recall"],
+    kept: harness.state(), keep: () => assert.fail("Selecting results should not write pin state."),
+  });
+  assert.deepEqual(selection?.toolResultIds, ["new-result"]);
+  assert.match(selection!.contextNotes!, /result-4/);
+  assert.doesNotMatch(selection!.contextNotes!, /result-2/);
+  assert.match(harness.invoke("context_recall", { reference: "result-2", limit: 20 }) as string, /Source text 1/);
+  assert.throws(() => harness.invoke("context_keep", { references: ["result-2"] }), /predates the current instructions/);
+  assert.deepEqual(harness.invoke("context_keep", { references: ["result-4"] }), { keptCount: 1 });
+});
+
 test("the automatic working set keeps the latest file excerpt, honors pins, and invalidates reads before successful edits", () => {
   const results = originalResults();
   const state = { budgetTokens: 2000, modelReadsImages: true, kept: [] };

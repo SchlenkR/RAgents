@@ -43,7 +43,7 @@ test("compact records reconstruct every envelope field without changing inline r
     const record = recordFor({ sha256: "a".repeat(64), bytes: 8000, payloadRefs: { state: "ordinary data" } });
     const line = serializeJournalRecord(record, directory);
     const stored = JSON.parse(line);
-    assert.equal(stored.formatVersion, 16);
+    assert.equal(stored.formatVersion, 17);
     assert.equal(stored.occurredAt, record.events[0]!.occurredAt);
 
     for (const field of ["runId", "commandId", "schemaVersion", "occurredAt", "actorId"])
@@ -53,21 +53,35 @@ test("compact records reconstruct every envelope field without changing inline r
     assert.equal(existsSync(join(directory, "payloads")), false);
 });
 
-test("file formats 7 to 16 are readable, older ones without model context and a newer one are rejected by name", (t) => {
+test("file formats 7 to 17 are readable, older ones without model context and a newer one are rejected by name", (t) => {
     const directory = directoryFor(t);
     const record = recordFor({ value: 1 });
     const stored = JSON.parse(serializeJournalRecord(record, directory));
 
-    assert.equal(stored.formatVersion, 16);
-    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15])
+    assert.equal(stored.formatVersion, 17);
+    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
         assert.deepEqual(parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`), record);
-    for (const version of [4, 5, 6, 17]) {
+    for (const version of [4, 5, 6, 18]) {
         const hint = version < 7 ? " Journals before format 7 hold no model context and are not migrated." : "";
         assert.throws(
             () => parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`),
             { message: `test:${version} has unsupported journal format version ${version}.${hint}` },
         );
     }
+});
+
+test("model input fingerprints are optional in old records and validated in format 17", (t) => {
+    const directory = directoryFor(t);
+    const stored = JSON.parse(serializeJournalRecord(recordFor({}), directory));
+    const input = { turnId: "turn-1", inputId: "input-1", content: "Continue." };
+    const lineFor = (formatVersion: number, fields: object) => JSON.stringify({
+        ...stored, formatVersion, events: [{ ...stored.events[0], type: "model.input.presented", payload: { ...input, ...fields } }],
+    });
+    const instructionFingerprint = "d".repeat(64);
+    assert.deepEqual(parseJournalRecord(lineFor(16, {}), directory, "legacy").events[0]!.payload, input);
+    assert.deepEqual(parseJournalRecord(lineFor(17, { instructionFingerprint }), directory, "new").events[0]!.payload, { ...input, instructionFingerprint });
+    assert.throws(() => parseJournalRecord(lineFor(16, { instructionFingerprint }), directory, "legacy"), /requires journal format 17/);
+    assert.throws(() => parseJournalRecord(lineFor(17, { instructionFingerprint: "invalid" }), directory, "new"), /instructionFingerprint must be a lowercase SHA-256/);
 });
 
 test("old pause, resume and paused recovery events decode only in their original file formats", (t) => {
@@ -95,7 +109,7 @@ test("old pause, resume and paused recovery events decode only in their original
         assert.throws(() => parseJournalRecord(lineFor(version, "run.stopped", { reason: "Stopped" }), directory, "legacy"), /requires journal format 16/);
         assert.throws(() => parseJournalRecord(lineFor(version, "run.continued", {}), directory, "legacy"), /requires journal format 16/);
     }
-    for (const version of [7, 8, 9, 10, 16]) {
+    for (const version of [7, 8, 9, 10, 16, 17]) {
         assert.throws(() => parseJournalRecord(lineFor(version, "run.paused", { reason: "Paused" }), directory, "invalid"));
         assert.throws(() => parseJournalRecord(lineFor(version, "run.resumed", { trigger: "input" }), directory, "invalid"));
         assert.throws(() => parseJournalRecord(lineFor(version, "turn.restart-recovered", { turnId: "turn-1", outcome: "paused", reason: "Paused" }), directory, "invalid"));

@@ -1,4 +1,5 @@
-import type { EventPayloads, ModelInputContent, ModelStepBlock, ModelToolResultPart, UncommittedEvent } from "../../domain/events.ts";
+import type { EventPayloads, ModelStepBlock, ModelToolResultPart, UncommittedEvent } from "../../domain/events.ts";
+import { canCompactAfterTurn } from "../../domain/model-context-boundary.ts";
 import type { JsonValue } from "../../domain/json.ts";
 import { isPendingActorInput, type TurnUsage } from "../../domain/model.ts";
 import { event, type Decision } from "../command.ts";
@@ -112,7 +113,7 @@ export const appendExternalOutput = (actorId: string, input: { turnId: string; t
 
 /** The input exactly as the model received it, at its place between the model steps. */
 export const presentModelInput =
-    (actorId: string, input: { turnId: string; inputId: string | null; content: ModelInputContent }): Decision =>
+    (actorId: string, input: EventPayloads["model.input.presented"]): Decision =>
     (state, context) => {
         runningTurn(state, context, actorId, input.turnId);
 
@@ -169,7 +170,10 @@ export const presentToolResult =
 export const compactContext =
     (actorId: string, input: EventPayloads["context.compacted"]): Decision =>
     (state, context) => {
-        runningTurn(state, context, actorId, input.turnId);
+        if (context.turnId === input.turnId && canCompactAfterTurn(state, actorId, input.turnId))
+            assertSelf(context, actorId, "compact context");
+        else
+            runningTurn(state, context, actorId, input.turnId);
 
         return [event(context, { type: "context.compacted", payload: input })];
     };

@@ -147,12 +147,14 @@ export type EventPayloads = {
     };
     "model.input.presented": {
         turnId: TurnId;
+        instructionFingerprint?: string;
         /** The claimed input, or null for a message of the agent loop itself. */
         inputId: InputId | null;
         content: ModelInputContent;
     };
     "model.step.completed": {
         turnId: TurnId;
+        instructionFingerprint?: string;
         api: string;
         provider: string;
         model: string;
@@ -175,8 +177,10 @@ export type EventPayloads = {
     };
     "context.compacted": {
         turnId: TurnId;
+        instructionFingerprint?: string;
+        reason?: "instructions-changed";
         summary: string;
-        /** The first context event after the cut; everything before it is replaced by the summary. */
+        /** The first kept context event, or the completed turn's finish event when idle compaction keeps no recent tail. */
         firstKeptEventId: string;
         tokensBefore: number;
         provider: string;

@@ -2,7 +2,7 @@ import { contextToolResults, type AgentContribution, type Orchestration, type RA
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
 import { toolDescriptorFrom } from "@ragents/host/plugin-support/agent-tool.js";
-import { COMPACTION_PLUGIN_ID, recalledContent, recoveryNotes, resultByReference, retainedResults, retentionState } from "./context.js";
+import { COMPACTION_PLUGIN_ID, currentRetention, recalledContent, recoveryNotes, resultByReference, retainedResults, retentionState } from "./context.js";
 import { createContextTools } from "./tools.js";
 
 export const compactionContribution = (runtime: () => Orchestration): AgentContribution => ({
@@ -15,13 +15,12 @@ export const compactionContribution = (runtime: () => Orchestration): AgentContr
     return undefined;
   },
   beforeCompaction: (agent, call) => {
-    const results = contextToolResults(runtime().modelContext(agent.runId, agent.agentId).entries);
-    const state = retentionState(call.kept);
-    const selected = retainedResults(results, state, call.retentionTokens, call.modelReadsImages);
+    const { eligible, state } = currentRetention(runtime().modelContext(agent.runId, agent.agentId).entries, call.kept);
+    const selected = retainedResults(eligible, state, call.retentionTokens, call.modelReadsImages);
     const canRecall = call.toolNames?.includes("context_list") && call.toolNames.includes("context_recall");
     return {
       toolResultIds: selected.map((result) => result.entryId),
-      ...(canRecall ? { contextNotes: recoveryNotes(results, Math.floor(call.retentionTokens / 2), call.toolNames!.includes("context_keep")) } : {}),
+      ...(canRecall ? { contextNotes: recoveryNotes(eligible, Math.floor(call.retentionTokens / 2), call.toolNames!.includes("context_keep")) } : {}),
     };
   },
   afterToolCall: (agent, outcome, call) => {

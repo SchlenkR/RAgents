@@ -199,12 +199,13 @@ export class RunMcp implements McpRunServers {
     return () => { state.listeners.delete(listener); };
   }
 
-  prompt(runId: string): string {
+  prompt(runId: string, instructionsOnly = false): string {
     const servers = this.snapshot(runId).servers;
     if (servers.length === 0) return "";
-    return "External MCP servers supply native tools. Their instructions apply to their tools.\n" + servers.map((server) => {
+    const ordered = instructionsOnly ? servers.toSorted((left, right) => left.name.localeCompare(right.name, "en")) : servers;
+    return "External MCP servers supply native tools. Their instructions apply to their tools.\n" + ordered.map((server) => {
       const status = server.state === "connected" ? `connected (${server.transport}, ${server.protocolVersion ?? "unknown protocol"})` : `${server.state}${server.error ? `: ${server.error}` : ""}`;
-      return `MCP ${server.name}: ${status}${server.instructions ? `\n${boundedMcpText(server.instructions, 4096)}` : ""}`;
+      return `MCP ${server.name}${instructionsOnly ? "" : `: ${status}`}${server.instructions ? `\n${boundedMcpText(server.instructions, 4096)}` : ""}`;
     }).join("\n");
   }
 

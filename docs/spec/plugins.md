@@ -407,7 +407,10 @@ agent, including the global coordinator:
   complete context log; the runtime keeps archived results verbatim and avoids duplicating
   results already in the recent tail. `call.retentionTokens` is half the model's
   `keepRecentTokens`, `firstKeptEventId` the initial cut before retention. This hook also has
-  `kept` and `keep`. Its failure aborts the compaction and preserves the original context.
+  `kept` and `keep`. During idle compaction the signal covers the background attempt, and
+  `keep` expires when that attempt completes or new input cancels it. A hook failure aborts
+  the compaction and preserves the original context. When changed instructions require a fresh
+  summary, prior results, including pins, can enter only as summarized history.
 - `afterToolCall(agent, outcome, call)` after every tool call, with its name and whether it
   failed. A returned result made of text and image parts replaces what the model sees of
   the call; `isError` marks it as an error. Optional `outcome.toolCallId` identifies the
@@ -436,7 +439,10 @@ deduplicated by `file_path` and starting line. A successful `write` or `edit` in
 automatic excerpts of the same path; an explicit pin remains a historical snapshot. Results too
 large for the working set remain recoverable from the journal. The working set uses at most
 half of `keepRecentTokens`; short recovery notes use at most another quarter. Pins that no
-longer fit after a model change fail compaction with an instruction to release them.
+longer fit after a model change fail compaction with an instruction to release them. After an
+instruction-change checkpoint, selection and pinning start with the first input under the new
+instructions. Older pins and file excerpts stay out of subsequent checkpoints. Their original
+references remain valid for listing and recall.
 
 The complete actor log assigns stable ordinal references such as `result-3`, including inherited
 context. `context_list` searches full original text, tool names, and file paths, returning bounded
@@ -554,6 +560,10 @@ equally to every delivery: in the coordinator's system prompt, in the workers' b
 in the chapters on demand, and for the prompt part of the selected system prompts, whose
 text the coordinator receives and, with `shareWithAgents`, every worker too. The actor SDK types use the current function contracts; the final build check
 narrows them based on the program and its actor.
+For instruction-change detection the host calls `renderForRun(runId, true)` to request only the
+lasting instructions. A contribution can return those instructions or `undefined` to use its
+regular `render` text. The built-in workspace and MCP chapters use this parameter to exclude
+live status from the comparison. The agent still receives the live text on every request.
 Mini-apps deliver their complete guide separately through `actor_program_controls` with `topic: "guide"`.
 
 `ragents.orchestration` registers the functions for actor coordination, journal events, artifacts,

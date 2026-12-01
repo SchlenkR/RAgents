@@ -1,6 +1,6 @@
 import { Type } from "typebox";
-import { contextToolResults, defineRunFunction, defineToolAvailability, holdsUsable, type ToolScope } from "@ragents/engine";
-import { COMPACTION_PLUGIN_ID, fileOf, isContextTool, recalledContent, resultByReference, retainedResults, retentionState, textOf, type RetentionState } from "./context.js";
+import { contextToolResults, DomainError, defineRunFunction, defineToolAvailability, holdsUsable, type ToolScope } from "@ragents/engine";
+import { COMPACTION_PLUGIN_ID, currentRetention, fileOf, isContextTool, recalledContent, resultByReference, retainedResults, textOf, type RetentionState } from "./context.js";
 
 const available = defineToolAvailability({
   availability: "conditional",
@@ -15,8 +15,8 @@ const canKeep = defineToolAvailability({
 
 const reference = Type.String({ minLength: 1, description: "A short tool-result reference from context_list or the compaction checkpoint, such as result-3" });
 
-const stateOf = ({ runtime, caller }: ToolScope): RetentionState => retentionState(runtime.view(caller.runId).pluginStates
-  .find((entry) => entry.pluginId === COMPACTION_PLUGIN_ID && entry.scope.kind === "actor" && entry.scope.actorId === caller.actorId)?.state);
+const retentionOf = ({ runtime, caller }: ToolScope) => currentRetention(runtime.modelContext(caller.runId, caller.actorId).entries,
+  runtime.view(caller.runId).pluginStates.find((entry) => entry.pluginId === COMPACTION_PLUGIN_ID && entry.scope.kind === "actor" && entry.scope.actorId === caller.actorId)?.state);
 
 const store = ({ runtime, caller, context }: ToolScope, callId: string, state: RetentionState): void => {
   runtime.replacePluginState(context(callId), caller.runId, {
@@ -49,8 +49,7 @@ export const createContextTools = () => [
     }, { additionalProperties: false }),
     available,
     run: (scope, _callId, input) => {
-      const results = contextToolResults(scope.runtime.modelContext(scope.caller.runId, scope.caller.actorId).entries);
-      const state = stateOf(scope);
+      const { results, state } = retentionOf(scope);
       const before = input.before ? results.indexOf(resultByReference(results, input.before)) : results.length;
       const query = input.query?.toLowerCase();
       const matching = results.slice(0, before).reverse().filter((result) => !isContextTool(result.message.toolName) && (!query
@@ -101,12 +100,15 @@ export const createContextTools = () => [
     resultSchema: Type.Object({ keptCount: Type.Integer({ minimum: 0 }) }, { additionalProperties: false }),
     available: canKeep,
     run: (scope, callId, input) => {
-      const results = contextToolResults(scope.runtime.modelContext(scope.caller.runId, scope.caller.actorId).entries);
-      for (const item of input.references) resultByReference(results, item);
-      const state = stateOf(scope);
+      const { results, eligible, state } = retentionOf(scope);
+      for (const reference of input.references) {
+        const result = resultByReference(results, reference);
+        if (input.keep !== false && !eligible.includes(result))
+          throw new DomainError("context-retention-instructions", `Result ${reference} predates the current instructions. Use context_recall to read it.`, 400);
+      }
       const kept = input.keep === false ? state.kept.filter((entry) => !input.references.includes(entry)) : [...new Set([...state.kept, ...input.references])];
       const next = { ...state, kept };
-      retainedResults(results, next, state.budgetTokens);
+      retainedResults(eligible, next, state.budgetTokens);
       store(scope, callId, next);
       return { keptCount: kept.length };
     },

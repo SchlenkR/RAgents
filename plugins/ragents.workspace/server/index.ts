@@ -217,7 +217,7 @@ const ragentsWorkspacePlugin = (skillPaths: () => Promise<readonly string[]>): R
         delivery: "initial",
         suffix: true,
         render: () => accessChapter(),
-        renderForRun: accessChapter,
+        renderForRun: (runId, instructionsOnly) => instructionsOnly ? undefined : accessChapter(runId),
       }, ...agentWorkspaceToolNames),
       shellPlatformPrompt("ragents.workspace.shell.prompt", 102, serverTools, (runId) => {
         const state = runState(runId);

@@ -6,6 +6,7 @@ export {
 	type ContextCompaction,
 	type ContextLogEntry,
 	contextMessages,
+	instructionHistoryStart,
 	latestCompaction,
 } from "./core/context-log.ts";
 export {
@@ -22,6 +23,7 @@ export {
 	modelOutputReserve,
 	reasoningReserve,
 	prepareCompaction,
+	prepareInstructionCompaction,
 	shouldCompact,
 	SUMMARIZATION_WINDOW_FRACTION,
 	SUMMARIZATION_REQUEST_RESERVE_TOKENS,

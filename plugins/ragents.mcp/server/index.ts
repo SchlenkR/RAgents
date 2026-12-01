@@ -24,7 +24,7 @@ const mcpPlugin: RAgentsPlugin = {
       fileFor: (runId) => host.storage.session(runId, "servers.json") });
     host.provide(mcpRunServersToken, mcp);
     host.functions({ name: "ragents.mcp.tools", dynamic: true, descriptors: [], tools: ({ runId }) => mcp.tools(runId) });
-    host.prompts({ id: "ragents.mcp.servers", order: 760, render: () => "", renderForRun: (runId) => mcp.prompt(runId) });
+    host.prompts({ id: "ragents.mcp.servers", order: 760, render: () => "", renderForRun: (runId, instructionsOnly) => mcp.prompt(runId, instructionsOnly) });
     host.agentRuntime(mcp.images());
     const ensureWorkspaceAccess = host.service(workspaceGuardToken);
     const runtime = host.service(runtimeProviderToken);

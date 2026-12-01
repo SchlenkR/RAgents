@@ -922,6 +922,8 @@ one file, including all model definitions.</p>
 <p>Aliases are optional. <code>host.MODEL_ALIASES</code> lists <code>alias</code>, <code>model</code> as <code>provider/model</code>, an optional
 default <code>thinking</code> level, optional <code>thinkingLevels</code> mapping offered levels onto target levels,
 and mandatory <code>compaction</code> values: <code>threshold</code>, <code>keepRecentTokens</code>, and <code>summaryTokens</code>.
+Set <code>compaction.idleThreshold</code> for earlier compaction between turns. Enable
+<code>compaction.onInstructionChange</code> to summarize earlier work when the agent&#39;s prompt or tools change.
 A target must name a configured model or the configured relay. <code>AGENT_PROVIDER: &quot;alias&quot;</code> makes
 role model keys name these aliases, and the interface, chat, and journal show their names.</p>
 <p>Alternatively, a profile can obtain its models from another RAgents server running the

@@ -33,14 +33,14 @@ The terms are described in more detail in `docs/spec/overview.md`.
 
 One line of JSON per command decision, append-only. The line contains the command, its time,
 and an array of its events. `sequence` counts up over all events of the run without gaps.
-The following example shows a line as it is stored in `journal.jsonl` on disk (file format 16),
+The following example shows a line as it is stored in `journal.jsonl` on disk (file format 17),
 indented for reading; IDs, hash, and usage numbers are shortened. It is a completed model step:
 the text as an observable `model.output.completed`, followed by the step itself, which does not
 repeat the text:
 
 ```json
 {
-  "formatVersion": 16,
+  "formatVersion": 17,
   "runId": "example-run",
   "command": {
     "id": "scheduler:review-turn:context:step:4",
@@ -69,6 +69,7 @@ repeat the text:
       "causationId": null,
       "payload": {
         "turnId": "review-turn",
+        "instructionFingerprint": "0a9c...",
         "content": [{ "type": "text" }],
         "api": "openai-completions",
         "provider": "openrouter",

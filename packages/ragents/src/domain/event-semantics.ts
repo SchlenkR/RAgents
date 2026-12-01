@@ -17,7 +17,7 @@ import { addressOf, sharesNames } from "./actor-reference.ts";
 import { eventSubjectOf, isPendingActorInput, actorStatePluginId } from "./model.ts";
 import { modelContextLog } from "../agents/model-context.ts";
 import { isObservableEventType } from "./vocabulary.ts";
-import { belongsToModelContext } from "./model-context-boundary.ts";
+import { belongsToModelContext, canCompactAfterTurn } from "./model-context-boundary.ts";
 
 export type EventSemanticContext = {
     events: Map<string, JournalEvent>;
@@ -571,19 +571,33 @@ export const assertEventSemantics = (
         }
 
         case "context.compacted": {
-            const turn = runningTurnOf(state, event.payload.turnId);
+            const turn = turnOf(state, event.payload.turnId);
+            if (!canCompactAfterTurn(state, event.actorId, turn.id))
+                runningTurnOf(state, turn.id);
             assertTurnAuthor(turn, event);
             const firstKept = context.events.get(event.payload.firstKeptEventId);
             const events = [...context.events.values()];
 
-            if (!firstKept || !modelContextEventTypes.has(firstKept.type))
+            const finishedBoundary = firstKept?.type === "turn.finished" && firstKept.payload.turnId === turn.id;
+            if (!firstKept || (!finishedBoundary && !modelContextEventTypes.has(firstKept.type)))
                 throw new Error(`Compaction keeps from ${event.payload.firstKeptEventId}, which is no model context event.`);
             if (!belongsToModelContext(events, turn.actorId, firstKept))
                 throw new Error(`Compaction keeps from ${firstKept.eventId}, which is outside this actor's context.`);
 
             const retained = event.payload.retainedToolResultIds ?? [];
+            if (event.payload.reason === "instructions-changed" && (retained.length > 0
+                || turn.status !== "running" || firstKept.type !== "model.input.presented"
+                || firstKept.payload.turnId !== turn.id || firstKept.payload.inputId !== turn.inputId))
+                throw new Error("An instruction change must keep only the current turn starting at its opening input.");
+            const rewrite = events.findLast((entry): entry is Extract<JournalEvent, { type: "context.compacted" }> =>
+                entry.type === "context.compacted" && entry.payload.reason === "instructions-changed"
+                && belongsToModelContext(events, turn.actorId, entry));
+            const instructionBoundary = rewrite && context.events.get(rewrite.payload.firstKeptEventId);
+            if (instructionBoundary && firstKept.sequence < instructionBoundary.sequence)
+                throw new Error("The compaction cut precedes the latest instruction change.");
             const entries = retained.length > 0 ? modelContextLog(events, turn.actorId, (hash) => hash) : [];
-            const firstKeptIndex = entries.findIndex((entry) => entry.id === firstKept.eventId);
+            const firstKeptIndex = finishedBoundary ? entries.length : entries.findIndex((entry) => entry.id === firstKept.eventId);
+            const earliestResultIndex = instructionBoundary && retained.length ? entries.findIndex((entry) => entry.id === instructionBoundary.eventId) : 0;
             if (new Set(retained).size !== retained.length)
                 throw new Error("Compaction repeats a retained tool result.");
             for (const id of retained) {
@@ -594,6 +608,8 @@ export const assertEventSemantics = (
                 const index = entries.findIndex((entry) => entry.id === id && entry.kind === "message" && entry.message.role === "toolResult");
                 if (index < 0 || index >= firstKeptIndex)
                     throw new Error(`Compaction retains ${id}, which is not an archived tool result.`);
+                if (index < earliestResultIndex)
+                    throw new Error(`Compaction retains ${id}, which precedes the latest instruction change.`);
             }
             break;
         }

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { parseChatAttachments, type ChatAttachment, type ChatAttachmentInput, type ChatEvent, type ChatStartupStatus } from "@schlenkr/quassel/events";
 import { estimateContextUsage } from "@ragents/agent";
-import { modelContextOf } from "@ragents/engine/src/agents/model-context";
 import { attachmentContentPath, type ChatContextUsage } from "../api/contracts.js";
 import type { ChatSessionLike, ChatUser, RunScriptListing, ScriptStartRequest, StartedScript } from "../chat-handler.js";
 import {
@@ -342,16 +341,8 @@ export class RunChatSession implements ChatSessionLike {
     if (execution.driver.kind !== "agent") return null;
     const { provider, model } = execution.driver.config;
     const targetId = reference === "primary" ? undefined : this.#targetActor(reference).id;
-    const selected = this.#engine.journal.select(this.id, (state) => {
-      const actorId = reference === "primary" ? state.primaryActorId : targetId;
-      const actor = actorId ? state.actors.get(actorId) : undefined;
-      return { actorId, kind: actor?.kind, lifecycle: actor && actor.kind !== "human" ? actor.lifecycle.kind : undefined };
-    });
-    const actorId = selected?.actorId;
-    const entries = !actorId ? []
-      : selected?.kind !== "human" && selected?.lifecycle === "running"
-        ? this.#engine.runtime.modelContext(this.id, actorId).entries
-        : modelContextOf(this.#engine.runtime.events(this.id), actorId, (hash) => this.#engine.runtime.mediaContent(hash)).entries;
+    const actorId = targetId ?? this.#engine.journal.select(this.id, (state) => state.primaryActorId);
+    const entries = actorId ? this.#engine.runtime.modelContext(this.id, actorId).entries : [];
     const usage = estimateContextUsage(entries);
     const limits = await this.#engine.contextLimits(provider, model);
     return { ...limits, tokens: usage.tokens, estimated: usage.lastUsageIndex === null || usage.trailingTokens > 0 };

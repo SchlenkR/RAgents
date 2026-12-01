@@ -278,7 +278,8 @@ of objects (`plugin-support/model-aliases.ts`, type `ProfileModelAlias` in
 ```typescript
 MODEL_ALIASES: [
   { alias: "team-standard", model: "local/example-model", thinking: "medium",
-    compaction: { threshold: 100_000, keepRecentTokens: 16_000, summaryTokens: 8_000 } },
+    compaction: { threshold: 100_000, idleThreshold: 80_000, keepRecentTokens: 16_000, summaryTokens: 8_000,
+      onInstructionChange: true } },
   { alias: "team-strong", model: "example-mistral/zai-glm-5-3", thinking: "medium",
     thinkingLevels: { off: "low", low: "low", medium: "high", high: "high" },
     compaction: { threshold: 400_000, keepRecentTokens: 32_000, summaryTokens: 16_000 } },
@@ -297,11 +298,17 @@ points to the next higher one it has. The profile defines the mapping; the host 
 the target has every level named. Only `off` may point to `off`, because a target without its own
 value for `off` gets `enabled: false` instead of a level for it. Without `thinkingLevels`, the
 alias offers the levels of its target. `compaction` is mandatory and applies to the model under
-this alias: `threshold` is the absolute token count from which compaction happens,
-`keepRecentTokens` the rest kept verbatim, `summaryTokens` the budget of the summary (procedure in
-[core.md](core.md), section Retries and compaction). An alias can set a smaller usable context
+this alias. `threshold` sets the regular compaction limit in tokens, `keepRecentTokens` the
+budget for recent context kept verbatim, and `summaryTokens` the summary budget. Optional
+`idleThreshold` enables compaction between turns when the context exceeds that many tokens.
+It must be a positive integer strictly below `threshold`. Independently, the optional boolean
+`onInstructionChange` requires the agent to summarize prior context before the next reply when
+its lasting instructions or visible tool definitions change. Both options default to off.
+See [Retries and compaction](core.md#retries-and-compaction).
+
+An alias can set a smaller usable context
 than the configured model's window, for example when an upstream routes requests to endpoints
-with different limits. The start aborts with alias and cause if `compaction` is missing, a value is not a
+with different limits. The start aborts with alias and cause if `compaction` is missing, a token count is not a
 positive integer, `keepRecentTokens + summaryTokens` is not below `threshold`,
 `threshold + summaryTokens` is not below the target's context window, or `summaryTokens` is above
 its output limit. A threshold that leaves less room than the largest reasoning/output reserve of

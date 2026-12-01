@@ -13,7 +13,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
       "DomainError", "RPC_ERROR_CODES", "RpcError", "ScriptDriver", "ToolRegistry", "actorByHandle",
       "actorByReference", "actorDescriptionMaxLength", "actorInputSchema", "addressFrom", "addressOf", "addressedActorOf", "agentDriverKinds", "assertJsonValue", "builtinProfiles", "canonicalHash", "capabilitySchema",
       "compileVirtualTypeScriptAsync", "contextToolResults", "defineRunFunction", "defineToolAvailability", "describeToolAvailability", "emptyUsage",
-      "enqueueActorInput", "eventResultSchemaOf", "freeRoomName", "handleKey", "hasCapability", "holdsUsable", "implement", "implementChannel", "inheritedGrants",
+      "enqueueActorInput", "eventResultSchemaOf", "freeRoomName", "handleKey", "hasCapability", "holdsUsable", "implement", "implementChannel", "inheritedGrants", "instructionHistoryStart",
       "isRunId", "isThinkingLevel", "hasWorkstationOwner", "literalUnion", "observableEventTypes", "resolveExecution", "thinkingLevels", "pluginStateAt", "runCapabilityBindingHash",
       "runCapabilityContractHash", "schemaComplaints", "scriptInputOf", "serviceToken",
     ],

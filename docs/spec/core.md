@@ -224,10 +224,10 @@ a restart the actor therefore continues with the same bounded projection. Oversi
 become excerpts with a truncation notice and a file under `@attachments` for reading the full text in parts.
 A new actor starts with its
 own context or, when spawned with `forkOf`, with an unchanged copy of the context another LLM actor
-of the same run had at the end of its last finished turn before the spawn. Updating the system
-prompt does not replace the existing conversation history. The system prompt stays the same from
-turn to turn; what changes per turn, such as the actors of the run at the start of the turn or the
-skills selected for the task, arrives with the turn's input and stays in the conversation as it was.
+of the same run had before the spawn, including completed idle compaction and excluding any running
+turn. By default a changed system prompt applies to the existing conversation. A profile can have
+the agent first summarize earlier work under the new instructions when its prompt or tools change.
+The actor roster and skills selected for a task arrive with the turn's input.
 
 Programmed actor state stores explicitly assigned data for functions and mini-apps. Before a
 replacement state is diffed and journaled, it is converted to JSON form: keys whose value is
@@ -240,7 +240,9 @@ conversation memory.
 When the context grows too large, the agent compacts it: older parts are replaced by a summary
 written by the model, and recent parts are kept. A compaction is recorded in the journal as well,
 and the chat shows a short system note. When it starts, how much recent context stays verbatim,
-and how long the summary may be are values of the model; a profile sets them for each model alias.
+and how long the summary may be are values of the model. A profile can also have an agent start
+summarizing after a turn while it waits for input. Sending a message interrupts an unfinished
+idle summary and the agent starts the next turn with its previous context.
 
 RAgents shows context usage as a ring in the built-in model chats. Its pop-out lists used tokens,
 the context window, and the compaction threshold. Estimates are marked; after compaction the
@@ -279,23 +281,21 @@ identical regular files without overwriting a changed file or following a link; 
 attachments still receive a free name. Replay uses the same result file and bounded model
 projection without executing the tool.
 
-The system prompt holds only what stays the same for an actor in its run: base prompt, role and
-output contracts, the tool orientation, the skill catalog, and the workspace chapter. It changes
-only with the configuration or the tool set, never with the run's state. Everything that changes
-from turn to turn goes into the input that starts the turn and is journaled with it in
-`model.input.presented`: before the input text the orientation (`TurnRequest.orientation`), that is
-the actor roster as of turn start and the host's context for this input, such as the interface
-context of a global message; after it, as a text part of its own, the skills preloaded for the
-turn. The projection replays earlier turns with exactly this text. The request prefix of system
-prompt, tools, and projected messages is therefore byte-identical across turns and restarts and
-only grows at its end, which the providers' prompt cache needs, and an actor continues with exactly
-the same context after a server restart. Inputs of older journals lack these parts and replay as
-they were stored; nothing adds them afterwards.
+The system prompt includes the base prompt, role and output contracts, tool orientation, skill
+catalog and workspace chapter. The host renders it for the actor's current tools. Run-dependent
+contributions can change too. For example, the workspace shell chapter depends on the registered
+executor and the MCP chapter includes server instructions and connection status.
+
+The input orientation (`TurnRequest.orientation`) precedes the input text in
+`model.input.presented`. It includes the actor roster at turn start and the host's context for that
+input, such as the interface location of a global message. Skills preloaded for the task follow
+as a separate text part. Replay uses these stored inputs, including after a restart. When
+instructions and tools stay the same, this arrangement lets providers reuse the request prefix.
 
 ### What goes into the journal
 
-Four events carry the context, all in the name of the actor and its running turn (the binding
-payloads are in `domain/events.ts`):
+Four events carry the context, each attributed to its actor and turn. An idle checkpoint belongs
+to the completed turn. The binding payloads are in `domain/events.ts`.
 
 - `model.input.presented`: a user message exactly as it went to the model, at its position between
   the model steps: the input that starts the turn, every input taken over through steering
@@ -322,6 +322,8 @@ payloads are in `domain/events.ts`):
   format 9 also the model's threshold and its origin (`threshold` with `tokens` and `source`:
   `model` for own values, `catalog` for the catalog default), from format 14 optionally
   `retainedToolResultIds`, the original tool results kept verbatim alongside the summary.
+  An idle checkpoint that summarizes through the end of a turn uses that turn's finish event as
+  its boundary. The next input can follow the summary and retained results directly.
 
 A model step is context only once its command is written. The agent loop gets the context anew from
 the projection before every model request (`transformContext`), not from its own memory; if writing
@@ -338,8 +340,8 @@ run forks rewrite their interruption-event references.
 
 ### Projection
 
-The projection reads the actor's events in journal order. A fork (`forkOf`) begins with a copy of
-the context of its source up to the end of the source's last finished turn before its
+The projection reads the actor's events in journal order. A fork (`forkOf`) begins with its
+source's context from finished turns, including idle checkpoints written before its
 `agent.spawned`. It takes over nothing from the turn the source is running at the spawn, not even
 its input; the copy is unchanged, with reasoning blocks and without inserted text. Whether reasoning
 is replayed for the fork's model is decided, as for every step, by `transform-messages`. The
@@ -488,8 +490,9 @@ a retryable `Timeout` error.
 Compaction happens on the projection, with the values of the model that runs the turn
 (`Model.compaction`, type `ModelCompaction` in `packages/ai/src/types.ts`, evaluated by
 `compactionOf` in `packages/agent/src/core/compaction/compaction.ts`): before every model request,
-including requests within a turn, and after its final response when the next request estimate exceeds
-the effective threshold. This is the smaller of the configured `threshold` and the context window
+including requests within a turn, the runtime checks whether the next request estimate exceeds
+the effective threshold. By default it also checks after the final response. The effective
+threshold is the smaller of the configured `threshold` and the context window
 minus `modelOutputReserve`: 8192 output tokens plus a reasoning allowance for the sent thinking
 level (minimal 1024, low 2048, medium 4096, high 8192, xhigh 16384, max 32768), bounded by `maxTokens`.
 Alias mappings apply, including `off` mapped to a reasoning level; a provider-specific effort uses
@@ -501,6 +504,39 @@ until a new response reports usage, the runtime estimates the active summary and
 The shared message estimator counts visible thinking, ordered reasoning metadata and opaque
 signatures, including signatures on tool calls. Native reported total usage is preferred over
 recomputed components; cache-read and reasoning tokens are included.
+
+With `compaction.idleThreshold`, a successful final response ends the turn before the runtime
+checks for compaction, even if usage has crossed the regular threshold. If the actor's queue is
+empty and the active context estimate shown by the ring exceeds the idle threshold, the scheduler
+starts one idle compaction for that actor. New input cancels the unfinished summary and starts
+its turn immediately with the previous context. The regular threshold still protects the next
+request, and the next completed turn checks the idle threshold again. Idle compaction uses the
+same retention hooks, summary budgets, size validation and `context.compacted` event as
+compaction within a turn.
+
+With `compaction.onInstructionChange: true`, the runtime checks before the first normal model
+request of each turn, independent of token count. The fingerprint covers the lasting instructions
+in the rendered system prompt and each model-visible native tool's name, description and parameter
+schema. Tool order and object key order do not affect it. The model still receives current workspace
+and MCP information. The fingerprint omits the workspace directory description, uses stable versions
+of the workspace access and shell chapters, and includes MCP server names and instructions without
+connection status, errors or protocol details. Input text, the roster, preloaded skill bodies,
+per-call hook notes, model selection and thinking level are outside the fingerprint.
+
+The runtime records `instructionFingerprint` on model inputs, steps and checkpoints even when
+the option is off. Tool results inherit the fingerprint of their call. At turn start the
+runtime compares the current fingerprint with the known fingerprints in active history, including
+the latest checkpoint, its retained results and recent messages. Older entries without a
+fingerprint can still be replayed. A known mismatch triggers compaction even in a mixed history.
+The model summarizes the entire active history before this turn as historical material under the
+current instructions. This includes the previous summary and pinned results. The summary describes
+goals, decisions, results and artifacts, and paraphrases older conventions instead of reproducing
+code, formulas or commands from that history. Only the new turn's input stays verbatim.
+The validated checkpoint carries the current fingerprint. Later automatic retention starts at
+that checkpoint's boundary. Earlier results remain available for deliberate recovery. The journal event carries `reason: "instructions-changed"`
+and the chat note explains why the history was summarized. A failed summary fails the turn before normal dispatch,
+preserves its history and allows the next input to retry.
+
 An overflow error of the same model, or a `length` stop with at most eight output tokens and input
 plus cache-read tokens at least 98 percent of its window, compacts and retries that request once.
 A second overflow or an unavailable or failed recovery ends the turn as `failed`, never as a silent
@@ -513,7 +549,7 @@ The cut measures the whole retained suffix. If even the last completed tool roun
 remaining recent budget, the runtime summarizes that whole round and journals a continuation input
 as the first kept event. Thus compaction can continue within a single long tool loop without
 retaining oversized reasoning or orphaning a result. This continuation is recorded only after
-successful summarization. Before recording any checkpoint, the runtime verifies that summary,
+successful summarization. Before recording a token-triggered checkpoint, the runtime verifies that summary,
 retained results, request instructions and hook notes reduce the next request and leave its output
 reserve inside the model window. Failure preserves the original history.
 If that cuts into the middle of a turn, a second summary
@@ -556,12 +592,12 @@ leaves the runtime's ordinary summary and recent-message compaction intact.
 A model gets its own values through an alias of the profile (`MODEL_ALIASES`,
 [profiles.md](profiles.md)), on a client through the relay, which passes on the values of its
 server's aliases, or through the model definition of a provider registered at runtime
-(`ProviderConfigInput`). The model runtime checks them at registration (`compactionProblem`): three
-positive integers, `keepRecentTokens + summaryTokens` below `threshold`,
+(`ProviderConfigInput`). The three required values are positive integers. The optional
+`idleThreshold` must be a positive integer below `threshold`. Omitting it disables idle compaction.
+Registration (`compactionProblem`) also requires `keepRecentTokens + summaryTokens` below `threshold`,
 `threshold + summaryTokens` below the context window, and `summaryTokens` at most the output
-limit, and enough space between threshold and window for the largest reasoning/output reserve of
-its offered levels; otherwise the registration fails and with it the start, naming a valid maximum
-threshold. A model without its own values, for
+limit. The threshold must also leave room for the largest reasoning/output reserve of the
+offered levels. If it leaves too little, startup fails and gives a valid maximum threshold. A model without its own values, for
 example a configured model without an alias, has the runtime default (`catalogCompaction`):
 `threshold` equal to `contextWindow - 16384`, `keepRecentTokens` 20000, and `summaryTokens` 13107,
 80 percent of 16384, so 8192 for the turn beginning. The profile maintains the usable context
@@ -1213,7 +1249,7 @@ first-hand capability (`firstHandCapabilities` in `domain/vocabulary.ts`, today 
 not delegable further. `withoutCapabilities` removes named technical permissions. Availability and grants also apply when the value is `null`.
 `forkOf` (a handle or ID) makes the new agent a fork of an LLM agent in the same run:
 `agent.spawned` records the source, and the new agent's context begins with an unchanged copy of
-the source's context up to the end of the source's last finished turn, reasoning blocks included.
+the source's context from finished turns, including reasoning blocks and idle checkpoints at the time of the spawn.
 Nothing from the turn the source is running at the spawn is copied, and no text is inserted; the
 new agent supplies its own system prompt, functions, and model. Later turns from the source do not
 reach the fork. Both source and fork require the agent driver; a source without a finished turn that
@@ -1306,7 +1342,7 @@ authorization for an action.
 
 The visible user text stays unchanged. The resolved orientation is stored separately in the
 journaled plugin state of the owner actor; the input's `sourceEventIds` bind exactly its state. The
-dynamic system prompt reads this binding for the input being processed. A queue, later inputs, or a
+input orientation reads this binding for the message being processed. A queue, later inputs, or a
 subsequent run switch do not change the location already transmitted. If the UI information is
 missing, explicitly no current location is given; an earlier snapshot is not reused.
 
@@ -1496,7 +1532,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 16 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 17 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1539,7 +1575,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 16 and reads formats 7 to 16, all with internal event schema 3. Format
+The journal writes file format 17 and reads formats 7 to 17, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1551,11 +1587,12 @@ the event `room.opened` and `room` on `agent.spawned` and `script.created` (sect
 format 14 retained tool-result IDs on `context.compacted` (section Projection), format 15 restart
 origins, server-stop interruption causes, and `turn.restart-recovered` (section Continue after a
 server restart), and format 16 `run.stopped` and `run.continued` (section Stopping and continuing a
-run). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
+run). Format 17 adds instruction fingerprints on model inputs, steps and compaction checkpoints,
+and the reason for an instruction-change checkpoint (section Retries and compaction). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
 the legacy restart-recovery outcome `paused` to `stopped`, without rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 16 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 17 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken

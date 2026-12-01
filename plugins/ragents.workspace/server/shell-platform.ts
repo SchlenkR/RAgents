@@ -17,5 +17,5 @@ export const shellPlatformPrompt = (
   delivery: "initial",
   suffix: true,
   render: () => shellPlatformChapter(process.platform, serverTools),
-  ...(chapterFor ? { renderForRun: chapterFor } : {}),
+  ...(chapterFor ? { renderForRun: (runId: string, instructionsOnly?: boolean) => instructionsOnly ? undefined : chapterFor(runId) } : {}),
 }, "bash");

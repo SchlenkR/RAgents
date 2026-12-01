@@ -249,6 +249,8 @@ one file, including all model definitions.
 Aliases are optional. `host.MODEL_ALIASES` lists `alias`, `model` as `provider/model`, an optional
 default `thinking` level, optional `thinkingLevels` mapping offered levels onto target levels,
 and mandatory `compaction` values: `threshold`, `keepRecentTokens`, and `summaryTokens`.
+Set `compaction.idleThreshold` for earlier compaction between turns. Enable
+`compaction.onInstructionChange` to summarize earlier work when the agent's prompt or tools change.
 A target must name a configured model or the configured relay. `AGENT_PROVIDER: "alias"` makes
 role model keys name these aliases, and the interface, chat, and journal show their names.
 
@@ -1153,12 +1155,12 @@ does not go through `bash`, but through a plugin workflow with its own time limi
 An agent's model context is stored in the journal (`docs/spec/core.md`, Model context and agent
 runtime). When it grows too large, the agent runtime compacts it: before each model request,
 including requests within a turn, when the estimated next request plus its reasoning/output reserve
-would exceed the model window or its configured threshold is crossed, after a final response, and
+would exceed the model window or its configured threshold is crossed, by default after a final response, and
 after an overflow error from the provider. Profiles whose threshold leaves insufficient reserve
 fail startup with the alias and a valid maximum threshold. Roughly
 `keepRecentTokens` of the most recent entries are kept; the rest becomes a summary of at most
 `summaryTokens`. Every compaction is recorded as `context.compacted` in the journal, with the
-threshold that applied and its origin (`model` or `catalog`); the chat shows a system line,
+model's regular threshold and its origin (`model` or `catalog`); the chat shows a system line,
 `pnpm driver journal <runId>` shows both.
 
 Tool results are bounded before entering the model, including after replay; original journal
@@ -1190,7 +1192,7 @@ functions are described in [usage.md](usage.md#keep-and-restore-context). A fail
 summary writes no checkpoint. Removing the plugin from `host.PLUGINS` removes its retention
 policy and tools while ordinary compaction and existing checkpoints keep working.
 
-The three values belong to the model; there is no host-wide setting. A profile sets them per
+The compaction settings belong to the model. A profile sets them per
 alias in `MODEL_ALIASES` in the `host` section (rules in `docs/spec/profiles.md`); a relay client
 takes them over from the server. A configured model without an alias uses the runtime default:
 from `contextWindow - 16384` tokens, with `keepRecentTokens` 20000 and a summary of up to 13107
@@ -1198,13 +1200,25 @@ tokens. `contextWindow` is the profile's usable limit for that model. When an up
 endpoints with different windows, declare a limit all allowed endpoints can handle or use an alias
 with a smaller compaction threshold.
 
-To trigger a compaction deliberately, for example for a demo, an alias gets small values; then a
-context above 4000 tokens already compacts:
+To make use of the time between messages, set `idleThreshold` on an alias and restart the
+server. This example starts summarizing after a completed turn above 3,000 tokens. The regular
+threshold is 4,000 tokens.
 
 ```typescript
-{ alias: "demo-compact", model: "openrouter/z-ai/glm-5.3-flash",
-  compaction: { threshold: 4_000, keepRecentTokens: 1_000, summaryTokens: 1_000 } },
+{ alias: "demo-compact", model: "local/example-model",
+  compaction: { threshold: 4_000, idleThreshold: 3_000, keepRecentTokens: 1_000, summaryTokens: 1_000 } },
 ```
+
+New input cancels an unfinished idle summary. The next turn starts with the previous context
+and checks its regular limit before dispatch. Omit `idleThreshold` to disable compaction at rest.
+
+Set `onInstructionChange: true` in the same `compaction` object to summarize the full active
+history before a new turn uses changed instructions. A change to a tool description or schema
+counts even if the tool keeps its name. For example, after deploying a revised prompt, the agent
+summarizes earlier work under that prompt before answering the next message. This can happen
+below both token thresholds. Changing the workspace directory or an MCP connection status
+alone does not trigger a summary. Changes to an MCP server's instructions or exposed tools do.
+The default is `false`. Older journal entries with no fingerprint do not by themselves trigger a summary.
 
 ## Data storage and logs
 

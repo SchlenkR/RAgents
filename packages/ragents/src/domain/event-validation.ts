@@ -562,7 +562,9 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
         }
 
         case "model.input.presented": {
-            const payload = exactObject(value, path, ["turnId", "inputId", "content"]);
+            const payload = exactObject(value, path, ["turnId", "inputId", "content"], ["instructionFingerprint"]);
+            if (Object.hasOwn(payload, "instructionFingerprint"))
+                sha256Of(payload.instructionFingerprint, `${path}.instructionFingerprint`);
             stringOf(payload.turnId, `${path}.turnId`);
             nullableStringOf(payload.inputId, `${path}.inputId`);
 
@@ -577,8 +579,10 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
                 value,
                 path,
                 ["turnId", "api", "provider", "model", "usage", "stopReason", "timestamp", "content"],
-                ["responseModel", "responseId", "errorMessage", "diagnostics"],
+                ["responseModel", "responseId", "errorMessage", "diagnostics", "instructionFingerprint"],
             );
+            if (Object.hasOwn(payload, "instructionFingerprint"))
+                sha256Of(payload.instructionFingerprint, `${path}.instructionFingerprint`);
             stringOf(payload.turnId, `${path}.turnId`);
             nonEmptyStringOf(payload.api, `${path}.api`);
             nonEmptyStringOf(payload.provider, `${path}.provider`);
@@ -623,8 +627,14 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
                 "model",
                 "readFiles",
                 "modifiedFiles",
-            ], ["threshold", "retainedToolResultIds"]);
+            ], ["threshold", "retainedToolResultIds", "instructionFingerprint", "reason"]);
+            if (Object.hasOwn(payload, "instructionFingerprint"))
+                sha256Of(payload.instructionFingerprint, `${path}.instructionFingerprint`);
             stringOf(payload.turnId, `${path}.turnId`);
+            if (Object.hasOwn(payload, "reason") && payload.reason !== "instructions-changed")
+                fail(`${path}.reason`, "must be instructions-changed");
+            if (payload.reason === "instructions-changed" && !payload.instructionFingerprint)
+                fail(`${path}.instructionFingerprint`, "is required for an instruction change");
             nonEmptyStringOf(payload.summary, `${path}.summary`);
             if (Object.hasOwn(payload, "retainedToolResultIds"))
                 arrayOf(payload.retainedToolResultIds, `${path}.retainedToolResultIds`, nonEmptyStringOf);

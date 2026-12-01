@@ -131,7 +131,8 @@ export const journalLines = (events: readonly JournalEvent[], mode: JournalMode,
       lines.push(`[${event.sequence}] INPUT -> ${String(payload.actorId ?? "").slice(0, 14)}: ${content.slice(0, 300)}`);
     } else if (type === "context.compacted" && mode !== "tools") {
       const threshold = payload.threshold as { tokens?: unknown; source?: unknown } | undefined;
-      const applied = threshold ? ` (threshold ${String(threshold.tokens)} from ${String(threshold.source)})` : "";
+      const applied = payload.reason === "instructions-changed" ? " because the instructions changed"
+        : threshold ? ` (threshold ${String(threshold.tokens)} from ${String(threshold.source)})` : "";
       lines.push(`[${event.sequence}] CONTEXT COMPACTED ${actor}: about ${String(payload.tokensBefore)} tokens summarized${applied}`);
     } else if (type === "turn.input-steered" && mode !== "tools") {
       lines.push(`[${event.sequence}] STEERING -> ${actor}: ${String(payload.inputId ?? "")} in ${String(payload.turnId ?? "")}`);

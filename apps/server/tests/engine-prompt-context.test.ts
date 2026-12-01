@@ -84,7 +84,7 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
         order: 4,
         delivery: "initial",
         render: () => "Executor of the server.",
-        renderForRun: (id) => `Executor of ${id}.`,
+        renderForRun: (id, instructionsOnly) => instructionsOnly ? "Use the selected executor." : `Executor of ${id}.`,
       }, "build_demo"),
     );
   } });
@@ -126,6 +126,9 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
     assert.match(first.systemPrompt, /Coordinator setup preamble/);
     assert.match(first.systemPrompt, /Initial build hint/);
     assert.match(first.systemPrompt, /Executor of prompt-context\./);
+    assert.match(first.instructionPrompt!, /Use the selected executor/);
+    assert.doesNotMatch(first.instructionPrompt!, /Executor of prompt-context/);
+    assert.match(first.instructionPrompt!, /Initial build hint/);
     assert.doesNotMatch(first.systemPrompt, /Detailed build guide|Unrelated private guide/);
     assert.equal(guideRenders, 0);
     assert.equal((results[0] as { guidance?: string }).guidance, undefined);

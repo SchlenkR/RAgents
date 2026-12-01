@@ -1,4 +1,5 @@
 import { isPendingActorInput, type ExecutableActor, type TurnUsage } from "../domain/model.ts";
+import { canCompactAfterTurn } from "../domain/model-context-boundary.ts";
 import { addressOf } from "../domain/actor-reference.ts";
 import {
     isAutomated,
@@ -30,6 +31,8 @@ import { claimTurn, type ClaimedTurn } from "./turn.ts";
 import { turnModelContext } from "./model-context.ts";
 import { FixedWorkspaces, type Workspaces } from "./workspaces.ts";
 
+type BasePrompt = string | { systemPrompt: string; instructionPrompt: string };
+
 export type TurnSchedulerOptions = {
     drivers: DriverRegistry;
     actorRuntimes?: readonly ActorRuntimeContribution[];
@@ -39,7 +42,7 @@ export type TurnSchedulerOptions = {
     live?: LiveBus | undefined;
     workspaceToolNaming?: WorkspaceToolNaming | undefined;
     /** The prompt of the actor before its contract; toolNames are its functions, native and snippet-only. */
-    basePrompt?: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => string | Promise<string>;
+    basePrompt?: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => BasePrompt | Promise<BasePrompt>;
     contract?: (actor: ExecutableActor, toolNames: readonly string[]) => string;
     systemPromptSuffix?: (toolNames: readonly string[]) => string | Promise<string>;
     agentToolNames?: readonly string[];
@@ -71,6 +74,7 @@ type ActiveTurn = {
     runId: string;
     actorId: string;
     controller: AbortController;
+    compactingWhileIdle: boolean;
     promise: Promise<void>;
 };
 
@@ -153,7 +157,7 @@ export class TurnScheduler {
     readonly #registry: ToolProvider | undefined;
     readonly #live: LiveBus | undefined;
     readonly #workspaceToolNaming: WorkspaceToolNaming | undefined;
-    readonly #basePrompt: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => string | Promise<string>;
+    readonly #basePrompt: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => BasePrompt | Promise<BasePrompt>;
     readonly #contract: NonNullable<TurnSchedulerOptions["contract"]>;
     readonly #systemPromptSuffix: TurnSchedulerOptions["systemPromptSuffix"];
     readonly #agentToolNames: ReadonlySet<string> | undefined;
@@ -222,17 +226,19 @@ export class TurnScheduler {
         return [...names.read, ...names.write, ...names.execute];
     }
 
-    async #systemPromptFor(runId: string, actor: ExecutableActor, functions: readonly RunFunction[]): Promise<string> {
-        if (actor.kind === "agent" && actor.toolNames?.length === 0) return actor.prompt.trim();
+    async #systemPromptFor(runId: string, actor: ExecutableActor, functions: readonly RunFunction[]) {
+        if (actor.kind === "agent" && actor.toolNames?.length === 0) return { systemPrompt: actor.prompt.trim() };
         const toolNames = functions.map((tool) => tool.name);
-        const base = (await this.#basePrompt(runId, actor, toolNames)).trim();
-        if (this.#systemPromptSuffix && actor.kind === "agent")
-            return [base, (await this.#systemPromptSuffix(toolNames)).trim()].filter(Boolean).join("\n\n");
-        const workspace = this.#workspaceToolsFor(actor).some((name) => toolNames.includes(name))
-            ? this.#workspaces.description(runId, toolNames)
-            : undefined;
-        return [base, this.#contract(actor, toolNames).trim(), actor.kind === "agent" ? toolOrientationText(functions) : "", workspace]
-            .filter(Boolean).join("\n\n");
+        const base = await this.#basePrompt(runId, actor, toolNames);
+        const customSuffix = actor.kind === "agent" ? this.#systemPromptSuffix : undefined;
+        const suffix = customSuffix ? (await customSuffix(toolNames)).trim()
+            : [this.#contract(actor, toolNames).trim(), actor.kind === "agent" ? toolOrientationText(functions) : ""].filter(Boolean).join("\n\n");
+        const workspace = !customSuffix && this.#workspaceToolsFor(actor).some((name) => toolNames.includes(name))
+            ? this.#workspaces.description(runId, toolNames) : undefined;
+        return {
+            systemPrompt: [(typeof base === "string" ? base : base.systemPrompt).trim(), suffix, workspace].filter(Boolean).join("\n\n"),
+            instructionPrompt: [(typeof base === "string" ? base : base.instructionPrompt).trim(), suffix].filter(Boolean).join("\n\n"),
+        };
     }
 
     start() {
@@ -245,6 +251,15 @@ export class TurnScheduler {
         this.#unsubscribe = this.#journal.subscribe((events) => {
             try {
                 for (const event of events) {
+                    if (event.type === "actor.input.enqueued" || event.type === "turn.started") {
+                        const actorId = event.type === "actor.input.enqueued" ? event.payload.actorId : event.actorId;
+                        const active = this.#active.get(keyOf(event.runId, actorId));
+                        if (active?.compactingWhileIdle) active.controller.abort();
+                    }
+                    if (event.type === "run.stopped") {
+                        for (const active of this.#active.values())
+                            if (active.runId === event.runId && active.compactingWhileIdle) active.controller.abort();
+                    }
                     if (event.type === "actor.stopped")
                         this.#disposeAgentRuntime(event.runId, event.payload.actorId);
                     if (event.type === "actor.restarted")
@@ -273,7 +288,8 @@ export class TurnScheduler {
     }
 
     isRunning(runId: string, actorId: string) {
-        return this.#active.has(keyOf(runId, actorId));
+        const active = this.#active.get(keyOf(runId, actorId));
+        return active !== undefined && !active.compactingWhileIdle;
     }
 
     /** Ends only the running turn of this actor; the actor stays active, and without a running turn nothing happens. */
@@ -857,6 +873,18 @@ export class TurnScheduler {
         const controller = new AbortController();
         const promise = Promise.resolve()
             .then(() => this.#runTurn(runId, actorId, inputId, controller, revision))
+            .then(async (idle) => {
+                if (!idle || controller.signal.aborted || !this.#acceptsTurns(runId)
+                    || !this.#runtime.select(runId, (state) => canCompactAfterTurn(state, actorId, idle.turnId))) return;
+                this.#active.get(key)!.compactingWhileIdle = true;
+                for (const event of this.#runtime.recentEvents(runId)) {
+                    if (event.type === "turn.finished" && event.payload.turnId === idle.turnId) {
+                        await idle.compact(controller.signal, event.eventId);
+                        return;
+                    }
+                }
+                throw new Error(`Turn ${idle.turnId} has no finish event for idle compaction.`);
+            })
             .catch((error: unknown) => {
                 this.#blocked.set(key, revision);
                 this.#onError(error);
@@ -874,7 +902,7 @@ export class TurnScheduler {
                     this.#onError(error);
                 }
             });
-        this.#active.set(key, { runId, actorId, controller, promise });
+        this.#active.set(key, { runId, actorId, controller, compactingWhileIdle: false, promise });
     }
 
     async #runTurn(
@@ -992,7 +1020,7 @@ export class TurnScheduler {
                 input: turn.input,
                 attachments: this.#attachmentsOf(runId, actorId, turn.input.artifactIds),
                 prompt: renderedPromptFor(startView, actorId, turn.input),
-                systemPrompt: await this.#systemPromptFor(runId, actor, toolset.functions),
+                ...await this.#systemPromptFor(runId, actor, toolset.functions),
                 workspace,
                 storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => this.#workspaces.storeAttachment(runId, name, content, reuseIdentical),
                 tools: driverRef.kind === "script" ? toolset.functions : toolset.tools,
@@ -1002,7 +1030,7 @@ export class TurnScheduler {
                     return {
                         tools: toolset.tools,
                         functionNames: toolset.functions.map((tool) => tool.name),
-                        systemPrompt: await this.#systemPromptFor(runId, actor, toolset.functions),
+                        ...await this.#systemPromptFor(runId, actor, toolset.functions),
                     };
                 },
                 emit: (driverEvent: DriverEvent) => this.#append(turn, emitted++, driverEvent),
@@ -1067,6 +1095,8 @@ export class TurnScheduler {
             }
 
             this.#finish(turn, result.usage);
+            if (result.compactWhenIdle)
+                return { turnId: turn.turnId, compact: result.compactWhenIdle };
         } catch (error) {
             const usage = (error as { usage?: TurnUsage }).usage;
             const message = controller.signal.aborted

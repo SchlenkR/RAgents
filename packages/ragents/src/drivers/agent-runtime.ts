@@ -273,7 +273,11 @@ class ManagedAgentRuntime {
             if (abortPromise)
                 await abortDeadline.wait(this.#track(abortPromise));
 
-            return turnSignal.aborted ? turn.abortedResult() : turn.result();
+            if (turnSignal.aborted) return turn.abortedResult();
+            const result = turn.result();
+            const compact = turn.idleCompaction();
+            if (compact) result.compactWhenIdle = compact;
+            return result;
         } catch (error) {
             if (!turn)
                 return { failure: turnSignal.aborted ? "The agent turn was aborted." : errorMessage(error), usage: emptyUsage() };
@@ -327,7 +331,7 @@ class ManagedAgentRuntime {
             hooks: this.#setup.hooks,
             preload: this.#preload,
             settings: agentSettings(options.settings),
-            track: (operation) => this.#track(operation),
+            track: (operation, signal) => this.#track(operation, signal),
             onDiagnostic: (message) => options.onDiagnostic?.({ type: "warning", message, context }),
         });
     }
@@ -365,7 +369,7 @@ class ManagedAgentRuntime {
         return Promise.allSettled([...this.#inFlight]).then(() => undefined);
     }
 
-    #track<T>(operation: PromiseLike<T> | T): Promise<T> {
+    #track<T>(operation: PromiseLike<T> | T, signal?: AbortSignal): Promise<T> {
         const pending = Promise.resolve(operation);
         this.#inFlight.add(pending);
         void pending.then(
@@ -373,7 +377,7 @@ class ManagedAgentRuntime {
             () => this.#inFlight.delete(pending),
         );
 
-        return pending;
+        return signal ? awaitWithSignal(pending, signal) : pending;
     }
 }
 

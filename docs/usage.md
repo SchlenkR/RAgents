@@ -331,9 +331,12 @@ the message and files stay in the composer. You can download sent attachments ag
 
 The ring in the run coordinator, agent, and global coordinator chat fills as the active model
 context grows. Click it to see used tokens, the context window, and the token count above which
-automatic compaction starts. It also shows the remaining tokens to that threshold. Estimates are
-marked; after compaction the ring measures the summary and retained context. Near the threshold,
-the ring uses the warning color. Limits belong to the selected model and apply from the next turn.
+the agent compacts during a turn. The ring shows how many tokens remain before that threshold
+and uses the warning color when it is near. Estimates are marked. A model can also summarize
+between turns. When its summary is ready, the usual system note appears and the ring measures
+the summary and retained context. Sending a message while the agent is still summarizing between
+turns cancels that summary and starts your turn. Limits belong to the selected model and apply
+from the next turn.
 The control also works with read access; script and external runtimes have no built-in context ring.
 
 <!-- /guide:clients -->
@@ -420,6 +423,13 @@ Keeping results requires `plugin.state.write`; searching and restoring do not. R
 to this agent's conversation, including context inherited by a fork, and survive a server
 restart. A restored file excerpt is a historical snapshot. Read the file again for its current
 contents. An incomplete summary leaves the original active context intact.
+
+A profile can require a fresh summary when the agent's instructions or tools change. After a
+change, the next turn first summarizes the earlier conversation under the current instructions.
+A system note explains the change. Even pinned results enter this summary as prose.
+`context_list` and `context_recall` can still recover older originals by their usual references.
+`context_keep` can pin results from the new turn onward. Your new message stays verbatim. If
+the summary fails, the chat reports the failure and you can send another message to retry.
 
 Oversized tool results carry a truncation notice and an `@attachments/<name>` reference to the full text.
 The agent reads that file in parts. This also applies to old results after restart. If context

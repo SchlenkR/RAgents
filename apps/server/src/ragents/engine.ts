@@ -292,8 +292,8 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
       return text;
     });
   /** A contribution may read differently per run or be missing, e.g. the executor's shell platform or a plugin whose run condition does not apply; this also holds for the chosen system prompts. */
-  const contentsFor = (runId: string | null, entries: readonly PublicPromptContribution[], texts: readonly string[]): string[] => {
-    const overrides = runId === null ? undefined : options.plugins.prompts.runOverrides(runId, new Set(entries.map((entry) => entry.id)));
+  const contentsFor = (runId: string | null, entries: readonly PublicPromptContribution[], texts: readonly string[], instructionsOnly = false): string[] => {
+    const overrides = runId === null ? undefined : options.plugins.prompts.runOverrides(runId, new Set(entries.map((entry) => entry.id)), instructionsOnly);
     return entries.map((entry) => overrides?.get(entry.id)
       ?? (systemPromptSelectionPromptIds.has(entry.id) ? texts.join("\n\n") : entry.content));
   };
@@ -312,31 +312,33 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     ? [globalChat.prompt, globalSuffix]
     : [...contentsFor(runId, catalogContributions, textsFor(runId)), catalogSuffix]).filter(Boolean).join("\n\n");
   const selectionPrompts = baseSnapshot.contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id));
-  const agentPromptFor = (runId: string, texts: readonly string[], contributions: readonly PublicPromptContribution[]): string => {
+  const agentPromptFor = (runId: string, texts: readonly string[], contributions: readonly PublicPromptContribution[], instructionsOnly: boolean): string => {
     if (!storedSystemPrompt(journal.stateOf(runId)).shareWithAgents) return "";
     if (selectionPrompts.length === 0) return texts.join("\n\n");
-    return contentsFor(runId, contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id)), texts).filter(Boolean).join("\n\n");
+    return contentsFor(runId, contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id)), texts, instructionsOnly).filter(Boolean).join("\n\n");
   };
   const systemPrompt = [
     ...contentsFor(null, catalogContributions, selectedSystemPrompts(promptCatalog, promptCatalog.defaultIds).map((option) => optionTexts.get(option.id) ?? "")),
     catalogSuffix,
   ].filter(Boolean).join("\n\n");
-  const basePromptFor = async (runId: string, actor: ExecutableActor, toolNames: readonly string[]): Promise<string> => {
+  const basePromptFor = async (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => {
     const contributions = initialContributions(await initialFor(toolNames));
     const bound = contributions.filter((entry) => entry.requiresTools.length > 0);
-    if (globalChat?.isCoordinator(runId)) return [globalChat.prompt,
-      ...contentsFor(runId, bound, []),
-      systemPromptSuffix ? "" : outputContractFor("primary")].filter(Boolean).join("\n\n");
+    const variants = (render: (instructionsOnly: boolean) => string) => ({ systemPrompt: render(false), instructionPrompt: render(true) });
+    if (globalChat?.isCoordinator(runId)) {
+      const suffix = systemPromptSuffix ? "" : outputContractFor("primary");
+      return variants((stable) => [globalChat.prompt, ...contentsFor(runId, bound, [], stable), suffix].filter(Boolean).join("\n\n"));
+    }
     const texts = [await renderSystemPromptOption(promptCatalog, { systemPromptIds: promptIdsFor(runId), functions: toolNames })];
     const role = roleFor(runId, actor);
-    const prompt = isRunCoordinator(runtime, runId, actor.id)
-      ? contentsFor(runId, contributions, texts)
-      : [agentPromptFor(runId, texts, contributions), actor.kind === "agent" ? actor.prompt : "",
-          ...contentsFor(runId, bound, texts),
-        ];
-    return [...prompt, ...(systemPromptSuffix ? [] : [productRuntime.contract(role), outputContractFor(role)])]
-      .filter(Boolean)
-      .join("\n\n");
+    const contracts = systemPromptSuffix ? [] : [productRuntime.contract(role), outputContractFor(role)];
+    const coordinator = isRunCoordinator(runtime, runId, actor.id);
+    return variants((stable) => {
+      const prompt = coordinator ? contentsFor(runId, contributions, texts, stable)
+        : [agentPromptFor(runId, texts, contributions, stable), actor.kind === "agent" ? actor.prompt : "",
+            ...contentsFor(runId, bound, texts, stable)];
+      return [...prompt, ...contracts].filter(Boolean).join("\n\n");
+    });
   };
   const scheduler = new TurnScheduler(runtime, journal, {
     drivers: { agent: agentRuntime, ...(script ? { script: script.driver } : {}) },

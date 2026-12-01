@@ -1,4 +1,4 @@
-import { DomainError, type ContextToolResult, type JsonValue } from "@ragents/engine";
+import { contextToolResults, DomainError, instructionHistoryStart, type ContextLogEntry, type ContextToolResult, type JsonValue } from "@ragents/engine";
 
 export const COMPACTION_PLUGIN_ID = "ragents.compaction";
 export const isContextTool = (name: string): boolean => ["context_list", "context_recall", "context_keep"].includes(name);
@@ -19,6 +19,16 @@ export const retentionState = (value: JsonValue | undefined): RetentionState => 
   }
   return value as RetentionState;
 };
+
+export function currentRetention(entries: readonly ContextLogEntry[], stored: JsonValue | undefined) {
+  const results = contextToolResults(entries);
+  const state = retentionState(stored);
+  const start = instructionHistoryStart(entries);
+  if (start === 0) return { results, eligible: results, state };
+  const skipped = entries.slice(0, start).filter((entry) => entry.kind === "message" && entry.message.role === "toolResult").length;
+  const expired = new Set(results.slice(0, skipped).map((result) => result.reference));
+  return { results, eligible: results.slice(skipped), state: { ...state, kept: state.kept.filter((reference) => !expired.has(reference)) } };
+}
 
 export function resultByReference(results: readonly ContextToolResult[], reference: string): ContextToolResult {
   const result = results.find((entry) => entry.reference === reference);

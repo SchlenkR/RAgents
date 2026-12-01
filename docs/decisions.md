@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-11-30: Model aliases can summarize history when instructions change
+
+Chapters `spec/core.md`, `spec/plugins.md`, and `spec/profiles.md`.
+
+After a prompt or tool contract changes, earlier messages and pinned results can still contain
+directions for the old setup. An opt-in check uses the instructions recorded for active context
+to decide whether the next turn needs a fresh summary. It summarizes the whole prior context so
+an older instruction cannot survive in the verbatim tail. Recording fingerprints even when the
+option is off lets a profile enable the policy later. An older journal alone establishes no change.
+
+## 2026-11-30: Model aliases can compact between turns
+
+Chapters `spec/core.md`, `spec/profiles.md`, and `spec/plugins.md`.
+
+Summarizing a long conversation on a slow model can delay the next reply. An optional lower
+threshold lets the scheduler use time after a completed turn for the same validated checkpoint.
+New input takes priority over that work. Keeping the checkpoint in the existing compaction event
+gives replay, chat history and the context ring one account of the active context.
+
 ## 2026-11-24: Sandbox failures reach the run as a short domain error
 
 Chapters `spec/plugins.md` and `operations.md`.

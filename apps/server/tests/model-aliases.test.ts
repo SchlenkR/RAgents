@@ -81,6 +81,31 @@ test("reasoning replay is an explicit model alias option and rejects unknown pol
   assert.throws(() => parseModelAliases([aliasEntry("worker", "openrouter/standard-target", { reasoningReplay: "none" })]), /reasoningReplay must be "all" or "current-turn"/);
 });
 
+test("an alias accepts an optional positive idle threshold below its request threshold", () => {
+  const entry = (idleThreshold: unknown) => aliasEntry("worker", "openrouter/standard-target", { compaction: { ...compaction, idleThreshold } });
+  const valid = parseModelAliases([entry(compaction.threshold - 1)]);
+  const models = configuredRuntime();
+  models.registerAliases(ALIAS_PROVIDER, valid);
+  assert.deepEqual(models.getModel(ALIAS_PROVIDER, "worker")!.compaction, { ...compaction, idleThreshold: compaction.threshold - 1 });
+  for (const value of [0, -1, 1.5, "100", null])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.idleThreshold.*positive integer/);
+  for (const value of [compaction.threshold, compaction.threshold + 1])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.idleThreshold.*below.*threshold/i);
+});
+
+test("aliases accept boolean instruction-change compaction alongside an idle threshold", () => {
+  const entry = (onInstructionChange: unknown) => aliasEntry("worker", "openrouter/standard-target", {
+    compaction: { ...compaction, idleThreshold: 80_000, onInstructionChange },
+  });
+  for (const enabled of [true, false]) {
+    const models = configuredRuntime();
+    models.registerAliases(ALIAS_PROVIDER, parseModelAliases([entry(enabled)]));
+    assert.deepEqual(models.getModel(ALIAS_PROVIDER, "worker")!.compaction, { ...compaction, idleThreshold: 80_000, onInstructionChange: enabled });
+  }
+  for (const value of ["true", 1, null])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.onInstructionChange.*boolean/i);
+});
+
 test("startup rejects a threshold that cannot reserve the offered reasoning level and names a valid threshold", (t) => {
   const faux = registerFauxProvider({ models: [{ id: "reserve-validation", reasoning: true, thinkingLevelMap: { xhigh: "xhigh" }, contextWindow: 264_000, maxTokens: 131_072 }] });
   t.after(() => faux.unregister());

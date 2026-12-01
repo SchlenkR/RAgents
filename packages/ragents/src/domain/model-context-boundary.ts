@@ -1,4 +1,13 @@
 import type { JournalEvent } from "./events.ts";
+import { isPendingActorInput, type RunState } from "./model.ts";
+
+export const canCompactAfterTurn = (state: RunState, actorId: string, turnId: string): boolean => {
+    const actor = state.actors.get(actorId);
+    return !state.stopped && actor?.kind === "agent" && actor.execution.driver.kind === "agent"
+        && actor.lifecycle.kind === "idle" && !actor.held && state.turns.get(turnId)?.status === "completed"
+        && [...state.turns.values()].findLast((turn) => turn.actorId === actorId)?.id === turnId
+        && ![...state.inputs.values()].some((input) => input.actorId === actorId && isPendingActorInput(input));
+};
 
 /** A fork excludes every source turn that was still running at its spawn. */
 export const forkContextCut = (events: readonly JournalEvent[], source: string, spawnSequence: number): number => {

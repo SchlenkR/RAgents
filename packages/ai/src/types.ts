@@ -567,6 +567,9 @@ export interface ModelCost extends ModelCostRates {
 export interface ModelCompaction {
 	/** Context tokens above which the agent compacts. */
 	threshold: number;
+	/** Optional earlier threshold for compaction after a completed turn. */
+	idleThreshold?: number;
+	onInstructionChange?: boolean;
 	/** Tokens of the newest context the compaction keeps verbatim. */
 	keepRecentTokens: number;
 	/** Output budget of the summary. */

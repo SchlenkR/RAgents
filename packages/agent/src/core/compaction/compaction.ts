@@ -89,7 +89,7 @@ export function compactionOf(model: Model<any>): { values: ModelCompaction; sour
 		: { values: catalogCompaction(model), source: "catalog" };
 }
 
-const COMPACTION_KEYS: readonly string[] = ["threshold", "keepRecentTokens", "summaryTokens"];
+const REQUIRED_COMPACTION_KEYS: readonly string[] = ["threshold", "keepRecentTokens", "summaryTokens"];
 
 /** Why a value is no valid set of compaction values, or undefined; with a model also whether they fit its context window and output limit. */
 export function compactionProblem(
@@ -100,11 +100,17 @@ export function compactionProblem(
 		return "compaction needs threshold, keepRecentTokens and summaryTokens";
 	}
 	const fields = value as Record<string, unknown>;
-	const unknown = Object.keys(fields).find((key) => !COMPACTION_KEYS.includes(key));
+	const unknown = Object.keys(fields).find((key) => key !== "idleThreshold" && key !== "onInstructionChange" && !REQUIRED_COMPACTION_KEYS.includes(key));
 	if (unknown) return `compaction.${unknown} is not supported`;
-	const invalid = COMPACTION_KEYS.find((key) => !Number.isSafeInteger(fields[key]) || (fields[key] as number) < 1);
+	const invalid = REQUIRED_COMPACTION_KEYS.find((key) => !Number.isSafeInteger(fields[key]) || (fields[key] as number) < 1);
 	if (invalid) return `compaction.${invalid} must be a positive integer`;
-	const { threshold, keepRecentTokens, summaryTokens } = value as ModelCompaction;
+	const { threshold, idleThreshold, keepRecentTokens, summaryTokens } = value as ModelCompaction;
+	if (Object.hasOwn(fields, "onInstructionChange") && typeof fields.onInstructionChange !== "boolean")
+		return "compaction.onInstructionChange must be a boolean";
+	if (Object.hasOwn(fields, "idleThreshold")) {
+		if (typeof idleThreshold !== "number" || !Number.isSafeInteger(idleThreshold) || idleThreshold < 1) return "compaction.idleThreshold must be a positive integer";
+		if (idleThreshold >= threshold) return `compaction.idleThreshold (${idleThreshold}) must stay below threshold (${threshold})`;
+	}
 	if (keepRecentTokens + summaryTokens >= threshold) {
 		return `compaction: keepRecentTokens plus summaryTokens (${keepRecentTokens + summaryTokens}) must stay below threshold (${threshold})`;
 	}
@@ -442,12 +448,13 @@ async function summarizeInChunks(
 	previousSummary: string | undefined,
 	name: string,
 	streamFn?: StreamFn,
+	systemPrompt = SUMMARIZATION_SYSTEM_PROMPT,
 ): Promise<string> {
 	const inputBudget = Math.floor((model.contextWindow - (options.maxTokens ?? 0)) * SUMMARIZATION_WINDOW_FRACTION)
 		- SUMMARIZATION_REQUEST_RESERVE_TOKENS;
 	const wrap = (conversation: string, previous?: string) => `<conversation>\n${conversation}\n</conversation>\n\n`
 		+ (previous ? `<previous-summary>\n${previous}\n</previous-summary>\n\nMerge this checkpoint with the next conversation chunk.\n\n` : "") + prompt;
-	const fixedBytes = textBytes(SUMMARIZATION_SYSTEM_PROMPT) + textBytes(wrap("", "checkpoint"));
+	const fixedBytes = textBytes(systemPrompt) + textBytes(wrap("", "checkpoint"));
 	if (inputBudget <= fixedBytes + 128) throw new Error("The model window is too small for the summarization instructions and output budget.");
 	const available = inputBudget - fixedBytes;
 	const previousBudget = Math.floor(available / 3);
@@ -478,10 +485,10 @@ async function summarizeInChunks(
 		options.signal?.throwIfAborted();
 		const previous = summary ? boundedText(summary, previousBudget, "Previous summary truncated to fit the model window.") : undefined;
 		const context: Context = {
-			systemPrompt: SUMMARIZATION_SYSTEM_PROMPT,
+			systemPrompt,
 			messages: [{ role: "user", content: [{ type: "text", text: wrap(part.text, previous) }, ...part.attachments], timestamp: Date.now() }],
 		};
-		const requestBytes = textBytes(SUMMARIZATION_SYSTEM_PROMPT) + textBytes(wrap(part.text, previous))
+		const requestBytes = textBytes(systemPrompt) + textBytes(wrap(part.text, previous))
 			+ part.attachments.reduce((sum, attachment) => sum + attachmentBytes(attachment), 0);
 		if (requestBytes > inputBudget) throw new Error("The summarization request exceeds its bounded input budget.");
 		const response = await completeSummarization(model, context, options, streamFn);
@@ -506,6 +513,7 @@ export async function generateSummary(
 	thinkingLevel?: ThinkingLevel,
 	streamFn?: StreamFn,
 	env?: Record<string, string>,
+	systemPrompt?: string,
 ): Promise<string> {
 	const maxTokens = Math.min(summaryTokens, model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY);
 
@@ -517,7 +525,7 @@ export async function generateSummary(
 
 	basePrompt += `\n\nUse at most ${maxTokens} tokens for the summary text; the output allowance also includes reasoning.`;
 	const completionOptions = createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel);
-	return summarizeInChunks(currentMessages, model, completionOptions, basePrompt, previousSummary, "Summarization", streamFn);
+	return summarizeInChunks(currentMessages, model, completionOptions, basePrompt, previousSummary, "Summarization", streamFn, systemPrompt);
 }
 
 export class CompactionError extends Error {
@@ -569,6 +577,18 @@ export interface CompactionPreparation {
 	compaction: ModelCompaction;
 	retainedToolResultIds: string[];
 	contextNotes?: string;
+}
+
+export function prepareInstructionCompaction(entries: ContextLogEntry[], firstKeptId: string, compaction: ModelCompaction): CompactionPreparation {
+	const cut = entries.findIndex((entry) => entry.id === firstKeptId);
+	if (cut < 1) throw new Error("Instruction compaction needs history before the opening input.");
+	const history = entries.slice(0, cut);
+	const messages = contextMessages(history);
+	return {
+		firstKeptId, messagesToSummarize: messages, turnPrefixMessages: [], isSplitTurn: false,
+		tokensBefore: estimateContextUsage(entries).tokens, fileOps: extractFileOperations(messages, latestCompaction(history)),
+		compaction, retainedToolResultIds: [],
+	};
 }
 
 export interface CompactionRetention {
@@ -697,6 +717,7 @@ export async function compact(
 	thinkingLevel?: ThinkingLevel,
 	streamFn?: StreamFn,
 	env?: Record<string, string>,
+	instructionPrompt?: string,
 ): Promise<CompactionResult> {
 	const {
 		firstKeptId,
@@ -756,6 +777,8 @@ export async function compact(
 			thinkingLevel,
 			streamFn,
 			env,
+			instructionPrompt === undefined ? undefined : [SUMMARIZATION_SYSTEM_PROMPT, instructionPrompt,
+				"Apply the current instructions to this checkpoint. Describe goals, decisions, results, and created artifacts by name, purpose, and current state. Paraphrase obsolete conventions. Do not copy code, formulas, commands, or syntax verbatim from the old conversation or its previous summary."].join("\n\n"),
 		);
 	}
 

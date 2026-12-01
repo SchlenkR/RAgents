@@ -326,7 +326,7 @@ export interface PromptContribution {
   requiresTools?: readonly string[];
   render: (context: PromptRenderContext) => string | Promise<string>;
   /** If the contribution depends on the individual run, this text replaces the one from `render`, undefined keeps it - synchronous so the turn has it without waiting. */
-  renderForRun?: (runId: string) => string | undefined;
+  renderForRun?: (runId: string, instructionsOnly?: boolean) => string | undefined;
 }
 
 /** Whether the run-related contributions of a plugin apply in a run; the host asks per run, a throw fails its turn with this cause. */

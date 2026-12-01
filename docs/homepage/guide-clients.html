@@ -741,9 +741,12 @@ Stopping or deleting the run closes its MCP connections.</p>
 <h2 id="context-usage">Context usage</h2>
 <p>The ring in the run coordinator, agent, and global coordinator chat fills as the active model
 context grows. Click it to see used tokens, the context window, and the token count above which
-automatic compaction starts. It also shows the remaining tokens to that threshold. Estimates are
-marked; after compaction the ring measures the summary and retained context. Near the threshold,
-the ring uses the warning color. Limits belong to the selected model and apply from the next turn.
+the agent compacts during a turn. The ring shows how many tokens remain before that threshold
+and uses the warning color when it is near. Estimates are marked. A model can also summarize
+between turns. When its summary is ready, the usual system note appears and the ring measures
+the summary and retained context. Sending a message while the agent is still summarizing between
+turns cancels that summary and starts your turn. Limits belong to the selected model and apply
+from the next turn.
 The control also works with read access; script and external runtimes have no built-in context ring.</p>
 <h2 id="keep-and-restore-context">Keep and restore context</h2>
 <p>Long conversations summarize older work automatically. With the bundled context plugin, recent
@@ -778,6 +781,12 @@ Keeping results requires <code>plugin.state.write</code>; searching and restorin
 to this agent&#39;s conversation, including context inherited by a fork, and survive a server
 restart. A restored file excerpt is a historical snapshot. Read the file again for its current
 contents. An incomplete summary leaves the original active context intact.</p>
+<p>A profile can require a fresh summary when the agent&#39;s instructions or tools change. After a
+change, the next turn first summarizes the earlier conversation under the current instructions.
+A system note explains the change. Even pinned results enter this summary as prose.
+<code>context_list</code> and <code>context_recall</code> can still recover older originals by their usual references.
+<code>context_keep</code> can pin results from the new turn onward. Your new message stays verbatim. If
+the summary fails, the chat reports the failure and you can send another message to retry.</p>
 <p>Oversized tool results carry a truncation notice and an <code>@attachments/&lt;name&gt;</code> reference to the full text.
 The agent reads that file in parts. This also applies to old results after restart. If context
 recovery cannot finish a summary, the chat reports its short cause, such as an output limit or an

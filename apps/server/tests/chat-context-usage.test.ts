@@ -10,7 +10,7 @@ import { allGrants, testServices, textStep } from "../../../packages/ragents/tes
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
 
-test("context usage follows the addressed actor, counts cache tokens and resets after compaction", async (t) => {
+for (const idle of [false, true]) test(`context usage follows the addressed actor, counts cache tokens and resets after ${idle ? "idle" : "in-turn"} compaction`, async (t) => {
   const services = testServices();
   const journal = new Journal(":memory:", services);
   const runtime = new Orchestration(journal, services);
@@ -46,11 +46,14 @@ test("context usage follows the addressed actor, counts cache tokens and resets 
       step: { ...step, provider: "test", model: "example", usage: { ...step.usage, input: 100, output: 20, cacheRead: 80, cacheWrite: 10, totalTokens: 210 } } });
     assert.deepEqual(await contextUsage("primary"), { ...limits, tokens: 210, estimated: false });
     assert.deepEqual(await contextUsage("@worker"), await contextUsage(actor.id));
+    const finish = () => runtime.finishTurn(context(actor.id, turn.id), run.id, actor.id, { turnId: turn.id, outcome: "completed" });
+    if (idle) finish();
     runtime.compactContext(context(actor.id, turn.id), run.id, actor.id, { turnId: turn.id, summary: "Summary", firstKeptEventId: firstInput,
       tokensBefore: 210, model: "example", provider: "test", readFiles: [], modifiedFiles: [] });
     const compacted = await contextUsage(actor.id);
     assert.ok(compacted && compacted.estimated && compacted.tokens < 210);
-    runtime.finishTurn(context(actor.id, turn.id), run.id, actor.id, { turnId: turn.id, outcome: "completed" });
+    if (!idle) finish();
+    assert.match(session.actorConversations().actors[actor.id]!.at(-1)!.text!, /Model context compacted/);
     assert.equal(runtime.heldModelContexts(), 0);
     assert.deepEqual(await contextUsage(actor.id), compacted);
     assert.equal(runtime.heldModelContexts(), 0);

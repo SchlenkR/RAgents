@@ -27,6 +27,9 @@ export type ModelContext = {
 
 type ToolEvent = Extract<JournalEvent, { type: "tool.call.completed" | "tool.call.failed" }>;
 
+const fingerprintOf = (entry?: { instructionFingerprint?: string }) =>
+    entry?.instructionFingerprint === undefined ? {} : { instructionFingerprint: entry.instructionFingerprint };
+
 const timeOf = (event: JournalEvent) => Date.parse(event.occurredAt);
 
 const userContentOf = (content: ModelInputContent, media: MediaSource): string | UserContent[] =>
@@ -55,7 +58,7 @@ const assistantMessageOf = (
 
         return value;
     };
-    const { turnId: _turnId, content, ...step } = event.payload;
+    const { turnId: _turnId, instructionFingerprint: _fingerprint, content, ...step } = event.payload;
     const message: AssistantMessage = {
         role: "assistant",
         ...step,
@@ -83,7 +86,7 @@ class OwnContextLog {
     readonly #media: MediaSource;
     readonly #toolResults = new Map<string, ToolEvent>();
     readonly #observedByCommand = new Map<string, JournalEvent[]>();
-    readonly #pendingTools = new Map<string, { turnId: string; id: string; name: string }>();
+    readonly #pendingTools = new Map<string, { turnId: string; id: string; name: string; instructionFingerprint?: string }>();
 
     constructor(actorId: string, media: MediaSource) {
         this.#actorId = actorId;
@@ -110,21 +113,21 @@ class OwnContextLog {
 
             case "model.input.presented": {
                 const message: UserMessage = { role: "user", content: userContentOf(event.payload.content, this.#media), timestamp: timeOf(event) };
-                this.entries.push({ kind: "message", id: event.eventId, message });
+                this.entries.push({ kind: "message", id: event.eventId, message, ...fingerprintOf(event.payload) });
                 return true;
             }
 
             case "model.step.completed":
                 for (const block of event.payload.content)
                     if (block.type === "toolCall")
-                        this.#pendingTools.set(`${event.payload.turnId}\0${block.id}`, { turnId: event.payload.turnId, id: block.id, name: block.name });
-                this.entries.push({ kind: "message", id: event.eventId, message: assistantMessageOf(event, this.#observedByCommand.get(event.commandId) ?? []) });
+                        this.#pendingTools.set(`${event.payload.turnId}\0${block.id}`, { turnId: event.payload.turnId, id: block.id, name: block.name, ...fingerprintOf(event.payload) });
+                this.entries.push({ kind: "message", id: event.eventId, ...fingerprintOf(event.payload), message: assistantMessageOf(event, this.#observedByCommand.get(event.commandId) ?? []) });
                 this.#observedByCommand.delete(event.commandId);
                 return true;
 
             case "model.tool-result.presented": {
                 const key = `${event.payload.turnId}\0${event.payload.toolCallId}`;
-                this.entries.push({ kind: "message", id: event.eventId, message: toolResultMessageOf(event, this.#toolResults, this.#media) });
+                this.entries.push({ kind: "message", id: event.eventId, ...fingerprintOf(this.#pendingTools.get(key)), message: toolResultMessageOf(event, this.#toolResults, this.#media) });
                 this.#toolResults.delete(key);
                 this.#pendingTools.delete(key);
                 return true;
@@ -134,6 +137,8 @@ class OwnContextLog {
                 this.entries.push({
                     kind: "compaction",
                     id: event.eventId,
+                    ...fingerprintOf(event.payload),
+                    ...(event.payload.reason ? { reason: event.payload.reason } : {}),
                     summary: event.payload.summary,
                     firstKeptId: event.payload.firstKeptEventId,
                     tokensBefore: event.payload.tokensBefore,
@@ -154,7 +159,7 @@ class OwnContextLog {
         for (const [key, call] of pending) {
             const result = this.#toolResults.get(key);
             const reason = "reason" in event.payload ? event.payload.reason : "The turn ended.";
-            this.entries.push({ kind: "message", id: `${event.eventId}:tool:${call.id}`, message: {
+            this.entries.push({ kind: "message", id: `${event.eventId}:tool:${call.id}`, ...fingerprintOf(call), message: {
                 role: "toolResult", toolCallId: call.id, toolName: call.name, timestamp: timeOf(event),
                 isError: result?.type !== "tool.call.completed",
                 content: [{ type: "text", text: result ? derivedToolResultText(result)
@@ -341,7 +346,7 @@ export const turnModelContext = (
         modelContext: () => runtime.modelContext(runId, actorId),
         recordContext: (entry: ModelContextRecord) => {
             if (entry.kind === "input")
-                runtime.presentModelInput(context(entry.kind), runId, actorId, { turnId, inputId: entry.inputId, content: entry.content });
+                runtime.presentModelInput(context(entry.kind), runId, actorId, { turnId, inputId: entry.inputId, content: entry.content, ...fingerprintOf(entry) });
             else if (entry.kind === "step")
                 runtime.completeModelStep(context(entry.kind), runId, actorId, { turnId, step: entry.step });
             else if (entry.kind === "tool-result")

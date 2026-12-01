@@ -399,11 +399,11 @@ export class PromptContributionRegistry {
   }
 
   /** The contributions that read differently for this run than in the snapshot; an empty text is missing there, everything else stays the rendered text. */
-  runOverrides(runId: string, promptIds?: ReadonlySet<string>): ReadonlyMap<string, string> {
+  runOverrides(runId: string, promptIds?: ReadonlySet<string>, instructionsOnly = false): ReadonlyMap<string, string> {
     return new Map([...this.#prompts.entries()].flatMap(({ owner, value }) => {
       if (promptIds && !promptIds.has(value.id)) return [];
       if (!this.#conditions.applies(owner, runId)) return [[value.id, ""] as const];
-      const text = value.renderForRun?.(runId);
+      const text = value.renderForRun?.(runId, instructionsOnly);
       return text === undefined ? [] : [[value.id, text.trim()] as const];
     }));
   }

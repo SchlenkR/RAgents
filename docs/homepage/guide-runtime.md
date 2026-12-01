@@ -130,10 +130,10 @@ a restart the actor therefore continues with the same bounded projection. Oversi
 become excerpts with a truncation notice and a file under `@attachments` for reading the full text in parts.
 A new actor starts with its
 own context or, when spawned with `forkOf`, with an unchanged copy of the context another LLM actor
-of the same run had at the end of its last finished turn before the spawn. Updating the system
-prompt does not replace the existing conversation history. The system prompt stays the same from
-turn to turn; what changes per turn, such as the actors of the run at the start of the turn or the
-skills selected for the task, arrives with the turn's input and stays in the conversation as it was.
+of the same run had before the spawn, including completed idle compaction and excluding any running
+turn. By default a changed system prompt applies to the existing conversation. A profile can have
+the agent first summarize earlier work under the new instructions when its prompt or tools change.
+The actor roster and skills selected for a task arrive with the turn's input.
 
 Programmed actor state stores explicitly assigned data for functions and mini-apps. Before a
 replacement state is diffed and journaled, it is converted to JSON form: keys whose value is
@@ -146,7 +146,9 @@ conversation memory.
 When the context grows too large, the agent compacts it: older parts are replaced by a summary
 written by the model, and recent parts are kept. A compaction is recorded in the journal as well,
 and the chat shows a short system note. When it starts, how much recent context stays verbatim,
-and how long the summary may be are values of the model; a profile sets them for each model alias.
+and how long the summary may be are values of the model. A profile can also have an agent start
+summarizing after a turn while it waits for input. Sending a message interrupts an unfinished
+idle summary and the agent starts the next turn with its previous context.
 
 RAgents shows context usage as a ring in the built-in model chats. Its pop-out lists used tokens,
 the context window, and the compaction threshold. Estimates are marked; after compaction the
@@ -325,7 +327,7 @@ first-hand capability (`firstHandCapabilities` in `domain/vocabulary.ts`, today 
 not delegable further. `withoutCapabilities` removes named technical permissions. Availability and grants also apply when the value is `null`.
 `forkOf` (a handle or ID) makes the new agent a fork of an LLM agent in the same run:
 `agent.spawned` records the source, and the new agent's context begins with an unchanged copy of
-the source's context up to the end of the source's last finished turn, reasoning blocks included.
+the source's context from finished turns, including reasoning blocks and idle checkpoints at the time of the spawn.
 Nothing from the turn the source is running at the spawn is copied, and no text is inserted; the
 new agent supplies its own system prompt, functions, and model. Later turns from the source do not
 reach the fork. Both source and fork require the agent driver; a source without a finished turn that
