@@ -219,6 +219,11 @@ contain dashes and underscores. If the run owner already holds that handle, the 
 the next free suffix, such as `assistant-1`. The run still records the definition name
 `assistant`.
 
+When a run has no recorded starting agent, its primary model actor uses `DEFAULT_AGENT`
+if it has no declaration of its own. The definition limits the actor's tools and grants.
+The chat keeps its journaled instructions and uses the run's model and thinking selection,
+with the model settings from spawn as the default. Other actors keep their own settings.
+
 ```ts
 "ragents.product": {
   DEFAULT_AGENT: "assistant",

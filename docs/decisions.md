@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-02: Existing chats use the profile's default agent
+
+Chapters `spec/profiles.md` and `spec/core.md`.
+
+Moving profile settings into agent declarations left older chats with the host's full tool set.
+Resolving their primary actor through the default declaration restores the profile limits and
+model choice while preserving the recorded prompt and conversation history.
+
 ## 2026-12-02: Distribution checks plugin values with the profile loader
 
 Chapters `spec/profiles.md` and `spec/plugins.md`.

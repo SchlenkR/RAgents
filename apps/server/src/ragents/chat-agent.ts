@@ -1,9 +1,21 @@
-import { isThinkingLevel, resolveExecution, type CatalogModel, type ModelCatalog, type ModelSelection, type RunState } from "@ragents/engine";
+import { isThinkingLevel, resolveExecution, type AgentActor, type CatalogModel, type ModelCatalog, type ModelSelection, type RunState } from "@ragents/engine";
 import { storedModel, storedThinking } from "./start-option-state.js";
+import type { ProductAgent } from "./product-runtime.js";
 
 export const isChatAgent = (state: RunState, actorId: string): boolean => {
   const actor = state.actors.get(actorId);
-  return actor?.kind === "agent" && actor.definition === state.agent && actor.createdBy === state.ownerId;
+  return actor?.kind === "agent" && (state.agent === null
+    ? actor.definition === undefined && actorId === state.primaryActorId
+    : actor.definition === state.agent && actor.createdBy === state.ownerId);
+};
+
+export const selectedAgentTools = (selected: readonly string[] | null, allowed: readonly string[] | null) =>
+  selected === null ? allowed : allowed === null ? selected : selected.filter((name) => allowed.includes(name));
+
+export const withAgentLimits = (actor: AgentActor, agent: Pick<ProductAgent, "tools" | "capabilities">): AgentActor => {
+  const grants = actor.grants.filter((grant) => agent.capabilities.includes(grant.capability));
+  if (agent.tools === null && grants.length === actor.grants.length) return actor;
+  return { ...actor, grants, toolNames: selectedAgentTools(actor.toolNames, agent.tools), ...(agent.tools === null ? {} : { exactTools: true }) };
 };
 
 export interface ChatModelChoice {

@@ -35,7 +35,7 @@ import type { StartOptionState } from "../plugin-support/start-options-contract.
 import type { Engine } from "./engine.js";
 import { productAgent, type ProductAgent, type ProductRuntimePolicy } from "./product-runtime.js";
 import { modelStartOptionId, startOptionScope, storedModel, storedStartOption, storedThinking } from "./start-option-state.js";
-import { chatModelSelection, isChatAgent, storedModelChoice } from "./chat-agent.js";
+import { chatModelSelection, isChatAgent, selectedAgentTools, storedModelChoice } from "./chat-agent.js";
 import { chatEventsOf, chatHistoryOf, type ChatProjectionScope } from "./chat-projection.js";
 import { ChatTextPositions } from "./chat-text-positions.js";
 import type { GlobalChatPolicy } from "./global-chat.js";
@@ -230,12 +230,12 @@ export class RunChatSession implements ChatSessionLike {
 
   /** Another model must be able to read the attachments the starting agent's conversation already contains. */
   async #assertAgentCanRead(choice: { model?: string; thinking?: string }): Promise<void> {
-    const view = this.#engine.runtime.view(this.id);
-    const primary = view.actors.find((actor) => actor.kind === "agent" && actor.definition === view.agent
-      && actor.createdBy === view.ownerId && actor.lifecycle.kind !== "stopped");
-    if (!primary || primary.kind === "human" || primary.execution.driver.kind !== "agent") return;
-    const { provider, model } = chatModelSelection(this.#engine.catalog, this.#agentName(),
+    const primary = this.#engine.runtime.select(this.id, (state) => [...state.actors.values()].find((actor) =>
+      actor.kind === "agent" && isChatAgent(state, actor.id) && actor.lifecycle.kind !== "stopped"));
+    if (primary?.kind !== "agent" || primary.execution.driver.kind !== "agent") return;
+    const { provider, model } = chatModelSelection(this.#engine.catalog, primary.definition ?? this.#product.defaultAgent,
       { model: choice.model, thinking: choice.thinking }, primary.execution.driver.config);
+    const view = this.#engine.runtime.view(this.id);
     const attached = new Set(view.inputs.filter((input) => input.actorId === primary.id).flatMap((input) => input.artifactIds));
     const kinds = new Set(view.artifacts.filter((artifact) => attached.has(artifact.id)).map((artifact) => attachmentInputKind(artifact.mediaType)));
     const supported = await this.#engine.inputCapabilities(provider, model);
@@ -246,7 +246,10 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   #agentName(choice?: string | false): string {
-    return (choice || this.#engine.journal.select(this.id, (state) => state.agent)) ?? this.#globalAgent?.name ?? this.#product.defaultAgent;
+    if (choice) return choice;
+    const name = this.#engine.journal.select(this.id, (state) => state.agent
+      ?? (state.primaryActorId && isChatAgent(state, state.primaryActorId) ? this.#product.defaultAgent : null));
+    return name ?? this.#globalAgent?.name ?? this.#product.defaultAgent;
   }
 
   #checkAgent(name: string | false | undefined): void {
@@ -661,8 +664,8 @@ export class RunChatSession implements ChatSessionLike {
       const execution = actor.execution;
       if (execution.driver.kind !== "agent") return execution;
       const choice = this.#engine.runtime.select(this.id, (state) => isChatAgent(state, actor.id) ? storedModelChoice(state) : null);
-      if (!choice || actor.kind !== "agent" || !actor.definition) return execution;
-      const config = this.#modelSelection?.() ?? chatModelSelection(this.#engine.catalog, actor.definition, choice, execution.driver.config);
+      if (!choice || actor.kind !== "agent") return execution;
+      const config = this.#modelSelection?.() ?? chatModelSelection(this.#engine.catalog, actor.definition ?? this.#product.defaultAgent, choice, execution.driver.config);
       return { ...execution, driver: { kind: "agent", config } };
     }
     if (reference !== "primary") throw new DomainError("actor-unavailable", "The actor is not available", 404);
@@ -962,7 +965,7 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   #toolsFor(agent: ProductAgent): readonly string[] | null {
-    return this.#toolNames === null ? agent.tools : this.#toolNames.filter((name) => agent.tools === null || agent.tools.includes(name));
+    return selectedAgentTools(this.#toolNames, agent.tools);
   }
 
   async #spawnSettings(choice: StartChoice) {

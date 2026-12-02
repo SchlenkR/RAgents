@@ -143,12 +143,20 @@ export class Orchestration {
         if (!state)
             throw new DomainError("run-not-found", `Run ${runId} does not exist.`, 404);
 
-        return state;
+        return this.#withPrimaryAgent(state);
+    }
+
+    #withPrimaryAgent(state: RunState): RunState {
+        if (state.agent !== null || !state.primaryActorId || !this.#services.resolveUndeclaredPrimary) return state;
+        const primary = state.actors.get(state.primaryActorId);
+        if (primary?.kind !== "agent" || primary.definition !== undefined) return state;
+        const actor = this.#services.resolveUndeclaredPrimary(primary);
+        return actor === primary ? state : { ...state, actors: new Map(state.actors).set(actor.id, actor) };
     }
 
     /** A value of the current state without cloning all of it; `read` must neither keep nor change the state. */
     select<Value>(runId: string, read: (state: RunState) => Value): Value {
-        const found = this.#journal.select(runId, (state) => ({ value: read(state) }));
+        const found = this.#journal.select(runId, (state) => ({ value: read(this.#withPrimaryAgent(state)) }));
 
         if (!found)
             throw new DomainError("run-not-found", `Run ${runId} does not exist.`, 404);
@@ -176,7 +184,7 @@ export class Orchestration {
         if (!replayed)
             throw new DomainError("invalid-sequence", `Run ${runId} has no state at sequence ${sequence}.`, 400);
 
-        return viewOf(replayed);
+        return viewOf(this.#withPrimaryAgent(replayed));
     }
 
     assertActorTurn(runId: string, actorId: string, turnId: string) {

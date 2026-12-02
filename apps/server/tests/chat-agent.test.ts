@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Journal, Orchestration, StaticModelCatalog, type CatalogModel } from "@ragents/engine";
+import { Journal, Orchestration, StaticModelCatalog, type AgentActor, type CatalogModel } from "@ragents/engine";
 import { allGrants, executionFor, testServices } from "../../../packages/ragents/tests/support.ts";
-import { chatModelSelection, isChatAgent } from "../src/ragents/chat-agent.ts";
+import { chatModelSelection, isChatAgent, withAgentLimits } from "../src/ragents/chat-agent.ts";
 
 const fixture = () => {
   const services = testServices();
@@ -54,4 +54,29 @@ test("a stored chat model selection keeps its provider when the profile no longe
   const spawned = { provider: "removed", model: "shared-model", thinking: "off" as const };
   assert.deepEqual(chatModelSelection(catalog, agent, { model: "shared-model", thinking: "off" }, spawned), spawned);
   assert.deepEqual(chatModelSelection(catalog, agent, { model: "removed-model", thinking: "off" }, spawned), { ...spawned, model: "removed-model" });
+});
+
+test("the default tool and capability limits follow only the undeclared primary actor", (t) => {
+  const services = { ...testServices(), resolveUndeclaredPrimary: (actor: AgentActor) =>
+    withAgentLimits(actor, { tools: ["read"], capabilities: ["workspace.use", "script.start"] }) };
+  const journal = new Journal(":memory:", services);
+  t.after(() => journal.close());
+  const runtime = new Orchestration(journal, services);
+  const run = runtime.createRun({ commandId: "create" }, { title: "Chat", ownerHandle: "user", ownerDisplayName: "User" });
+  const grants = allGrants(false);
+  const actors = ["assistant", "worker"].map((handle) => {
+    const view = runtime.spawnAgent({ actorId: run.ownerId, commandId: handle }, run.id, {
+      handle, displayName: handle, prompt: handle, execution: executionFor(handle, { profile: "agent" }), grants, toolNames: null,
+    });
+    return view.actors.find((actor) => actor.handle === handle)!;
+  });
+  for (const primary of actors) {
+    const view = runtime.selectPrimaryActor({ actorId: run.ownerId, commandId: `primary:${primary.id}` }, run.id, primary.id);
+    for (const actor of view.actors.filter((actor) => actor.kind === "agent")) {
+      assert.equal(isChatAgent(runtime.state(run.id), actor.id), actor.id === primary.id);
+      assert.deepEqual(actor.grants, actor.id === primary.id ? grants.filter((grant) => grant.capability === "workspace.use") : grants);
+      assert.deepEqual(actor.toolNames, actor.id === primary.id ? ["read"] : null);
+      assert.equal(actor.exactTools, actor.id === primary.id ? true : undefined);
+    }
+  }
 });

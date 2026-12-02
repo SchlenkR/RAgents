@@ -1087,8 +1087,10 @@ actor's tool selection (`toolCount`, `null` for an open one), and the names only
 A chat run records the name of the declared agent it started with. Clients read this name
 as `agent` in the run view. A script that starts without a chat agent records `null`.
 Selecting a different primary actor changes chat routing and the output contract. The starting
-agent name stays fixed for the life of the run. Each actor keeps its own instructions and
-tool selection through a primary change.
+agent name stays fixed for the life of the run. In a run with a recorded starting agent,
+each actor keeps its own instructions and tool selection through a primary change. In a run
+without one, the default agent limits the undeclared primary model actor as described in
+[Profiles](profiles.md#model-tools-and-system-prompt).
 
 ## Pending actions
 

@@ -3,6 +3,7 @@ import { clampThinkingLevel, getSupportedThinkingLevels } from "@ragents/ai";
 
 import { emptyUsage, type TurnUsage } from "../domain/model.ts";
 import type { ThinkingLevel } from "../domain/driver.ts";
+import type { AgentAudience } from "../plugin-types.ts";
 import type { AgentHook } from "./agent-hooks.ts";
 import { AgentTurn } from "./agent-turn.ts";
 import { createSkillPreload, type SkillPreload, type SkillPreloadConfiguration } from "./skill-preload.ts";
@@ -14,6 +15,7 @@ export type AgentRuntimeContext = {
     /** The working directory of the workspace tools; a runtime stays bound to it, and it is never a local path of this runtime. */
     workspace: string;
     allowedToolNames: readonly string[] | null;
+    audience?: AgentAudience;
 };
 
 export type AgentRuntimeDiagnostic = {
@@ -24,6 +26,7 @@ export type AgentRuntimeDiagnostic = {
 
 export type AgentRuntimeManagerOptions = {
     modelRuntime: ModelRuntime | Promise<ModelRuntime>;
+    audienceFor?: (runId: string, agentId: string) => AgentAudience;
     /** The skills of an agent, read and checked by the host. */
     resolveSkills?: (
         context: AgentRuntimeContext,
@@ -418,11 +421,17 @@ export class AgentRuntimeManager {
             agentId: request.agentId,
             workspace: request.workspace,
             allowedToolNames: request.allowedToolNames === null ? null : [...request.allowedToolNames],
+            ...(this.#options.audienceFor ? { audience: this.#options.audienceFor(request.runId, request.agentId) } : {}),
         };
         let record = this.#runtimes.get(key);
 
         if (record && record.context.workspace !== context.workspace)
             throw new Error(`agent runtime workspace changed from ${record.context.workspace} to ${context.workspace}.`);
+
+        if (record && record.context.audience !== context.audience) {
+            await this.#disposeRecord(key, record);
+            return this.runTurn(request, signal);
+        }
 
         if (record && !sameToolNames(record.context.allowedToolNames, context.allowedToolNames))
             throw new Error(`agent runtime tool allow-list changed for ${request.runId}/${request.agentId}.`);

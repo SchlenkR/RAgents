@@ -31,7 +31,7 @@ import { claimTurn, type ClaimedTurn } from "./turn.ts";
 import { turnModelContext } from "./model-context.ts";
 import { FixedWorkspaces, type Workspaces } from "./workspaces.ts";
 
-type BasePrompt = string | { systemPrompt: string; instructionPrompt: string };
+type BasePrompt = string | { systemPrompt: string; instructionPrompt: string; suffix?: string };
 
 export type TurnSchedulerOptions = {
     drivers: DriverRegistry;
@@ -223,11 +223,11 @@ export class TurnScheduler {
         return [...names.read, ...names.write, ...names.execute];
     }
 
-    async #systemPromptFor(runId: string, actor: ExecutableActor, functions: readonly RunFunction[]) {
-        if (actor.kind === "agent" && actor.toolNames?.length === 0 && !actor.definition) return { systemPrompt: actor.prompt.trim() };
+    async #systemPromptFor(runId: string, actor: ExecutableActor, functions: readonly RunFunction[], plain: boolean) {
+        if (actor.kind === "agent" && plain && !actor.definition) return { systemPrompt: actor.prompt.trim() };
         const toolNames = functions.map((tool) => tool.name);
         const base = await this.#basePrompt(runId, actor, toolNames);
-        const customSuffix = await this.#systemPromptSuffix?.(actor, toolNames);
+        const customSuffix = (typeof base === "string" ? undefined : base.suffix) ?? await this.#systemPromptSuffix?.(actor, toolNames);
         const suffix = customSuffix !== undefined ? customSuffix.trim()
             : [this.#contract(actor, toolNames).trim(), actor.kind === "agent" ? toolOrientationText(functions) : ""].filter(Boolean).join("\n\n");
         const workspace = customSuffix === undefined && this.#workspaceToolsFor(actor).some((name) => toolNames.includes(name))
@@ -803,7 +803,7 @@ export class TurnScheduler {
     /** A requested tool name that no host function resolves, not even as unavailable, stops a scheduled actor before its first turn. */
     #checkToolNames(runId: string, actorId: string) {
         if (!this.#acceptsTurns(runId)) return;
-        const actor = this.#actor(runId, actorId);
+        const actor = this.#spawnedActor(runId, actorId);
 
         if (!actor || !isAutomated(actor.execution.driver.kind) || actor.toolNames === null || actor.toolNames.length === 0)
             return;
@@ -953,9 +953,10 @@ export class TurnScheduler {
 
         try {
             const actor = this.#actor(runId, actorId);
+            const spawned = this.#spawnedActor(runId, actorId);
             const driverRef = actor?.execution.driver;
 
-            if (!actor || !driverRef || driverRef.kind === "manual")
+            if (!actor || !spawned || !driverRef || driverRef.kind === "manual")
                 throw new Error(`Actor ${actorId} lost its driver before turn ${turn.turnId}.`);
 
             const driver = driverRef.kind === "external" ? this.#requiredRuntime(driverRef.config.runtime) : this.#requiredDriver(driverRef.kind);
@@ -978,6 +979,7 @@ export class TurnScheduler {
                 progress();
             }
             const workspace = this.#workspaces.ensure(runId, actor.execution.workspacePath);
+            const plain = spawned.toolNames?.length === 0;
             const toolset = await TurnToolset.create({
                 runtime: this.#runtime,
                 turn,
@@ -991,8 +993,8 @@ export class TurnScheduler {
             const configuredWorkspaceNames = configuredWorkspace
                 ? [...configuredWorkspace.read, ...configuredWorkspace.write, ...configuredWorkspace.execute]
                 : [];
-            const deniedWorkspaceTools = actor.toolNames?.filter(
-                (name) => configuredWorkspaceNames.includes(name) && !holdsUsable(actor, "workspace.use"),
+            const deniedWorkspaceTools = spawned.toolNames?.filter(
+                (name) => configuredWorkspaceNames.includes(name) && !holdsUsable(spawned, "workspace.use"),
             ) ?? [];
 
             if (deniedWorkspaceTools.length > 0)
@@ -1016,17 +1018,17 @@ export class TurnScheduler {
                 input: turn.input,
                 attachments: this.#attachmentsOf(runId, actorId, turn.input.artifactIds),
                 prompt: renderedPromptFor(startView, actorId, turn.input),
-                ...await this.#systemPromptFor(runId, actor, toolset.functions),
+                ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
                 workspace,
                 storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => this.#workspaces.storeAttachment(runId, name, content, reuseIdentical),
                 tools: driverRef.kind === "script" ? toolset.functions : toolset.tools,
-                allowedToolNames: actor.toolNames,
+                allowedToolNames: actor.toolNames?.length === 0 ? [] : spawned.toolNames,
                 refreshTools: async () => {
                     await toolset.refresh();
                     return {
                         tools: toolset.tools,
                         functionNames: toolset.functions.map((tool) => tool.name),
-                        ...await this.#systemPromptFor(runId, actor, toolset.functions),
+                        ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
                     };
                 },
                 emit: (driverEvent: DriverEvent) => this.#append(turn, emitted++, driverEvent),
@@ -1189,6 +1191,11 @@ export class TurnScheduler {
         const found = this.#runtime.view(runId).actors.find((entry) => entry.id === actorId);
 
         return found && found.kind !== "human" ? found : null;
+    }
+
+    #spawnedActor(runId: string, actorId: string): ExecutableActor | null {
+        const actor = this.#journal.stateOf(runId)?.actors.get(actorId);
+        return actor && actor.kind !== "human" ? actor : null;
     }
 
     #isRunning(turn: ClaimedTurn) {
