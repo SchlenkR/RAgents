@@ -25,8 +25,8 @@ test("restricted home shows only the allowed setup without free chat, composer o
   const registry = new PluginRegistry({
     brand: { title: "Example" }, product: { id: "example", title: "Example" }, plugins: [{ id: "example" }],
     startEntries: [
-      { id: "example.sync", owner: "example", action: "script", title: "Sync", description: "Choose the projects.", coordinator: false },
-      { id: "example.other", owner: "example", action: "script", title: "Other workflow", description: "Other task", coordinator: true },
+      { id: "example.sync", owner: "example", action: "script", title: "Sync", description: "Choose the projects.", agent: false },
+      { id: "example.other", owner: "example", action: "script", title: "Other workflow", description: "Other task" },
       { id: "example.skill", owner: "example", action: "skill", skill: "skill", category: "Free", title: "Free task", description: "Start freely", prompt: "Private start task" },
     ],
   });
@@ -58,7 +58,7 @@ test("restricted chat keeps messages and waiting actions while suppressing techn
     ] });
   };
   const html = renderRestricted(createElement(ChatStepsProvider, {
-    policy: { modes: { coordinator: "full", agents: "full" }, selectable: true, stepsExpandable: true, stepsVisible: true },
+    policy: { modes: { primary: "full", agents: "full" }, selectable: true, stepsExpandable: true, stepsVisible: true },
   }, createElement(Conversation)));
   assert.match(html, /Please start/);
   assert.match(html, /I am syncing the projects/);
@@ -71,14 +71,14 @@ test("restricted chat keeps messages and waiting actions while suppressing techn
 
 test("restricted step policy respects hidden steps and explicit off for each scope", () => {
   const cases = [
-    { policy: { modes: { coordinator: "current", agents: "current" } as const, selectable: true, stepsExpandable: true, stepsVisible: false }, expected: ["off", "off"] },
-    { policy: { modes: { coordinator: "off", agents: "full" } as const, selectable: true, stepsExpandable: true, stepsVisible: true }, expected: ["off", "current"] },
-    { policy: { modes: { coordinator: "full", agents: "off" } as const, selectable: true, stepsExpandable: true, stepsVisible: true }, expected: ["current", "off"] },
+    { policy: { modes: { primary: "current", agents: "current" } as const, selectable: true, stepsExpandable: true, stepsVisible: false }, expected: ["off", "off"] },
+    { policy: { modes: { primary: "off", agents: "full" } as const, selectable: true, stepsExpandable: true, stepsVisible: true }, expected: ["off", "current"] },
+    { policy: { modes: { primary: "full", agents: "off" } as const, selectable: true, stepsExpandable: true, stepsVisible: true }, expected: ["current", "off"] },
   ];
   for (const entry of cases) {
     const Probe = () => {
       const steps = useChatSteps();
-      assert.deepEqual([steps.mode("coordinator"), steps.mode("agents")], entry.expected);
+      assert.deepEqual([steps.mode("primary"), steps.mode("agents")], entry.expected);
       assert.equal(steps.selectable, false);
       assert.equal(steps.stepsExpandable, false);
       return null;
@@ -90,7 +90,7 @@ test("restricted step policy respects hidden steps and explicit off for each sco
 test("restricted actor chat shows empty redacted phase chips and working scenes without an inspect right", () => {
   const actor = { id: "agent", handle: "helper", displayName: "Helper", kind: "agent", grants: [], lifecycle: { kind: "running", turnId: "turn", inputId: "input" } } as unknown as RunActor;
   const view = { id: "run", ownerId: "owner", primaryActorId: actor.id, actors: [actor], inputs: [], turns: [], actions: [], subscriptions: [], artifacts: [], pluginStates: [] } as unknown as RunView;
-  const policy = { modes: { coordinator: "current", agents: "current" } as const, selectable: false, stepsExpandable: false, stepsVisible: true };
+  const policy = { modes: { primary: "current", agents: "current" } as const, selectable: false, stepsExpandable: false, stepsVisible: true };
   const cases: { message: Message; label: string }[] = [
     { message: { key: "thinking", role: "thinking", text: "" }, label: "Thinking" },
     { message: { key: "tool", role: "tool", text: "", tool: { id: "tool", name: "", arguments: "" } }, label: "Tool running" },

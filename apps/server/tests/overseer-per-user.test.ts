@@ -26,6 +26,7 @@ import { sandboxServicesToken } from "../src/plugin-support/workspace-sandbox-ho
 import { runOwnerAccessToken } from "../src/ragents/host-services.ts";
 import { profileAccessFor } from "../src/ragents/profile-access.ts";
 import { registerTypeScriptFunctions } from "../src/ragents/typescript-tools.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "ragents-overseer-users-"));
 const dataDirectory = path.join(root, "data");
@@ -79,7 +80,7 @@ test("every user has their own coordinator whose tools act only with that user's
       manifest: { id: "test.product" },
       register: (registration) => {
         registration.provide(productRuntimeToken, {
-          coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+          ...chatProduct("manual"),
           roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
           contract: () => "", promptComposition: "test",
           systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
@@ -147,9 +148,9 @@ test("every user has their own coordinator whose tools act only with that user's
   };
   const policy = provider.plugins.service(globalChatToken);
   assert.deepEqual(policy.toolNames, ["read", "write", "edit", "overseer_notify", "run_list", "typescript_api", "typescript_eval"], "with users the coordinator has no host shell");
-  assert.match(policy.prompt, /Your tools include read, write and edit\./);
-  assert.match(policy.prompt, /JSON-RPC calls via fetch in a snippet/);
-  assert.doesNotMatch(policy.prompt, /read, write, edit and bash|bash function|bash and curl/);
+  assert.match(policy.prompt(policy.toolNames), /Your tools include read, write and edit\./);
+  assert.match(policy.prompt(policy.toolNames), /JSON-RPC calls via fetch in a snippet/);
+  assert.doesNotMatch(policy.prompt(policy.toolNames), /read, write, edit and bash|bash function|bash and curl/);
   const aliceTools = await toolAccess(aliceCoordinator);
   const bobTools = await toolAccess(bobCoordinator);
   assert.equal(aliceTools.user?.id, "alice");

@@ -84,7 +84,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
     if (event.kind === "replay-end") conversationId.current = event.conversationId;
   }, [clearConversation]);
   const chat = useChat(runId, onEvent, activated, registry.chatSuggestions);
-  const chatView = useChatViewSettings(runId, "primary", "coordinator", undefined, "latest");
+  const chatView = useChatViewSettings(runId, "primary", "primary", undefined, "latest");
   const modelState = useModelSettings(open);
   const input = {
     ...useAttachmentCapabilities(runId, "primary", JSON.stringify(modelState.settings && [modelState.settings.provider, modelState.settings.model])),

@@ -11,7 +11,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
   server: {
     "@ragents/engine": [
       "DomainError", "RPC_ERROR_CODES", "RpcError", "ScriptDriver", "ToolRegistry", "actorByHandle",
-      "actorByReference", "actorDescriptionMaxLength", "actorInputSchema", "addressFrom", "addressOf", "addressedActorOf", "agentDriverKinds", "assertJsonValue", "builtinProfiles", "canonicalHash", "capabilitySchema",
+      "actorByReference", "actorDescriptionMaxLength", "actorInputSchema", "addressFrom", "addressOf", "addressedActorOf", "agentDriverKinds", "assertJsonValue", "builtinProfiles", "canonicalHash", "capabilityNames", "capabilitySchema",
       "compileVirtualTypeScriptAsync", "contextToolResults", "defineRunFunction", "defineToolAvailability", "describeToolAvailability", "emptyUsage",
       "enqueueActorInput", "eventResultSchemaOf", "freeRoomName", "handleKey", "hasCapability", "holdsUsable", "implement", "implementChannel", "inheritedGrants", "instructionHistoryStart",
       "isRunId", "isThinkingLevel", "hasWorkstationOwner", "literalUnion", "observableEventTypes", "resolveExecution", "thinkingLevels", "pluginStateAt", "runCapabilityBindingHash",
@@ -27,7 +27,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
     "@ragents/host/config": ["hostConfigKeys"],
     "@ragents/host/config-definition": ["isEnvironmentReference", "isProvisionedReference"],
     "@ragents/host/config-file": [
-      "SECRET_KEY_PATTERN", "configFilePath", "configuredUsers", "resolveAnonymousUser", "resolveProfileUsers",
+      "SECRET_KEY_PATTERN", "configFilePath", "configuredUsers", "resolveAnonymousUser", "resolveProfileUsers", "resolveStructuredConfig",
     ],
     "@ragents/host/host-version": ["readHostApiVersion", "readHostVersion", "readPackageVersion"],
     "@ragents/host/plugin-support/actor-programs/app-project": [
@@ -98,7 +98,8 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
       "executorContributionsToken", "hostAddressToken", "runtimeProviderToken", "runOwnerAccessToken", "userAccessToken", "secretEnvNamesToken", "runGuardToken", "runWorkspaceProviderToken",
       "runReadGuardToken", "workspaceGuardToken",
     ],
-    "@ragents/host/ragents/product-runtime": ["productRuntimeToken"],
+    "@ragents/host/ragents/product-agent": [],
+    "@ragents/host/ragents/product-runtime": ["productAgent", "productRuntimeToken"],
     "@ragents/host/ragents/runtime-bridge": ["runtimeBridgeToken"],
     "@ragents/host/ragents/start-option-state": ["startOptionScope", "storedStartOption"],
     "@ragents/host/ragents/workspace-runtime": [

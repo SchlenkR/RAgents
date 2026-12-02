@@ -12,7 +12,7 @@ export interface ChatDisplayPolicy {
 }
 
 export const chatDisplayEnvDescriptors = [
-  { key: "CHAT_STEPS_MODE_COORDINATOR", source: "environment" },
+  { key: "CHAT_STEPS_MODE_PRIMARY", source: "environment" },
   { key: "CHAT_STEPS_MODE_AGENTS", source: "environment" },
   { key: "CHAT_STEPS_VISIBLE", source: "environment" },
   { key: "CHAT_STEPS_EXPANDABLE", source: "environment" },
@@ -46,7 +46,7 @@ export const chatDisplayPolicyFromEnvironment = (
 ): ChatDisplayPolicy =>
   Object.freeze({
     modes: Object.freeze({
-      coordinator: mode(env, "CHAT_STEPS_MODE_COORDINATOR", "grouped"),
+      primary: mode(env, "CHAT_STEPS_MODE_PRIMARY", "grouped"),
       agents: mode(env, "CHAT_STEPS_MODE_AGENTS", "grouped"),
     }),
     stepsVisible: flag(env, "CHAT_STEPS_VISIBLE", true),

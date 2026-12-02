@@ -187,6 +187,7 @@ export class Orchestration {
         context: Omit<CommandContext, "actorId">,
         input: {
             title: string;
+            agent?: string;
             ownerHandle: string;
             ownerDisplayName: string;
             /** The signed-in user who owns the run; without sign-in it stays open. */
@@ -229,6 +230,7 @@ export class Orchestration {
                 type: "run.created",
                 payload: {
                     title: clean(input.title, "title"),
+                    ...(input.agent === undefined ? {} : { agent: clean(input.agent, "agent") }),
                     owner: {
                         id: ownerId,
                         handle: handleOf(input.ownerHandle),
@@ -444,6 +446,7 @@ export class Orchestration {
             execution: AgentExecution;
             grants: readonly CapabilityGrant[];
             toolNames: readonly string[] | null;
+            definition?: string;
             exactTools?: boolean;
             forkOf?: string;
             description?: string;

@@ -17,7 +17,7 @@ The shell variable RAGENTS_API_BASE_URL contains the server address. If RAGENTS_
 
 ```sh
 curl -s "$RAGENTS_API_BASE_URL/rpc" -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"ragents.api.openrpc","params":{}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"ragents.agents.list","params":{}}'
 ```
 
 Ids from results are reused programmatically, not copied by hand.
@@ -38,6 +38,7 @@ Ids from results are reused programmatically, not copied by hand.
 | ragents.actor-programs.source | ragents.actor-programs | runs.read, runs.inspect | unrestricted |
 | ragents.actor-programs.status | ragents.actor-programs | runs.read | unrestricted |
 | ragents.actor-programs.trigger | ragents.actor-programs | runs.read, runs.write | unrestricted |
+| ragents.agents.list | host | runs.read | unrestricted |
 | ragents.api.openrpc | host | runs.read, runs.inspect | unrestricted |
 | ragents.api.reference | host | runs.read, runs.inspect | unrestricted |
 | ragents.ask.answer | ragents.ask | runs.read, runs.write | unrestricted |
@@ -848,6 +849,59 @@ Default client deadline: 30000 ms; callers may override it.
 }
 ```
 
+## ragents.agents.list
+
+The agent names and client labels declared by this profile and the default for new chats.
+
+Owner: host. Rights: runs.read. Access scope: unrestricted. Execution: the server.
+Default client deadline: 30000 ms; callers may override it.
+
+### Input
+
+```json
+{
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}
+```
+
+### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "defaultAgent",
+    "agents"
+  ],
+  "properties": {
+    "defaultAgent": {
+      "type": "string"
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
 ## ragents.api.openrpc
 
 Read OpenRPC 1.3 for all core and plugin methods and channels registered in this profile.
@@ -1137,7 +1191,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.chat.send
 
-A message to the run's coordinator; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.
+A message to the run's primary actor; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.
 
 Owner: host. Rights: no fixed rights. Access scope: unrestricted. Execution: the server.
 Default client deadline: 4500000 ms; callers may override it.
@@ -1156,6 +1210,11 @@ Default client deadline: 4500000 ms; callers may override it.
       "minLength": 1,
       "maxLength": 64,
       "description": "Id of the run"
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name from ragents.agents.list to use when creating the run"
     },
     "text": {
       "type": "string"
@@ -1300,6 +1359,11 @@ Default client deadline: 30000 ms; callers may override it.
       "minLength": 1,
       "maxLength": 64,
       "description": "Id of the run"
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name from ragents.agents.list to use when creating the run"
     },
     "entry": {
       "type": "string",
@@ -2328,6 +2392,11 @@ Default client deadline: 4500000 ms; callers may override it.
           "minLength": 1,
           "pattern": "\\S"
         },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "options": {
           "type": "object",
           "patternProperties": {
@@ -2412,6 +2481,11 @@ Default client deadline: 4500000 ms; callers may override it.
       ],
       "properties": {
         "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "agent": {
           "type": "string",
           "minLength": 1,
           "pattern": "\\S"
@@ -2507,6 +2581,11 @@ Default client deadline: 4500000 ms; callers may override it.
       ],
       "properties": {
         "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "agent": {
           "type": "string",
           "minLength": 1,
           "pattern": "\\S"
@@ -3344,9 +3423,13 @@ Default client deadline: 30000 ms; callers may override it.
     "revision",
     "title",
     "ownerId",
+    "agent",
     "primaryActorId",
+    "stoppedPrimaryActorId",
+    "stopped",
     "createdAt",
     "forkedFrom",
+    "rooms",
     "actors",
     "inputs",
     "turns",
@@ -3368,10 +3451,45 @@ Default client deadline: 30000 ms; callers may override it.
     "ownerId": {
       "type": "string"
     },
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "primaryActorId": {
       "anyOf": [
         {
           "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stoppedPrimaryActorId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stopped": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true,
+          "x-typescript-type": "RunStopped",
+          "x-source": "packages/ragents/src/domain/model.ts",
+          "description": "Unabridged domain value RunStopped; nested fields are deliberately an open JSON schema here."
         },
         {
           "type": "null"
@@ -3403,6 +3521,17 @@ Default client deadline: 30000 ms; callers may override it.
           "type": "null"
         }
       ]
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true,
+        "x-typescript-type": "Room",
+        "x-source": "packages/ragents/src/domain/model.ts",
+        "description": "Unabridged domain value Room; nested fields are deliberately an open JSON schema here."
+      }
     },
     "actors": {
       "type": "array",
@@ -3979,7 +4108,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.product.modelSettings.read
 
-The model defaults of the roles with the available model catalog. Right: settings.read.
+The model defaults of the declared agents with the available model catalog. Right: settings.read.
 
 Owner: ragents.product. Rights: settings.read. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.
@@ -4006,7 +4135,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.product.modelSettings.save
 
-Save the model defaults of the roles. Rights: settings.read and settings.write.
+Save the model defaults of the declared agents. Rights: settings.read and settings.write.
 
 Owner: ragents.product. Rights: settings.read, settings.write. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.
@@ -4321,7 +4450,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.runs.list
 
-All runs of the profile the caller sees, its own and those shared with it, with title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.
+All runs of the profile the caller sees, its own and those shared with it, with its starting agent (null for a script-only start), title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.
 
 Owner: host. Rights: runs.read. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.
@@ -4392,7 +4521,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.runs.prepare
 
-Work out the task of a new run in a conversation with a separate coordinator instance. Rights: runs.read, runs.write, runs.create.
+Prepare a new run's task in a separate conversation using its selected model. Rights: runs.read, runs.write, runs.create.
 
 Owner: host. Rights: runs.read, runs.write, runs.create. Access scope: unrestricted. Execution: the server.
 Default client deadline: 125000 ms; callers may override it.
@@ -5188,6 +5317,11 @@ Default client deadline: 4500000 ms; callers may override it.
       "minLength": 1,
       "maxLength": 64,
       "description": "Id of the run"
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name from ragents.agents.list to use when creating the run"
     },
     "entry": {
       "type": "string",
@@ -6458,7 +6592,7 @@ Owner: ragents.actor-programs. Rights: runs.read. Access scope: unrestricted.
 
 ## Channel ragents.chat
 
-The coordinator's chat history: first the stored history, then live. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.
+The primary actor's chat history, first stored events and then live updates. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.
 
 Owner: host. Rights: no fixed rights. Access scope: unrestricted.
 

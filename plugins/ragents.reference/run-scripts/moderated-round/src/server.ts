@@ -24,9 +24,8 @@ export default defineActor(contract, {
     const topic = start.parameters.topic?.trim() ?? "What makes a good team?";
 
     const catalog = await context.functions.model_list({});
-    const profiles = catalog.profiles.filter((profile) => profile.driver === "agent" && profile.name !== "coordinator");
-    const first = profiles[0];
-    if (!first) throw new Error("No role other than coordinator; agent_spawn needs one.");
+    const first = catalog.profiles.find((profile) => profile.driver === "agent");
+    if (!first) throw new Error("No model-bearing role is available for agent_spawn.");
 
     const moderator = await context.functions.agent_spawn({
       name: "moderator",
@@ -55,7 +54,7 @@ export default defineActor(contract, {
 
     await context.functions.actor_input({
       to: `@${moderator.handle}`,
-      message: "You are the moderator of this run and talk directly with the user in the chat; there is no coordinator. "
+      message: "You are the moderator of this run and talk directly with the user in the chat. "
         + `Your guests are ${guests.join(" and ")}. Gather their contributions and include them in the conversation circle. `
         + `Topic: "${topic}". Greet the user with two sentences, name the topic, and ask whether they want to ask the first question or whether you should begin.`,
     });

@@ -1,5 +1,23 @@
 # Decisions
 
+## 2026-12-02: Distribution checks plugin values with the profile loader
+
+Chapters `spec/profiles.md` and `spec/plugins.md`.
+
+A separate check in the distributor rejected agent declarations that loaded locally. Sharing the
+structured-value check keeps both paths in agreement. Packing the original source lets each
+client supply its own environment and provisioned files.
+
+## 2026-12-02: Profiles declare the agents that can start a chat
+
+Chapters `spec/overview.md`, `spec/core.md`, `spec/plugins.md`, `spec/profiles.md`, and
+`spec/typescript-platform.md`.
+
+A coordinator special case made every free chat start with the same instructions and grants.
+Declaring agents in the profile lets a chat and a spawning actor use the same definition. The
+run records the initial choice so clients can identify it after replay or a change of primary
+actor. Keeping prompt contributions ordered and tool schemas stable preserves model prompt caches.
+
 ## 2026-12-02: Suggested replies can be edited in the chat input
 
 Chapters `spec/plugins.md` and `spec/actor-programs.md`.

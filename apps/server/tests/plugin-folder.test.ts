@@ -52,7 +52,7 @@ test("a plugin folder contributes its skill starters, skills and system prompts"
   assert.equal(cards[0]?.title, "Example card");
   assert.equal(cards[0]?.prompt, "I would like proof that this card comes from the plugin folder.");
   const scripts = folderRunScripts(folder, "test.plugin");
-  assert.deepEqual(scripts.map((script) => [script.id, script.script.handle, script.script.coordinator]), [
+  assert.deepEqual(scripts.map((script) => [script.id, script.script.handle, script.script.agent]), [
     ["test.plugin.example-run", "example-run", false],
   ]);
   assert.equal(scripts[0]?.guide, "test.guide");
@@ -131,7 +131,7 @@ test("the convention leaves a skill the plugin registered with its own audience 
     manifest: { id: "ragents.reference" },
     register: (host) => host.skills({
       id: "ragents.reference.hello-world.skill",
-      audiences: ["coordinator"],
+      audiences: ["chat"],
       paths: () => [explicit],
     }),
   };

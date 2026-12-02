@@ -36,7 +36,7 @@ export function RunPreparationChat({ initialPrompt, entry, registry, sessionRef 
   const active = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const submitting = useRef(false);
-  const chatView = useChatViewSettings(sessionRef.current.session.id, "preparation", "coordinator");
+  const chatView = useChatViewSettings(sessionRef.current.session.id, "preparation", "primary");
   const options = useStartOptions();
   const sessionId = sessionRef.current.session.id;
   const attachments = useAttachmentCapabilities(sessionId, "primary", JSON.stringify(options.options.map(({ id, value }) => [id, value])));

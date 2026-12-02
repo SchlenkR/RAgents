@@ -7,7 +7,7 @@ import { writeAppFiles } from "./actor-runtime-fixture.ts";
 
 test("a builder can install a participant view or a persistent input program through the same functions", async (t) => {
   const f = await actorProgramFixture(t);
-  const view = f.setup.runtime.spawnAgent({ actorId: f.setup.view.ownerId, commandId: `coordinator:${f.runId}:1` }, f.runId, {
+  const view = f.setup.runtime.spawnAgent({ actorId: f.setup.view.ownerId, commandId: "builder" }, f.runId, {
     handle: "builder", displayName: "Builder", prompt: "Build", execution: executionFor("builder", { profile: "agent", isolateWorkspace: false }), grants: allGrants(), toolNames: null,
   });
   const builder = view.actors.find((actor) => actor.handle === "builder")!;

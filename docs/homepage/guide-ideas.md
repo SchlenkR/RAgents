@@ -31,8 +31,11 @@ actor programs are available for workflows that need to react to later responses
 A run brings together a task, its participants, working files, and events. Its participants are
 called actors. An LLM actor processes messages with a model; a TypeScript actor uses its
 program. An external actor uses a complete agent runtime supplied by a plugin, with its own
-coding tools and conversation. A coordinator is itself an LLM actor that can assign work to
-other participants. A prepared sample can also operate without a coordinator.
+coding tools and conversation. A profile declares which agents can start a chat and which one
+starts it by default. A client can choose an agent for a new chat. Its replies appear in the
+chat because the run selects it as its primary actor. An agent equipped for orchestration
+can delegate work. A prepared script can also create the participants and choose its own
+primary actor.
 
 The word game has four LLM actors for the words and one TypeScript actor for the workflow. In
 the learning-afternoon sample, two LLM actors work in parallel while the program collects their

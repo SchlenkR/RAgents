@@ -474,7 +474,7 @@ function ChatSurface({
   const access = useAccess();
   const writable = access.can("runs.write");
   const renderAction = useActionRenderer();
-  const chatView = useChatViewSettings(session.session.id, primaryChatActor(session.runView), "coordinator");
+  const chatView = useChatViewSettings(session.session.id, primaryChatActor(session.runView), "primary");
   const [sendError, setSendError] = useState<string>();
   const startOptions = useStartOptions();
   const attachments = useAttachmentCapabilities(session.session.id, "primary", JSON.stringify(startOptions.options.map(({ id, value }) => [id, value])));

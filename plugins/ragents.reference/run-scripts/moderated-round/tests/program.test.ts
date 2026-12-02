@@ -24,8 +24,8 @@ test("without a topic the round has an explicit default", async () => {
 });
 
 test("without a usable role the setup stays unchanged", async () => {
-  const { calls, context } = setupContext([{ name: "coordinator", driver: "agent" }]);
-  await assert.rejects(async () => program.onInput!(startInput({}), context), /No role/);
+  const { calls, context } = setupContext([{ name: "manual", driver: "manual" }]);
+  await assert.rejects(async () => program.onInput!(startInput({}), context), /No model-bearing role/);
   assert.deepEqual(calls.map((call) => call.name), ["model_list"]);
   assert.deepEqual(context.state.read(), {});
 });

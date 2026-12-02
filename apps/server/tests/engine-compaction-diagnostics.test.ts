@@ -9,6 +9,7 @@ import { executionFor } from "../../../packages/ragents/tests/support.ts";
 import { isSummary, scriptedRuntime, withTokens } from "../../../packages/ragents/tests/agent-runtime-fixture.ts";
 import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-compaction-log-"));
 process.env.DATA_DIR = directory;
@@ -27,7 +28,7 @@ test("failed compaction reaches the server log with run and actor and the turn w
   t.mock.method(console, "warn", (message: string) => logs.push(message));
   const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
-    coordinator: { handle: "primary", displayName: "Primary", profile: "unused", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" },
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
     roleFor: () => "worker", contract: () => "", promptComposition: "",
     systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
   });

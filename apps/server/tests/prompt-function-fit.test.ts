@@ -62,7 +62,7 @@ test("the system prompts of the core coordinator, an ordinary agent and the glob
     requests.push(request);
     if (request.input.content === "Spawn the worker.") {
       await request.invoke("spawn", "agent_spawn", {
-        description: "checks the files", name: "worker", tools: workerTools, model: process.env.AGENT_MODEL!, prompt: "Check the files.",
+        description: "checks the files", name: "worker", tools: workerTools, profile: "standard", prompt: "Check the files.",
       });
     }
     return { failure: null, usage: noUsage() };

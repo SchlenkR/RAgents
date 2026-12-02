@@ -6,6 +6,7 @@ import {
     thinkingLevels, type CapabilityName, type EventSubscription, type Orchestration, type RunFunction,
     type RunView, type ToolAvailability, type ToolContributor,
 } from "@ragents/engine";
+import type { ProductAgent } from "@ragents/host/ragents/product-agent.js";
 
 const always = defineToolAvailability({
     availability: "always",
@@ -235,7 +236,7 @@ const subscriptionResult = (runtime: Orchestration, runId: string, commandId: st
     return { subscriptionId, sources };
 };
 
-const functions: RunFunction[] = [
+const functionsFor = (agentFor?: (name: string) => ProductAgent): RunFunction[] => [
     defineRunFunction({
         name: "actor_list",
         label: "List Actors",
@@ -434,7 +435,11 @@ const functions: RunFunction[] = [
             const listed = input.driver ? models.filter((entry) => entry.driver === input.driver) : models;
 
             return {
-                profiles: [...catalog.profiles()],
+                profiles: catalog.profiles().map((profile) => {
+                    if (profile.driver !== "agent") return profile;
+                    const { storedDefault: _storedDefault, ...offered } = profile;
+                    return offered;
+                }),
                 models: listed.map((entry) => ({ ...entry, thinking: [...entry.thinking] })),
                 ...(catalog.runtimes?.().length ? { runtimes: [...catalog.runtimes()] } : {}),
             };
@@ -468,7 +473,14 @@ const functions: RunFunction[] = [
         available: needs("agent.spawn"),
         run: async ({ runtime, caller, catalog, context, eventsFor, resolveToolsFor }, toolCallId, input) => {
             const executionId = `agent_${toolCallId}`;
-            const execution = resolveExecution(catalog, input, executionId, await catalog.models());
+            const name = input.profile?.startsWith("agent:") ? input.profile.slice(6) : undefined;
+            const definition = name === undefined ? undefined : agentFor?.(name);
+            if (name !== undefined && !definition) throw new Error(`Unknown agent ${name}.`);
+            if (definition && (input.tools !== null || input.instructions !== undefined || input.exactTools !== undefined
+                || input.model !== undefined || input.provider !== undefined || input.thinking !== undefined || input.driver !== undefined
+                || input.runtime !== undefined || input.turnTimeoutMs !== undefined || input.isolateWorkspace !== undefined))
+                throw new Error("Spawning a declared agent requires tools: null and uses the definition's instructions and execution settings.");
+            const execution = resolveExecution(catalog, definition ? { profile: definition.name } : input, executionId, await catalog.models());
             if (execution.driver.kind === "external" && input.tools !== null)
                 throw new Error("External runtimes own their coding tools; tools must be null. RAgents functions are not passed to them.");
             if (execution.driver.kind === "external" && input.forkOf !== undefined)
@@ -494,12 +506,14 @@ const functions: RunFunction[] = [
 
             runtime.spawnAgent(context(toolCallId), caller.runId, {
                 handle: input.name,
-                displayName: input.displayName ?? input.name,
+                displayName: input.displayName ?? definition?.label ?? input.name,
                 description: input.description,
-                prompt: input.instructions ?? "",
+                prompt: definition ? await definition.prompt({ agent: definition.name, functions: definition.tools ?? "all" }) : input.instructions ?? "",
+                ...(definition ? { definition: definition.name } : {}),
                 execution,
-                grants: inheritedGrants(actor, input.withoutCapabilities),
-                toolNames: input.tools,
+                grants: inheritedGrants(actor, input.withoutCapabilities).filter((grant) => !definition || definition.capabilities.includes(grant.capability)),
+                toolNames: definition ? definition.tools : input.tools,
+                ...(definition?.tools ? { exactTools: true } : {}),
                 ...(input.exactTools === undefined ? {} : { exactTools: input.exactTools }),
                 ...(input.forkOf === undefined ? {} : { forkOf: input.forkOf }),
                 ...(input.prompt === undefined ? {} : { task: input.prompt }),
@@ -621,7 +635,7 @@ const functions: RunFunction[] = [
 
 type ExternalRuntime = { id: string; title: string };
 
-export const orchestrationFunctions = (runtimes: readonly ExternalRuntime[] = []): RunFunction[] => {
+const withRuntimes = (functions: RunFunction[], runtimes: readonly ExternalRuntime[]): RunFunction[] => {
     if (!runtimes.length) return functions;
     return functions.map((tool) => {
         if (tool.name !== "agent_spawn") return tool;
@@ -634,16 +648,22 @@ export const orchestrationFunctions = (runtimes: readonly ExternalRuntime[] = []
     });
 };
 
-export const orchestrationToolContributor = (runtimes: () => readonly ExternalRuntime[] = () => []): ToolContributor => ({
-    name: "ragents.orchestration.functions",
-    get descriptors() {
-        return orchestrationFunctions(runtimes()).map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            scope: "per-turn" as const,
-            nativeTool: tool.nativeTool !== false,
-            ...describeToolAvailability(tool.available),
-        }));
-    },
-    tools: () => orchestrationFunctions(runtimes()),
-});
+export const orchestrationFunctions = (runtimes: readonly ExternalRuntime[] = []): RunFunction[] => withRuntimes(functionsFor(), runtimes);
+
+export const orchestrationToolContributor = (runtimes: () => readonly ExternalRuntime[] = () => [], agentFor?: (name: string) => ProductAgent): ToolContributor => {
+    const functions = functionsFor(agentFor);
+    const tools = () => withRuntimes(functions, runtimes());
+    return {
+        name: "ragents.orchestration.functions",
+        get descriptors() {
+            return tools().map((tool) => ({
+                name: tool.name,
+                description: tool.description,
+                scope: "per-turn" as const,
+                nativeTool: tool.nativeTool !== false,
+                ...describeToolAvailability(tool.available),
+            }));
+        },
+        tools,
+    };
+};

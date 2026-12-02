@@ -36,7 +36,7 @@ const fixture = {
   registry: new PluginRegistry({
     brand: { title: "Focus check" }, product: { id: "focus", title: "Focus check" },
     plugins: [{ id: "focus", ...(actorChat ? { needsRunView: true, surface: { RunPanel: OrchestrationRunPanel } } : {}) }],
-    startEntries: [{ id: "focus.template", owner: "focus", title: "Template", description: "Test template", action: "script", coordinator: true }],
+    startEntries: [{ id: "focus.template", owner: "focus", title: "Template", description: "Test template", action: "script" }],
   }),
   notifications: [] as RunPanelHostMessage[],
   calls: [] as string[],

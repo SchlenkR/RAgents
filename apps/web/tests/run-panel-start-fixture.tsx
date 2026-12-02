@@ -112,10 +112,10 @@ const registry = new PluginRegistry({
   }, ...(query.has("documents") ? [documentPlugin] : []), ...(query.has("dropdowns") ? [dropdownPlugin] : []), ...(query.has("growing-header") ? [growingHeaderPlugin] : []), ...(query.has("pages") ? [pagesPlugin] : []),
     ...(query.has("attention") ? [attentionPlugin] : []), ...(query.has("coordinator") ? [coordinatorPlugin] : [])],
   startEntries: [
-    { id: "start.script", owner: "start", title: "Setup template", description: "Builds a mini-app", action: "script", coordinator: false },
-    { id: "start.other", owner: "start", title: "Second template", description: "Builds something else", action: "script", coordinator: false },
-    { id: "start.guided", owner: "start", title: "Round with a guide", description: "Asks for the topic first", action: "script", coordinator: false, guide: "start.topic" },
-    { id: "start.parameters", owner: "start", title: "Parameter template", description: "Declares parameters", action: "script", coordinator: false },
+    { id: "start.script", owner: "start", title: "Setup template", description: "Builds a mini-app", action: "script", agent: false },
+    { id: "start.other", owner: "start", title: "Second template", description: "Builds something else", action: "script", agent: false },
+    { id: "start.guided", owner: "start", title: "Round with a guide", description: "Asks for the topic first", action: "script", agent: false, guide: "start.topic" },
+    { id: "start.parameters", owner: "start", title: "Parameter template", description: "Declares parameters", action: "script", agent: false },
   ],
 });
 const noParameters = { type: "object", properties: {}, required: [], additionalProperties: false };

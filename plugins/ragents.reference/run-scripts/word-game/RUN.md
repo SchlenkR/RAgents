@@ -2,7 +2,7 @@
 title: Start word game
 description: "A prepared word game shows how a TypeScript actor determines order and end while four LLMs supply the words. The mini-app makes the progress visible."
 order: 150
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Mini-apps, TypeScript actors, Agent teams, Subscriptions
 ---
 

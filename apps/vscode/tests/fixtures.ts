@@ -93,7 +93,7 @@ export const stubProfile = (overrides: Partial<PublicPluginProfile> = {}): Publi
   plugins: [],
   startEntries: [
     { id: "ragents.reference.board", owner: "ragents.reference", title: "Collection board", description: "A board for ideas", action: "skill", skill: "board", category: "Mini-apps", prompt: "Build a board." },
-    { id: "ragents.reference.circle", owner: "ragents.reference", title: "Conversation circle", description: "Four agents in a circle", action: "script", coordinator: true },
+    { id: "ragents.reference.circle", owner: "ragents.reference", title: "Conversation circle", description: "Four agents in a circle", action: "script" },
   ],
   ...overrides,
 });

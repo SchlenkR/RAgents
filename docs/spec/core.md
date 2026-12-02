@@ -810,7 +810,7 @@ the owner and only then interrupts every running actor turn, aborts a running st
 external work. Turn interruption preserves unfinished visible model output and propagates the
 abort signal through running function calls to the provider's HTTP request. Because the marker
 comes first, no turn starts between interruptions, even if an interrupted sub-agent delivers a
-subscription or an automatic notice to the coordinator. A crash during cleanup leaves the run
+subscription or an automatic notice to its creator. A crash during cleanup leaves the run
 stopped. Repeating the stop writes no duplicate marker and retries external cleanup.
 
 While `RunState.stopped` is set, the scheduler starts no turn and feeds no input into a turn that
@@ -825,7 +825,7 @@ state, history, and model context. `run.continued` clears the run's stop and rel
 actor. Other actors stay held until directly addressed by a human input (`origin: "human"`) or
 an input another executable actor enqueues (`actor_input`); `actor.restarted` releases one too.
 Automatic inputs under the owner and subscription deliveries leave them held. A held actor
-starts no turn (`actor-held`), so the coordinator decides which interrupted work to start again.
+starts no turn (`actor-held`) until it receives a direct task.
 
 A human input into a stopped run first continues it: `enqueueInput` writes `run.continued`
 with the signed-in user before `actor.input.enqueued` in the same command. This applies to
@@ -1084,10 +1084,11 @@ error. `agent.spawned` and `script.created` record it in the payload, otherwise 
 actor, truncated to the limit. `actor_list` returns it next to `createdBy`, plus the size of each
 actor's tool selection (`toolCount`, `null` for an open one), and the names only with
 `toolNames: true`. The core never reads it; it is not a role contract and changes no permissions.
-The host recognizes its run coordinator by the existing journaled creation command, also after
-forks. Product and setup prompt as well as coordinator skills stay with this actor. A domain agent
-chosen as primary keeps its domain prompt and its agent contributions; the primary selection still
-determines chat projection and output contract.
+A chat run records the name of the declared agent it started with. Clients read this name
+as `agent` in the run view. A script that starts without a chat agent records `null`.
+Selecting a different primary actor changes chat routing and the output contract. The starting
+agent name stays fixed for the life of the run. Each actor keeps its own instructions and
+tool selection through a primary change.
 
 ## Pending actions
 
@@ -1206,7 +1207,7 @@ the one resolver.
 `agent_spawn` creates exactly one LLM agent or external actor in the run, with the fields of the
 subagent tools of common agent harnesses: `description` is a required label of a few words,
 `prompt` is the first task, and `name` is the requested handle. `instructions` holds the lasting role and rules for the
-agent's system prompt; a role from `model_list` supplies none. With `prompt`, the command that
+system prompt of an explicitly equipped agent. With `prompt`, the command that
 writes `agent.spawned` also enqueues the task as the agent's first input, so the agent starts at
 once; this needs `actor.input` besides `agent.spawn`. Without `prompt` the agent stays idle until
 an `actor_input` reaches it. Nothing waits for the agent: the call returns `{ id, handle }`, and
@@ -1216,6 +1217,18 @@ once, a subscription made afterwards can miss the first answer; whoever needs it
 agent without `prompt`, subscribes, and then sends the task with `actor_input`. A prepared setup
 joins a run through `run_script_start` and a TypeScript actor comes from an actor program;
 `agent_spawn` creates neither, and no function of a run creates another run.
+
+The `model_list` descriptions identify the profile's declared agent definitions. To spawn from
+one of them, name it as `profile: "agent:<name>"` and pass
+`tools: null`. The definition supplies the prompt, functions, model, thinking level and
+capabilities. The new actor still gets its own handle and can receive an initial task.
+
+```ts
+await context.functions.agent_spawn({
+  name: "review", description: "reviews the draft",
+  profile: "agent:reviewer", tools: null, prompt: "Check the draft for clarity.",
+});
+```
 
 For an external actor, select `runtime` from the names and titles in `model_list` and the
 configured runtime choices of `agent_spawn`. Use `tools: null`; its coding tools belong to its
@@ -1236,7 +1249,6 @@ and `typescript_eval`. They appear only if named in that array; without them the
 from model requests and rejected on calls. `exactTools: true` with `tools: null` is invalid.
 The journal preserves the choice across replay and restarts. It changes only function selection,
 not spawn rights, grants, or delegation. Run scripts use the same `agent_spawn` field.
-The profile's `AGENT_TOOLS` list limits the resolved set, including the automatic TypeScript tools.
 The scheduler checks the resulting functions again when tools refresh during a turn.
 
 A missing selection or unknown names are rejected before spawning. Actors created any other
@@ -1290,11 +1302,12 @@ The run itself is configured by `run_configure` under the capability `run.config
 writes the event `run.title-changed`, `primaryActor` chooses an active agent, TypeScript actor, or external
 actor as primary actor (`run.primary-actor-selected`); both together are allowed, neither is a named error;
 the call confirms with `null`. The owner of the run configures by right, every other actor needs
-the grant; the journal semantics check the same when loading. Owner and coordinator hold all ten
-capability names from `domain/vocabulary.ts`. The coordinator holds `script.start` without passing it on.
+the grant; the journal semantics check the same when loading. The owner holds all capabilities
+from `domain/vocabulary.ts`. A declared agent receives the capabilities in its definition.
+An agent that receives `script.start` from the owner may use it without passing it on.
 These grants authorize operations on the run. A model receives their tool contracts only when the
 profile loads the plugin that provides them. If the primary actor changes, the chat rebinds to it.
-A run script (`typescript-platform.md`) uses exactly this when it starts without a coordinator.
+A run script (`typescript-platform.md`) uses exactly this when it starts without a declared chat agent.
 
 Automatically condensed list titles, in contrast, are host metadata outside the journal. They do
 not change `RunState.title`. A title chosen explicitly through `run_configure` or a setup takes
@@ -1414,10 +1427,12 @@ its identifier; normal explicit journal recovery is required.
 
 The product host binds the global chat contract delivered by the plugin: its own prompt, tool
 selection, and a small working directory in the plugin storage. The global coordinator initially
-uses the profile's default model. Initial contributions whose `requiresTools` match its selected
+uses the model and reasoning level of the agent selected by `ragents.overseer.GLOBAL_AGENT` or
+by the profile default. Its declared prompt precedes the global chat instructions. Initial
+contributions whose `requiresTools` match its selected
 tools reach its turns, including the global app authoring instructions. Ordinary product
 prompts, product skills, hooks, and preparation of a product working directory remain excluded.
-The profile can further limit its model tools and replace the general suffix. Its default
+The definition's tool list limits the global chat tools and its optional suffix replaces the general closing sections. Its default
 native interface contains `typescript_api`, `typescript_eval`, and the allowed file tools
 `read`, `write`, and `edit`. Installed plugins also contribute `actor_program_create`,
 `actor_program_controls` for the authoring guide and the control contracts,

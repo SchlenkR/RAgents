@@ -18,9 +18,9 @@ const titles = (html: string) => [...html.matchAll(/data-tile="([^"]+)"/g)].map(
 test("New omits unlisted skills and scripts while plugins keep them and permission checks still apply", () => {
   const catalog: StartEntry[] = [
     { id: "test.skill", owner: "test", title: "Skill", description: "A task", action: "skill", skill: "example", category: "Examples", prompt: "Task", listed: false },
-    { id: "test.internal", owner: "test", title: "Internal", description: "A row action", action: "script", coordinator: false, listed: false },
-    { id: "test.script", owner: "test", title: "Script", description: "A setup", action: "script", coordinator: false, listed: true },
-    { id: "test.default", owner: "test", title: "Default", description: "A setup", action: "script", coordinator: false },
+    { id: "test.internal", owner: "test", title: "Internal", description: "A row action", action: "script", agent: false, listed: false },
+    { id: "test.script", owner: "test", title: "Script", description: "A setup", action: "script", agent: false, listed: true },
+    { id: "test.default", owner: "test", title: "Default", description: "A setup", action: "script", agent: false },
   ];
   const registry = new PluginRegistry({ product: { id: "test", title: "Test" }, brand: { title: "Test" }, plugins: [{ id: "test" }], startEntries: catalog });
   const visible = connectionEntriesOf(registry, unrestrictedAccess);

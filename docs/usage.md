@@ -78,7 +78,7 @@ run opens or the start fails; a run script in the run header's "Run script" list
 the panel shows its progress in the chat area and reserves the bottom status bar, keeping the
 notice in place when the run connects.
 
-Inside the run, the coordinator processes the task. Additional agents and mini-apps appear on
+Inside the run, the chosen chat agent processes the task. Additional agents and mini-apps appear on
 the surface when the workflow creates them. The global coordinator in the header has its own
 conversation and can oversee several runs. The journal and "Executions" tab make events and
 TypeScript calls traceable.
@@ -105,7 +105,7 @@ See [Restart the server](operations.md#restart-the-server) for the profile setti
 ## Use chat and mini-apps
 
 With suggested replies enabled, the empty chat input can show a follow-up you could send after
-the coordinator's answer. Press the Up or Down arrow to browse the replies and Tab to insert
+the chat agent's answer. Press the Up or Down arrow to browse the replies and Tab to insert
 one into your draft. Edit it if you like, then press Enter to send. You can also type your own
 message. Sending a message or starting a new turn clears the suggestions.
 
@@ -145,7 +145,7 @@ also after a server restart.
 
 In VS Code, clicking an app opens or focuses its editor tab. VS Code controls where that tab
 appears. Questions and news stay in chat. The selector below the input chooses the addressee;
-the run coordinator is selected by default. "Agents" in the inspection rail shows the same graph
+the primary actor is selected by default. "Agents" in the inspection rail shows the same graph
 in the run's tool popout.
 
 <!-- /guide:getting-started -->
@@ -203,8 +203,8 @@ and every overflowing chat history has a thin, subtle scrollbar at its edge. Scr
 the wheel, keyboard, or scrollbar pauses following new messages; reaching the bottom or clicking
 the jump-to-end button resumes it.
 
-In a profile without the orchestration plugin you can chat with a coordinator that works alone.
-The shared panel initially addresses the coordinator. Use the addressee selector at the bottom
+In a profile without the orchestration plugin you can chat with an agent that works alone.
+The shared panel initially addresses the primary actor. Use the addressee selector at the bottom
 of the input to choose another conversation from the graph of all actors. Visited chats keep separate drafts.
 Sending requires write permission and a running actor. A stopped actor shows its reason and
 Restart; TypeScript actors are operated through mini-apps or functions.
@@ -334,7 +334,7 @@ the message and files stay in the composer. You can download sent attachments ag
 <!-- guide:clients -->
 ## Context usage
 
-The ring in the run coordinator, agent, and global coordinator chat fills as the active model
+The ring in the main, actor, and global coordinator chats fills as the active model
 context grows. Click it to see used tokens, the context window, and the token count above which
 the agent compacts during a turn. The ring shows how many tokens remain before that threshold
 and uses the warning color when it is near. Estimates are marked. A model can also summarize
@@ -346,11 +346,36 @@ The control also works with read access; script and external runtimes have no bu
 
 <!-- /guide:clients -->
 
+<!-- guide:clients -->
+## Choose the agent for a chat
+
+Clients can fetch `ragents.agents.list` with `{}` before starting a chat. A profile
+with two agents might return:
+
+```json
+{"defaultAgent":"assistant","agents":[{"name":"assistant","label":"Assistant"},{"name":"reviewer","label":"Reviewer"}]}
+```
+
+Pass the chosen name with the first `ragents.chat.send` request:
+
+```json
+{"runId":"draft-review","text":"Review this draft.","agent":"reviewer"}
+```
+
+Omit `agent` to use the profile default. When the global chat plugin is installed,
+`ragents.overseer.createRun` also accepts `{"title":"Draft review","message":"Review this draft.","agent":"reviewer"}`
+and allocates the run ID. Read the recorded name from `agent` in `ragents.runs.view`.
+A later change of the primary chat actor leaves this name intact.
+
+From the command line, `ragents run "Review this draft." --agent reviewer` makes the same
+selection. Omit the option for the default agent.
+<!-- /guide:clients -->
+
 ## Selectable model
 
 If the product allows it (`MODEL_SELECTABLE`, preset to on in `core`) and the user's
 permissions allow free starts (`runs.create`), writing (`runs.write`), and technical views
-(`runs.inspect`), you choose the coordinator's model in the run's chat input, in the browser
+(`runs.inspect`), you choose the initial chat agent's model in the run's chat input, in the browser
 as in the VS Code run panel, through a keyboard-operable selection menu to the right of the
 input's switches. The thinking level sits compactly next to it as joined segments for up to
 five choices, or a selection menu for more. It offers only the selected model's supported levels,
@@ -377,37 +402,26 @@ host: {
 },
 "ragents.product": {
   AGENT_PROVIDER: "alias",
-  AGENT_MODEL: "team-standard",
+  DEFAULT_AGENT: "assistant",
+  AGENTS: {
+    assistant: { prompt: "Answer the user.", tools: null, capabilities: "*", model: "team-standard" },
+  },
 },
 ```
 
 The choice is already available in the empty run after "New chat" and then applies to the first turn;
 without a choice the run starts with the default from the settings. After that it stays in the same
-input and applies from the coordinator's next turn; a running turn keeps its model, the
+input and applies from the chat agent's next turn; a running turn keeps its model, the
 history is preserved. If the conversation already contains images, videos, or files that the new
 model cannot process, the server rejects the switch with a reason. Without one of the
 permissions, the selection is missing entirely, and the server rejects a choice. In the preparation chat of a
 skill template with a guide, the same selection is in the task input; the input starts
 there with three lines and grows up to eight lines, further start options are below it.
 Only selectable, unlocked start options are offered.
-The choice is `AGENT_MODELS` - a REAL list in the configuration file, not a value
-with separators:
-
-```ts
-AGENT_COORDINATOR_MODEL: "deepseek/deepseek-v4-flash-0731",
-AGENT_COORDINATOR_THINKING: "off",
-AGENT_MODELS: ["qwen/qwen3.8-max", "deepseek/deepseek-v4-flash-0731", "z-ai/glm-5.3"],
-```
-
-Without `AGENT_MODELS`, the models the product configures anyway are available, each once,
-even if agent and coordinator name the same model; a model must not appear twice only in an
-explicit `AGENT_MODELS`. The server does not accept models of other profiles or free names. The
-choice applies to the coordinator; unlike the system prompt, it is not frozen with the
-first message.
-`AGENT_COORDINATOR_MODEL` is the explicit default and not simply the first list entry.
-It must be in `AGENT_MODELS`; a contradictory configuration hard-aborts the startup. The
-`relay` profile starts with the same model and the same coordinator thinking level. Under
-Settings, Models, it can get its own default for new relay actors.
+The profile can restrict the offered models with `AGENT_MODELS`, for example
+`["example-fast", "example-standard"]`. Without it, the selection offers the provider's
+configured models. Each agent definition supplies its default model and thinking level. The
+default model must be among the offered models.
 
 <!-- guide:clients -->
 ## Keep and restore context
@@ -447,10 +461,9 @@ turn continues. Its original results and reasoning remain in the journal.
 
 ## Selectable system prompts
 
-The core itself no longer brings ANY content system prompt. `ragents.product/preamble.hbs`
-only says that you are running as a coordinator in RAgents; the mechanics are with the plugin that
-explains them (profiles and the restart rule in `ragents.orchestration`, `ask_user` in `ragents.ask`),
-and tone and behavior come from the prompt files.
+Each declared agent has its own instructions. The bundled profiles give their default agent
+the preamble from `ragents.product/preamble.hbs`. Plugins supply guidance for their own
+functions, for example `ask_user` in `ragents.ask`.
 
 Every `.md` or `.hbs` in a plugin's `prompts/` folder or in `SYSTEM_PROMPTS_DIR` is an
 entry of the list: ID = file name without
@@ -462,8 +475,8 @@ click order. The text goes into the prompt IN ADDITION to the preamble and is fr
 "Hide prompt text" closes them. Reading these texts does not change the chosen prompts.
 
 The "Also pass on to the agents" checkbox in the preparation chat decides the scope:
-without the check mark, the prompt applies only to the coordinator; with the check mark, it is also in the
-system prompt of every agent the coordinator creates. Plain LLMs with `tools: []` are deliberately
+without the check mark, the prompt applies only to the starting chat actor. With the check
+mark, it also applies to the run's workers. Plain LLMs with `tools: []` are deliberately
 excluded and receive only their own prompt. `SYSTEM_PROMPT_SHARE_DEFAULT=1`
 presets the checkbox; the scope is frozen into the run's journal together with the selection.
 
@@ -492,7 +505,7 @@ ragents.reference", the templates and building blocks of the actor programs in
 The play icon starts the run immediately with the skill's task. The sliders icon ("Set up")
 first opens only the guide as a dialog over Runs; its answer moves the same dialog on to the
 preparation chat ("Prepare task"). There the
-task can be discussed with a separate coordinator instance, and model, thinking level,
+task can be discussed with a separate preparation agent, and model, thinking level,
 system prompts, and workspace are available for selection. After your explicit go-ahead in any wording, it starts
 the run; no fixed sentence is needed. "Create run" starts directly. Both paths take over
 conversation, skill, and attachments; the button also takes the last unsent addition. The X and
@@ -638,8 +651,8 @@ extension").
 The gear first opens "Models". "Global coordinator" changes its own selection
 from the next work step. The first valid global selection is stored independently and
 stays separate from the product defaults even after a restart. An unavailable inherited default
-stays in memory and is taken from the role again at the next start. "New runs and agents" offers model and thinking level for every role of the
-product; in core these are coordinator, relay, and standard. Save the
+stays in memory and is taken from the role again at the next start. "New runs and agents" offers model and thinking level for every declared agent.
+The core profile declares coordinator, relay, and standard. Save the
 complete draft. New actors and defaults of runs not yet started use it
 immediately; existing actors and an explicitly made start selection are kept.
 
@@ -647,7 +660,7 @@ A stored model or thinking level removed from the profile stays visible with a n
 role. Choose an offered model and reasoning level for every affected role, then save the complete
 draft. Until then, starting with such a default or spawning an agent with it fails and points here.
 An explicit offered model and level in a new run or spawn still work. Runs and start options stay
-available; a new run's picker also shows the unavailable coordinator default with a notice.
+available; a new run's picker also shows the unavailable agent default with a notice.
 Invalid drafts are rejected before saving. The available model list is still maintained in the
 profile file. Storage, precedence, and startup errors of the saved defaults are in
 [profiles.md](spec/profiles.md) under "Editable model defaults".
@@ -656,22 +669,13 @@ Under Runtime, profile cards show "Turn inactivity limit" or "No turn inactivity
 The limit measures time without progress; ongoing model output and tool activity restart it
 ([core.md](spec/core.md#scheduler-and-turns)).
 
-The coordinator's role is called `coordinator`, that of the agents `standard`. Under
-"New runs and agents" you can choose their thinking levels separately. The defaults are in the
-profile file, in core under `ragents.product`:
-
-```typescript
-AGENT_COORDINATOR_MODEL: "z-ai/glm-5.3-flash",
-AGENT_COORDINATOR_THINKING: "high",
-AGENT_MODEL: "z-ai/glm-5.3-flash",
-```
-
-A product plugin can register further roles with its own keys; saved roles
-can be edited separately. The offered models and thinking levels come from the active profile's
+Under "New runs and agents", each declared agent has its own model and reasoning
+selection. The profile supplies its defaults in `ragents.product.AGENTS`.
+The offered models and thinking levels come from the active profile's
 model definitions. The included profiles offer `low`, `high`, and `max` for GLM 5.3 and GLM 5.3 Flash.
 Saved model settings take precedence over the profile file. Changes
 in the interface apply to newly created actors without a restart; config and run prompt changes
-require a restart and, for the new coordinator prompt, a new implementation run.
+require a restart.
 
 Under "Titles" you independently choose the model for short automatic
 list titles. With a large model list, the search helps. "Save" applies the selection,
@@ -1186,14 +1190,13 @@ Inspection views that retain their state pause background refreshes while the po
 and resume with current run data on reopening.
 
 The chip at the left of the chat input names the addressee, the actor your messages go to.
-Beside it, a spinner and count show how many subagents are working, excluding the coordinator.
+Beside it, a spinner and count show how many subagents are working, excluding the primary actor.
 The count stays the same when you choose another addressee; click it to open the graph.
 An actor in a room, such as one a run script started, appears with its address `room.handle`;
 the actors of the main room appear with their handle alone.
-While it names another actor than the run's first chat partner, usually the coordinator, an x
-next to the name ("Back to @coordinator") returns to that actor at once without opening anything.
+When another actor is selected, the x beside its name returns to the primary actor.
 Clicking the chip opens a graph of who created whom drawn from top to bottom, like the
-agent view of a coding assistant: the coordinator at the top, one level below and connected by
+agent view of a coding assistant: the primary actor first among the roots, one level below and connected by
 lines the executable actors it started, below those their own subagents. An agent card shows a
 state ring beside `@handle`, followed by up to three lines of its task.
 TypeScript actors appear as program boxes with square corners, a dashed border, and a thin
@@ -1405,8 +1408,8 @@ chat input, and the stop controls for run processes.
 
 "Stop work" interrupts only the running turn of the actor you chat with. It appears while that
 actor has a turn; the working animation in the chat follows the same signal. The text already
-written stays, and agents the coordinator started keep working; their next report starts a new
-turn of the coordinator. Other actors' work shows in the working-agent count below the input.
+written stays, and workers this actor started keep working. Their next report can start a new
+turn for the actor. Other actors' work shows in the working-agent count below the input.
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
@@ -1574,9 +1577,9 @@ JSON-RPC API described below.
 
 ## Run external ACP actors
 
-Configured ACP agents run as participants alongside the coordinator and TypeScript actors.
+Configured ACP agents run as participants alongside the chat agent and TypeScript actors.
 After [configuring adapters](homepage/guide-getting-started.html#configure-external-acp-agents),
-ask the coordinator to assign work to one of the available runtimes. The actor uses its
+ask the chat agent to assign work to one of the available runtimes. The actor uses its
 adapter's coding tools in the run's workspace, on the server or workstation that holds that
 folder.
 
@@ -1653,7 +1656,7 @@ ragents call ragents.api.reference --profile demo
 ragents call ragents.api.openrpc --profile demo > openrpc.json
 ```
 
-With the suggested replies plugin enabled, read the messages the coordinator offers after its
+With the suggested replies plugin enabled, read the messages the primary actor offers after its
 answer with `ragents call ragents.suggestions.current '{"runId":"example"}'`. Send one as the
 next message to continue. The list is empty when there is no suggested follow-up.
 

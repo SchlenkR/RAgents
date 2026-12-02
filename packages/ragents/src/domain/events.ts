@@ -50,6 +50,7 @@ export type ModelStepUsage = {
 
 export type EventPayloads = {
     "run.created": {
+        agent?: string;
         title: string;
         owner: {
             id: ActorId;
@@ -89,6 +90,7 @@ export type EventPayloads = {
         origin: string | null;
     };
     "agent.spawned": {
+        definition?: string;
         agentId: ActorId;
         handle: string;
         displayName: string;

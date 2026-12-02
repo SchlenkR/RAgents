@@ -15,6 +15,7 @@ import { coreMethods } from "../src/api/core-methods.ts";
 import { coreContracts } from "../src/api/contracts.ts";
 import type { Engine } from "../src/ragents/engine.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-preparation-cancel-"));
 process.env.DATA_DIR = directory;
@@ -86,7 +87,7 @@ test("production chat cancellation reaches the workspace process, isolates calle
       registration.lifecycle({id: "workspace", shutdown: () => workspace.shutdown()});
       registration.profiles({id: "manual", models: () => [], profiles: () => [{name: "manual", description: "Manual test actor", driver: "manual", turnTimeoutMs: null, isolateWorkspace: false}]});
       registration.provide(productRuntimeToken, {
-        coordinator: {handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "New", ownerHandle: "owner", ownerDisplayName: "Owner"},
+        ...chatProduct("manual", { runTitle: "New" }),
         roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
         contract: () => "", promptComposition: "test", systemPrompts: () => ({mode: "fixed", options: [], defaultIds: [], shareDefault: false}),
       });

@@ -33,6 +33,7 @@ import {
   storedThinking,
   systemPromptStartOptionId,
 } from "../src/ragents/start-option-state.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const firstReferenceCard = () => {
   const owner = "ragents.reference";
@@ -85,7 +86,7 @@ const createFixture = (runId: string, entries: readonly PublicStartEntry[] = [])
   const startOptions = new StartOptionContributionRegistry();
   startOptions.register("test.product", productStartOptions({
     modelChoice,
-    coordinatorThinking: "low",
+    preferredThinking: "low",
     systemPrompts: () => systemPrompts,
   }));
   const engine = {
@@ -100,15 +101,7 @@ const createFixture = (runId: string, entries: readonly PublicStartEntry[] = [])
   const session = new RunChatSession({
     engine,
     id: runId,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "Coordinator prompt",
+    product: chatProduct("coordinator", { prompt: "Coordinator prompt" }),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,

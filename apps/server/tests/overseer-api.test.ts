@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { Type } from "typebox";
-import { createAccessContext, PluginHost, RPC_ERROR_CODES, RPC_REQUEST_TIMEOUT_MS, type JournalEvent, type RunView } from "@ragents/engine";
+import { createAccessContext, Journal, Orchestration, PluginHost, RPC_ERROR_CODES, RPC_REQUEST_TIMEOUT_MS, runtimeServices, type JournalEvent } from "@ragents/engine";
 import { methodReference, openRpcDocument } from "../src/api/reference.ts";
 import { coreMethods } from "../src/api/core-methods.ts";
 import { coreContracts } from "../src/api/contracts.ts";
@@ -14,7 +14,6 @@ import { RunDirectory } from "../../../plugins/ragents.overseer/server/run-direc
 import type { ManagedRunStart, RunManagement } from "../src/ragents/global-chat.ts";
 import { coreSources, startRpcServer } from "./rpc-fixture.ts";
 
-const viewOf = (id: string): RunView => ({ id, revision: 3, title: "Analysis", ownerId: "owner", primaryActorId: "worker", createdAt: "2026-09-07T00:00:00Z", forkedFrom: null, actors: [], inputs: [], turns: [], subscriptions: [], pluginStates: [], actions: [], artifacts: [] });
 const eventOf = (sequence: number): JournalEvent => ({
   eventId: `event-${sequence}`, runId: "first", sequence, schemaVersion: 3, occurredAt: "2026-09-07T00:00:00Z", actorId: "worker", commandId: `command-${sequence}`, correlationId: null, causationId: null,
   type: "model.output.completed", payload: { turnId: `turn-${sequence}`, text: `Complete text ${sequence}` },
@@ -28,8 +27,8 @@ const hostWith = async (t: TestContext) => {
   const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
   host.register({ manifest: { id: "test" }, register: (registration) => {
     registration.startOptions({ id: "test.language", schema: Type.Union([Type.Literal("de"), Type.Literal("en")]), selectable: () => true, defaultValue: () => "de", accept: (value) => value, describe: (value) => ({ label: value }) });
-    registration.startEntries({ id: "test.script", title: "Preparation", description: "Test", action: "script", script: { handle: "setup", coordinator: true, files: [{ path: "package.json", content: "{}" }], programs: [] } });
-    registration.startEntries({ id: "test.internal", title: "Preparation", description: "A row action", listed: false, action: "script", script: { handle: "internal", coordinator: false, files: [{ path: "package.json", content: "{}" }], programs: [] } });
+    registration.startEntries({ id: "test.script", title: "Preparation", description: "Test", action: "script", script: { handle: "setup", files: [{ path: "package.json", content: "{}" }], programs: [] } });
+    registration.startEntries({ id: "test.internal", title: "Preparation", description: "A row action", listed: false, action: "script", script: { handle: "internal", agent: false, files: [{ path: "package.json", content: "{}" }], programs: [] } });
   } });
   return { host, directory };
 };
@@ -83,6 +82,12 @@ test("the management methods validate input, resolve references, page events and
   const { host, directory } = await hostWith(t);
   const runs: Awaited<ReturnType<RunManagement["list"]>> = [{ id: "first", title: "Analysis", createdAt: 0, updatedAt: 1 }, { id: "second", title: "Analysis", updatedAt: 2 }];
   const starts: ManagedRunStart[] = [];
+  const journal = new Journal(":memory:", runtimeServices);
+  t.after(() => journal.close());
+  const runtime = new Orchestration(journal, runtimeServices);
+  for (const { id, title } of runs) {
+    runtime.createRun({ commandId: `create-${id}` }, { runId: id, title, ownerHandle: "owner", ownerDisplayName: "Owner", agent: "reviewer" });
+  }
   const sends: Array<[string, string]> = [];
   const stops: string[] = [];
   let releaseCreate: (() => void) | undefined;
@@ -91,7 +96,7 @@ test("the management methods validate input, resolve references, page events and
   let invalidResult = false;
   const management: RunManagement = {
     list: async () => invalidResult ? [{ ...runs[0], updatedAt: "wrong" }] as never : runs,
-    view: viewOf, events: () => [eventOf(1), eventOf(2), eventOf(3)],
+    view: (id) => runtime.view(id), events: () => [eventOf(1), eventOf(2), eventOf(3)],
     create: async (start) => {
       starts.push(start);
       if (pauseCreate) { const wait = new Promise<void>((resolve) => { releaseCreate = resolve; }); signalCreate?.(); await wait; }
@@ -118,8 +123,8 @@ test("the management methods validate input, resolve references, page events and
   assert.deepEqual((list.result as Array<{ reference: string }>).map((entry) => entry.reference), ["Run 1", "Run 2"]);
   assert.equal((await failure(overseerContracts.readRun.id, { run: "Analysis" })).data?.status, 409);
   assert.equal((await failure(overseerContracts.readRun.id, { run: "missing" })).data?.status, 404);
-  assert.equal(((await call(overseerContracts.readRun.id, { run: "first" })).result as RunView).id, "first");
-  assert.equal(((await call(overseerContracts.readRun.id, { run: "Run 2" })).result as RunView).id, "second");
+  assert.deepEqual((await call(overseerContracts.readRun.id, { run: "first" })).result, runtime.view("first"));
+  assert.deepEqual((await call(overseerContracts.readRun.id, { run: "Run 2" })).result, runtime.view("second"));
   const page = (await call(overseerContracts.readEvents.id, { run: "Run 1", after: 1, limit: 1, type: "model.output.completed" })).result as { events: JournalEvent[]; nextAfter: number; hasMore: boolean };
   assert.deepEqual(page.events, [eventOf(2)]);
   assert.equal(page.hasMore, true);

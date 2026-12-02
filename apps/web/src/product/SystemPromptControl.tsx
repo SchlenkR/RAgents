@@ -99,7 +99,7 @@ export function SystemPromptControl({ disabled, error, option, setValue }: Start
           <span className="block text-sm text-muted-foreground">
             {value.shareWithAgents
               ? "Spawned agents get the prompts as well. Plain LLMs with tools: [] are excluded."
-              : "The prompts apply only to the coordinator."}
+              : "The prompts apply only to the starting chat agent."}
           </span>
         </span>
       </label>
@@ -118,8 +118,8 @@ export function SystemPromptBadge({ option }: StartOptionBadgeContext) {
     .map((entry) => entry.label);
   if (labels.length === 0) return null;
   const explanation = value.shareWithAgents
-    ? "These instructions guide the coordinator and the agents it starts."
-    : "These instructions guide only the coordinator.";
+    ? "These instructions guide the starting chat agent and the agents it starts."
+    : "These instructions guide only the starting chat agent.";
   const text = labels.join(" + ");
   return (
     <DetailRow explanation={explanation} label="System prompts">{text}</DetailRow>

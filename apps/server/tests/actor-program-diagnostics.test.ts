@@ -10,7 +10,7 @@ import { createProjectDiagnostics } from "../../../plugins/ragents.actor-program
 const connect = (diagnostics: ReturnType<typeof createProjectDiagnostics>, entries: JsonValue[] = [], agentId = "agent-1") => ({
   entries,
   beforeModel: async (signal?: AbortSignal): Promise<string | undefined> => diagnostics.contribution.beforeModelCall!(
-    { runId: "run-1", agentId, audience: "coordinator", workspace: "/unused" },
+    { runId: "run-1", agentId, audience: "chat", workspace: "/unused" },
     { signal, modelReadsImages: false, kept: entries.at(-1), keep: (value) => { entries.push(value); } },
   ),
 });

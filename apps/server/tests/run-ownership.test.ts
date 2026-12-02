@@ -395,7 +395,7 @@ test("the global coordinator resolves runs only among the caller's runs", async 
     list: async (access) => access ? runs.filter((entry) => runVisible(access, entry.id, policy)) : runs,
     view: (runId) => {
       read.push(runId);
-      return { id: runId, revision: 1, title: runId, ownerId: "owner", primaryActorId: null, createdAt: "2026-09-22T00:00:00Z", forkedFrom: null,
+      return { id: runId, revision: 1, title: runId, agent: null, ownerId: "owner", primaryActorId: null, stoppedPrimaryActorId: null, stopped: null, rooms: [], createdAt: "2026-09-22T00:00:00Z", forkedFrom: null,
         actors: [], inputs: [], turns: [], subscriptions: [], pluginStates: [], actions: [], artifacts: [] };
     },
     events: () => [],

@@ -94,7 +94,7 @@ export const functionSurfaceLabel = (nativeTool: SettingsTool["nativeTool"]): st
   nativeTool === true ? "LLM tool" : "TypeScript function";
 
 export const skillAudienceLabel = (audience: SettingsSkill["audiences"][number]): string =>
-  audience === "coordinator" ? "Coordinator" : "Agents";
+  audience === "chat" ? "Chat agent" : "Agents";
 
 export const groupContributions = (
   settings: SettingsResponse,

@@ -26,7 +26,7 @@ export interface ModelChoice {
   readonly provider: string;
   readonly selectable: boolean;
   thinkingOptionsFor(model: string | null): readonly ThinkingLevel[];
-  /** The thinking level a model brings along when it is chosen; without one the coordinator's applies. */
+  /** The thinking level a model brings along when it is chosen; without one the agent's applies. */
   defaultThinkingFor?(model: string): ThinkingLevel | undefined;
 }
 
@@ -71,7 +71,7 @@ export const modelChoiceFromEnvironment = (
     if (resolvedDefault) return resolvedDefault;
     const configured = defaults.defaultModel();
     if (!options().includes(configured))
-      throw new Error(`The coordinator model ${configured} is not in AGENT_MODELS`);
+      throw new Error(`The default agent model ${configured} is not in AGENT_MODELS`);
     resolvedDefault = configured;
     return resolvedDefault;
   };

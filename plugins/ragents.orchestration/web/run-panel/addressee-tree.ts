@@ -95,7 +95,7 @@ const groupLabel = (handles: readonly string[]): string => {
   return `@${stem}*`;
 };
 
-/** Who created whom: coordinator on top, subagents below, similar siblings (kind and handle stem) as a group. */
+/** Who created whom: primary actor on top, subagents below, similar siblings (kind and handle stem) as a group. */
 export const addresseeTree = (view: RunView, actors: readonly RunActor[]): AddresseeNode[] => {
   const byId = new Map(view.actors.map((actor) => [actor.id, actor]));
   const included = new Set(actors.map((actor) => actor.id));

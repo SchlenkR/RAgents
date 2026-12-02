@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "ragents": {
-    "title": "Moderated round without coordinator",
+    "title": "Moderated round",
     "backend": "src/server.ts"
   }
 }

@@ -16,6 +16,7 @@ import { RunChatSession } from "../src/ragents/session.ts";
 import type { Engine } from "../src/ragents/engine.ts";
 import { config as coreConfig } from "../../../ragents.config.core.ts";
 import { modelProviderRegistration, parseModelProviders } from "../src/plugin-support/model-providers.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const initial = { provider: "test", model: "first", thinking: "off" as const };
 const next = { provider: "test", model: "second", thinking: "high" as const };
@@ -38,15 +39,15 @@ test("the shipped core coordinator and relay use supported model reasoning capab
       const registration = modelProviderRegistration(provider);
       runtime.registerProvider(registration.id, registration.config);
     }
-    const model = runtime.getModel("openrouter", product.AGENT_COORDINATOR_MODEL);
+    const model = runtime.getModel("openrouter", product.AGENTS[product.DEFAULT_AGENT].model);
     assert.ok(model, "The coordinator model is missing from the model catalog");
     const supported = getSupportedThinkingLevels(model);
     const settings = new OverseerModelSettings(path.join(directory, "settings.json"));
     await settings.initialize([{
       driver: "agent", provider: model.provider, model: model.id, label: model.name,
       thinking: supported, input: model.input,
-    }], { provider: model.provider, model: model.id, thinking: product.AGENT_COORDINATOR_THINKING }, () => []);
-    assert.equal(settings.selection().thinking, product.AGENT_COORDINATOR_THINKING);
+    }], { provider: model.provider, model: model.id, thinking: product.AGENTS[product.DEFAULT_AGENT].thinking }, () => []);
+    assert.equal(settings.selection().thinking, product.AGENTS[product.DEFAULT_AGENT].thinking);
     assert.ok(supported.includes(settings.selection().thinking));
     const { plugin } = await import("../../../plugins/ragents.product/server/index.ts");
     const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
@@ -55,9 +56,9 @@ test("the shipped core coordinator and relay use supported model reasoning capab
     const coordinator = profiles.find((profile) => profile.name === "coordinator");
     const relay = profiles.find((profile) => profile.name === "relay");
     assert.ok(coordinator && relay);
-    assert.equal(relay.model, product.AGENT_COORDINATOR_MODEL);
+    assert.equal(relay.model, product.AGENTS[product.DEFAULT_AGENT].model);
     assert.equal(relay.model, coordinator.model);
-    assert.equal(relay.thinking, product.AGENT_COORDINATOR_THINKING);
+    assert.equal(relay.thinking, product.AGENTS[product.DEFAULT_AGENT].thinking);
     assert.equal(relay.thinking, coordinator.thinking);
     assert.ok(supported.includes(relay.thinking));
     assert.match(relay.description, new RegExp(`thinking level ${relay.thinking}`));
@@ -199,8 +200,8 @@ test("a model change while busy applies to the next actual prompt and preserves 
   const engine = { runtime, journal, scheduler, catalog, live, catalogModels: offered, startOptions: new StartOptionContributionRegistry(), inputCapabilities: (provider: string, model: string) => driver.inputCapabilities(provider, model) } as unknown as Engine;
   const session = new RunChatSession({
     id: "overseer", engine, modelSelection: settings.selection, toolNames: [],
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Global", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Test", assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
+    product: chatProduct("coordinator", { runTitle: "Global", prompt: "Test" }),
+    assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   const started = deferred();

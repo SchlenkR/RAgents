@@ -30,6 +30,7 @@ import {
 } from "../src/ragents/start-option-state.ts";
 import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract.ts";
 import { accessDescription, accessNoteContribution, accessStartOption, securityPolicyFor } from "../../../plugins/ragents.workspace/server/security.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const modelChoice = (selectable = true): ModelChoice => ({
   options: ["fast", "deep"],
@@ -96,15 +97,7 @@ const fixture = (runId: string, contributions: readonly StartOptionContribution[
   const session = new RunChatSession({
     engine,
     id: runId,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "Coordinator prompt",
+    product: chatProduct("coordinator", { prompt: "Coordinator prompt" }),
     assertUsable: () => undefined,
     prepare: async () => {
       prepared.push("prepare");
@@ -124,13 +117,13 @@ const fixture = (runId: string, contributions: readonly StartOptionContribution[
 
 /** A script template with its package, as the host hands it out for the start. */
 const scriptStartOf = (entry: PublicStartEntry | undefined): RunScriptStart | undefined => entry?.action === "script"
-  ? { handle: "setup", coordinator: true, files: [{ path: "package.json", content: "{}" }], programs: [], entry }
+  ? { handle: "setup", files: [{ path: "package.json", content: "{}" }], programs: [], entry }
   : undefined;
 
 test("the empty chat sees every option with its default, presentation and selectability", () => {
   const { journal, session } = fixture("options-defaults", productStartOptions({
     modelChoice: modelChoice(),
-    coordinatorThinking: "high",
+    preferredThinking: "high",
     systemPrompts: () => catalog,
   }));
   try {
@@ -533,7 +526,7 @@ test("the access note appears once after a change and keeps its delivery marker 
   const runId = "access-note";
   const { journal, runtime, session } = accessFixture(runId, false);
   const kept: JsonValue[] = [];
-  const agent = { runId, agentId: "coordinator", audience: "coordinator" as const, workspace: "/unused" };
+  const agent = { runId, agentId: "coordinator", audience: "chat" as const, workspace: "/unused" };
   const hook = () => accessNoteContribution((id) => journal.stateOf(id), (id) => runtime.events(id)
     .filter((event) => (event.type === "plugin.state-replaced" || event.type === "plugin.state-patched")
       && event.payload.pluginId === WORKSPACE_ACCESS_OPTION_ID).at(-1)?.sequence ?? 0).beforeModelCall!;
@@ -571,7 +564,7 @@ const cloningSkill: PublicStartEntry = {
 };
 
 const cloningScript: PublicStartEntry = {
-  id: "test.cloning-script", owner: "test.plugin", action: "script", coordinator: true,
+  id: "test.cloning-script", owner: "test.plugin", action: "script",
   title: "Clone by script", description: "Always builds in the clone.", fixedStartOptions: { "test.workspace.source": "clone" },
 };
 

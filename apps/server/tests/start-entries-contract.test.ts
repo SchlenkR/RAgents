@@ -22,7 +22,7 @@ test("listed survives publication and parsing without removing plugin lookup or 
     for (const [id, listed] of [["default", undefined], ["listed", true], ["unlisted", false]] as const) {
       registration.startEntries({ id: `x.${id}`, title: id, description: "A script", action: "script",
         ...(listed !== undefined ? { listed } : {}),
-        script: { handle: id, coordinator: false, files: [{ path: "package.json", content: "{}" }], programs: [] } });
+        script: { handle: id, agent: false, files: [{ path: "package.json", content: "{}" }], programs: [] } });
     }
   } });
   const entries = host.publicProfile().startEntries.map(startEntryFrom);
@@ -34,9 +34,9 @@ test("listed survives publication and parsing without removing plugin lookup or 
 test("listed rejects non-booleans at registration and at the web boundary for both actions", () => {
   for (const listed of [null, "false", 0, [], {}]) {
     for (const action of ["skill", "script"] as const) {
-      const entry = { ...base, action, listed, skill: "example", category: "Examples", prompt: "Task", coordinator: false };
+      const entry = { ...base, action, listed, skill: "example", category: "Examples", prompt: "Task", agent: false };
       assert.throws(() => startEntryFrom(entry), /listed must be true or false/);
-      const { owner: _, coordinator: __, ...contribution } = entry;
+      const { owner: _, agent: __, ...contribution } = entry;
       assert.throws(() => new StartEntryContributionRegistry().register("x", [contribution as never]), /listed must be true or false/);
     }
   }
@@ -91,8 +91,8 @@ test("startEntryFrom accepts both actions and rejects everything else by name", 
   const skill = startEntryFrom({ ...base, action: "skill", skill: "decision-brief", category: "Development", prompt: "Implement feature", guide: "test.plugin.decision" });
   assert.equal(skill.action, "skill");
   assert.equal(skill.guide, "test.plugin.decision");
-  const script = startEntryFrom({ ...base, action: "script", coordinator: false });
-  assert.deepEqual(script, { ...base, action: "script", coordinator: false });
+  const script = startEntryFrom({ ...base, action: "script", agent: false });
+  assert.deepEqual(script, { ...base, action: "script", agent: false });
 
   assert.throws(() => startEntryFrom({ ...base, action: "magic" }), /unknown action magic/);
   for (const text of [undefined, "", " ", 42]) {
@@ -100,8 +100,8 @@ test("startEntryFrom accepts both actions and rejects everything else by name", 
   }
   assert.throws(() => startEntryFrom({ ...base, action: "skill", skill: "example", category: "Examples", prompts: { technical: "T", free: "F" } }), /unknown fields prompts/);
   assert.throws(() => startEntryFrom({ ...base, action: "skill" }), /skill is missing/);
-  assert.throws(() => startEntryFrom({ ...base, action: "script", coordinator: "yes" }), /coordinator must be true or false/);
-  assert.throws(() => startEntryFrom({ ...base, action: "script", coordinator: true, source: "x" }), /unknown fields source/);
+  assert.throws(() => startEntryFrom({ ...base, action: "script", agent: true }), /agent must be a declared name or false/);
+  assert.throws(() => startEntryFrom({ ...base, action: "script", source: "x" }), /unknown fields source/);
   assert.throws(() => startEntryFrom({ ...base, id: "" }), /id is missing/);
   assert.throws(() => startEntryFrom({ ...base, action: "skill", skill: "s", order: "1" }), /order is not a number/);
 });
@@ -134,10 +134,10 @@ test("a run script may carry its own category; without one it stays without", ()
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  assert.deepEqual(startEntryFrom({ ...base, action: "script", coordinator: true, category: "Games" }),
-    { ...base, action: "script", coordinator: true, category: "Games" });
+  assert.deepEqual(startEntryFrom({ ...base, action: "script", category: "Games" }),
+    { ...base, action: "script", category: "Games" });
   for (const category of ["", " ", " leading", ["A"], 1]) {
-    assert.throws(() => startEntryFrom({ ...base, action: "script", coordinator: true, category }), /category/);
+    assert.throws(() => startEntryFrom({ ...base, action: "script", category }), /category/);
   }
 });
 
@@ -173,7 +173,7 @@ test("RUN.md fixes start options as a JSON object; registry, publication and web
     rmSync(scratch, { recursive: true, force: true });
   }
   for (const fixedStartOptions of [{}, [], "fresh"]) {
-    assert.throws(() => startEntryFrom({ ...base, action: "script", coordinator: true, fixedStartOptions }), /fixedStartOptions must fix at least one start option/);
+    assert.throws(() => startEntryFrom({ ...base, action: "script", fixedStartOptions }), /fixedStartOptions must fix at least one start option/);
   }
 });
 
@@ -233,7 +233,7 @@ test("profile composition rejects shared package names that clash, and scripts t
   const files = [{ path: "package.json", content: "{}" }];
   const scriptEntry = (id: string, handle: string, extra: { sharedPrograms?: string[]; programs?: string[] } = {}): StartEntryContribution => ({
     id, action: "script", title: handle, description: "A script",
-    script: { handle, coordinator: false, files, programs: (extra.programs ?? []).map((name) => ({ name, files })), ...(extra.sharedPrograms ? { sharedPrograms: extra.sharedPrograms } : {}) },
+    script: { handle, agent: false, files, programs: (extra.programs ?? []).map((name) => ({ name, files })), ...(extra.sharedPrograms ? { sharedPrograms: extra.sharedPrograms } : {}) },
   });
   const compose = (plugins: { id: string; packages?: ActorPackageContribution[]; entries?: StartEntryContribution[] }[]) => {
     const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/private/tmp/ragents-shared-packages-host" });

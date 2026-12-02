@@ -892,12 +892,14 @@ Without <code>sdk</code>, requests use the OpenRouter shape, including reasoning
 },
 &quot;ragents.product&quot;: {
   AGENT_PROVIDER: &quot;local&quot;,
-  AGENT_MODEL: &quot;example-model&quot;,
-  AGENT_COORDINATOR_MODEL: &quot;example-model&quot;,
+  DEFAULT_AGENT: &quot;assistant&quot;,
+  AGENTS: {
+    assistant: { prompt: &quot;Answer the user.&quot;, tools: null, capabilities: &quot;*&quot;, model: &quot;example-model&quot; },
+  },
 },
 </code></pre>
-<p><code>AGENT_PROVIDER</code> selects a configured provider; every role model key and <code>AGENT_MODELS</code> then
-names model ids from that provider. Without <code>AGENT_MODELS</code>, all its configured models are offered;
+<p><code>AGENT_PROVIDER</code> selects a configured provider. Each agent&#39;s <code>model</code> and the <code>AGENT_MODELS</code> list then
+name model ids from that provider. Without <code>AGENT_MODELS</code>, all its configured models are offered;
 with it, only the listed models are offered. The default agent provider is <code>openrouter</code>.
 Each agent uses its own model and catalog limits for compaction. To enable automatic run titles
 by default, set <code>host.TITLE_MODEL</code> to a unique configured model id or alias that accepts text and
@@ -1167,7 +1169,7 @@ a spinner and &quot;Starting ...&quot; at the top right while the other entries 
 run opens or the start fails; a run script in the run header&#39;s &quot;Run script&quot; list does the same. While a template starts,
 the panel shows its progress in the chat area and reserves the bottom status bar, keeping the
 notice in place when the run connects.</p>
-<p>Inside the run, the coordinator processes the task. Additional agents and mini-apps appear on
+<p>Inside the run, the chosen chat agent processes the task. Additional agents and mini-apps appear on
 the surface when the workflow creates them. The global coordinator in the header has its own
 conversation and can oversee several runs. The journal and &quot;Executions&quot; tab make events and
 TypeScript calls traceable.</p>
@@ -1187,7 +1189,7 @@ cause. Reconnect the workstation before sending a new message if the wait has ex
 <p>See <a href="../operations.md#restart-the-server">Restart the server</a> for the profile setting.</p>
 <h2 id="use-chat-and-mini-apps">Use chat and mini-apps</h2>
 <p>With suggested replies enabled, the empty chat input can show a follow-up you could send after
-the coordinator&#39;s answer. Press the Up or Down arrow to browse the replies and Tab to insert
+the chat agent&#39;s answer. Press the Up or Down arrow to browse the replies and Tab to insert
 one into your draft. Edit it if you like, then press Enter to send. You can also type your own
 message. Sending a message or starting a new turn clears the suggestions.</p>
 <p>Activated visible mini-apps become available automatically, including those from an embedded setup.
@@ -1222,6 +1224,6 @@ also wait, for a time, your answer in its view, or a changed file, and continue 
 also after a server restart.</p>
 <p>In VS Code, clicking an app opens or focuses its editor tab. VS Code controls where that tab
 appears. Questions and news stay in chat. The selector below the input chooses the addressee;
-the run coordinator is selected by default. &quot;Agents&quot; in the inspection rail shows the same graph
+the primary actor is selected by default. &quot;Agents&quot; in the inspection rail shows the same graph
 in the run&#39;s tool popout.</p>
 <p class="guide-source">Source: <a href="../../docs/operations.md">docs/operations.md</a>, <a href="../../docs/usage.md">docs/usage.md</a>. <a href="guide-getting-started.md">This chapter as Markdown</a>.</p><p><a href="guide-clients.html">Use Web and editors</a></p><nav class="guide-next" aria-label="Continue reading"><a href="guide-runtime.html">Previous: Actors and messages</a><a href="guide-clients.html">Next: Web and editors</a></nav></article></div></main><footer class="shell"><p>Generated from public documentation. Rebuild with <code>pnpm generate:homepage</code>. Verify with <code>pnpm check:homepage</code>.</p><nav aria-label="More pages"><a href="index.html">Homepage</a><a href="guide.html">Guide</a></nav></footer></body></html>

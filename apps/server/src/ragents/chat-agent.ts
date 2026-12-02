@@ -1,0 +1,34 @@
+import { isThinkingLevel, resolveExecution, type CatalogModel, type ModelCatalog, type ModelSelection, type RunState } from "@ragents/engine";
+import { storedModel, storedThinking } from "./start-option-state.js";
+
+export const isChatAgent = (state: RunState, actorId: string): boolean => {
+  const actor = state.actors.get(actorId);
+  return actor?.kind === "agent" && actor.definition === state.agent && actor.createdBy === state.ownerId;
+};
+
+export interface ChatModelChoice {
+  readonly model: string | undefined;
+  readonly thinking: string | undefined;
+}
+
+export const storedModelChoice = (state: RunState | null): ChatModelChoice => ({ model: storedModel(state), thinking: storedThinking(state) });
+
+/** The model of a turn of the starting chat agent: the run's model choice, without one the model from creation. */
+export const chatModelSelection = (
+  catalog: ModelCatalog & { readonly modelList: readonly CatalogModel[] },
+  agent: string,
+  choice: ChatModelChoice,
+  spawned: ModelSelection,
+): ModelSelection => {
+  if (!choice.model) return spawned;
+  if (choice.model === spawned.model || !catalog.modelList.some((entry) => entry.model === choice.model)) {
+    return { ...spawned, model: choice.model, ...(isThinkingLevel(choice.thinking) ? { thinking: choice.thinking } : {}) };
+  }
+  const execution = resolveExecution(catalog, {
+    profile: agent,
+    model: choice.model,
+    ...(isThinkingLevel(choice.thinking) ? { thinking: choice.thinking } : {}),
+  }, agent, catalog.modelList);
+  if (execution.driver.kind !== "agent") throw new Error(`The agent profile ${agent} has no model runtime`);
+  return execution.driver.config;
+};

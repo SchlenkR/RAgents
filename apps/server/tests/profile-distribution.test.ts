@@ -19,6 +19,7 @@ const fixture = async (t: TestContext, profileBody?: string) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   const pluginsRoot = path.join(root, "host-bundles");
   writeBundle(path.join(pluginsRoot, "ragents.orchestration"));
+  writeBundle(path.join(pluginsRoot, "ragents.product"));
   const client = writeBundle(path.join(root, "workshop", "plugins", "workshop.demo"), {
     files: { "skills/demo/SKILL.md": "# Demo\n", "prompt.hbs": "Hello {{name}}\n" },
   });
@@ -26,10 +27,14 @@ const fixture = async (t: TestContext, profileBody?: string) => {
   await mkdir(path.dirname(profileFile), { recursive: true });
   await writeFile(profileFile, profileBody ?? `const env = (name) => ({ kind: "environment", name });
 export const config = {
-  host: { PRODUCT_PROFILE: "workshop-client", PRODUCT_ID: "workshop", PRODUCT_TITLE: "Workshop", PORT: 4720, PLUGINS: ["ragents.orchestration", "../plugins/workshop.demo"],
+  host: { PRODUCT_PROFILE: "workshop-client", PRODUCT_ID: "workshop", PRODUCT_TITLE: "Workshop", PORT: 4720, PLUGINS: ["ragents.orchestration", "ragents.product", "../plugins/workshop.demo"],
     MODEL_PROVIDERS: [{ id: "openrouter", baseUrl: "https://models.invalid/v1", apiKey: env("MODEL_KEY_VALUE"),
       models: [{ id: "z-ai/glm-5.3-flash", contextWindow: 262144, maxTokens: 32768, reasoning: true, input: ["text"] }] }],
     MODEL_ALIASES: [{ alias: "workshop", model: "openrouter/z-ai/glm-5.3-flash", compaction: { threshold: 160000, keepRecentTokens: 24000, summaryTokens: 12000 } }] },
+  "ragents.product": { DEFAULT_AGENT: "assistant", AGENTS: {
+    assistant: { prompt: env("CLIENT_PROMPT"), model: "workshop", tools: null, capabilities: "*" },
+    reviewer: { prompt: "Review the work.", model: "workshop", tools: [], capabilities: [] },
+  } },
   "workshop.demo": { DEMO_ENDPOINT: "https://example.invalid", DEMO_TOKEN: env("DEMO_TOKEN_VALUE") },
 };
 export const users = [{ id: "dev", password: env("DEV_PASSWORD_VALUE"), token: env("DEV_TOKEN_VALUE"), rights: ["*"] }];
@@ -43,7 +48,7 @@ test("the client profile file is checked without its environment and packed dete
   assert.equal(inspected.profile, "workshop-client");
   assert.equal(inspected.root, path.join(root, "workshop"));
   assert.equal(inspected.file, "config/ragents.config.workshop-client.ts");
-  assert.deepEqual(inspected.plugins.map((plugin) => [plugin.id, plugin.source]), [["ragents.orchestration", "host"], ["workshop.demo", "archive"]]);
+  assert.deepEqual(inspected.plugins.map((plugin) => [plugin.id, plugin.source]), [["ragents.orchestration", "host"], ["ragents.product", "host"], ["workshop.demo", "archive"]]);
   const first = await packClientProfile(inspected);
   const second = await packClientProfile(inspected);
   assert.equal(first.version, second.version);
@@ -73,6 +78,8 @@ test("faulty client profiles abort the distribution with their cause", async (t)
   await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", PLUGINS: ["ragents.missing"] } };\n`, /Unknown plugin ragents\.missing/);
   await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", PLUGINS: ["../plugins/workshop.demo"] }, "workshop.other": {} };\n`, /section workshop\.other/);
   await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", PLUGINS: ["../plugins/workshop.demo"] }, "workshop.demo": { DEMO_TOKEN: "plaintext" } };\n`, /DEMO_TOKEN is a secret/);
+  await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", PLUGINS: ["ragents.product"] }, "ragents.product": { AGENTS: { assistant: { tools: undefined } } } };\n`, /AGENTS\.assistant\.tools must be a JSON value/);
+  await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", PLUGINS: ["../plugins/workshop.demo"] }, "workshop.demo": { SETTINGS: [{ DEMO_TOKEN: "plaintext" }] } };\n`, /SETTINGS\.0\.DEMO_TOKEN is a secret/);
   await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", UNKNOWN: 1, PLUGINS: ["../plugins/workshop.demo"] } };\n`, /host\.UNKNOWN/);
   await broken(`export const config = { host: { PRODUCT_PROFILE: "workshop-client", MODEL_ALIASES: [1], PLUGINS: ["../plugins/workshop.demo"] } };\n`, /host\.MODEL_ALIASES has no valid value/);
   const { pluginsRoot, profileFile, client } = await fixture(t);

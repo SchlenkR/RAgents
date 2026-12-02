@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { create as createTar } from "tar";
 import { hostConfigKeys } from "@ragents/host/config.js";
 import { isEnvironmentReference, isProvisionedReference } from "@ragents/host/config-definition.js";
-import { resolveAnonymousUser, resolveProfileUsers, SECRET_KEY_PATTERN } from "@ragents/host/config-file.js";
+import { resolveAnonymousUser, resolveProfileUsers, resolveStructuredConfig, SECRET_KEY_PATTERN } from "@ragents/host/config-file.js";
 import { discoverPluginIds, resolvePluginEntries, type ResolvedPlugin } from "@ragents/host/profile/plugin-discovery.js";
 import { bundlesRoot, isPluginPath } from "@ragents/host/plugin-support/plugins-root.js";
 
@@ -43,7 +43,7 @@ const commonRoot = (first: string, others: readonly string[]): string => {
 
 const posixRelative = (root: string, target: string): string => path.relative(root, target).split(path.sep).join("/");
 
-// Every name is set so a password or token reference can be checked even without the client environment.
+// Check references without reading the client's environment.
 const placeholderEnvironment: Readonly<Record<string, string | undefined>> = new Proxy({}, { get: () => "client-placeholder-value" });
 
 const checkSections = (source: string, raw: Record<string, unknown>, pluginIds: ReadonlySet<string>): void => {
@@ -51,7 +51,11 @@ const checkSections = (source: string, raw: Record<string, unknown>, pluginIds: 
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${source}: the section ${section} is not an object`);
     if (section !== "host" && !pluginIds.has(section)) throw new Error(`${source}: the section ${section} belongs to no plugin from host.PLUGINS`);
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      if (section === "host" && !hostConfigKeys.includes(key)) throw new Error(`${source}: host.${key} is not a host key`);
+      if (section !== "host") {
+        resolveStructuredConfig(source, section, key, entry, () => path.dirname(source), placeholderEnvironment);
+        continue;
+      }
+      if (!hostConfigKeys.includes(key)) throw new Error(`${source}: host.${key} is not a host key`);
       if (isEnvironmentReference(entry) || isProvisionedReference(entry)) continue;
       if (SECRET_KEY_PATTERN.test(key)) throw new Error(`${source}: ${section}.${key} is a secret and must be written as env("...")`);
       const valid = typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean"

@@ -286,8 +286,8 @@ including when an actor program activates functions. Plain LLMs with `tools: []`
 their own instructions.
 
 An explicit `tools` array with `exactTools: true` receives no automatic TypeScript tools.
-`typescript_api` and `typescript_eval` must be named explicitly to remain available. A configured
-`AGENT_TOOLS` list also applies to automatic tools ([core.md](core.md#equipping-subagents)).
+`typescript_api` and `typescript_eval` must be named explicitly to remain available. A spawn from a declared agent definition takes
+its [tool selection](core.md#equipping-subagents) from that definition.
 
 ### Short descriptions and details
 
@@ -408,7 +408,7 @@ this copy is what gets loaded:
 
 ```text
 plugins/<id>/run-scripts/<name>/
-  RUN.md                  title, description, order, optional listed, guide, coordinator, embeddable, shared-programs, fixed-start-options
+  RUN.md                  title, description, order, optional listed, guide, agent, embeddable, shared-programs, fixed-start-options
   package.json            ragents.backend points to the setup entry point
   src/server.ts           defineActor with input, parameters, onInput, and optional onStart
   tests/program.test.ts    normal node:test domain tests
@@ -534,9 +534,9 @@ TypeScript actor whose package a run script installed, attributed with its addre
 
 The orchestration plugin provides `run_script_list` and `run_script_start({ entry, parameters? })`. They act on the caller's own run and need the
 capability `script.start`. The owner holds it like every capability; whoever gets it from the owner
-holds it without passing it on (`firstHandCapabilities` in the engine vocabulary). So the coordinator
-and the TypeScript actors that the owner installs, such as a run script, can start scripts, while
-an agent the coordinator or a script spawns cannot. The functions start as the run's owner: only
+holds it without passing it on (`firstHandCapabilities` in the engine vocabulary). A chat agent whose definition
+requests it and a TypeScript setup actor installed by the owner can start scripts. Their
+workers cannot inherit this grant. The functions start as the run's owner: only
 templates the owner may start count, and the fixed start options are checked against the run.
 `run_script_start` returns `{ handle, count }` with the setup actor's address from the caller's
 room, such as `review-changeset-2.review-changeset`; the calling actor is `startedBy`, and its room
@@ -557,11 +557,12 @@ The setup actor then receives the start as JSON in `input.content`:
 parameters the host checked against the declaration. A program that also
 implements `onStart(start, context)` gets every start there instead of in `onInput`: `start` carries
 `parameters`, `options`, `embedded` (started inside a running run), `startedBy` (the actor ID of the
-starter), `count` (which start of this package it is; since every start has its own room and
+starter), `primaryActorId` (the primary actor at the time of this start, or `null`),
+`count` (which start of this package it is; since every start has its own room and
 package, a script's setup package receives one start), and `room` (the room this start opened, where
 the setup actor and everything it creates stand; `null` in the main room). The setup's own functions
 take names relative to that room, but a message to an actor of another room, such as the
-coordinator in the main room, is read there: it names the start's actors as `room.name`, with the
+primary actor in the main room, is read there: it names the start's actors as `room.name`, with the
 room from `start.room`, including the suffix of a repeated start. The host recognizes a start
 by the command that queued its input: it records the start under that command before it queues the
 input and consumes the record when the program receives the input. A record whose input is no
@@ -577,9 +578,9 @@ of the script, an LLM gets a short input with summary and compact result, and a 
 gets it in `onResult({ handle, count, result, summary? }, context)`, recognized the same way as a
 start, otherwise as JSON in `onInput`. Both inputs are background inputs of the owner, so the chat
 does not show them as user messages. A function cannot call `finish`; it passes the result to its
-own actor as an input. With
-`coordinator: true`, the host creates the normal coordinator. With `coordinator: false`, there is
-none, and the setup must choose a primary actor through `run_configure`. Its task arrives through
+own actor as an input. For a new run, the script can
+name a declared agent in `agent`. Omitting the field uses the selected or default chat agent.
+With `agent: false`, the setup chooses a primary actor through `run_configure`. Its task arrives through
 an ActorInput. If the primary actor is an LLM, the user talks to it directly. A TypeScript primary
 is operated through its mini-app or documented program functions; its history is not a free chat.
 
@@ -601,7 +602,7 @@ another pass needs a new run. Their package tests check configured starts, the d
 optional parameters, and the order of setup; invalid parameters are the host's check. The server test `reference-run-scripts.test.ts`
 activates the bundled packages against the tools of the `core` profile so that outdated examples
 are noticed, and starts the discussion round and the collection board in a room with a suffix to
-check that the coordinator in the main room reaches every address the setup hands it.
+check that the primary chat actor in the main room reaches every address the setup hands it.
 
 Local packages outside the repo can be started through the shared management methods with a server
 file path. They use the same loader and activation path but are not permanently registered as

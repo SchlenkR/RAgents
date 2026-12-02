@@ -15,6 +15,7 @@ import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { restartStartOptionId } from "../src/plugin-support/start-options-contract.ts";
 import { actorChatHistoryOf } from "../src/ragents/actor-chat-history.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-server-restart-"));
 process.env.DATA_DIR = directory;
@@ -28,7 +29,7 @@ after(() => rm(directory, { recursive: true, force: true }));
 const open = async (runId: string, clients = new WorkspaceClientRegistry([]), modelRuntime?: ModelRuntime) => {
   const plugins = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
-    coordinator: { handle: "primary", displayName: "Primary", profile: "unused", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" },
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
     roleFor: () => "worker", contract: () => "", promptComposition: "",
     systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
   });

@@ -436,7 +436,7 @@ test("actor chats render show_document through the registered document presenter
   });
   for (const actor of [primary, worker]) for (const presentation of ["surface", "inspector"] as const) {
     const html = renderToStaticMarkup(createElement(ChatStepsProvider, {
-      policy: { ...defaultChatDisplayPolicy, modes: { coordinator: "chips", agents: "chips" }, selectable: false },
+      policy: { ...defaultChatDisplayPolicy, modes: { primary: "chips", agents: "chips" }, selectable: false },
     }, createElement(PluginSessionProviders, { registry, session: current, navigation },
       createElement(ActorChat, { actor, view, presentation, primaryMessages: [message], conversation: [message], onNavigate: () => {} }))));
     assert.match(html, /aria-pressed="true"/);

@@ -7,6 +7,7 @@ import type { ScriptParameters } from "./plugin-support/actor-programs/script-pa
 import type { RunSharingResult } from "./api/contracts.js";
 
 export interface SessionInfo {
+  agent?: string | null;
   id: string;
   title: string;
   createdAt?: number;
@@ -66,6 +67,7 @@ export interface StartedScript {
 
 /** What a run script start brings: the script's parameters and, for a new run, start options chosen with it. */
 export interface ScriptStartRequest {
+  readonly agent?: string;
   readonly parameters?: unknown;
   readonly options?: Readonly<Record<string, unknown>>;
 }
@@ -83,7 +85,7 @@ export interface RunScriptListing {
 export interface ChatSessionLike {
   readonly running: boolean;
   subscribe(listener: (event: ChatEvent) => void): () => void;
-  send(text: string, attachments?: ChatAttachmentInput[], userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal): void | Promise<void>;
+  send(text: string, attachments?: ChatAttachmentInput[], userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal, agent?: string): void | Promise<void>;
   sendToActor?(actorId: string, text: string, attachments?: ChatAttachmentInput[], user?: ChatUser, signal?: AbortSignal): Promise<void>;
   actorConversations?(): ActorConversations;
   contextUsage?(actor: string, userId: string | null): Promise<ChatContextUsage | null>;

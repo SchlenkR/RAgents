@@ -6,6 +6,7 @@ import { catalog, manualExecution, testServices, textStep } from "../../../packa
 import { applyEvent, type ChatEvent, type Message } from "@schlenkr/quassel/events";
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const fixture = () => {
   const services = testServices();
@@ -27,8 +28,8 @@ const fixture = () => {
   const run = createRun();
   const session = () => new RunChatSession({
     engine, id: run.runId,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "Cursor", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+    product: chatProduct("manual", { runTitle: "Cursor" }),
+    assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   const startTurn = () => {

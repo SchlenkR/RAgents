@@ -719,7 +719,7 @@ export class ActorProgramRuntime implements ActorProgramsService, ActorProgramEx
         const packages = record ? { ...state.packages, [delivery.name]: { ...record, open: [...record.open, { count: delivery.count, startedBy: delivery.startedBy }].slice(-MAX_OPEN_STARTS) } } : state.packages;
         if (pending) this.#writeScript(runId, { ...state, packages, deliveries }, undefined, view);
         const { parameters, options } = JSON.parse(input.content) as { parameters: Record<string, JsonValue>; options: Record<string, JsonValue> };
-        return { start: { parameters, options, embedded: delivery.embedded, startedBy: delivery.startedBy, count: delivery.count, room: roomOfKey(delivery.name) } };
+        return { start: { parameters, options, primaryActorId: this.runtime().viewAt(runId, input.sequence).primaryActorId, embedded: delivery.embedded, startedBy: delivery.startedBy, count: delivery.count, room: roomOfKey(delivery.name) } };
     }
     /** The trigger occurrence the host accepted for this input, recognized by the command that queued it. */
     #triggerOf(runId: string, actorId: string, sequence: number, view = this.view(runId)) {

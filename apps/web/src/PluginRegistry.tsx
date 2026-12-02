@@ -41,7 +41,7 @@ export interface ChatDisplayPolicy {
 }
 
 export const defaultChatDisplayPolicy: ChatDisplayPolicy = Object.freeze({
-  modes: Object.freeze({ coordinator: "grouped" as DetailMode, agents: "grouped" as DetailMode }),
+  modes: Object.freeze({ primary: "grouped" as DetailMode, agents: "grouped" as DetailMode }),
   stepsVisible: true,
   stepsExpandable: true,
   selectable: false,

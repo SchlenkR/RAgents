@@ -35,6 +35,6 @@ test("uses the actually created handle in the room, and the main room's addresse
     { name: "shared-list", actor: "@list-helper-2" });
   const [assignment, briefing] = calls.filter((call) => call.name === "actor_input").map((call) => call.input as { to: string; message: string });
   assert.equal(assignment!.to, "@list-helper-2");
-  assert.equal(briefing!.to, "@coordinator");
+  assert.equal(briefing!.to, "chat-actor-id");
   assert.match(briefing!.message, /bound the program shared-actor-list-2\.shared-list to @shared-actor-list-2\.list-helper-2\./);
 });

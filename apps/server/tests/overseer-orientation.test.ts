@@ -11,12 +11,15 @@ import { overseerOrientation, runFunctionCatalog } from "../../../plugins/ragent
 import { createActorProgramToolContributors } from "../../../plugins/ragents.actor-programs/server/tool-contributor.ts";
 import { createControlsToolContributor } from "../../../plugins/ragents.actor-programs/server/controls-tool.ts";
 import type { ActorProgramRuntime } from "../../../plugins/ragents.actor-programs/server/runtime.ts";
+import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { globalChatToken, runManagementToken } from "../src/ragents/global-chat.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 test("global orientation reflects installed descriptors without resolving tools or exposing internal operations", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-orientation-"));
   try {
     const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
+    host.provideHost(productRuntimeToken, chatProduct("assistant"));
     host.provideHost(runManagementToken, () => { throw new Error("Orientation must not start or read a run"); });
     host.register(plugin.create(host));
     const initial = overseerOrientation(host, true);
@@ -49,22 +52,23 @@ test("the global system prompt names no function of regular runs, and their cata
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-policy-"));
   try {
     const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
+    host.provideHost(productRuntimeToken, chatProduct("assistant"));
     host.provideHost(runManagementToken, () => { throw new Error("Orientation must not start or read a run"); });
     host.register(plugin.create(host));
     const policy = host.service(globalChatToken);
     assert.deepEqual(policy.toolNames, ["read", "write", "edit", "bash", "overseer_notify", "run_list"]);
-    assert.match(policy.prompt, /Your tools include read, write, edit and bash\. Call your tools directly/);
-    assert.match(policy.prompt, /A multi-part setup does not require its own setup package/);
-    assert.match(policy.prompt, /The task describes the desired outcome/);
-    assert.doesNotMatch(policy.prompt, /setup handler must|run builder can use the direct setup tools/i);
-    assert.doesNotMatch(policy.prompt, /late_public_tool/);
+    assert.match(policy.prompt(policy.toolNames), /Your tools include read, write, edit and bash\. Call your tools directly/);
+    assert.match(policy.prompt(policy.toolNames), /A multi-part setup does not require its own setup package/);
+    assert.match(policy.prompt(policy.toolNames), /The task describes the desired outcome/);
+    assert.doesNotMatch(policy.prompt(policy.toolNames), /setup handler must|run builder can use the direct setup tools/i);
+    assert.doesNotMatch(policy.prompt(policy.toolNames), /late_public_tool/);
     host.register({ manifest: { id: "test.later" }, register: (registration) => {
       registration.functions({ name: "test.later.tools", descriptors: [
         { name: "late_public_tool", description: "A later registered capability. " + "Detailed contract text. ".repeat(100), scope: "per-agent", availability: "conditional", availabilityDetail: "Only in applicable runs" },
         ...["global_app_create", "global_app_list", "global_app_remove", "actor_program_controls", "actor_program_trigger", "actor_program_pause", "actor_program_status", "actor_program_activate", "typescript_api", "lsp_typescript_hover"].map((name) => ({ name, description: "Author a global app.", scope: "per-agent" as const, availability: "conditional" as const, availabilityDetail: "With the actor's grants" })),
       ], tools: () => { throw new Error("Must not execute a tool factory"); } });
     } });
-    const prompt = policy.prompt;
+    const prompt = policy.prompt(policy.toolNames);
     assert.doesNotMatch(prompt, /late_public_tool/);
     assert.match(runFunctionCatalog(host), /late_public_tool: A later registered capability\. \[context-dependent\]/);
     assert.doesNotMatch(runFunctionCatalog(host), /Detailed contract text/);

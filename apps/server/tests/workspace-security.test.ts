@@ -374,7 +374,7 @@ test("initial access prompts stay unchanged while the first model call reports a
     });
   };
   const kept: JsonValue[] = [];
-  const hook = () => f.host.agentRuntime.resolve({ runId, agentId: "coordinator", audience: "coordinator", workspace: "/unused" })
+  const hook = () => f.host.agentRuntime.resolve({ runId, agentId: "coordinator", audience: "chat", workspace: "/unused" })
     .find((entry) => entry.id === "ragents.workspace.access-note")!.beforeModelCall!;
   const call = () => ({ signal: undefined, modelReadsImages: false, kept: kept.at(-1), keep: (value: JsonValue) => { kept.push(value); } });
   replace("full");
@@ -388,7 +388,7 @@ test("initial access prompts stay unchanged while the first model call reports a
   f.createRun("initial-full", "administrator", "full");
   const fullPrompts = f.host.prompts.runOverrides("initial-full");
   assert.match(fullPrompts.get("ragents.workspace.access.prompt") ?? "", /Full access on the server/);
-  const fullHook = f.host.agentRuntime.resolve({ runId: "initial-full", agentId: "coordinator", audience: "coordinator", workspace: "/unused" })
+  const fullHook = f.host.agentRuntime.resolve({ runId: "initial-full", agentId: "coordinator", audience: "chat", workspace: "/unused" })
     .find((entry) => entry.id === "ragents.workspace.access-note")!.beforeModelCall!;
   assert.equal(await fullHook({ signal: undefined, modelReadsImages: false, kept: undefined, keep: () => undefined }), undefined);
 });

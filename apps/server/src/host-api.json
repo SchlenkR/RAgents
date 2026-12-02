@@ -18,6 +18,7 @@
       "assertJsonValue",
       "builtinProfiles",
       "canonicalHash",
+      "capabilityNames",
       "capabilitySchema",
       "compileVirtualTypeScriptAsync",
       "contextToolResults",
@@ -81,7 +82,8 @@
       "configFilePath",
       "configuredUsers",
       "resolveAnonymousUser",
-      "resolveProfileUsers"
+      "resolveProfileUsers",
+      "resolveStructuredConfig"
     ],
     "@ragents/host/host-version": [
       "readHostApiVersion",
@@ -288,7 +290,9 @@
       "userAccessToken",
       "workspaceGuardToken"
     ],
+    "@ragents/host/ragents/product-agent": [],
     "@ragents/host/ragents/product-runtime": [
+      "productAgent",
       "productRuntimeToken"
     ],
     "@ragents/host/ragents/runtime-bridge": [

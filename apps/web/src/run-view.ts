@@ -40,6 +40,7 @@ export interface RunActor {
   createdAt: string;
   createdBy?: string;
   description?: string | null;
+  definition?: string;
   prompt?: string;
   source?: string;
   sourceHash?: string;
@@ -174,6 +175,7 @@ export interface RunView {
   revision: number;
   title: string;
   ownerId: string;
+  agent?: string | null;
   primaryActorId: string | null;
   stoppedPrimaryActorId?: string | null;
   stopped?: RunStopped | null;

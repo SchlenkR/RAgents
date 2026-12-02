@@ -411,7 +411,7 @@ test("without runs.inspect the user binds folder and workstation but neither see
   startOptions.register("ragents.workspace", [workspaceBindingOption(registry, () => undefined, bindingAccessFor)]);
   startOptions.register("ragents.product", productStartOptions({
     modelChoice: { options: ["private-model"], defaultModel: "private-model", provider: "private-provider", selectable: true, thinkingOptionsFor: () => ["off"] },
-    coordinatorThinking: "off",
+    preferredThinking: "off",
     systemPrompts: () => ({ mode: "selectable", options: [{ id: "general", label: "General", file: "general.md", text: "Private prompt" }], defaultIds: ["general"], shareDefault: false }),
   }));
   const chosen = new Map<string, unknown>();

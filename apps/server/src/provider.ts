@@ -40,7 +40,7 @@ import { createEngine, SessionWorkspaces, type Engine } from "./ragents/engine.j
 import type { ProductProfileFactory } from "./ragents/host-services.js";
 import { profileAccessFor } from "./ragents/profile-access.js";
 import { actorProgramsToken } from "./plugin-support/actor-programs/service.js";
-import { productRuntimeToken } from "./ragents/product-runtime.js";
+import { productAgent, productRuntimeToken } from "./ragents/product-runtime.js";
 import { runOwnerOf, runOwnerOnly, runSharingOf } from "./ragents/run-owner.js";
 import { RunChatSession } from "./ragents/session.js";
 import { globalChatToken, globalRunPolicyOf, type ManagedRunStart, type RunManagement } from "./ragents/global-chat.js";
@@ -269,19 +269,19 @@ export class RunSessionProvider implements ChatSessionProvider {
     const session = new RunChatSession({
       engine,
       id,
-      coordinator: globalPolicy ? { ...productRuntime.coordinator, displayName: globalPolicy.title } : productRuntime.coordinator,
+      product: productRuntime,
       initialTitle: globalPolicy?.title ?? initialTitle,
-      ...(globalPolicy ? { toolNames: globalPolicy.toolNames } : {}),
-      ...(productRuntime.agentToolNames ? { agentToolNames: productRuntime.agentToolNames } : {}),
+      ...(globalPolicy ? { toolNames: globalPolicy.toolNames, globalAgent: { name: globalPolicy.agent ?? productRuntime.defaultAgent, label: globalPolicy.title } } : {}),
       ...(globalPolicy?.model ? { modelSelection: () => globalPolicy.model!.selection() } : {}),
       ...(globalPolicy?.inputContext ? { inputContext: globalPolicy.inputContext } : {}),
-      prompt: () => engine.systemPromptFor(id),
       assertUsable: (runId) => {
         this.ensureConversationUsable(runId);
         if (!globalPolicy || !engine.journal.hasRun(runId)) return;
         const primary = engine.runtime.select(runId, (state) => state.primaryActorId ? state.actors.get(state.primaryActorId) : undefined);
-        if (primary && primary.kind !== "human" && (primary.toolNames === null
-          || [...primary.toolNames].sort().join("\n") !== [...globalPolicy.toolNames].sort().join("\n"))) {
+        if (primary?.kind !== "agent" || !primary.definition) return;
+        const { tools } = productAgent(productRuntime, primary.definition);
+        const expected = globalPolicy.toolNames.filter((name) => tools === null || tools.includes(name));
+        if (primary.toolNames === null || [...primary.toolNames].sort().join("\n") !== expected.sort().join("\n")) {
           throw new DomainError("global-tools-changed", "The tools of the top-level coordinator have changed. Reset its conversation to use the current tools.", 409);
         }
       },
@@ -352,12 +352,12 @@ export class RunSessionProvider implements ChatSessionProvider {
           .find((input) => input.enqueuedBy === state.ownerId);
         const running = [...state.actors.values()].some((actor) => actor.kind !== "human" && engine.scheduler.isRunning(runId, actor.id))
           || (this.sessions.get(runId)?.running ?? false);
-        return { title: state.title, createdAt: state.createdAt, revision: state.revision, ownerUserId: state.ownerUserId,
+        return { agent: state.agent, title: state.title, createdAt: state.createdAt, revision: state.revision, ownerUserId: state.ownerUserId,
           sharing: state.sharing, firstInputContent: firstInput?.content, running, ...runListStateOf(state, running) };
       });
       if (!state) return undefined;
       // A title set on purpose (run script, run_configure) beats the first-message heuristic.
-      const chosenTitle = state.title !== productRuntime.coordinator.runTitle ? state.title : undefined;
+      const chosenTitle = state.title !== productRuntime.runTitle ? state.title : undefined;
       const workspace = workspaceAccessible(runId);
       const [compactTitle, metadata] = await Promise.all([
         chosenTitle ?? this.titleCompactor.titleFor(runId, state.firstInputContent),
@@ -366,7 +366,8 @@ export class RunSessionProvider implements ChatSessionProvider {
       const seenRevision = scope ? this.requireReadMarkers().seenRevision(scope.userId, runId) : undefined;
       return {
         id: runId,
-        title: compactTitle ?? sessionTitle(state.firstInputContent) ?? productRuntime.coordinator.runTitle,
+        agent: state.agent,
+        title: compactTitle ?? sessionTitle(state.firstInputContent) ?? productRuntime.runTitle,
         createdAt: Date.parse(state.createdAt),
         updatedAt: Date.parse(engine.journal.updatedAt(runId) ?? state.createdAt),
         revision: state.revision,
@@ -403,7 +404,8 @@ export class RunSessionProvider implements ChatSessionProvider {
       if (!session.started || infos.some((info) => info.id === id)) continue;
       infos.push({
         id,
-        title: productRuntime.coordinator.runTitle,
+        agent: engine.journal.select(id, (state) => state.agent),
+        title: productRuntime.runTitle,
         updatedAt: Date.now(),
         running: session.running,
         state: session.running ? "running" : "idle",
@@ -477,18 +479,20 @@ export class RunSessionProvider implements ChatSessionProvider {
     const id = randomUUID();
     const session = this.openSession(id, start.title);
     const user = start.user ?? undefined;
-    for (const [optionId, value] of Object.entries(start.options ?? {})) await session.selectStartOption(optionId, value, start.user?.id ?? null);
     if (start.sharing) {
       if (!user || configuredUsers() === undefined) throw sharingUnavailable();
       session.shareBeforeStart(user.id, checkedProfileSharing(start.sharing, user.id, notShared(), this.shareableUsers()));
     }
-    if (start.kind === "script") await session.startAndWait(start.entryId, { parameters: start.parameters }, user, undefined, signal);
+    if (start.kind === "script") await session.startAndWait(start.entryId, { agent: start.agent, parameters: start.parameters, options: start.options }, user, undefined, signal);
     else if (start.kind === "package") {
       if (!local) throw new Error("The run script package was not loaded");
       const { script, ...entry } = local;
-      await session.startPackageAndWait({ ...script, entry: { ...entry, coordinator: script.coordinator, owner: start.owner } }, { parameters: start.parameters }, user, signal);
+      await session.startPackageAndWait({ ...script, entry: { ...entry, ...(script.agent !== undefined ? { agent: script.agent } : {}), owner: start.owner } }, { agent: start.agent, parameters: start.parameters, options: start.options }, user, signal);
     }
-    else await session.sendAndWait(start.message, user, signal);
+    else {
+      for (const [optionId, value] of Object.entries(start.options ?? {})) await session.selectStartOption(optionId, value, user?.id ?? null, start.agent);
+      await session.sendAndWait(start.message, user, signal, start.agent);
+    }
     return id;
   }
 
@@ -1147,6 +1151,7 @@ const lockedSession = (failure: JournalLoadFailure, journal: Journal): ListedSes
   const updatedAt = state ? Date.parse(journal.updatedAt(failure.runId) ?? state.createdAt) : statSync(failure.path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
   return {
     id: failure.runId,
+    agent: state?.agent ?? null,
     title: state?.title ?? failure.runId,
     ...(state ? { createdAt: Date.parse(state.createdAt), revision: state.revision } : {}),
     updatedAt,

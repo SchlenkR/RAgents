@@ -10,6 +10,7 @@ import { manualExecution, catalog, deferred, executionFor, FakeDriver, noUsage, 
 import { applyEvent, type ChatEvent, type Message } from "@schlenkr/quassel/events";
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 test("a chat session stop awaits the shared run stop and publishes running false", async () => {
   const services = testServices();
@@ -59,15 +60,7 @@ test("a chat session stop awaits the shared run stop and publishes running false
   const session = new RunChatSession({
     engine,
     id: view.id,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "",
+    product: chatProduct("coordinator"),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,
@@ -144,8 +137,8 @@ test("chat stop preserves partial text once in live, mid-turn and disk-replayed 
   const openSession = (engine: Engine) => {
     const session = new RunChatSession({
       engine, id: view.id,
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Chat", ownerHandle: "owner", ownerDisplayName: "Owner" },
-      prompt: () => "", assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
+      product: chatProduct("coordinator", { runTitle: "Chat" }),
+      assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
       scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
     });
     sessions.push(session);
@@ -215,12 +208,14 @@ test("the chat session follows primary actor changes and releases a stopped prim
     {
       runId: "primary-lifecycle-run",
       title: "Primary lifecycle",
+      agent: "coordinator",
       ownerHandle: "owner",
       ownerDisplayName: "Owner",
     },
   );
   view = runtime.spawnAgent({ actorId: view.ownerId, commandId: "spawn-first-primary" }, view.id, {
     handle: "coordinator",
+    definition: "coordinator",
     displayName: "First",
     prompt: "",
     execution: manualExecution(),
@@ -255,15 +250,7 @@ test("the chat session follows primary actor changes and releases a stopped prim
   const session = new RunChatSession({
     engine,
     id: view.id,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "",
+    product: chatProduct("coordinator"),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,
@@ -383,15 +370,7 @@ test("the chat projects journal-only output and suppresses only matching live pr
   const session = new RunChatSession({
     engine,
     id: view.id,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "",
+    product: chatProduct("coordinator"),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,
@@ -463,8 +442,8 @@ test("a turn the owner interrupts ends the chat once, although the owner writes 
   const engine = { journal, runtime, live, scheduler: { isRunning: () => true } } as unknown as Engine;
   const session = new RunChatSession({
     engine, id: view.id,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "", assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined,
+    product: chatProduct("coordinator"),
+    assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined,
     started: async () => undefined, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   const kinds: string[] = [];
@@ -520,15 +499,7 @@ test("a mid-turn attach ignores partial live deltas and projects the complete jo
   const session = new RunChatSession({
     engine,
     id: view.id,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "",
+    product: chatProduct("coordinator"),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,
@@ -586,15 +557,7 @@ test("the chat session retains a script primary for observation but rejects free
   const session = new RunChatSession({
     engine,
     id: view.id,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "",
+    product: chatProduct("coordinator"),
     assertUsable: () => undefined,
     prepare: async () => undefined,
     prepareWorkspace: async () => undefined,

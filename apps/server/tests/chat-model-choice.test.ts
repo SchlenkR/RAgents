@@ -25,6 +25,7 @@ import { modelStartOptionId } from "../src/ragents/start-option-state.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
 import { coreSources, dispatchMethod } from "./rpc-fixture.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-chat-model-"));
 process.env.DATA_DIR = directory;
@@ -41,7 +42,7 @@ const models: CatalogModel[] = (["fast", "deep", "foreign"] as const).map((model
 const profiles: AgentProfile[] = [{
   name: "coordinator", description: "Test", driver: "agent", provider: "test", model: "fast", thinking: "off", turnTimeoutMs: null, isolateWorkspace: false,
 }];
-const coordinator = { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" };
+const product = chatProduct("coordinator");
 const as = (rights: readonly string[]) => createAccessContext({ enabled: true, user: { id: "alice", label: "alice", rights: [...rights] } });
 const developer = as(["runs.read", "runs.write", "runs.create"]);
 const inspector = as(["runs.read", "runs.write", "runs.create", "runs.inspect"]);
@@ -57,7 +58,7 @@ test("the chat chooses model and thinking with runs.inspect only: before the fir
   });
   const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
-    coordinator, roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
+    ...product, roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
     contract: () => "", promptComposition: "test", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
   });
   plugins.provideHost(workspaceRuntimeToken, {
@@ -68,7 +69,7 @@ test("the chat chooses model and thinking with runs.inspect only: before the fir
     host.profiles({ id: "test.profiles", models: () => models, profiles: () => profiles });
     host.startOptions(...productStartOptions({
       modelChoice: { options: ["fast", "deep"], defaultModel: "fast", provider: "test", selectable: true, thinkingOptionsFor: (model) => thinking[(model ?? "fast") as "fast" | "deep"] },
-      coordinatorThinking: "off",
+      preferredThinking: "off",
       systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
     }));
   } });
@@ -80,7 +81,7 @@ test("the chat chooses model and thinking with runs.inspect only: before the fir
   workspaces.remember(runId, directory);
   const engine = await createEngine({ plugins, workspaces, assertAvailable: () => {}, assertRunUsable: () => {} });
   const session = new RunChatSession({
-    engine, id: runId, coordinator, prompt: () => "", assertUsable: () => undefined,
+    engine, id: runId, product, assertUsable: () => undefined,
     prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });

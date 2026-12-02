@@ -16,7 +16,7 @@ Stopping or deleting the run closes its MCP connections.
 
 ## Context usage
 
-The ring in the run coordinator, agent, and global coordinator chat fills as the active model
+The ring in the main, actor, and global coordinator chats fills as the active model
 context grows. Click it to see used tokens, the context window, and the token count above which
 the agent compacts during a turn. The ring shows how many tokens remain before that threshold
 and uses the warning color when it is near. Estimates are marked. A model can also summarize
@@ -25,6 +25,29 @@ the summary and retained context. Sending a message while the agent is still sum
 turns cancels that summary and starts your turn. Limits belong to the selected model and apply
 from the next turn.
 The control also works with read access; script and external runtimes have no built-in context ring.
+
+## Choose the agent for a chat
+
+Clients can fetch `ragents.agents.list` with `{}` before starting a chat. A profile
+with two agents might return:
+
+```json
+{"defaultAgent":"assistant","agents":[{"name":"assistant","label":"Assistant"},{"name":"reviewer","label":"Reviewer"}]}
+```
+
+Pass the chosen name with the first `ragents.chat.send` request:
+
+```json
+{"runId":"draft-review","text":"Review this draft.","agent":"reviewer"}
+```
+
+Omit `agent` to use the profile default. When the global chat plugin is installed,
+`ragents.overseer.createRun` also accepts `{"title":"Draft review","message":"Review this draft.","agent":"reviewer"}`
+and allocates the run ID. Read the recorded name from `agent` in `ragents.runs.view`.
+A later change of the primary chat actor leaves this name intact.
+
+From the command line, `ragents run "Review this draft." --agent reviewer` makes the same
+selection. Omit the option for the default agent.
 
 ## Keep and restore context
 
@@ -310,14 +333,13 @@ Inspection views that retain their state pause background refreshes while the po
 and resume with current run data on reopening.
 
 The chip at the left of the chat input names the addressee, the actor your messages go to.
-Beside it, a spinner and count show how many subagents are working, excluding the coordinator.
+Beside it, a spinner and count show how many subagents are working, excluding the primary actor.
 The count stays the same when you choose another addressee; click it to open the graph.
 An actor in a room, such as one a run script started, appears with its address `room.handle`;
 the actors of the main room appear with their handle alone.
-While it names another actor than the run's first chat partner, usually the coordinator, an x
-next to the name ("Back to @coordinator") returns to that actor at once without opening anything.
+When another actor is selected, the x beside its name returns to the primary actor.
 Clicking the chip opens a graph of who created whom drawn from top to bottom, like the
-agent view of a coding assistant: the coordinator at the top, one level below and connected by
+agent view of a coding assistant: the primary actor first among the roots, one level below and connected by
 lines the executable actors it started, below those their own subagents. An agent card shows a
 state ring beside `@handle`, followed by up to three lines of its task.
 TypeScript actors appear as program boxes with square corners, a dashed border, and a thin
@@ -529,8 +551,8 @@ chat input, and the stop controls for run processes.
 
 "Stop work" interrupts only the running turn of the actor you chat with. It appears while that
 actor has a turn; the working animation in the chat follows the same signal. The text already
-written stays, and agents the coordinator started keep working; their next report starts a new
-turn of the coordinator. Other actors' work shows in the working-agent count below the input.
+written stays, and workers this actor started keep working. Their next report can start a new
+turn for the actor. Other actors' work shows in the working-agent count below the input.
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
@@ -668,9 +690,9 @@ JSON-RPC API described below.
 
 ## Run external ACP actors
 
-Configured ACP agents run as participants alongside the coordinator and TypeScript actors.
+Configured ACP agents run as participants alongside the chat agent and TypeScript actors.
 After [configuring adapters](guide-getting-started.html#configure-external-acp-agents),
-ask the coordinator to assign work to one of the available runtimes. The actor uses its
+ask the chat agent to assign work to one of the available runtimes. The actor uses its
 adapter's coding tools in the run's workspace, on the server or workstation that holds that
 folder.
 
@@ -747,7 +769,7 @@ ragents call ragents.api.reference --profile demo
 ragents call ragents.api.openrpc --profile demo > openrpc.json
 ```
 
-With the suggested replies plugin enabled, read the messages the coordinator offers after its
+With the suggested replies plugin enabled, read the messages the primary actor offers after its
 answer with `ragents call ragents.suggestions.current '{"runId":"example"}'`. Send one as the
 next message to continue. The list is empty when there is no suggested follow-up.
 

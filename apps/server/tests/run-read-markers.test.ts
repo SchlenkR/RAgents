@@ -12,6 +12,7 @@ import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { sandboxServicesToken } from "../src/plugin-support/workspace-sandbox-host.ts";
 import type { HostBridges } from "../src/ragents/host-services.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "ragents-read-markers-"));
 process.env.DATA_DIR = dataDirectory;
@@ -60,7 +61,7 @@ const createProvider = () => new RunSessionProvider((bridges: HostBridges) => {
     manifest: { id: "test.product" },
     register: (registration) => {
       registration.provide(productRuntimeToken, {
-        coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+        ...chatProduct("manual"),
         roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
         contract: () => "",
         promptComposition: "test",

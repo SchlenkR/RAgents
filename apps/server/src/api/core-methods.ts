@@ -8,6 +8,7 @@ import type { RunTransferExport, RunTransferImport } from "../run-transfer.js";
 import type { SettingsResponse, SettingsSkillDetail } from "../settings.js";
 import type { TitleModelSettings } from "../title-settings-contract.js";
 import { EXTENSION_API_VERSION } from "../extension-api.js";
+import { productRuntimeToken } from "../ragents/product-runtime.js";
 import { revokedSharing } from "../run-sharing.js";
 import { coreContracts, type HostPackageDownload, type RunSharingResult } from "./contracts.js";
 import { methodReference, openRpcDocument, type ApiAuthentication } from "./reference.js";
@@ -112,6 +113,10 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
     if (!local && sources.settingsGuarded()) throw new DomainError("settings-local-only", "Settings are only available locally or with an access token", 403);
   };
   return [
+    implement(coreContracts.agents.list, () => {
+      const { defaultAgent, agents } = sources.plugins.service(productRuntimeToken);
+      return { defaultAgent, agents: agents.map(({ name, label }) => ({ name, ...(label ? { label } : {}) })) };
+    }),
     implement(coreContracts.api.reference, () => methodReference(sources.plugins, sources.authentication)),
     implement(coreContracts.api.openrpc, () => openRpcDocument(sources.plugins, sources.authentication)),
     implement(coreContracts.runs.list, (_input, { access }) => sessions.list(runListScope(access, policy))),
@@ -132,13 +137,13 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
       sessions.markViewed(runId, revision, userIdOf(access));
       return null;
     }),
-    implement(coreContracts.chat.send, async ({ runId, text, attachments, userLocation, entry }, { access, signal }) => {
+    implement(coreContracts.chat.send, async ({ runId, text, attachments, userLocation, entry, agent }, { access, signal }) => {
       assertMaySend(access, runId);
       const located = locatedRun(userLocation);
       if (located !== undefined) assertRunReachable(access, located, policy);
       const current = await session(access, runId, "write");
       const message = messageOf(text, attachments);
-      await guardedForUser(access, async () => current.send(message.text, message.attachments, userLocation, userOf(access), entry, signal));
+      await guardedForUser(access, async () => current.send(message.text, message.attachments, userLocation, userOf(access), entry, signal, agent));
       return null;
     }),
     implement(coreContracts.chat.sendToActor, async ({ runId, actorId, text, attachments }, { access, signal }) => {
@@ -149,10 +154,10 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
       await guardedForUser(access, () => current.sendToActor!(actorId, message.text, message.attachments, userOf(access), signal));
       return null;
     }),
-    implement(coreContracts.chat.start, async ({ runId, entry, parameters, options }, { access }) => {
+    implement(coreContracts.chat.start, async ({ runId, entry, parameters, options, agent }, { access }) => {
       const trimmed = startableEntry(access, entry, options);
       const current = await session(access, runId, "write");
-      await current.start(trimmed, { parameters, options }, userOf(access));
+      await current.start(trimmed, { parameters, options, ...(agent !== undefined ? { agent } : {}) }, userOf(access));
       return null;
     }),
     implement(coreContracts.runs.scripts, async ({ runId }, { access, signal }) => {
@@ -166,11 +171,11 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
       if (!current.scriptParameters) throw new DomainError("script-start-unavailable", "This run cannot start run scripts.", 404);
       return current.scriptParameters(trimmed, signal);
     }),
-    implement(coreContracts.runs.startScript, async ({ runId, entry, parameters, options }, { access, signal }) => {
+    implement(coreContracts.runs.startScript, async ({ runId, entry, parameters, options, agent }, { access, signal }) => {
       const trimmed = startableEntry(access, entry, options);
       const current = await session(access, runId, "write");
       if (!current.startAndWait) throw new DomainError("script-start-unavailable", "This run cannot start run scripts.", 404);
-      return current.startAndWait(trimmed, { parameters, options }, userOf(access), undefined, signal);
+      return current.startAndWait(trimmed, { parameters, options, ...(agent !== undefined ? { agent } : {}) }, userOf(access), undefined, signal);
     }),
     implement(coreContracts.chat.capabilities, async ({ runId, actor }, { access }) => {
       const current = await session(access, runId, "read");

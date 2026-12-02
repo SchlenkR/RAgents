@@ -16,9 +16,11 @@ import type { TitleModelSettings } from "../title-settings-contract.js";
 export { runContracts };
 
 const runId = Type.String({ minLength: 1, maxLength: 64, description: "Id of the run" });
+const agent = Type.Optional(Type.String({ minLength: 1, description: "Name from ragents.agents.list to use when creating the run" }));
 const scriptParameters = openJson<ScriptParameters>("ScriptParameters");
 const scriptStart = Type.Object({
   runId,
+  agent,
   entry: Type.String({ minLength: 1 }),
   parameters: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: "The run script's parameters by name, as ragents.runs.scriptParameters declares them" })),
   options: Type.Optional(Type.Record(Type.String({ minLength: 1, maxLength: 128 }), Type.Any(), { description: "Start options for the new run by option id" })),
@@ -88,6 +90,18 @@ const chatContextUsage = Type.Object({
 export type ChatContextUsage = Static<typeof chatContextUsage>;
 
 export const coreContracts = {
+  agents: {
+    list: defineOperation({
+      id: "ragents.agents.list",
+      description: "The agent names and client labels declared by this profile and the default for new chats.",
+      rights: ["runs.read"],
+      input: Type.Object({}, { additionalProperties: false }),
+      result: Type.Object({
+        defaultAgent: Type.String(),
+        agents: Type.Array(Type.Object({ name: Type.String(), label: Type.Optional(Type.String()) }, { additionalProperties: false })),
+      }, { additionalProperties: false }),
+    }),
+  },
   api: {
     reference: defineOperation({
       id: "ragents.api.reference",
@@ -107,7 +121,7 @@ export const coreContracts = {
   runs: {
     list: defineOperation({
       id: "ragents.runs.list",
-      description: "All runs of the profile the caller sees, its own and those shared with it, with title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.",
+      description: "All runs of the profile the caller sees, its own and those shared with it, with its starting agent (null for a script-only start), title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.",
       rights: ["runs.read"],
       input: Type.Object({}, { additionalProperties: false }),
       result: Type.Array(listedSession),
@@ -175,9 +189,10 @@ export const coreContracts = {
     send: defineOperation({
       id: "ragents.chat.send",
       timeoutMs: 75 * 60_000,
-      description: "A message to the run's coordinator; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.",
+      description: "A message to the run's primary actor; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.",
       input: Type.Object({
         runId,
+        agent,
         text: Type.Optional(Type.String()),
         attachments: Type.Optional(Type.Array(attachment)),
         userLocation: Type.Optional(openJson<ChatUserLocation>("ChatUserLocation")),
@@ -255,7 +270,7 @@ export const coreContracts = {
   prepare: defineOperation({
     id: "ragents.runs.prepare",
     timeoutMs: 125_000,
-    description: "Work out the task of a new run in a conversation with a separate coordinator instance. Rights: runs.read, runs.write, runs.create.",
+    description: "Prepare a new run's task in a separate conversation using its selected model. Rights: runs.read, runs.write, runs.create.",
     rights: ["runs.read", "runs.write", "runs.create"],
     input: Type.Intersect([Type.Object({ runId }), openJson<RunPreparationRequest>("RunPreparationRequest")]),
     result: openJson<RunPreparationResponse>("RunPreparationResponse"),
@@ -324,7 +339,7 @@ export const coreContracts = {
     }),
     chat: defineChannel({
       id: "ragents.chat",
-      description: "The coordinator's chat history: first the stored history, then live. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.",
+      description: "The primary actor's chat history, first stored events and then live updates. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.",
       params: Type.Object({ runId }, { additionalProperties: false }),
       message: openJson<ChatEvent>("ChatEvent"),
     }),

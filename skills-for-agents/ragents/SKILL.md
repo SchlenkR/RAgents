@@ -6,7 +6,7 @@ description: Start RAgents locally and have it program a project - bring up the 
 # Commissioning RAgents as a programmer
 
 RAgents is a workshop for AI agents. `ragents run` starts the host on this machine,
-binds a run to a project folder, and lets a coordinator work in it: reading,
+binds a run to a project folder, and lets the profile's chosen agent work in it: reading,
 writing, bash, diagnostics via Roslyn (C#), FSAC (F#), and the TypeScript language server.
 For each language, `<language>_open` opens one instance per root; several roots stay open side by
 side, for example two solutions, and `<language>_close` shuts one of them down again.
@@ -55,6 +55,7 @@ other commands: `--profile` or `RAGENTS_PROFILE`, the profile's remembered `host
 `run` starts the host if nothing answers at its address, creates the run with the absolute
 folder as an existing folder on the server (the server runs on the same machine), sends the task,
 and blocks until the turn is over. `--profile <profile|path>` selects a different profile,
+`--agent <name>` chooses a declared agent (list them with `ragents call ragents.agents.list`), and
 `--entry <template>` additionally starts the run via a skill or script template, and
 `--parameters <json>` passes a script template's declared parameters as a JSON object; the host
 refuses missing, unknown, or wrongly typed parameters before it creates the run and names them.

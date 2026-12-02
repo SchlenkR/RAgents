@@ -109,6 +109,7 @@ export const spawnAgent =
         execution: AgentExecution;
         grants: readonly CapabilityGrant[];
         toolNames: readonly string[] | null;
+        definition?: string;
         exactTools?: boolean;
         forkOf?: string;
         description?: string;
@@ -143,6 +144,7 @@ export const spawnAgent =
                     handle,
                     displayName: `${clean(input.displayName, "displayName")}${suffix}`,
                     prompt: input.prompt.trim(),
+                    ...(input.definition === undefined ? {} : { definition: clean(input.definition, "definition") }),
                     execution: input.execution,
                     grants: [...input.grants],
                     toolNames: selectedToolNames(input.toolNames),

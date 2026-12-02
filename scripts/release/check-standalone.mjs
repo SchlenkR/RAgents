@@ -176,7 +176,12 @@ export const config = {
     PLUGINS: ["ragents.orchestration", "ragents.workspace", "ragents.product", "./dist/plugins/acme.greeting"],
   },
   "ragents.workspace": { PROCESS_SANDBOX: "off" },
-  "ragents.product": { AGENT_MODEL: "test-model", AGENT_COORDINATOR_MODEL: "test-model" },
+  "ragents.product": {
+    DEFAULT_AGENT: "coordinator",
+    AGENTS: {
+      coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "test-model", capabilities: "*" },
+    },
+  },
 };
 `);
   console.log("check: process sandbox explicitly off for the isolated packaging fixture; no model or workspace-tool calls");

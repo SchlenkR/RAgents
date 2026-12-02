@@ -9,6 +9,7 @@ import type { ChatSessionLike } from "../src/chat-handler.ts";
 import { allGrants, testServices, textStep } from "../../../packages/ragents/tests/support.ts";
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 for (const idle of [false, true]) test(`context usage follows the addressed actor, counts cache tokens and resets after ${idle ? "idle" : "in-turn"} compaction`, async (t) => {
   const services = testServices();
@@ -20,8 +21,8 @@ for (const idle of [false, true]) test(`context usage follows the addressed acto
   const engine = { journal, runtime, catalog, live: new LiveBus(), scheduler: { isRunning: () => false },
     startOptions: new StartOptionContributionRegistry(), contextLimits: async () => limits } as unknown as Engine;
   const session = new RunChatSession({ id: "context-run", engine,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Context", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Test", assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined,
+    product: chatProduct("coordinator", { runTitle: "Context", prompt: "Test" }),
+    assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined,
     started: async () => undefined, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms });
   const stateOf = t.mock.method(journal, "stateOf");
   const contextUsage = async (actor: string) => {

@@ -71,6 +71,7 @@ type ExecutableActorBase = ActorBase & {
 
 export type AgentActor = ExecutableActorBase & {
     kind: "agent";
+    definition?: string;
     prompt: string;
     forkOf: ActorId | null;
     exactTools?: boolean;
@@ -251,6 +252,7 @@ export type RunStopped = {
 };
 
 export type RunState = {
+    readonly agent: string | null;
     id: RunId;
     revision: number;
     title: string;

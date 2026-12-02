@@ -8,8 +8,8 @@ let titles = { selection: { provider: "test", model: "removed-title" } as { prov
 let defaults = {
   models,
   profiles: [
-    { name: "coordinator", description: "Run coordinator", provider: "test", model: "removed", thinking: "off" },
-    { name: "standard", description: "Agents", provider: "test", model: "current", thinking: "max" },
+    { name: "coordinator", label: "Run coordinator", description: "Run coordinator", provider: "test", model: "removed", thinking: "off" },
+    { name: "standard", label: "Agents", description: "Agents", provider: "test", model: "current", thinking: "max" },
   ],
 };
 window.fetch = async (_input, init) => {

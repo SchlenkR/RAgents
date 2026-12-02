@@ -394,7 +394,8 @@ const scriptDefinitionOf = (payload: ObjectValue, path: string) => {
 const payloadOf = (type: EventType, value: unknown, path: string) => {
     switch (type) {
         case "run.created": {
-            const payload = exactObject(value, path, ["title", "owner"]);
+            const payload = exactObject(value, path, ["title", "owner"], ["agent"]);
+            if (payload.agent !== undefined) nonEmptyStringOf(payload.agent, `${path}.agent`);
             const owner = exactObject(payload.owner, `${path}.owner`, ["id", "handle", "displayName", "grants"], ["userId"]);
             stringOf(payload.title, `${path}.title`);
             actorIdOf(owner.id, `${path}.owner.id`);
@@ -461,7 +462,8 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
                 "execution",
                 "grants",
                 "toolNames",
-            ], ["forkOf", "description", "room", "exactTools"]);
+            ], ["forkOf", "description", "room", "exactTools", "definition"]);
+            if (payload.definition !== undefined) nonEmptyStringOf(payload.definition, `${path}.definition`);
             actorIdOf(payload.agentId, `${path}.agentId`);
             if (payload.room !== undefined) roomNameOf(payload.room, `${path}.room`);
             if (payload.forkOf !== undefined) actorIdOf(payload.forkOf, `${path}.forkOf`);

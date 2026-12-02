@@ -19,6 +19,7 @@ import { boundToTools } from "../src/plugin-support/prompt.ts";
 import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { registerTypeScriptFunctions } from "../src/ragents/typescript-tools.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-context-composition-"));
 process.env.DATA_DIR = directory;
@@ -47,7 +48,7 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
   });
   const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
-    coordinator: { handle: "primary", displayName: "Primary", profile: "unused", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" },
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
     roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
     contract: () => "", promptComposition: "test",
     systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
@@ -98,11 +99,11 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
   workspaces.remember(runId, directory);
   const engine = await createEngine({ plugins, workspaces, assertAvailable: () => {}, assertRunUsable: () => {} });
   try {
-    let view = engine.runtime.createRun({ commandId: "create" }, { runId, title: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" });
+    let view = engine.runtime.createRun({ commandId: "create" }, { runId, agent: "primary", title: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" });
     for (const handle of ["primary", "worker", "plain"]) {
-      const commandId = handle === "primary" ? `coordinator:${runId}:${view.revision}` : `spawn:${handle}`;
+      const commandId = `spawn:${handle}`;
       view = engine.runtime.spawnAgent({ actorId: view.ownerId, commandId }, runId, {
-        handle, displayName: handle, prompt: `Own ${handle} prompt.`,
+        handle, ...(handle === "primary" ? { definition: handle } : {}), displayName: handle, prompt: `Own ${handle} prompt.`,
         execution: executionFor(handle, { profile: "agent", isolateWorkspace: false }),
         grants: allGrants(), toolNames: handle === "plain" ? [] : ["build_demo", "allowed_probe", "agent_spawn"],
       });
@@ -118,9 +119,6 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
     };
     guideRenders = 0;
     unrelatedRenders = 0;
-    assert.doesNotMatch(engine.systemPromptFor(runId), /Detailed build guide|Unrelated private guide/);
-    assert.match(engine.systemPromptFor(runId), /Executor of prompt-context\./);
-    assert.doesNotMatch(engine.systemPromptFor(runId), /Executor of the server\./);
     engine.start();
     const first = await send("primary", "open");
     assert.match(first.systemPrompt, /Coordinator setup preamble/);

@@ -15,6 +15,7 @@ import { RunChatSession } from "../src/ragents/session.ts";
 import { modelStartOptionId } from "../src/ragents/start-option-state.ts";
 import { OverseerModelSettings } from "../../../plugins/ragents.overseer/server/settings.ts";
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-stored-models-"));
 process.env.DATA_DIR = directory;
@@ -38,23 +39,23 @@ for (const stale of [{ model: "removed", thinking: "off" }, { model: "current", 
     await writeFile(file, JSON.stringify({ profiles: profiles.map(({ name }) => ({ name, ...stale })) }));
     const settings = new ProductModelSettingsStore(file, {
       provider, options: ["current"], defaultModel: "current", selectable: true, thinkingOptionsFor: () => ["off"],
-    }, profiles);
+    }, profiles, "coordinator");
     const models: CatalogModel[] = [{ driver: "agent", provider, model: "current", label: "Current model", thinking: ["off"] }];
-    const coordinator = { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" };
+    const product = chatProduct("coordinator", { runTitle: "Test", prompt: "Answer the task." });
     const plugins = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory });
     const prompts = () => ({ mode: "fixed" as const, options: [], defaultIds: [], shareDefault: false });
-    plugins.provideHost(productRuntimeToken, { coordinator, roleFor: () => "primary", contract: () => "", promptComposition: "", systemPrompts: prompts });
+    plugins.provideHost(productRuntimeToken, { ...product, roleFor: () => "primary", contract: () => "", promptComposition: "", systemPrompts: prompts });
     plugins.provideHost(workspaceRuntimeToken, { resolve: async () => { throw new Error("The workspace is remembered"); }, describe: () => ({ mode: "test", directoryPattern: dataDirectory }) });
     const globalFile = path.join(dataDirectory, "settings.json");
     const globalSettings = new OverseerModelSettings(globalFile);
     plugins.provideHost(globalChatToken, {
-      runIdFor: () => "global", isCoordinator: (id) => id === "global", title: "Global coordinator", prompt: "Answer", toolNames: [],
+      runIdFor: () => "global", isCoordinator: (id) => id === "global", title: "Global coordinator", prompt: () => "Answer", toolNames: [],
       workspaceDirectory: () => dataDirectory,
       model: { initialize: globalSettings.initialize, selection: globalSettings.selection, forTurn: () => globalSettings.selection() },
     });
     plugins.register({ manifest: { id: "test.product" }, register: (host) => {
       host.profiles({ id: "models", models: () => models, profiles: settings.profiles });
-      host.startOptions(...productStartOptions({ modelChoice: settings.modelChoice, coordinatorThinking: settings.coordinatorThinking, systemPrompts: prompts }));
+      host.startOptions(...productStartOptions({ modelChoice: settings.modelChoiceFor, preferredThinking: settings.thinkingFor, systemPrompts: prompts }));
     } });
     const workspaces = new SessionWorkspaces(() => ({
       execute: () => Promise.reject(new Error("The test stores no attachments")),
@@ -70,7 +71,7 @@ for (const stale of [{ model: "removed", thinking: "off" }, { model: "current", 
     const session = (runId: string, global = false) => {
       workspaces.remember(runId, dataDirectory);
       return new RunChatSession({
-        engine, id: runId, coordinator, prompt: () => "Answer the task.", toolNames: [],
+        engine, id: runId, product, toolNames: [],
         assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
         scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
         ...(global ? { modelSelection: globalSettings.selection } : {}),

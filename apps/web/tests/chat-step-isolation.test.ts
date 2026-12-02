@@ -27,7 +27,7 @@ import './apps/web/src/ui/tailwind.css';
 const messages=[{key:'tool',role:'tool',text:'Read file',closed:true,tool:{id:'read',name:'read',arguments:'{}',result:'File content'}}];
 function NormalChat() {
   const steps=useChatSteps('run-a',primaryChatActor({primaryActorId:'coordinator'}));
-  return <section aria-label="normal"><DetailModeSwitch mode={steps.mode('coordinator')} onChange={mode=>steps.setMode('coordinator',mode)}/><ChatMessages messages={messages} detailMode={steps.mode('coordinator')}/><ChatInputToolbar running onSend={()=>{}}/></section>;
+  return <section aria-label="normal"><DetailModeSwitch mode={steps.mode('primary')} onChange={mode=>steps.setMode('primary',mode)}/><ChatMessages messages={messages} detailMode={steps.mode('primary')}/><ChatInputToolbar running onSend={()=>{}}/></section>;
 }
 function Actor({run,id,name,presentation}) {
   const actor={id,handle:id,kind:'agent'};
@@ -72,7 +72,7 @@ createRoot(document.getElementById('root')).render(<QuasselHost><ChatStepsProvid
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
     localStorage.setItem("ragents.chat-steps.agents", "full");
-    localStorage.setItem("ragents.chat-steps.coordinator", "full");
+    localStorage.setItem("ragents.chat-steps.primary", "full");
   });
   await page.goto(`http://127.0.0.1:${address.port}`);
   const chat = (name: string) => page.getByRole("region", { name, exact: true });

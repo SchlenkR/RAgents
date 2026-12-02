@@ -19,7 +19,7 @@ export function ConversationGuide({ onCancel, onComplete }: EntryGuideContext) {
       event.preventDefault();
       if (valid) onComplete({ topic: topic.trim(), rounds: count });
     }}>
-      <p className={introClass}>Three perspectives on one question. The coordinator leads the round and summarizes the results.</p>
+      <p className={introClass}>Three perspectives on one question. Your chat agent leads the round and summarizes the results.</p>
       <label className={fieldClass}>
         <span>What should the round talk about?</span>
         <Textarea autoFocus maxLength={160} onChange={(event) => setTopic(event.target.value)} required rows={3} value={topic} />

@@ -3,13 +3,14 @@ import type { GlobalRunPolicy } from "../api/rights.js";
 import type { ChatUser, ListedSession, RunScriptListing, StartedScript } from "../chat-handler.js";
 
 export interface GlobalChatPolicy {
+  agent?: string;
   /** A user's coordinator; without sign-in (null) there is exactly one. */
   runIdFor: (userId: string | null) => string;
   /** Every id reserved for a coordinator, including one that no longer belongs to any access. */
   isCoordinator: (runId: string) => boolean;
   access?: { read: string; write: string };
   title: string;
-  prompt: string;
+  prompt: (toolNames: readonly string[]) => string;
   preparationPrompt?: string;
   toolNames: readonly string[];
   workspaceDirectory: (runId: string) => string;
@@ -27,6 +28,7 @@ export interface GlobalChatPolicy {
 }
 
 export type ManagedRunStart = {
+  agent?: string;
   title: string;
   options?: Readonly<Record<string, JsonValue>>;
   /** Whom the run is shared with from its creation on; only for a signed-in user, checked like ragents.runs.share. */

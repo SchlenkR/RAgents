@@ -5,7 +5,6 @@ import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js
 import { configuredUsers } from "@ragents/host/config-file.js";
 import { profileAccessCookieName } from "@ragents/host/access-service.js";
 import { globalChatToken, runManagementToken } from "@ragents/host/ragents/global-chat.js";
-import { productRuntimeToken } from "@ragents/host/ragents/product-runtime.js";
 import { methodReference, openRpcDocument, type ApiAuthentication } from "@ragents/host/api/reference.js";
 import { OVERSEER_PLUGIN_ID } from "../contract.js";
 import { coordinatorRunId, isCoordinatorRunId } from "./coordinator.js";
@@ -63,6 +62,8 @@ export const plugin: PluginModule = {
   create: (root) => ({
     manifest: { id: OVERSEER_PLUGIN_ID },
     register: (host) => {
+      host.config({ key: "GLOBAL_AGENT", source: "environment" });
+      const agent = process.env.GLOBAL_AGENT;
       const users = configuredUsers() !== undefined;
       const authentication: ApiAuthentication = users
         ? { kind: "users", cookieName: profileAccessCookieName(process.env.PRODUCT_ID, process.env.PRODUCT_PROFILE) }
@@ -78,15 +79,13 @@ export const plugin: PluginModule = {
       const toolNames = (): readonly string[] => [...users ? ["read", "write", "edit"] : ["read", "write", "edit", "bash"],
         ...root.tools.describe().map((tool) => tool.name).filter((name) => ["actor_program_create", "actor_program_controls", "actor_program_diagnostics", "actor_program_trigger", "actor_program_pause", "actor_program_status", "overseer_notify", "run_list"].includes(name) || name.startsWith("global_app_") || name.startsWith("typescript_") || name.startsWith("lsp_typescript_"))];
       host.provide(globalChatToken, {
+        agent,
         runIdFor: coordinatorRunId,
         isCoordinator: isCoordinatorRunId,
         access: { read: "ragents.overseer.read", write: "ragents.overseer.write" },
         title: "Global coordinator",
         preparationPrompt,
-        get prompt() {
-          const allowed = root.optionalService(productRuntimeToken)?.agentToolNames;
-          return promptFor(root, users, toolNames().filter((name) => allowed?.includes(name) ?? true));
-        },
+        prompt: (functions) => promptFor(root, users, functions),
         get toolNames() { return toolNames(); },
         workspaceDirectory: (runId) => host.storage.session(runId, "workspace"),
         prepareWorkspace: async (directory) => {

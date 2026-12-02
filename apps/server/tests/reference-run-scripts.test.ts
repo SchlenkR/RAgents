@@ -25,10 +25,11 @@ import { ACTOR_PROGRAMS_STATE_ID, resolveActorView, type ActorProgramState } fro
 import type { ActorProgramRuntime } from "../../../plugins/ragents.actor-programs/server/runtime.ts";
 import { invocationResult } from "./actor-runtime-fixture.ts";
 import { compositionEnvironment } from "./fixtures/profile-composition/profiles.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "ragents-reference-scripts-"));
-process.env.AGENT_MODEL ??= "z-ai/glm-5.3";
-process.env.AGENT_COORDINATOR_MODEL ??= "z-ai/glm-5.3-flash";
+process.env.AGENTS ??= compositionEnvironment.AGENTS;
+process.env.DEFAULT_AGENT ??= compositionEnvironment.DEFAULT_AGENT;
 process.env.MODEL_PROVIDERS ??= compositionEnvironment.MODEL_PROVIDERS;
 process.env.TEST_MODEL_KEY ??= compositionEnvironment.TEST_MODEL_KEY;
 process.env.PRODUCT_ID ??= "ragents";
@@ -122,11 +123,11 @@ test("every reference script declares its parameters in its setup contract", asy
 test("the reference scripts stay honest about their kind", () => {
   const packages = folderRunScripts(pluginFolder("ragents.reference"), "ragents.reference");
   const byHandle = new Map(packages.map((entry) => [entry.script.handle, entry]));
-  assert.equal(byHandle.get("moderated-round")?.script.coordinator, false);
-  assert.equal(byHandle.get("conversation-circle")?.script.coordinator, true);
-  assert.equal(byHandle.get("balcony-wizard")?.script.coordinator, false);
-  assert.equal(byHandle.get("learning-afternoon")?.script.coordinator, false);
-  assert.equal(byHandle.get("word-game")?.script.coordinator, false);
+  assert.equal(byHandle.get("moderated-round")?.script.agent, false);
+  assert.equal(byHandle.get("conversation-circle")?.script.agent, undefined);
+  assert.equal(byHandle.get("balcony-wizard")?.script.agent, false);
+  assert.equal(byHandle.get("learning-afternoon")?.script.agent, false);
+  assert.equal(byHandle.get("word-game")?.script.agent, false);
   assert.deepEqual(packages.filter((entry) => entry.script.embeddable).map((entry) => [entry.script.handle, entry.script.sharedPrograms]), [["quick-note", ["notebook"]], ["run-roster", ["notebook"]]]);
   assert.deepEqual(byHandle.get("balcony-wizard")?.script.programs.map((program) => program.name), ["balcony-app"]);
   assert.deepEqual(byHandle.get("shared-actor-list")?.script.programs.map((program) => program.name), ["shared-list"]);
@@ -154,13 +155,13 @@ test("the balcony setup builds its advisor and view through native core tools be
   assert.ok(entry);
   const session = new RunChatSession({
     engine, id: "balcony-reference-run",
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Balcony wizard", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Unexpected coordinator", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+    product: chatProduct("coordinator", { runTitle: "Balcony wizard", prompt: "Unexpected coordinator" }),
+    assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: host.service(actorProgramsToken),
   });
   try {
     const { script, ...descriptor } = entry;
-    await session.startPackageAndWait({ ...script, entry: { ...descriptor, coordinator: script.coordinator } }, {});
+    await session.startPackageAndWait({ ...script, entry: { ...descriptor, agent: script.agent } }, {});
     scheduler.start();
     await scheduler.waitForIdle();
     const view = runtime.view(session.id);
@@ -226,13 +227,13 @@ for (const sample of ["word-game", "learning-afternoon"]) {
     const entry = folderRunScripts(pluginFolder("ragents.reference"), "ragents.reference").find((entry) => entry.script.handle === sample)!;
     const session = new RunChatSession({
       engine, id: `reference-${sample}`,
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: entry.title, ownerHandle: "reader", ownerDisplayName: "Reader" },
-      prompt: () => "Unexpected coordinator", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+      product: chatProduct("coordinator", { runTitle: entry.title, ownerHandle: "reader", ownerDisplayName: "Reader", prompt: "Unexpected coordinator" }),
+      assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
       scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: programs,
     });
     try {
       const { script, ...descriptor } = entry;
-      await session.startPackageAndWait({ ...script, entry: { ...descriptor, coordinator: script.coordinator } }, {});
+      await session.startPackageAndWait({ ...script, entry: { ...descriptor, agent: script.agent } }, {});
       scheduler.start();
       await scheduler.waitForIdle();
       const setup = runtime.view(session.id);
@@ -296,21 +297,21 @@ for (const sample of ["conversation-circle", "shared-actor-list"]) {
     const runId = `reference-${sample}`;
     const session = new RunChatSession({
       engine, id: runId,
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: entry.title, ownerHandle: "owner", ownerDisplayName: "Owner" },
-      prompt: () => "Coordinate.", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+      product: chatProduct("standard", { label: "Lead", runTitle: entry.title, prompt: "Coordinate." }),
+      assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
       scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: programs,
     });
     try {
       await mkdir(path.join(await programs.workspaceDirectory(runId), `${sample}.${sample}`), { recursive: true });
       const { script, ...descriptor } = entry;
-      const started = await session.startPackageAndWait({ ...script, entry: { ...descriptor, coordinator: script.coordinator } }, {});
+      const started = await session.startPackageAndWait({ ...script, entry: { ...descriptor, agent: script.agent } }, {});
       const room = `${sample}-2`;
       assert.equal(started.handle, `${room}.${sample}`, "a folder an aborted start left behind moves the start to the next room");
       scheduler.start();
       await scheduler.waitForIdle();
       const view = runtime.view(runId);
       assert.deepEqual(view.turns.filter((turn) => turn.status !== "completed"), []);
-      const coordinator = view.actors.find((actor) => actor.handle === "coordinator" && (actor.room ?? null) === null)!;
+      const coordinator = view.actors.find((actor) => actor.id === view.primaryActorId && (actor.room ?? null) === null)!;
       const briefing = view.inputs.find((input) => input.actorId === coordinator.id && /circle is ready|shared collection/.test(input.content))!.content;
       const addressed = [...briefing.matchAll(/@([\p{L}\p{N}._-]+[\p{L}\p{N}])/gu)].map((match) => match[1]!);
       const expected = sample === "conversation-circle" ? ["mira", "jon", "ada"] : ["list-helper"];
@@ -346,11 +347,11 @@ test("run-roster starts a run, joins it again as an embedded start, shares the n
     live: new LiveBus(), startOptions: host.startOptions } as Engine;
   const entry = folderRunScripts(pluginFolder("ragents.reference"), "ragents.reference").find((candidate) => candidate.script.handle === "run-roster")!;
   const { script, ...descriptor } = entry;
-  const start = { ...script, entry: { ...descriptor, coordinator: script.coordinator } };
+  const start = { ...script, entry: { ...descriptor, agent: script.agent } };
   const session = new RunChatSession({
     engine, id: "reference-run-roster",
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: entry.title, ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Unexpected coordinator", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+    product: chatProduct("coordinator", { runTitle: entry.title, prompt: "Unexpected coordinator" }),
+    assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
     scriptEntryFor: (id) => id === entry.id ? start : undefined, startEntryFor: () => undefined, actorPrograms: host.service(actorProgramsToken),
   });
   const texts: string[] = [];

@@ -1,7 +1,7 @@
 # @schlenkr/ragents
 
-RAgents is a web workshop for AI agents: you chat with a coordinator that starts further agents and
-equips actors with TypeScript functions and their own views. Everything that happens goes into an
+RAgents is a web workshop for AI agents. Each chat starts with an agent declared in its profile.
+Agents can start workers and equip actors with TypeScript functions and their own views. Everything that happens goes into an
 append-only journal, and the state of a run is always rebuilt by replaying that journal.
 
 This package is the RAgents host - server, engine, plugins and the scripts behind the subcommands -
@@ -80,8 +80,9 @@ npm install -g @schlenkr/ragents
   ragents plugin build ./acme.tickets
   ```
 
-- `run <folder> "<task>"` - start the host if none answers, bind a new run to the folder and wait
-  until the turn is finished; the last line is always `run: <id>`. This host serves no web
+- `run <folder> "<task>" [--agent <name>]` - start the host if none answers, bind a new run to the folder
+  and wait until the turn is finished. Use `--agent` to choose an agent from `ragents.agents.list`,
+  or omit it for the profile default; the last line is always `run: <id>`. This host serves no web
   interface - an agent does not need one; use `start` for that.
 
   ```sh

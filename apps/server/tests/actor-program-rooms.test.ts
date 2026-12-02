@@ -126,7 +126,7 @@ test("a contract drift reactivates a room's package with the room it was activat
     context: (runId, name) => f.runtime.diagnosisContext(runId, name),
   });
   const kept: JsonValue[] = [];
-  const report = await diagnostics.contribution.beforeModelCall!({ runId: f.runId, agentId: worker.id, audience: "coordinator", workspace: f.directory },
+  const report = await diagnostics.contribution.beforeModelCall!({ runId: f.runId, agentId: worker.id, audience: "chat", workspace: f.directory },
     { signal: undefined, modelReadsImages: false, kept: undefined, keep: (value) => { kept.push(value); } });
   assert.match(report ?? "", /0 errors in 2 projects/, "a main room recipient gets no false error for the room's packages");
 

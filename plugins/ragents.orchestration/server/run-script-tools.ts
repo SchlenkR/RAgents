@@ -5,7 +5,7 @@ import type { RunManagement } from "@ragents/host/ragents/global-chat.js";
 
 const available = defineToolAvailability({
   availability: "conditional",
-  availabilityDetail: "Only with the capability script.start, which the coordinator holds and passes to no agent it spawns.",
+  availabilityDetail: "Only with the first-hand capability script.start.",
   requiredCapabilities: ["script.start"],
 }, (actor) => actor.kind !== "human" && holdsUsable(actor, "script.start"));
 

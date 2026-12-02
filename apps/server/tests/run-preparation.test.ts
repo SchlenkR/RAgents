@@ -25,6 +25,7 @@ import { coreMethods } from "../src/api/core-methods.ts";
 import { RpcConnection, RpcDispatcher } from "../src/rpc/dispatcher.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
 import { MAX_RUN_PREPARATION_TEXT_CHARS, type RunPreparationResponse } from "../src/run-preparation-contract.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-preparation-"));
 process.env.DATA_DIR = directory;
@@ -62,12 +63,11 @@ const sessionFixture = () => {
   const startOptions = new StartOptionContributionRegistry();
   startOptions.register("test.product", productStartOptions({ modelChoice: {
     options: ["selected", "default"], defaultModel: "default", provider: "test", selectable: true, thinkingOptionsFor: () => ["off", "low", "high"],
-  }, coordinatorThinking: "low", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }) }));
+  }, preferredThinking: "low", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }) }));
   const engine = { journal, runtime, live: new LiveBus(), scheduler: { isRunning: () => false }, catalog: new StaticModelCatalog(models, profiles),
     startOptions } as unknown as Engine;
   const unused = async () => { throw new Error("Preparation must not create a workspace or run."); };
-  const session = new RunChatSession({ engine, id: "draft", coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator",
-    runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" }, prompt: () => "", assertUsable: () => {},
+  const session = new RunChatSession({ engine, id: "draft", product: chatProduct("coordinator"), assertUsable: () => {},
     prepare: unused, prepareWorkspace: unused, started: unused, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms });
   return { engine, session, journal };
 };
@@ -353,7 +353,7 @@ test("provider describes only visible runs, in parallel, and a silent or failing
     engine,
     sessions: new Map(),
     deleteRequested: new Set(), deleted: new Set(), deleteFailures: new Map(), workspaceFailures: new Map(),
-    plugins: { optionalService: () => undefined, service: () => ({ coordinator: { runTitle: "New" } }), sessionMetadata: metadata },
+    plugins: { optionalService: () => undefined, service: () => ({ runTitle: "New" }), sessionMetadata: metadata },
     readMarkers: await RunReadMarkers.load(path.join(directory, "run-read-markers.json")),
   });
 
@@ -385,7 +385,7 @@ test("provider lists the current journal revision and leaves preparing runs with
     deleteRequested: new Set(), deleted: new Set(), deleteFailures: new Map(), workspaceFailures: new Map(),
     plugins: {
       optionalService: () => undefined,
-      service: () => ({ coordinator: { runTitle: "New" } }),
+      service: () => ({ runTitle: "New" }),
       sessionMetadata: { describe: async () => ({ values: {}, unavailable: {}, listDetails: [] }) },
       startOptions: new StartOptionContributionRegistry(),
     },

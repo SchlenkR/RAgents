@@ -7,6 +7,7 @@ import { allGrants, catalog, executionFor, FakeDriver, noUsage, postTo, registry
 import type { ChatEvent } from "@schlenkr/quassel/events";
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const stoppedRun = () => {
   const services = testServices();
@@ -32,8 +33,8 @@ const stoppedRun = () => {
 const chatSession = (engine: Engine, runId: string) => {
   const session = new RunChatSession({
     engine, id: runId,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Stop", ownerHandle: "alice", ownerDisplayName: "Alice" },
-    prompt: () => "", assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
+    product: chatProduct("coordinator", { runTitle: "Stop", ownerHandle: "alice", ownerDisplayName: "Alice" }),
+    assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   const events: ChatEvent[] = [];

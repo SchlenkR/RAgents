@@ -7,8 +7,9 @@ import { startProductProfile } from "./fixtures/profile-agent-context.ts";
 
 test("a profile template replaces the general prompt suffix and can render it empty", async (t) => {
   const toolNames = ["ask_user", "bash", "event_query", "read", "typescript_api", "typescript_eval"];
-  const { provider, engine } = await startProductProfile(t, toolNames,
-    '{{#if (available "ask_user")}}Product closing instruction.{{/if}}');
+  const { provider, engine } = await startProductProfile(t, toolNames, {
+    suffix: '{{#if (available "ask_user")}}Product closing instruction.{{/if}}',
+  });
   const requests: TurnRequest<"agent">[] = [];
   t.mock.method(AgentLoopDriver.prototype, "runTurn", async (request: TurnRequest<"agent">) => {
     requests.push(request);
@@ -35,5 +36,4 @@ test("a profile template replaces the general prompt suffix and can render it em
   assert.match(coordinator.systemPrompt, /# Asking the user/);
   assert.match(coordinator.systemPrompt, /Product closing instruction\.$/);
   assert.doesNotMatch(requests[1]!.systemPrompt, /Product closing instruction/);
-  assert.doesNotMatch(engine.systemPromptFor(global), /Product closing instruction/);
 });

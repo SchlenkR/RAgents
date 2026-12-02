@@ -399,11 +399,11 @@ export class PromptContributionRegistry {
   }
 
   /** The contributions that read differently for this run than in the snapshot; an empty text is missing there, everything else stays the rendered text. */
-  runOverrides(runId: string, promptIds?: ReadonlySet<string>, instructionsOnly = false): ReadonlyMap<string, string> {
+  runOverrides(runId: string, promptIds?: ReadonlySet<string>, instructionsOnly = false, context?: PromptRenderContext): ReadonlyMap<string, string> {
     return new Map([...this.#prompts.entries()].flatMap(({ owner, value }) => {
       if (promptIds && !promptIds.has(value.id)) return [];
       if (!this.#conditions.applies(owner, runId)) return [[value.id, ""] as const];
-      const text = value.renderForRun?.(runId, instructionsOnly);
+      const text = value.renderForRun?.(runId, instructionsOnly, context);
       return text === undefined ? [] : [[value.id, text.trim()] as const];
     }));
   }
@@ -423,7 +423,7 @@ export class SkillContributionRegistry {
       if (new Set(audiences).size !== audiences.length) {
         throw new Error(`Skill contribution ${skill.id} contains an audience more than once`);
       }
-      if (audiences.some((audience) => audience !== "coordinator" && audience !== "agent")) {
+      if (audiences.some((audience) => audience !== "chat" && audience !== "agent")) {
         throw new Error(`Skill contribution ${skill.id} contains an invalid audience`);
       }
     }
@@ -451,7 +451,7 @@ export class SkillContributionRegistry {
   }
 
   async describe(context: AgentContributionContext | undefined): Promise<readonly PublicSkillContribution[]> {
-    const allAudiences = ["coordinator", "agent"] as const satisfies readonly AgentAudience[];
+    const allAudiences = ["chat", "agent"] as const satisfies readonly AgentAudience[];
     const entries = this.#skills.entries().filter(({ value }) =>
       !context || !value.audiences || value.audiences.includes(context.audience));
     return Promise.all(entries.map(async ({ owner, value }) => ({
@@ -501,12 +501,13 @@ const validateProgramFiles = (owner: string, files: unknown): void => {
 const validateScriptPackage = (entry: StartEntryContribution, script: unknown): void => {
   if (typeof script !== "object" || script === null)
     throw new Error(`Template ${entry.id} has no run script package`);
-  assertKnownFields(entry, script, ["handle", "coordinator", "embeddable", "sharedPrograms", "files", "programs"], "Run script");
+  if ("coordinator" in script) throw new Error(`Run script ${entry.id}: coordinator was removed; set agent to a declared name or false, or omit it to accept the chat choice`);
+  assertKnownFields(entry, script, ["handle", "agent", "embeddable", "sharedPrograms", "files", "programs"], "Run script");
   const value = script as Record<string, unknown>;
   if (typeof value.handle !== "string" || !SCRIPT_HANDLE.test(value.handle))
     throw new Error(`Run script ${entry.id}: handle must be a handle like roundtable (lowercase letters, digits, hyphen)`);
-  if (typeof value.coordinator !== "boolean")
-    throw new Error(`Run script ${entry.id}: coordinator must be true or false`);
+  if (value.agent !== undefined && value.agent !== false && (typeof value.agent !== "string" || !value.agent.trim()))
+    throw new Error(`Run script ${entry.id}: agent must be a declared name or false`);
   if (value.embeddable !== undefined && typeof value.embeddable !== "boolean")
     throw new Error(`Run script ${entry.id}: embeddable must be true or false`);
   const shared = value.sharedPrograms;
@@ -660,7 +661,7 @@ export class StartEntryContributionRegistry {
           case "skill":
             return { ...base, action: "skill", skill: value.skill, category: value.category, prompt: value.prompt };
           case "script":
-            return { ...base, action: "script", coordinator: value.script.coordinator, ...(value.category !== undefined ? { category: value.category } : {}) };
+            return { ...base, action: "script", ...(value.script.agent !== undefined ? { agent: value.script.agent } : {}), ...(value.category !== undefined ? { category: value.category } : {}) };
         }
       })
       .sort(byOrderThenId);

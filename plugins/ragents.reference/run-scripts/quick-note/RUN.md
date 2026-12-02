@@ -2,7 +2,7 @@
 title: Add a quick note
 description: "A prepared one-step script shows a shared actor package: it adds a note to the notebook it shares with the roster check, in a new or a running run."
 order: 180
-coordinator: false
+agent: false
 embeddable: true
 shared-programs: notebook
 tags: Run scripts, Concept demo, TypeScript actors

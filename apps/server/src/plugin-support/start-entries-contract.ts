@@ -19,7 +19,7 @@ export interface StartEntryBase {
 /** One template of the start page as ragents.plugins.bootstrap publishes it; a script template never carries its source. */
 export type StartEntry = StartEntryBase & (
   | { action: "skill"; skill: string; category: string; prompt: string }
-  | { action: "script"; coordinator: boolean; category?: string }
+  | { action: "script"; agent?: string | false; category?: string }
 );
 
 export type SkillStartEntry = Extract<StartEntry, { action: "skill" }>;
@@ -74,10 +74,10 @@ export const startEntryFrom = (value: unknown): StartEntry => {
       return { ...base, action: "skill", skill: value.skill, category: value.category, prompt: value.prompt };
     }
     case "script":
-      allowed(["coordinator", "category"]);
-      if (typeof value.coordinator !== "boolean") throw invalid(`${id}: coordinator must be true or false`);
+      allowed(["agent", "category"]);
+      if (value.agent !== undefined && value.agent !== false && !text(value.agent)) throw invalid(`${id}: agent must be a declared name or false`);
       if (value.category !== undefined && (!text(value.category) || value.category !== value.category.trim())) throw invalid(`${id}: category must be a single non-empty text`);
-      return { ...base, action: "script", coordinator: value.coordinator, ...(value.category !== undefined ? { category: value.category } : {}) };
+      return { ...base, action: "script", ...(value.agent !== undefined ? { agent: value.agent } : {}), ...(value.category !== undefined ? { category: value.category } : {}) };
     default:
       throw invalid(`${id}: unknown action ${String(value.action)}; valid are skill and script`);
   }

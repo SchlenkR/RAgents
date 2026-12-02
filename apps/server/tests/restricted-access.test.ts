@@ -20,7 +20,7 @@ const profileHost = (): PluginHost => {
   const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/private/tmp/ragents-access-tests" });
   host.register({ manifest: { id: "test.product" }, register: (registration) => registration.startOptions(...productStartOptions({
     modelChoice: { options: ["hidden-model"], defaultModel: "hidden-model", provider: "hidden-provider", selectable: true, thinkingOptionsFor: () => ["off"] },
-    coordinatorThinking: "off",
+    preferredThinking: "off",
     systemPrompts: () => ({ mode: "selectable", options: [{ id: "general", label: "General", file: "general.md", text: "hidden-prompt" }], defaultIds: ["general"], shareDefault: false }),
   })) });
   host.register({ manifest: { id: "test.programs" }, register: (registration) => registration.accessProjections(...actorProgramAccessProjections) });
@@ -147,7 +147,7 @@ const exampleHost = (defaultStartEntry?: string): PluginHost => {
   host.register({ manifest: { id: "example" }, register: (registration) => {
     for (const id of ["example.allowed", "example.other"]) registration.startEntries({
       id, action: "script", title: id, description: "Setup",
-      script: { handle: "setup", coordinator: false, files: [{ path: "package.json", content: '{"private":true}' }, { path: "src/server.ts", content: "export const program = {};" }], programs: [] },
+      script: { handle: "setup", agent: false, files: [{ path: "package.json", content: '{"private":true}' }, { path: "src/server.ts", content: "export const program = {};" }], programs: [] },
     });
     registration.startEntries({ id: "example.skill", action: "skill", title: "Skill", description: "Skill", category: "Examples", skill: "example-skill", prompt: "A free task" });
   } });

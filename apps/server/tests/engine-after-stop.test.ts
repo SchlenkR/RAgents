@@ -8,6 +8,7 @@ import { deferred } from "../../../packages/ragents/tests/support.ts";
 import { emptyUsage } from "../../../packages/ragents/src/domain/model.ts";
 import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-engine-after-stop-"));
 process.env.DATA_DIR = directory;
@@ -41,7 +42,7 @@ const fixture = async (runId: string, hooks: {
     storageModes: { session: 0o700, sessionsRoot: 0o700 } });
   Object.defineProperty(plugins, "lifecycle", { value: new LifecycleContributionRegistry({ stopTimeoutMs: hooks.timeoutMs ?? 1000 }) });
   plugins.provideHost(productRuntimeToken, {
-    coordinator: { handle: "primary", displayName: "Primary", profile: "unused", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" },
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
     roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
     contract: () => "", promptComposition: "",
     systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),

@@ -211,13 +211,15 @@ host: {
 },
 "ragents.product": {
   AGENT_PROVIDER: "local",
-  AGENT_MODEL: "example-model",
-  AGENT_COORDINATOR_MODEL: "example-model",
+  DEFAULT_AGENT: "assistant",
+  AGENTS: {
+    assistant: { prompt: "Answer the user.", tools: null, capabilities: "*", model: "example-model" },
+  },
 },
 ```
 
-`AGENT_PROVIDER` selects a configured provider; every role model key and `AGENT_MODELS` then
-names model ids from that provider. Without `AGENT_MODELS`, all its configured models are offered;
+`AGENT_PROVIDER` selects a configured provider. Each agent's `model` and the `AGENT_MODELS` list then
+name model ids from that provider. Without `AGENT_MODELS`, all its configured models are offered;
 with it, only the listed models are offered. The default agent provider is `openrouter`.
 Each agent uses its own model and catalog limits for compaction. To enable automatic run titles
 by default, set `host.TITLE_MODEL` to a unique configured model id or alias that accepts text and
@@ -511,7 +513,7 @@ run opens or the start fails; a run script in the run header's "Run script" list
 the panel shows its progress in the chat area and reserves the bottom status bar, keeping the
 notice in place when the run connects.
 
-Inside the run, the coordinator processes the task. Additional agents and mini-apps appear on
+Inside the run, the chosen chat agent processes the task. Additional agents and mini-apps appear on
 the surface when the workflow creates them. The global coordinator in the header has its own
 conversation and can oversee several runs. The journal and "Executions" tab make events and
 TypeScript calls traceable.
@@ -538,7 +540,7 @@ See [Restart the server](../operations.md#restart-the-server) for the profile se
 ## Use chat and mini-apps
 
 With suggested replies enabled, the empty chat input can show a follow-up you could send after
-the coordinator's answer. Press the Up or Down arrow to browse the replies and Tab to insert
+the chat agent's answer. Press the Up or Down arrow to browse the replies and Tab to insert
 one into your draft. Edit it if you like, then press Enter to send. You can also type your own
 message. Sending a message or starting a new turn clears the suggestions.
 
@@ -578,5 +580,5 @@ also after a server restart.
 
 In VS Code, clicking an app opens or focuses its editor tab. VS Code controls where that tab
 appears. Questions and news stay in chat. The selector below the input chooses the addressee;
-the run coordinator is selected by default. "Agents" in the inspection rail shows the same graph
+the primary actor is selected by default. "Agents" in the inspection rail shows the same graph
 in the run's tool popout.

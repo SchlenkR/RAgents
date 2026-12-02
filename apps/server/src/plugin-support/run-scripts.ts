@@ -6,7 +6,7 @@ import { flag, frontMatterOf, numberOf, tagsOf } from "./front-matter.js";
 export type ScriptStartEntry = Extract<StartEntryContribution, { action: "script" }>;
 
 const PACKAGE_NAME = /^[a-z0-9][a-z0-9-]*$/;
-const RUN_FIELDS = ["title", "description", "order", "listed", "guide", "tags", "coordinator", "embeddable", "shared-programs", "category", "fixed-start-options"];
+const RUN_FIELDS = ["title", "description", "order", "listed", "guide", "tags", "agent", "embeddable", "shared-programs", "category", "fixed-start-options"];
 
 const requiredFile = (directory: string, name: string): string => {
   const file = path.join(directory, name);
@@ -58,6 +58,7 @@ const runScriptFrom = (directory: string, name: string, id: string): ScriptStart
     throw new Error(`${directory}: the folder name ${name} is not a handle (lowercase letters, digits, hyphen)`);
   const runFile = requiredFile(directory, "RUN.md");
   const {fields} = frontMatterOf(runFile, readFileSync(runFile, "utf8"), "title and description");
+  if (fields.has("coordinator")) throw new Error(`${runFile}: coordinator was removed; use agent: <name>, agent: false, or omit it to accept the chat choice`);
   const unknown = [...fields.keys()].filter((key) => !RUN_FIELDS.includes(key));
   if (unknown.length > 0) throw new Error(`${runFile}: unknown header lines ${unknown.join(", ")}`);
   const title = fields.get("title");
@@ -68,6 +69,7 @@ const runScriptFrom = (directory: string, name: string, id: string): ScriptStart
   const listed = flag(runFile, "listed", fields.get("listed"), true);
   const guide = fields.get("guide");
   const tags = tagsOf(runFile, fields.get("tags"));
+  const agent = fields.get("agent");
   const category = fields.get("category");
   if (category !== undefined && !category.trim()) throw new Error(`${runFile}: category is empty`);
   const fixedStartOptions = fixedStartOptionsOf(runFile, fields.get("fixed-start-options"));
@@ -92,7 +94,7 @@ const runScriptFrom = (directory: string, name: string, id: string): ScriptStart
     ...(fixedStartOptions !== undefined ? {fixedStartOptions} : {}),
     script: {
       handle: name,
-      coordinator: flag(runFile, "coordinator", fields.get("coordinator"), true),
+      ...(agent === undefined ? {} : { agent: agent === "false" ? false : agent }),
       embeddable: flag(runFile, "embeddable", fields.get("embeddable")),
       ...(sharedPrograms !== undefined ? { sharedPrograms } : {}),
       files: filesOf(directory),

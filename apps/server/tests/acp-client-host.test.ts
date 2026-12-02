@@ -21,6 +21,7 @@ import { processExists } from "../../../packages/workspace-executor/src/managed-
 import { ACP_STATE_ID } from "../../../plugins/ragents.acp/server/driver.ts";
 import type { RuntimeAskService } from "../../../plugins/ragents.ask/server/ask-service.ts";
 import { askPayloadOf } from "../../../plugins/ragents.ask/ask-payload.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-acp-actors-"));
 const adapter = path.resolve(import.meta.dirname, "fixtures/acp/agent.mjs");
@@ -63,7 +64,7 @@ const fixture = async (t: TestContext, env: Record<string, string> = {}) => {
   registerPluginFolder("test.product", productDirectory);
   const product = { create: () => ({ manifest: { id: "test.product" }, register: (host: PluginRegistration) => {
     host.provide(productRuntimeToken, {
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+      ...chatProduct("coordinator"),
       roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker", contract: () => "", promptComposition: "test",
       systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
     });

@@ -173,7 +173,7 @@ export interface SettingsSkill {
   paths: readonly string[];
 }
 
-export type SettingsSkillAudience = "coordinator" | "agent";
+export type SettingsSkillAudience = "chat" | "agent";
 
 export interface SettingsSkillFile {
   root: string;
@@ -209,7 +209,7 @@ export interface SettingsTool {
 }
 
 export interface SettingsRuntimeContract {
-  audience: "coordinator" | "agent";
+  audience: "chat" | "agent";
   content: string;
 }
 
@@ -299,7 +299,7 @@ const isSettingsSkill = (value: unknown): value is SettingsSkill =>
   && typeof value.id === "string"
   && typeof value.owner === "string"
   && Array.isArray(value.audiences)
-  && value.audiences.every((audience) => audience === "coordinator" || audience === "agent")
+  && value.audiences.every((audience) => audience === "chat" || audience === "agent")
   && isStringArray(value.paths);
 
 const isSettingsSkillFile = (value: unknown): value is SettingsSkillFile =>
@@ -339,7 +339,7 @@ const isSettingsTool = (value: unknown): value is SettingsTool =>
 
 const isRuntimeContract = (value: unknown): value is SettingsRuntimeContract =>
   isRecord(value)
-  && (value.audience === "coordinator" || value.audience === "agent")
+  && (value.audience === "chat" || value.audience === "agent")
   && typeof value.content === "string";
 
 const isSettingsSystemPrompt = (value: unknown): value is SettingsSystemPrompt =>

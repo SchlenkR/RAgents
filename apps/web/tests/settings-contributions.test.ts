@@ -122,7 +122,7 @@ const tool = (id: string, owner: string, name: string, description: string): Set
 const skill = (id: string, owner: string): SettingsSkill => ({
   id,
   owner,
-  audiences: ["coordinator"],
+  audiences: ["chat"],
   paths: [`/skills/${id}`],
 });
 

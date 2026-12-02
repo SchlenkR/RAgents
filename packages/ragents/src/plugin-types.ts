@@ -15,7 +15,7 @@ import type { ChannelContribution, MethodContribution } from "./rpc/contribution
 
 export const runtimeOwner = "ragents.runtime";
 
-export type AgentAudience = "coordinator" | "agent";
+export type AgentAudience = "chat" | "agent";
 
 export interface ProductDescriptor {
   id: string;
@@ -275,7 +275,7 @@ export interface BundledActorProgram {
 
 export interface RunScriptPackage {
   handle: string;
-  coordinator: boolean;
+  agent?: string | false;
   /** Whether the script may also start inside a run that is already running; without it, only a new run. */
   embeddable?: boolean;
   /** Shared actor packages of the profile that the host copies into the run before the setup, by name. */
@@ -298,10 +298,10 @@ export type StartEntryContribution = StartEntryBase & (
 
 export type StartEntryAction = StartEntryContribution["action"];
 
-/** The template as the web sees it: a script template shows its kind and coordinator flag, never its source. */
+/** The public script template identifies its starting agent and omits the package source. */
 export type PublicStartEntry = StartEntryBase & { owner: string } & (
   | { action: "skill"; skill: string; category: string; prompt: string }
-  | { action: "script"; coordinator: boolean; category?: string }
+  | { action: "script"; agent?: string | false; category?: string }
 );
 
 export interface SkillContribution {
@@ -313,6 +313,7 @@ export interface SkillContribution {
 }
 
 export interface PromptRenderContext {
+  readonly agent?: string;
   systemPromptIds?: readonly string[];
   /** The reader's native and snippet-only functions; "all" explicitly renders a catalog. */
   functions?: readonly string[] | "all";
@@ -326,7 +327,7 @@ export interface PromptContribution {
   requiresTools?: readonly string[];
   render: (context: PromptRenderContext) => string | Promise<string>;
   /** If the contribution depends on the individual run, this text replaces the one from `render`, undefined keeps it - synchronous so the turn has it without waiting. */
-  renderForRun?: (runId: string, instructionsOnly?: boolean) => string | undefined;
+  renderForRun?: (runId: string, instructionsOnly?: boolean, context?: PromptRenderContext) => string | undefined;
 }
 
 /** Whether the run-related contributions of a plugin apply in a run; the host asks per run, a throw fails its turn with this cause. */
@@ -401,6 +402,7 @@ export interface SessionMetadataContext {
 }
 
 export interface StartOptionContext {
+  readonly agent?: string;
   runId: string;
   /** The user currently acting: from the access of the request, null without sign-in. */
   userId: string | null;

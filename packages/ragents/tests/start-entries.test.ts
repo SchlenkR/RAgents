@@ -7,7 +7,7 @@ import { PluginHost, StartEntryContributionRegistry, StartOptionContributionRegi
 const skill = (owner: string, folder: string) => ({
   id: `${owner}.${folder}`,
   owner,
-  audiences: ["coordinator" as const],
+  audiences: ["chat" as const],
   paths: [`/plugins/${owner}/skills/${folder}`],
 });
 
@@ -43,7 +43,6 @@ const scriptEntry = (overrides: Partial<Record<string, unknown>> = {}) => ({
   order: 5,
   script: {
     handle: "setup",
-    coordinator: true,
     files: [{path: "package.json", content: '{"private":true}'}, {path: "src/server.ts", content: "export const program = {};"}],
     programs: [],
   },
@@ -65,7 +64,7 @@ test("templates of both actions are described with their owner and sorted by ord
   ]);
   const script = registry.describe().find((entry) => entry.action === "script");
   assert.ok(script && script.action === "script");
-  assert.equal(script.coordinator, true);
+  assert.equal(script.agent, undefined);
   assert.equal("source" in script, false);
   assert.equal("files" in script, false);
 });
@@ -97,7 +96,8 @@ test("a run script needs package files with unique relative paths", () => {
   assert.throws(() => registered(withScript({ files: [{path: "../package.json", content: ""}] })), /invalid package path/);
   assert.throws(() => registered(withScript({ files: [{path: "package.json", content: ""}, {path: "package.json", content: ""}] })), /is duplicated/);
   assert.throws(() => registered(withScript({ programs: [{name: "setup", files: scriptEntry().script.files}] })), /program setup is duplicated/);
-  assert.throws(() => registered(withScript({ coordinator: "yes" })), /coordinator must be true or false/);
+  assert.throws(() => registered(withScript({ coordinator: false })), /coordinator was removed; set agent/);
+  assert.throws(() => registered(withScript({ agent: true })), /agent must be a declared name or false/);
   assert.throws(() => registered(withScript({ handle: "Set Up" })), /handle must be a handle/);
   assert.throws(() => registered(withScript({ source: "legacy" })), /unknown fields: source/);
 });
@@ -110,7 +110,7 @@ test("a skill template may only point to a registered skill", () => {
 
 test("a skill name applies once in the whole profile, across audiences too, and a second folder with the same name fails at startup", async () => {
   const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/unused", storageModes: { sessionsRoot: 0o700, session: 0o700 } });
-  for (const [owner, audience] of [["first", "coordinator"], ["second", "agent"]] as const) {
+  for (const [owner, audience] of [["first", "chat"], ["second", "agent"]] as const) {
     host.register({ manifest: { id: `${owner}.plugin` }, register: (registration) =>
       registration.skills({ id: `${owner}.review`, audiences: [audience], paths: () => [`/plugins/${owner}/skills/review`] }) });
   }

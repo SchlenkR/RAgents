@@ -16,6 +16,7 @@ import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
 import { accessibleActorConversations, accessibleRunView } from "../src/access-projection.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 function fixture() {
   const services = testServices();
@@ -62,8 +63,8 @@ function fixture() {
   };
   const session = (runId = id) => new RunChatSession({
     engine: { journal, runtime, live: new LiveBus(), scheduler: { isRunning: () => false } } as unknown as Engine,
-    id: runId, coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "History", ownerHandle: "human", ownerDisplayName: "Human" },
-    prompt: () => "", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {}, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
+    id: runId, product: chatProduct("coordinator", { runTitle: "History", ownerHandle: "human", ownerDisplayName: "Human" }),
+    assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {}, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   return { journal, runtime, id, ownerId, context, coordinator, reviewer, script, input, start, tool, complete, finish, history, primaryHistory, session };
 }

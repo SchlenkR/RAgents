@@ -147,6 +147,7 @@ export interface ActorInput {
 export interface ActorStart<Parameters = Readonly<Record<string, never>>> {
   /** The run script's parameters, checked by the host against the contract's parameters before the run changed. */
   readonly parameters: Parameters; readonly options: Readonly<Record<string, unknown>>;
+  readonly primaryActorId: string | null;
   readonly embedded: boolean; readonly startedBy: string; readonly count: number;
   /** The room this start opened, where the setup actor and everything it creates stand; null in the main room. */
   readonly room: string | null;

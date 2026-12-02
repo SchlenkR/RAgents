@@ -21,6 +21,7 @@ import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { sandboxServicesToken } from "../src/plugin-support/workspace-sandbox-host.ts";
 import { parseJournalRecord } from "../../../packages/ragents/src/runtime/journal-storage.ts";
 import { project } from "../../../packages/ragents/src/domain/projection.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-"));
 process.env.DATA_DIR = dataDirectory;
@@ -62,7 +63,7 @@ test("global coordinator persists separately and manages ordinary runs through t
       manifest: { id: "test.product" },
       register: (registration) => {
         registration.provide(productRuntimeToken, {
-          coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+          ...chatProduct("manual"),
           roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
           contract: () => "Product-specific contract",
           promptComposition: "test",
@@ -119,18 +120,18 @@ test("global coordinator persists separately and manages ordinary runs through t
         registration.startEntries({
           id: "test.script", action: "script", title: "Test script", description: "Build a run",
           script: {
-            handle: "setup", coordinator: true, files: setupPackageFiles(), programs: [],
+            handle: "setup", files: setupPackageFiles(), programs: [],
           },
         }, {
           id: "test.english", action: "script", title: "English script", description: "Always in English",
           fixedStartOptions: { "test.language": "en" },
           script: {
-            handle: "setup", coordinator: true, files: setupPackageFiles(), programs: [],
+            handle: "setup", files: setupPackageFiles(), programs: [],
           },
         }, {
           id: "test.broken", action: "script", title: "Broken script", description: "Fail the compiler",
           script: {
-            handle: "broken", coordinator: true, files: setupPackageFiles("this is not typescript"), programs: [],
+            handle: "broken", files: setupPackageFiles("this is not typescript"), programs: [],
           },
         });
         registration.lifecycle({ id: "test.lifecycle", prepareSession: () => { preparations += 1; } });
@@ -157,7 +158,9 @@ test("global coordinator persists separately and manages ordinary runs through t
     const primary = globalView.actors.find((actor) => actor.id === globalView.primaryActorId);
     assert.ok(primary && primary.kind === "agent");
     assert.deepEqual(primary.toolNames, provider.plugins.service(globalChatToken).toolNames);
-    assert.match(primary.prompt, /global coordinator/);
+    assert.equal(primary.definition, "manual");
+    const globalPolicy = provider.plugins.service(globalChatToken);
+    assert.match(globalPolicy.prompt(globalPolicy.toolNames), /global coordinator/);
     assert.equal(workspaceResolutions, 0, "global chat does not allocate a product workspace");
     assert.equal(preparations, 0, "global chat does not prepare product runs");
     assert.deepEqual(await provider.list(), []);

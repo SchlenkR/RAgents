@@ -18,6 +18,7 @@ import { boundedMcpText, mapMcpResult, MCP_OUTPUT_LIMIT } from "../../../plugins
 import { RunMcp } from "../../../plugins/ragents.mcp/server/runtime.ts";
 import { mcpRunServersToken } from "../../../plugins/ragents.mcp/server/service.ts";
 import { httpFixture } from "./fixtures/mcp/http.mjs";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const suiteDirectory = await mkdtemp(path.join(tmpdir(), "ragents-mcp-host-"));
 const environment = {
@@ -410,7 +411,7 @@ test("a composed server offers native MCP tools, journals calls and reports a fa
   const hookCallIds: (string | undefined)[] = [];
   const product = { create: () => ({ manifest: { id: "test.product" }, register: (host: import("@ragents/engine").PluginRegistration) => {
     host.provide(productRuntimeToken, {
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New", ownerHandle: "owner", ownerDisplayName: "Owner" },
+      ...chatProduct("coordinator", { runTitle: "New" }),
       roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker", contract: () => "", promptComposition: "test",
       systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
     });

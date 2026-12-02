@@ -29,6 +29,7 @@ import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import type { ChatEvent } from "@schlenkr/quassel/events";
 import type { Engine } from "../src/ragents/engine.ts";
 import type { SessionInfo } from "../src/chat-handler.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-reset-"));
 process.env.DATA_DIR = directory;
@@ -74,7 +75,7 @@ test("confirmed reset preserves global apps and recovers durably across server r
       registration.functions(sandbox.workspaceTools());
       registration.lifecycle({ id: "test.sandbox", shutdown: () => sandbox.shutdownAll() });
       registration.provide(productRuntimeToken, {
-        coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New", ownerHandle: "owner", ownerDisplayName: "Owner" },
+        ...chatProduct("coordinator", { runTitle: "New" }),
         roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
         contract: () => "", promptComposition: "test", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
       });

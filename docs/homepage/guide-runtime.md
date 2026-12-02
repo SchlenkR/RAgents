@@ -284,7 +284,7 @@ takes names from their results instead of building them.
 `agent_spawn` creates exactly one LLM agent or external actor in the run, with the fields of the
 subagent tools of common agent harnesses: `description` is a required label of a few words,
 `prompt` is the first task, and `name` is the requested handle. `instructions` holds the lasting role and rules for the
-agent's system prompt; a role from `model_list` supplies none. With `prompt`, the command that
+system prompt of an explicitly equipped agent. With `prompt`, the command that
 writes `agent.spawned` also enqueues the task as the agent's first input, so the agent starts at
 once; this needs `actor.input` besides `agent.spawn`. Without `prompt` the agent stays idle until
 an `actor_input` reaches it. Nothing waits for the agent: the call returns `{ id, handle }`, and
@@ -294,6 +294,18 @@ once, a subscription made afterwards can miss the first answer; whoever needs it
 agent without `prompt`, subscribes, and then sends the task with `actor_input`. A prepared setup
 joins a run through `run_script_start` and a TypeScript actor comes from an actor program;
 `agent_spawn` creates neither, and no function of a run creates another run.
+
+The `model_list` descriptions identify the profile's declared agent definitions. To spawn from
+one of them, name it as `profile: "agent:<name>"` and pass
+`tools: null`. The definition supplies the prompt, functions, model, thinking level and
+capabilities. The new actor still gets its own handle and can receive an initial task.
+
+```ts
+await context.functions.agent_spawn({
+  name: "review", description: "reviews the draft",
+  profile: "agent:reviewer", tools: null, prompt: "Check the draft for clarity.",
+});
+```
 
 For an external actor, select `runtime` from the names and titles in `model_list` and the
 configured runtime choices of `agent_spawn`. Use `tools: null`; its coding tools belong to its
@@ -314,7 +326,6 @@ and `typescript_eval`. They appear only if named in that array; without them the
 from model requests and rejected on calls. `exactTools: true` with `tools: null` is invalid.
 The journal preserves the choice across replay and restarts. It changes only function selection,
 not spawn rights, grants, or delegation. Run scripts use the same `agent_spawn` field.
-The profile's `AGENT_TOOLS` list limits the resolved set, including the automatic TypeScript tools.
 The scheduler checks the resulting functions again when tools refresh during a turn.
 
 A missing selection or unknown names are rejected before spawning. Actors created any other

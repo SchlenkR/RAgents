@@ -18,6 +18,7 @@ import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { systemPromptStartOptionId, startOptionScope } from "../src/ragents/start-option-state.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { registerTypeScriptFunctions } from "../src/ragents/typescript-tools.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-run-condition-"));
 process.env.DATA_DIR = directory;
@@ -57,7 +58,7 @@ test("a plugin's run condition and a per-run override leave out its prompts, cha
   };
   const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
-    coordinator: { handle: "primary", displayName: "Primary", profile: "unused", runTitle: "Test", ownerHandle: "owner", ownerDisplayName: "Owner" },
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
     roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
     contract: () => "", promptComposition: "test",
     systemPrompts: () => catalog,
@@ -95,15 +96,15 @@ test("a plugin's run condition and a per-run override leave out its prompts, cha
   try {
     const setUp = (runId: string) => {
       workspaces.remember(runId, directory);
-      let view = engine.runtime.createRun({ commandId: `create:${runId}` }, { runId, title: runId, ownerHandle: "owner", ownerDisplayName: "Owner" });
+      let view = engine.runtime.createRun({ commandId: `create:${runId}` }, { runId, agent: "primary", title: runId, ownerHandle: "owner", ownerDisplayName: "Owner" });
       engine.runtime.replacePluginState({ actorId: view.ownerId, commandId: `prompt:${runId}` }, runId, {
         pluginId: systemPromptStartOptionId, scope: startOptionScope, state: { promptIds: ["domain"], shareWithAgents: true },
       });
       for (const handle of ["primary", "worker"]) {
         view = engine.runtime.view(runId);
-        const commandId = handle === "primary" ? `coordinator:${runId}:${view.revision}` : `spawn:${runId}:${handle}`;
+        const commandId = `spawn:${runId}:${handle}`;
         view = engine.runtime.spawnAgent({ actorId: view.ownerId, commandId }, runId, {
-          handle, displayName: handle, prompt: `Own ${handle} prompt.`,
+          handle, displayName: handle, ...(handle === "primary" ? { definition: "primary" } : {}), prompt: `Own ${handle} prompt.`,
           execution: executionFor(handle, { profile: "agent", isolateWorkspace: false }),
           grants: allGrants(), toolNames: handle === "primary" ? null : ["open_probe"],
         });
@@ -121,10 +122,6 @@ test("a plugin's run condition and a per-run override leave out its prompts, cha
     const other = setUp("foreign");
     engine.start();
 
-    assert.match(engine.systemPromptFor("own"), /Product preamble\.[\s\S]*Domain rules\.[\s\S]*Domain system prompt\./);
-    assert.match(engine.systemPromptFor("foreign"), /Product preamble\./);
-    assert.doesNotMatch(engine.systemPromptFor("foreign"), /Domain/);
-
     const ownWorker = await own("worker", "work");
     assert.match(ownWorker.systemPrompt, /Domain system prompt\.[\s\S]*Own worker prompt\.[\s\S]*Domain hint for agents\./);
     assert.doesNotMatch(ownWorker.systemPrompt, /Call domain_probe/);
@@ -134,7 +131,10 @@ test("a plugin's run condition and a per-run override leave out its prompts, cha
 
     const ownPrimary = await own("primary", "listing");
     assert.match(ownPrimary.systemPrompt, /Call domain_probe/);
-    await other("primary", "listing");
+    assert.match(ownPrimary.systemPrompt, /Product preamble\.[\s\S]*Domain rules\.[\s\S]*Domain system prompt\./);
+    const otherPrimary = await other("primary", "listing");
+    assert.match(otherPrimary.systemPrompt, /Product preamble\./);
+    assert.doesNotMatch(otherPrimary.systemPrompt, /Domain/);
     const names = (runId: string) => (results.get(`${runId}:listing`) as { functions: { name: string }[] }).functions.map((entry) => entry.name);
     assert.ok(names("own").includes("domain_probe"));
     assert.ok(names("foreign").includes("open_probe"));

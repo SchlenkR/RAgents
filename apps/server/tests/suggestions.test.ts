@@ -105,7 +105,7 @@ const scripted = async (t: TestContext) => {
   const driver = new AgentLoopDriver({ modelRuntime });
   const scheduler = new TurnScheduler(runtime, journal, {
     drivers: { agent: driver }, catalog, registry, workspaces: new FixedWorkspaces(directory), modelSelection: () => selection,
-    agentToolNames: [toolName], basePrompt: (_runId, _actor, functions) => host.prompts.render({ functions }),
+    basePrompt: (_runId, _actor, functions) => host.prompts.render({ functions }),
   });
   t.after(async () => { await scheduler.stop(); await driver.shutdown(); faux.unregister(); journal.close(); });
 

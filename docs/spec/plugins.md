@@ -241,7 +241,7 @@ The server-side `PluginHost` has registries for:
   optional `guide` (ID of a web guide),
   optional `tags` (unique search keywords), and the discriminator `action`: `skill` carries the
   registered skill name, a freely named `category`, and the editable starting task
-  `prompt`; `script` carries a run script package (`handle`, `coordinator`, optional
+  `prompt`; `script` carries a run script package (`handle`, optional `agent`,
   `embeddable` and `sharedPrograms`, `files`, `programs`) that only the server sees. Optionally `fixedStartOptions` fixes start options (option ID to
   value, in a `RUN.md` as the header line `fixed-start-options` with a JSON object on one
   line); a run from this template runs with exactly these values. At startup the host strictly
@@ -287,13 +287,13 @@ The server-side `PluginHost` has registries for:
   Message layer) as well as delivery routes (`host.http`) for files, frames, and connection
   upgrades (section Rights in server and web contributions)
 - public client configuration; through it the product plugins also publish
-  the global chat display policy (`chatSteps` from `CHAT_STEPS_MODE_COORDINATOR/_AGENTS`,
+  the global chat display policy (`chatSteps` from `CHAT_STEPS_MODE_PRIMARY/_AGENTS`,
   `_VISIBLE`, `_EXPANDABLE`, `_SELECTABLE`), which the web passes as the at-most-one contribution
   `chatDisplayPolicy` to every step render location; if the product allows it,
   the user switches the level of detail per chat. The browser preference is separated by run,
   actor, and display location: panel and inspector of the same chat
   each remember their own level of detail. Other actors and runs stay unchanged. The policy's
-  role values are only defaults; without a product default, `grouped` applies to the coordinator,
+  role values are only defaults; without a product default, `grouped` applies to the primary chat,
   agents, and the global coordinator
 - typed services and namespaced storage
 - namespaced run metadata
@@ -337,10 +337,9 @@ The server-side `PluginHost` has registries for:
   start options `ragents.model` and `ragents.system-prompt` of the product plugin
   (`plugin-support/product-start-options.ts`); the workspace plugin provides `ragents.workspace.binding`
   and the changeable `ragents.workspace.access`; the engine core reads only the system prompt state for prompt composition. The model choice is `changeable`: the host's
-  scheduler takes the stored model including thinking level for every turn of the run coordinator
-  (`coordinatorSelection` in `apps/server/src/ragents/coordinator.ts`), and the attachment check on
-  sending does the same; a switch to a model that cannot process images, videos, or files in the
-  coordinator's conversation fails with `model-history-unsupported` (400)
+  scheduler takes the stored model and thinking level for each turn of the initial chat actor. The
+  attachment check on sending uses the same selection. A switch to a model that cannot process
+  images, videos, or files in that actor's conversation fails with `model-history-unsupported` (400)
 - access projections (`host.accessProjections`): visibility of a plugin state and its chat
   events by state ID. `private: true` removes both from the run view and chat even with
   `runs.inspect`. Journal event queries and subscription delivery also omit its state events,
@@ -532,36 +531,42 @@ default. Short notes can explicitly stay initial, such as the mini-app introduct
 the document note, and the workspace rules. The binding checks the functions actually available. Workers also receive matching bound initial notes.
 Long detail chapters are rendered only on demand and are not carried into later system prompts.
 An initial contribution with `suffix: true` belongs to the general closing sections. The
-profile's [suffix template](profiles.md#model-tools-and-system-prompt) replaces these
+agent's [suffix template](profiles.md#model-tools-and-system-prompt) replaces these
 contributions together with the host's generated closing text.
 
 A prompt never names a function its reader does not have. The system prompt of every model
 request renders the initial contributions, and a chapter request its chapters, for the functions
 of the reading actor:
-`PromptRenderContext.functions` names them, native and snippet-only, and a template of
+`PromptRenderContext.agent` names the actor's declared agent definition, including a worker
+spawned from a definition. An explicitly equipped worker has no definition name. A plugin
+can return an empty string for a definition it does not address. Handlebars templates receive
+the same name in `agent`. A declared agent with no tools still receives initial contributions
+without tool bindings. A worker spawned with explicit instructions and no tools keeps those instructions alone.
+`PromptRenderContext.functions` names the reader's native and snippet-only functions, and a template of
 `handlebarsPrompt` (and a selectable system prompt) asks with the helper
 `{{#if (available "name" ...)}}` whether the reader has every named function. A binding decides
 whether a contribution arrives at all; `available` decides each sentence inside it, because a
 contribution bound to any of several functions reaches readers with only some of them. Where a text
 must say what the reader lacks, it describes it without the name, such as "activation" for a reader
 without `actor_program_activate`. The product prompt catalog in settings and the prompt stored
-with the coordinator use the profile's function list or `functions: "all"` if none is set.
+with the initial chat actor use the agent's function list or `functions: "all"` for its dynamic set.
 Calling `available` without a function set is an error. Selected system prompts are also rendered for each reader, including
 workers that share them. Function names in capability declarations follow the same rule; a prompt
 can refer to the authoring guide for helpers only the resulting package will have.
 The guides that `actor_program_controls` returns are rendered for the caller's functions
 too. `apps/server/tests/prompt-function-fit.test.ts` composes the `core` profile, renders the
-complete system prompts of the run coordinator, of an agent with a restricted selection, and of the
+complete system prompts of the default chat agent, of an agent with a restricted selection, and of the
 global coordinator, and checks every registered function name in them, including capability
 declarations, against the reader's functions. It covers a shared selectable prompt and checks that
 every name a template asks for is registered.
 Whatever reads differently or is missing per run (`renderForRun`, the plugin's run condition) applies
-equally to every delivery: in the coordinator's system prompt, in the workers' bound initial notes,
+equally to every delivery: in the chat agent's system prompt, in the workers' bound initial notes,
 in the chapters on demand, and for the prompt part of the selected system prompts, whose
-text the coordinator receives and, with `shareWithAgents`, every worker too. The actor SDK types use the current function contracts; the final build check
+text the chat agent receives and, with `shareWithAgents`, every worker too. The actor SDK types use the current function contracts; the final build check
 narrows them based on the program and its actor.
-For instruction-change detection the host calls `renderForRun(runId, true)` to request only the
-lasting instructions. A contribution can return those instructions or `undefined` to use its
+The host passes the same reader context as the third argument of
+`renderForRun(runId, instructionsOnly, context)`. For instruction-change detection it passes
+`true` for `instructionsOnly` to request the lasting instructions. A contribution can return those instructions or `undefined` to use its
 regular `render` text. The built-in workspace and MCP chapters use this parameter to exclude
 live status from the comparison. The agent still receives the live text on every request.
 Mini-apps deliver their complete guide separately through `actor_program_controls` with `topic: "guide"`.
@@ -570,7 +575,7 @@ Mini-apps deliver their complete guide separately through `actor_program_control
 model discovery, run configuration, run stop, and run scripts. Its prompts use the reading
 actor's available functions. Removing the plugin removes these functions and prompts from
 native calls, TypeScript lookup and execution, and the profile's tool catalog. The host still
-provides coordinator chat and the TypeScript snippet tools. Documents and watches can each be
+provides chat with a declared agent and the TypeScript snippet tools. Documents and watches can each be
 installed without orchestration.
 
 The orchestration guidance requires carrying out tasks yourself by default. Several
@@ -597,7 +602,7 @@ its addresses (`web.entry`, with its own CSS also `web.css`, both under `/plugin
 the bundle revision as `?v=`, so that no browser or proxy cache keeps an old web half after a deploy),
 plus the templates (`startEntries`) and `defaultStartEntry` when the profile file names a
 default template and the user may start it (`profiles.md`); a script template carries
-only `action`, `coordinator`, and the display texts there, never its source. `version` names the
+only `action`, its optional `agent` choice, and the display texts there, never its source. `version` names the
 server's RAgents version (the package version, `readPackageVersion` in `host-version.ts`),
 `extensionApi` the number of its interface to the VS Code extension, which the extension compares
 with its own (section Web as plugin host, Extension interface). The shared web entry point
@@ -700,7 +705,7 @@ an asset or registering a prompt remain reusable host components and
 own no product domain logic.
 
 `ProductRuntime` and `WorkspaceRuntime` conversely prevent the neutral host from needing product knowledge.
-The product plugin provides the coordinator descriptor, default profile, display, and the
+The product plugin provides the declared agents, default chat agent, display, and the
 role contract. The workspace plugin resolves the workspace per run and describes its
 mode. `ragents.workspace` reads the run's binding from the start option
 `ragents.workspace.binding` (section Workspace, sandbox tools, and processes). For a
@@ -2971,7 +2976,7 @@ The guide of a skill template leads with its result into the preparation chat in
 dialog, titled "Prepare task", without a way back to the guide. The preparation chat begins with the editable prompt in the original quassel control, initially centered, after
 the first message below the history. `ChatPanel`, `ChatMessages`, and `ChatInputToolbar` as well as
 the same start options provide presentation, model choice, thinking level, and attachments. Sending discusses
-the task with a separate preparation instance of the coordinator. It uses the
+the task with a separate preparation agent. It uses the
 agent runtime and a base prompt shared with the global coordinator, extended by the
 preparation role. Only an explicit go from the user to execute, in whatever words, allows it
 `start_run`; there are no fixed confirmation phrases. Confirmations of details, quoted start commands,
@@ -2984,7 +2989,7 @@ addition. Model responses are explicitly suggestions here. Errors keep the input
 
 `ragents.runs.prepare` receives `RunPreparationRequest` and returns `RunPreparationResponse`;
 the contract is in `apps/server/src/run-preparation-contract.ts`. The host uses the same
-resolved coordinator selection as the later run. `ragents.overseer` provides the
+model selection as the later run. `ragents.overseer` provides the
 preparation prompt through the global chat contract; if it is missing, the request is rejected.
 Every request runs directly on the agent loop with the history sent along in memory.
 The global conversation context, its management tools, and the plugins' hooks are not
@@ -3007,8 +3012,7 @@ After its guide or form, a run script calls `ragents.chat.start { runId, entry, 
 the result as `parameters`. Meanwhile the dialog shows "Starting run" with the progress bar in place of the hidden
 guide or form, which cannot answer a second time. A rejected request, such as `parameters-invalid`,
 shows the guide or form again with its entries and names the reason above it ("The run could not be
-started: <reason>"). A workflow
-without a coordinator says so. After `send` or `start` is accepted, the start dialog closes
+started: <reason>"). A workflow with `agent: false` identifies that its script supplies the participants. After `send` or `start` is accepted, the start dialog closes
 and opens the new run. In addition, the draft observes the existing run stream: as soon as
 the server delivers a run, the interface switches into this run even while the start response is still pending.
 The transition is reported only once. During a running
@@ -3217,7 +3221,7 @@ On closing, focus returns to the button unless it already moved elsewhere. Typin
 button does not open the dropdown. The overview and page-wide dialogs also close the history but keep the
 conversation. Panel geometry comes from `HeaderDropdown` in both browser and VS Code.
 
-The global chat uses the coordinator's level of detail, `grouped` without a product default. Its
+The global chat uses the primary chat's level of detail, `grouped` without a product default. Its
 level of detail stays switchable and is stored in the browser separately from the run chats.
 Model choice, reasoning, details, and reset are in the composer toolbar. The model selection is limited to the
 available space. Created runs appear in the shared run list.
@@ -3474,15 +3478,15 @@ has caught up; that way the transition from the server's start status to the wor
 does not flicker. Connecting holds nothing: an empty, idle free run shows no loading state after
 connecting.
 
-The coordinator shows the main chat (`renderChat`), another actor its history with the plugins'
+The primary actor shows the main chat (`renderChat`), another actor its history with the plugins'
 card sections and its own composer. Visited chats stay mounted when switching recipients so that
 unsent drafts remain separate. The addressee selector is at the bottom of the input and defaults
-to `chatPrimaryId`; runs without a coordinator retain their existing primary actor handling.
+to the run's primary actor.
 The popout shows all permitted actors as a top-down "who created whom" graph, independently of surface visibility.
 `addresseeTree` (`web/run-panel/addressee-tree.ts`) builds the tree solely from
 `createdBy` of the run view: an actor hangs under its nearest creator that is itself in the tree;
 a human or a creator missing from the view makes it a root, and the
-coordinator comes first among the roots. That way, without `runs.inspect`, where TypeScript actors
+primary actor comes first among the roots. That way, without `runs.inspect`, where TypeScript actors
 are missing, an agent created by a program hangs under that program's creator. Siblings are in
 creation order; from four of the same kind (the same kind and the same handle stem, the first word
 of the handle without a counter suffix, such as `review-*`) the tree combines them into a group with the shared
@@ -5468,10 +5472,10 @@ diagnostics stay with the shared language server client.
   preference without `ROSLYN_SOLUTION_ON_START: "on"` aborts the start. Several: a question through `ragents.ask` (header "Solution")
   with every solution and "Load none" as options, also more than four, asked before the hook returns and thus before the run's first input.
   Outside a turn only the run's owner may give commands, which is why the owner asks, and the
-  question carries the coordinator as `recipient`: it appears in the coordinator's chat without a name in front
+  question carries the primary actor as `recipient`: it appears in that actor's chat without a name in front
   and in its card. The answer loads the chosen solution, also a free answer that names one; "Load none" and dismissing load
-  nothing; any other free answer goes to the coordinator as input. After a restart nobody waits
-  for the question anymore; `ragents.ask` then passes the answer to the `recipient`, and the coordinator
+  nothing; any other free answer goes to the primary actor as input. After a restart nobody waits
+  for the question anymore; `ragents.ask` then passes the answer to the `recipient`, and that actor
   loads by itself with `<id>_open`. Stopping and deleting the run discard an open question. If
   someone opens an instance while the question is open (model or actor program with `<id>_open`,
   switching in the tab), the plugin discards it with `AskService.withdraw`: the waiting call
@@ -5561,7 +5565,7 @@ The template requires shared layout and form building blocks as well as
 progress, loading, and error states. It is a task to build, not a preinstalled wizard.
 
 Alongside it, the run script `balcony-wizard` offers a prepared demo of the same task.
-Without a coordinator, it creates an advisor with the role `standard` and an empty tool list,
+With `agent: false`, the script creates an advisor with the role `standard` and an empty tool list,
 binds its own view to it, and chooses it as primary actor. The start button in the app
 begins the interview; the setup does not call a model yet. The form counts five answers;
 the advisor determines the questions and the final recommendation. Progress and finished
@@ -5595,9 +5599,9 @@ Only `onComplete` passes the values to the respective run script as its paramete
 Escape start nothing. Both scripts declare their parameters as optional, so the host checks every
 value before the run changes; the scripts use them for the run title and the agent tasks, and
 without them the defaults described in the package apply. The further flow stays controlled by the model.
-`Moderated round without coordinator` additionally demonstrates `coordinator: false` and a
+`Moderated round` additionally demonstrates `agent: false` and a
 different primary actor. `Take stock of the run` (`run-roster`) is the embeddable one: started from
-the run menu, `ragents script`, or the coordinator's `run_script_start`, it joins a running run in
+the run menu, `ragents script`, or an agent's `run_script_start`, it joins a running run in
 a room of its own, lists the other participants with `actor_list`, and ends each start with
 `context.finish`. Two neutral skill templates guide a decision or a
 learning unit as reusable work instructions in the chat, without a programmed setup.
@@ -6136,8 +6140,9 @@ the key the plugin is inactive and says so in the log; a set key without a file
 aborts the start. At startup the plugin checks the file without its environment: name
 `ragents.config.<profile>.ts`, `host.PRODUCT_PROFILE` equal to the name, `host.PLUGINS` not
 empty, every section belongs to a plugin of the list, host keys known, secrets only as
-`env(...)`, `users` and `anonymousUser` well-formed; the keys per plugin are checked only by the
-client at startup against the declarations. Plugins by ID come to the client as
+`env(...)`, `users` and `anonymousUser` well-formed. Plugin values pass the host's structured
+configuration check without reading the client's environment. The client checks each plugin's
+keys against its declarations at startup. Plugins by ID come to the client as
 built-in bundles from its host (checkout or package `@schlenkr/ragents`) and are not
 shipped along. Plugins by path are bundles that the distributor checks with the same reader as the
 server (manifest, ID, `format`, `api` equal to its host API); they go into the archive unchanged,

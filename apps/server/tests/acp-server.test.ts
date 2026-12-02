@@ -26,6 +26,7 @@ import { WORKSPACE_BINDING_OPTION_ID, workspaceContracts } from "../../../plugin
 import { hostClient } from "../../../scripts/agent/host.ts";
 import { EditorWorkspaces } from "../../../scripts/acp/workspaces.ts";
 import { httpFixture } from "./fixtures/mcp/http.mjs";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-acp-server-"));
@@ -74,7 +75,7 @@ const fixture = async (t: TestContext) => {
   registerPluginFolder("test.product", productDirectory);
   const product = { create: () => ({ manifest: { id: "test.product" }, register: (host: PluginRegistration) => {
     host.provide(productRuntimeToken, {
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+      ...chatProduct("coordinator"),
       roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker", contract: () => "", promptComposition: "test",
       systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
     });
@@ -82,7 +83,7 @@ const fixture = async (t: TestContext) => {
       providers: () => [{ id: model.provider, config: { api: faux.api, baseUrl: model.baseUrl, apiKey: "faux-only-key", models: faux.models } }],
       profiles: () => [{ name: "coordinator", description: "Coordinator", driver: "agent", provider: model.provider, model: model.id, thinking: "off", turnTimeoutMs: null, isolateWorkspace: false }] });
     host.startOptions(...productStartOptions({ modelChoice: { options: faux.models.map(({ id }) => id), defaultModel: model.id, provider: model.provider, selectable: true, thinkingOptionsFor: () => ["off"] },
-      coordinatorThinking: "off", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }) }));
+      preferredThinking: "off", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }) }));
     host.startEntries({ id: "test.product.review", title: "Review", description: "Review the project", action: "skill", skill: "review", category: "Project", prompt: "Review the project." });
     for (let index = 0; index < 21; index++) host.startEntries({ id: `test.product.internal-${index}`, title: "Internal review", description: "A row action", listed: false,
       action: "skill", skill: "review", category: "Project", prompt: "Review the project." });

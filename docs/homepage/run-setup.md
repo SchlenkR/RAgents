@@ -18,7 +18,7 @@ Activated visible views enter the app catalog automatically. The browser shows t
 
 ## Package and execution
 
-A reusable script template lives under plugins/<plugin-id>/run-scripts/<name>/. RUN.md names title, description, and optionally order, listed, guide, tags, category, coordinator, embeddable, shared-programs, and fixed-start-options. The folder determines the actor handle; coordinator is true by default, embeddable false. The plugin must be active in the profile.
+A reusable script template lives under plugins/<plugin-id>/run-scripts/<name>/. RUN.md names title, description, and optionally order, listed, guide, tags, category, agent, embeddable, shared-programs, and fixed-start-options. The folder determines the actor handle. Omitting agent uses the run selection or profile default. Embeddable defaults to false. The plugin must be active in the profile.
 
 package.json contains private: true, type: module, and ragents.backend with the entry point src/server.ts. It exports defineActor from @ragents/server with state, functions, input, and parameters as well as the onInput implementation and optionally onStart. Capabilities appear only in the TypeScript contract, not again in RUN.md.
 
@@ -34,15 +34,15 @@ A run script is called like a function with named parameters. Its setup contract
 
 The host reads the declaration before the run changes and checks every start: a missing required, unknown, or wrongly typed parameter is refused with parameters-invalid, naming every violation and all parameters, and no run is created. ragents.runs.scriptParameters returns the declaration; ragents.chat.start passes { runId, entry, parameters, options? }, where options chooses start options for the new run. The setup actor receives in the content of its ActorInput the JSON { parameters: { <name>: <value> }, options: { <option-id>: <value> } }.
 
-With onStart(start, context), the program receives every start there instead of in onInput: start carries parameters, typed by the declaration, options, embedded, startedBy (the actor ID of the starter), count (which start of this package in the run it is), and room (the room this start opened, null in the main room). A message for an actor in another room, such as the coordinator in the main room, names the start's actors as room.name. Other inputs keep arriving in onInput.
+With onStart(start, context), the program receives every start there instead of in onInput: start carries parameters, typed by the declaration, options, embedded, startedBy (the actor ID of the starter), primaryActorId (the current chat actor, or null), count (which start of this package in the run it is), and room (the room this start opened, null in the main room). A message for an actor in another room, such as the primary actor in the main room, names the start's actors as room.name. Other inputs keep arriving in onInput.
 
 With embeddable: true, the script also starts inside a running run, through ragents.chat.start or ragents.runs.startScript, which waits and returns the actor or the error. The primary actor stays, the template's fixed start options must match the run's, and every start opens a room of its own named after the script, with its own setup actor and bundled programs; shared packages stay in the main room.
 
 Browser runs share the VS Code panel: Chat and mini-app tabs, one visible view, with visited app input retained. In VS Code apps open in editor tabs. New apps never steal focus and unavailable selected apps return to Chat.
 
-context.finish(result, { summary }) ends a start in onStart, onInput, or onResult; outside onStart it names the start with { start: count }. The owner reads the summary in the chat, an LLM starter gets summary and result as a message, a TypeScript starter gets them in onResult. The coordinator starts scripts with run_script_list and run_script_start; an embedded script adds its visible mini-apps to the shared catalog without changing the selected view.
+context.finish(result, { summary }) ends a start in onStart, onInput, or onResult; outside onStart it names the start with { start: count }. The owner reads the summary in the chat, an LLM starter gets summary and result as a message, a TypeScript starter gets them in onResult. An agent with the script tools starts scripts with run_script_list and run_script_start; an embedded script adds its visible mini-apps to the shared catalog without changing the selected view.
 
-With coordinator: true, the host creates the coordinator. With coordinator: false, the setup must choose a primary actor through run_configure and give it a concrete task as ActorInput. The setup records the completed setup in its state and processes later inputs without setting up twice.
+A named agent starts as the chat actor. With agent: false, the setup must choose a primary actor through run_configure and give it a concrete task as ActorInput. The setup records the completed setup in its state and processes later inputs without setting up twice.
 
 The host uses the same import and activation path as actor_program_activate: check TypeScript, build, run domain tests, and activate the successful state. The start requires no model call, no separate check/test/install contract, and no build ID in the package.
 
@@ -233,7 +233,7 @@ const contract = {
   }),
 } as const;
 
-/** The address of a name of this start's room as the coordinator in the main room writes it. */
+/** The address of a name of this start's room from the main room. */
 const addressIn = (room: string | null, name: string): string => room === null ? name : `${room}.${name}`;
 
 export default defineActor(contract, {
@@ -241,13 +241,13 @@ export default defineActor(contract, {
   onInput: () => {},
   onStart: async (start, context) => {
     if (context.state.read().built) return;
+    if (!start.primaryActorId) throw new Error("This setup needs a primary chat actor.");
     const title = start.parameters.title?.trim() ?? "Shared list";
     const firstEntry = start.parameters.firstEntry?.trim() ?? "Hello from the run script";
 
     const catalog = await context.functions.model_list({});
-    const profiles = catalog.profiles.filter((profile) => profile.driver === "agent" && profile.name !== "coordinator");
-    const first = profiles[0];
-    if (!first) throw new Error("No role other than coordinator; agent_spawn needs one.");
+    const first = catalog.profiles.find((profile) => profile.driver === "agent");
+    if (!first) throw new Error("No model-bearing role is available for agent_spawn.");
 
     await context.functions.run_configure({ title: `Collection board: ${title}` });
 
@@ -266,7 +266,7 @@ export default defineActor(contract, {
       message: `Use your function append_to_list to add the entry ${JSON.stringify(firstEntry)} to the shared collection ${JSON.stringify(title)} and report the state of the list.`,
     });
     await context.functions.actor_input({
-      to: "@coordinator",
+      to: start.primaryActorId,
       message: `The shared collection is called ${JSON.stringify(title)}. The run script has bound the program ${addressIn(start.room, "shared-list")} to @${addressIn(start.room, helper.handle)}. Its view is visible on the surface; the helper is currently adding the first entry with append_to_list. `
         + "Use the addressee selector to inspect its owner with chat and details. Open the mini-app from the app catalog. "
         + "Explain to the user in three sentences how to use the visible list, how to open the helper, and that the view and the function share the same list state.",
@@ -296,14 +296,14 @@ export const setupContext = (profiles = [{ name: "coordinator", driver: "agent" 
     }
     return name === "model_list" ? {
       profiles: profiles.map((profile) => ({ ...profile, description: "Test profile", turnTimeoutMs: null,
-        isolateWorkspace: false, provider: "test", model: "test" })), models: [],
+        isolateWorkspace: false, ...(profile.driver === "agent" ? { provider: "test", model: "test" } : {}) })), models: [],
     } : name === "actor_input" ? [] : null;
   }]));
   return { calls, context: createTestContext<{ built?: boolean }>({ state: {}, functions }) };
 };
 
 export const start = (parameters: { title?: string; firstEntry?: string }, room: string | null = "shared-actor-list") => ({
-  parameters, options: {}, embedded: false, startedBy: "owner-id", count: 1, room,
+  parameters, primaryActorId: "chat-actor-id", options: {}, embedded: false, startedBy: "owner-id", count: 1, room,
 });
 
 export const message = (content: string) => ({
@@ -351,7 +351,7 @@ test("uses the actually created handle in the room, and the main room's addresse
     { name: "shared-list", actor: "@list-helper-2" });
   const [assignment, briefing] = calls.filter((call) => call.name === "actor_input").map((call) => call.input as { to: string; message: string });
   assert.equal(assignment!.to, "@list-helper-2");
-  assert.equal(briefing!.to, "@coordinator");
+  assert.equal(briefing!.to, "chat-actor-id");
   assert.match(briefing!.message, /bound the program shared-actor-list-2\.shared-list to @shared-actor-list-2\.list-helper-2\./);
 });
 ```
@@ -377,14 +377,14 @@ test("uses the actually created handle in the room, and the main room's addresse
 ```markdown
 ---
 title: Set up conversation circle
-description: "A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The coordinator then leads the rounds."
+description: "A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The chat agent then leads the rounds."
 order: 120
 guide: ragents.reference.conversation-circle
 tags: Run scripts, Use case, Concept demo, Start guide, Agent teams
 ---
 
 A deterministic setup: the script sets up mira, jon, and ada as ordinary LLMs and hands
-the briefing to the coordinator.
+the briefing to the primary actor.
 The card tests the model, this script tests the platform.
 
 The contract declares two optional parameters: `topic` with 1 to 160 characters and `rounds`, an integer from 1 to 5. The guide passes both; without them the circle discusses "Should city centers become car-free?" in two rounds. The host rejects other values before the run changes. Topic and number of rounds control the display and the task, and the topic also controls the run title.
@@ -402,7 +402,7 @@ const contract = {
   input: { capabilities: ["model_list", "agent_spawn", "actor_input", "run_configure"] },
   parameters: Type.Object({
     topic: Type.Optional(Type.String({ minLength: 1, maxLength: 160, pattern: "\\S", description: "The question the circle discusses" })),
-    rounds: Type.Optional(Type.Integer({ minimum: 1, maximum: 5, description: "How many rounds the coordinator leads" })),
+    rounds: Type.Optional(Type.Integer({ minimum: 1, maximum: 5, description: "How many rounds the chat agent leads" })),
   }),
 } as const;
 
@@ -418,7 +418,7 @@ const descriptionOf = (name: string): string => {
   return "looks for common ground";
 };
 
-/** The address of an actor of this start's room as the coordinator in the main room writes it. */
+/** The address of an actor of this start's room from the main room. */
 const addressIn = (room: string | null, handle: string): string => room === null ? handle : `${room}.${handle}`;
 
 export default defineActor(contract, {
@@ -426,13 +426,13 @@ export default defineActor(contract, {
   onInput: () => {},
   onStart: async (start, context) => {
     if (context.state.read().built) return;
+    if (!start.primaryActorId) throw new Error("This setup needs a primary chat actor.");
     const topic = start.parameters.topic?.trim() ?? "Should city centers become car-free?";
     const rounds = start.parameters.rounds ?? 2;
 
     const catalog = await context.functions.model_list({});
-    const profiles = catalog.profiles.filter((profile) => profile.driver === "agent" && profile.name !== "coordinator");
-    const first = profiles[0];
-    if (!first) throw new Error("No role other than coordinator; agent_spawn needs one.");
+    const first = catalog.profiles.find((profile) => profile.driver === "agent");
+    if (!first) throw new Error("No model-bearing role is available for agent_spawn.");
 
     await context.functions.run_configure({ title: `Conversation circle: ${topic}` });
 
@@ -449,7 +449,7 @@ export default defineActor(contract, {
     }
 
     await context.functions.actor_input({
-      to: "@coordinator",
+      to: start.primaryActorId,
       message: `The circle is ready: ${participants.join(", ")} are set up. Topic: "${topic}". `
         + `Run exactly ${rounds} conversation rounds: in each round ${participants.join(", ")} in this order. `
         + "Each one receives the previous contributions. "
@@ -480,14 +480,14 @@ export const setupContext = (profiles = [{ name: "coordinator", driver: "agent" 
     }
     return name === "model_list" ? {
       profiles: profiles.map((profile) => ({ ...profile, description: "Test profile", turnTimeoutMs: null,
-        isolateWorkspace: false, provider: "test", model: "test" })), models: [],
+        isolateWorkspace: false, ...(profile.driver === "agent" ? { provider: "test", model: "test" } : {}) })), models: [],
     } : name === "actor_input" ? [] : null;
   }]));
   return { calls, context: createTestContext<{ built?: boolean }>({ state: {}, functions }) };
 };
 
 export const start = (parameters: { topic?: string; rounds?: number }, room: string | null = "conversation-circle") => ({
-  parameters, options: {}, embedded: false, startedBy: "owner-id", count: 1, room,
+  parameters, primaryActorId: "chat-actor-id", options: {}, embedded: false, startedBy: "owner-id", count: 1, room,
 });
 
 export const message = (content: string) => ({
@@ -524,7 +524,7 @@ test("the coordinator gets the participants' addresses from the main room, in th
     return calls.at(-1)?.input as { to: string; message: string };
   };
   const repeated = await task("conversation-circle-2");
-  assert.equal(repeated.to, "@coordinator");
+  assert.equal(repeated.to, "chat-actor-id");
   assert.match(repeated.message, /^The circle is ready: @conversation-circle-2\.mira, @conversation-circle-2\.jon, @conversation-circle-2\.ada are set up\./);
   assert.match((await task(null)).message, /^The circle is ready: @mira, @jon, @ada are set up\./);
 });
@@ -547,7 +547,7 @@ test("without parameters the circle has an explicit topic and two rounds", async
   "private": true,
   "type": "module",
   "ragents": {
-    "title": "Moderated round without coordinator",
+    "title": "Moderated round",
     "backend": "src/server.ts"
   }
 }
@@ -557,14 +557,14 @@ test("without parameters the circle has an explicit topic and two rounds", async
 
 ```markdown
 ---
-title: Moderated round without coordinator
-description: "A prepared setup shows a run that works without a coordinator from the start. The moderator becomes the primary actor and your direct contact in the chat."
+title: Moderated round
+description: "The script creates a moderator and chooses it as the primary actor and your direct contact in the chat."
 order: 130
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Primary actor, Agent teams
 ---
 
-Reference case for `coordinator: false`: the host spawns no coordinator, the script uses
+With `agent: false`, the script supplies the participants. It uses
 `run_configure` to choose the moderator as primary actor and sets the run title. The chat binds as soon as
 the primary actor is determined. The moderator keeps its own actor prompt even as primary actor; it receives the concrete task
 through the first ActorInput. The contract declares one optional parameter, `topic` with 1 to 160
@@ -600,9 +600,8 @@ export default defineActor(contract, {
     const topic = start.parameters.topic?.trim() ?? "What makes a good team?";
 
     const catalog = await context.functions.model_list({});
-    const profiles = catalog.profiles.filter((profile) => profile.driver === "agent" && profile.name !== "coordinator");
-    const first = profiles[0];
-    if (!first) throw new Error("No role other than coordinator; agent_spawn needs one.");
+    const first = catalog.profiles.find((profile) => profile.driver === "agent");
+    if (!first) throw new Error("No model-bearing role is available for agent_spawn.");
 
     const moderator = await context.functions.agent_spawn({
       name: "moderator",
@@ -631,7 +630,7 @@ export default defineActor(contract, {
 
     await context.functions.actor_input({
       to: `@${moderator.handle}`,
-      message: "You are the moderator of this run and talk directly with the user in the chat; there is no coordinator. "
+      message: "You are the moderator of this run and talk directly with the user in the chat. "
         + `Your guests are ${guests.join(" and ")}. Gather their contributions and include them in the conversation circle. `
         + `Topic: "${topic}". Greet the user with two sentences, name the topic, and ask whether they want to ask the first question or whether you should begin.`,
     });
@@ -660,7 +659,7 @@ export const setupContext = (profiles = [{ name: "coordinator", driver: "agent" 
     }
     return name === "model_list" ? {
       profiles: profiles.map((profile) => ({ ...profile, description: "Test profile", turnTimeoutMs: null,
-        isolateWorkspace: false, provider: "test", model: "test" })), models: [],
+        isolateWorkspace: false, ...(profile.driver === "agent" ? { provider: "test", model: "test" } : {}) })), models: [],
     } : name === "actor_input" ? [] : null;
   }]));
   return { calls, context: createTestContext<{ built?: boolean }>({ state: {}, functions }) };
@@ -701,8 +700,8 @@ test("without a topic the round has an explicit default", async () => {
 });
 
 test("without a usable role the setup stays unchanged", async () => {
-  const { calls, context } = setupContext([{ name: "coordinator", driver: "agent" }]);
-  await assert.rejects(async () => program.onInput!(startInput({}), context), /No role/);
+  const { calls, context } = setupContext([{ name: "manual", driver: "manual" }]);
+  await assert.rejects(async () => program.onInput!(startInput({}), context), /No model-bearing role/);
   assert.deepEqual(calls.map((call) => call.name), ["model_list"]);
   assert.deepEqual(context.state.read(), {});
 });
@@ -1077,14 +1076,13 @@ test("the sender blocks missing snapshots, running and read-only actors, and kno
 title: Set up balcony wizard
 description: "A prepared AI interview shows adaptive questions in a mini-app of its own. The advisor is the primary actor from the start; the form counts five answers."
 order: 140
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Mini-apps, LLM actor with view, Controlled chat, Primary actor
 ---
 
 The TypeScript setup creates a balcony advisor with the role `standard` and explicitly
 without tools. The bundled program `actors/balcony-app/` binds a standalone mini-app to
-this actor. The app is available beside Chat; no coordinator
-is created for this run. The advisor becomes the primary actor and keeps its own
+this actor. The app is available beside Chat. The advisor becomes the primary actor and keeps its own
 interview prompt.
 
 In the app, "Start consultation" begins the conversation. The LLM asks one question at a time
@@ -1248,13 +1246,12 @@ When you receive the quiz task, suggest a short knowledge game to play together.
 title: Learning afternoon
 description: "A prepared parallel round shows two independently working AI helpers and a TypeScript collector. The mini-app takes over one answer from each exactly once."
 order: 150
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Mini-apps, TypeScript actors, Agent teams, Subscriptions, Primary actor
 ---
 
 The prepared TypeScript program sets up two AI helpers without tools and shows its
-own mini-app. Both use the role `standard`. A coordinator is not needed;
-the TypeScript actor controls the flow and is the primary actor.
+own mini-app. Both use the role `standard`. The TypeScript actor controls the flow and is the primary actor.
 
 Only "Collect ideas" assigns the two helpers: Helper A suggests a simple experiment,
 Helper B a small learning quiz. Each delivers exactly one idea for a learning afternoon with
@@ -1813,7 +1810,7 @@ test("the shared flow provides helper tasks, prompt, and parallel graph branches
 title: Start word game
 description: "A prepared word game shows how a TypeScript actor determines order and end while four LLMs supply the words. The mini-app makes the progress visible."
 order: 150
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Mini-apps, TypeScript actors, Agent teams, Subscriptions
 ---
 
@@ -2373,16 +2370,16 @@ test("a stopped current participant halts the game", async () => {
 title: Take stock of the run
 description: "A prepared check shows a run script that also joins a running run. It lists the other participants, notes them in the shared notebook, and reports them back as its result."
 order: 170
-coordinator: false
+agent: false
 embeddable: true
 shared-programs: notebook
 tags: Run scripts, Concept demo, TypeScript actors
 ---
 
 The TypeScript program reads the participants with `actor_list` and ends each start with
-`context.finish`. The owner reads the summary in the chat; a coordinator that starts it through
+`context.finish`. The owner reads the summary in the chat; an agent that starts it through
 `run_script_start` receives summary and list as a message. Started inside a running run through the
-run menu, `ragents script`, or the coordinator, it preserves the primary actor, and every start
+run menu, `ragents script`, or an agent, it preserves the primary actor, and every start
 opens a room of its own with its own roster. Started as a new run, it is the run's only participant.
 
 It shares the notebook with the quick note script: `shared-programs: notebook` copies the plugin's
@@ -2429,7 +2426,7 @@ import test from "node:test";
 import { createTestContext } from "@ragents/server/testing";
 import program from "../src/server.ts";
 
-const start = { parameters: {}, options: {}, embedded: true, startedBy: "owner-id", count: 1, room: "run-roster" };
+const start = { parameters: {}, primaryActorId: "chat-actor-id", options: {}, embedded: true, startedBy: "owner-id", count: 1, room: "run-roster" };
 const actor = (handle: string, kind: "human" | "agent" | "script", lifecycle = "idle") =>
   ({ id: `id-${handle}`, handle, displayName: handle, kind, lifecycle, createdBy: null, description: null, toolCount: null });
 
@@ -2494,7 +2491,7 @@ test("an ordinary message is refused", async () => {
 title: Add a quick note
 description: "A prepared one-step script shows a shared actor package: it adds a note to the notebook it shares with the roster check, in a new or a running run."
 order: 180
-coordinator: false
+agent: false
 embeddable: true
 shared-programs: notebook
 tags: Run scripts, Concept demo, TypeScript actors
@@ -2543,7 +2540,7 @@ import test from "node:test";
 import { createTestContext } from "@ragents/server/testing";
 import program from "../src/server.ts";
 
-const start = (parameters: { text?: string }) => ({ parameters, options: {}, embedded: true, startedBy: "owner-id", count: 1, room: "quick-note" });
+const start = (parameters: { text?: string }) => ({ parameters, primaryActorId: "chat-actor-id", options: {}, embedded: true, startedBy: "owner-id", count: 1, room: "quick-note" });
 
 const note = (status: "active" | "installed" = "installed") => {
   const calls: { name: string; input: unknown }[] = [];
@@ -2731,6 +2728,7 @@ export interface ActorInput {
 export interface ActorStart<Parameters = Readonly<Record<string, never>>> {
   /** The run script's parameters, checked by the host against the contract's parameters before the run changed. */
   readonly parameters: Parameters; readonly options: Readonly<Record<string, unknown>>;
+  readonly primaryActorId: string | null;
   readonly embedded: boolean; readonly startedBy: string; readonly count: number;
   /** The room this start opened, where the setup actor and everything it creates stand; null in the main room. */
   readonly room: string | null;

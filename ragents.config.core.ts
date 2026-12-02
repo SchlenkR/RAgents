@@ -256,7 +256,12 @@ export const config = {
   },
 
   "ragents.product": {
-    AGENT_MODEL: "z-ai/glm-5.3-flash",
+    DEFAULT_AGENT: "coordinator",
+    AGENTS: {
+      coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "z-ai/glm-5.3-flash", thinking: "high", capabilities: "*" },
+      relay: { label: "Relay", prompt: "", tools: null, model: "z-ai/glm-5.3-flash", thinking: "high", capabilities: "*" },
+      standard: { label: "Standard", prompt: "", tools: null, model: "z-ai/glm-5.3-flash", capabilities: "*" },
+    },
     AGENT_MODELS: [
       "deepseek/deepseek-v4-flash-0731",
       "deepseek/deepseek-v4-pro-0813",
@@ -269,8 +274,6 @@ export const config = {
       "qwen/qwen3.8-27b",
       "moonshotai/kimi-k2.7-code",
     ],
-    AGENT_COORDINATOR_MODEL: "z-ai/glm-5.3-flash",
-    AGENT_COORDINATOR_THINKING: "high",
   },
 
   "ragents.lsp-roslyn": {

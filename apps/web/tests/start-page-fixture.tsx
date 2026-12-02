@@ -39,9 +39,9 @@ const startEntries = [
   { id: "demo.decision", owner: "demo", action: "skill" as const, skill: "decision", category: "Discuss", title: "Clarify decision",
     description: "The guide asks for the topic first, then the task is discussed.", prompt: "Clarify a decision.", guide: "demo.topic" },
   { id: "demo.circle", owner: "demo", action: "script" as const, category: "Moderation", title: "Discussion circle",
-    description: "Four helpers speak in turn, the coordinator leads the rounds.", coordinator: true },
+    description: "Four helpers speak in turn, the coordinator leads the rounds." },
   { id: "demo.word", owner: "demo", action: "script" as const, title: "Word game",
-    description: "Four models pass words along, an actor ends after twelve.", coordinator: false },
+    description: "Four models pass words along, an actor ends after twelve.", agent: false },
 ];
 
 const registry = new PluginRegistry({

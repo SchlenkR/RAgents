@@ -12,6 +12,7 @@ import { WorkspaceSandboxHost, sandboxServicesToken } from "../src/plugin-suppor
 import { productRuntimeToken } from "../src/ragents/product-runtime.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import type { Engine } from "../src/ragents/engine.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-workspace-startup-"));
 process.env.DATA_DIR = directory;
@@ -50,7 +51,7 @@ test("workspace resolution failures lock only their runs, preserve pending input
       registration.sessionMetadata({ id: "test.workspace-metadata", requiresWorkspace: true,
         describe: ({ runId }) => runId === "metadata-first" ? bridges.sessionWorkspaceFor(runId).then(() => "Ready") : undefined });
       registration.provide(productRuntimeToken, {
-        coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "New", ownerHandle: "owner", ownerDisplayName: "Owner" },
+        ...chatProduct("coordinator", { runTitle: "New" }),
         roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
         contract: () => "", promptComposition: "test", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
       });

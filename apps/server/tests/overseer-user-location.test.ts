@@ -21,6 +21,7 @@ import { coreSources, methodContext } from "./rpc-fixture.ts";
 import type { Engine } from "../src/ragents/engine.ts";
 import type { RunManagement } from "../src/ragents/global-chat.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const OVERSEER_RUN_ID = coordinatorRunId(null);
 const home: ChatUserLocation = { page: "home", runId: null, tab: null, selection: null };
@@ -77,9 +78,9 @@ const fixture = async (t: TestContext, existingDirectory?: string, onTurn?: Turn
   const sessionFor = (id: string) => {
     const session = new RunChatSession({
       id, engine,
-      coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Global", ownerHandle: "owner", ownerDisplayName: "Owner" },
+      product: chatProduct("coordinator", { runTitle: "Global", prompt: "Local test" }),
       ...(id === OVERSEER_RUN_ID ? { inputContext: policy.inputContext } : {}),
-      prompt: () => "Local test", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
+      assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {},
       scriptEntryFor: () => undefined,
       startEntryFor: () => undefined,
       actorPrograms: {

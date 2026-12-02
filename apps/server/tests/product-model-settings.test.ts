@@ -30,11 +30,11 @@ test("stored role defaults retain removed models and thinking levels for present
   const file = await fixture(t);
   for (const [model, thinking] of [["removed", "low"], ["current", "max"], ["current", "retired"]]) {
     await writeFile(file, JSON.stringify(draft(model, thinking)));
-    const store = new ProductModelSettingsStore(file, choice, profiles);
+    const store = new ProductModelSettingsStore(file, choice, profiles, "coordinator");
     assert.equal(store.get().profiles[0]!.model, model);
-    assert.equal(store.coordinatorThinking(), thinking);
-    assert.equal(store.modelChoice.defaultModel, model);
-    assert.deepEqual(store.modelChoice.thinkingOptionsFor(null), []);
+    assert.equal(store.thinkingFor(), thinking);
+    assert.equal(store.modelChoiceFor().defaultModel, model);
+    assert.deepEqual(store.modelChoiceFor().thinkingOptionsFor(null), []);
     const offered = [...models, { ...models[0]!, provider: "other" }];
     const copiedProfiles: AgentProfile[] = JSON.parse(JSON.stringify(store.profiles()));
     assert.ok(copiedProfiles.every((profile) => profile.driver === "agent" && profile.storedDefault?.includes("model-settings.json")));
@@ -52,7 +52,7 @@ test("stored role defaults retain removed models and thinking levels for present
         { kind: "agent", config: { provider: "test", model: "current", thinking: "off" } });
       assert.throws(() => resolveExecution(catalog, { profile: "standard", thinking: "max" }, "worker", models), /Model current does not offer thinking max/);
     }
-    const option = modelStartOption(store.modelChoice, store.coordinatorThinking);
+    const option = modelStartOption(store.modelChoiceFor, store.thinkingFor);
     const context = { runId: "new", userId: null };
     const value = option.defaultValue(context);
     assert.deepEqual(value, { model, thinking });
@@ -61,16 +61,28 @@ test("stored role defaults retain removed models and thinking levels for present
     await assert.rejects(store.save(draft(model, thinking)), /not available/);
     await store.save(draft());
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")), draft());
-    const reloaded = new ProductModelSettingsStore(file, choice, profiles);
+    const reloaded = new ProductModelSettingsStore(file, choice, profiles, "coordinator");
     assert.doesNotThrow(() => resolveExecution(new StaticModelCatalog(models, reloaded.profiles()), { profile: "coordinator" }, "primary", models));
     assert.equal(productModelSettingsMethods("test.product", store).length, 2);
   }
 });
 
+test("a newly declared agent uses its own model selection alongside saved defaults", async (t) => {
+  const file = await fixture(t);
+  await writeFile(file, JSON.stringify(draft()));
+  const added = { ...profiles[0]!, name: "editor", model: "other", thinking: "low" } as AgentProfile;
+  const store = new ProductModelSettingsStore(file, choice, [...profiles, added], "standard");
+  const option = modelStartOption(store.modelChoiceFor, store.thinkingFor);
+  const context = { runId: "new", userId: null };
+  assert.deepEqual(option.defaultValue(context), { model: "current", thinking: "off" });
+  assert.deepEqual(option.defaultValue({ ...context, agent: "editor" }), { model: "other", thinking: "low" });
+  assert.deepEqual(option.accept({ model: "current" }, { ...context, agent: "editor" }), { model: "current", thinking: "low" });
+});
+
 test("damaged role files fail with their cause and configured defaults without a stored file stay strict", async (t) => {
   const file = await fixture(t);
   await writeFile(file, "not-json");
-  assert.throws(() => new ProductModelSettingsStore(file, choice, profiles), SyntaxError);
+  assert.throws(() => new ProductModelSettingsStore(file, choice, profiles, "coordinator"), SyntaxError);
   for (const value of [null, [], {}, { ...draft(), extra: true }, { profiles: [] },
     { profiles: [draft().profiles[0], draft().profiles[0], draft().profiles[2]] },
     { profiles: draft().profiles.map((entry) => ({ ...entry, name: "unknown" })) },
@@ -80,14 +92,14 @@ test("damaged role files fail with their cause and configured defaults without a
     { profiles: draft().profiles.map((entry) => ({ ...entry, thinking: null })) },
   ]) {
     await writeFile(file, JSON.stringify(value));
-    assert.throws(() => new ProductModelSettingsStore(file, choice, profiles), /required|allowed|twice|Unknown role|strings/);
+    assert.throws(() => new ProductModelSettingsStore(file, choice, profiles, "coordinator"), /required|allowed|twice|Unknown role|strings/);
   }
   await rm(file);
   for (const [model, thinking] of [["removed", "off"], ["current", "max"]]) {
     const invalid = profiles.map((profile) => ({ ...profile, model, thinking }) as AgentProfile);
-    assert.throws(() => new ProductModelSettingsStore(file, choice, invalid), /not available/);
+    assert.throws(() => new ProductModelSettingsStore(file, choice, invalid, "coordinator"), /not available/);
   }
-  assert.doesNotThrow(() => new ProductModelSettingsStore(file, choice, profiles));
+  assert.doesNotThrow(() => new ProductModelSettingsStore(file, choice, profiles, "coordinator"));
   await writeFile(file, JSON.stringify(draft()));
-  assert.throws(() => new ProductModelSettingsStore(file, choice, profiles.map((profile) => ({ ...profile, provider: "other" }) as AgentProfile)), /different provider/);
+  assert.throws(() => new ProductModelSettingsStore(file, choice, profiles.map((profile) => ({ ...profile, provider: "other" }) as AgentProfile), "coordinator"), /different provider/);
 });

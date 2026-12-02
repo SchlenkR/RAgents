@@ -19,7 +19,7 @@ const bootstrap = {
       prompt: "Free",
     },
     { id: "test.feature", owner: "test.product", action: "skill", category: "Development", prompt: "Implement feature", title: "Feature", description: "A run", skill: "test-feature-run" },
-    { id: "ragents.reference.setup", owner: "ragents.reference", action: "script", title: "Prebuilt", description: "A script", coordinator: true },
+    { id: "ragents.reference.setup", owner: "ragents.reference", action: "script", title: "Prebuilt", description: "A script" },
   ],
 };
 

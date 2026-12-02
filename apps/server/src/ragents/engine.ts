@@ -29,6 +29,7 @@ import {
   type ModelCatalog,
   type AgentContributionContext,
   type AgentRuntimeContext,
+  type PromptRenderContext,
   type PublicPromptContribution,
   type PublicPromptSnapshot,
   type RunStopBoundary,
@@ -46,13 +47,12 @@ import { renderSystemPromptOption, systemPromptSelectionPromptIds } from "../plu
 import { assertCurrentLayoutContract } from "../plugin-support/removed-layout.js";
 import { assertCurrentQuestionShape } from "../plugin-support/removed-question-shape.js";
 import { actorProgramsToken } from "../plugin-support/actor-programs/service.js";
-import { checkedThinkingLevel } from "../plugin-support/thinking-level.js";
 import { skillOfDirectory } from "../plugin-support/skills.js";
 import { selectedSystemPrompts } from "../plugin-support/system-prompts.js";
-import { productRuntimeToken, type ActorRole, type ProductActor } from "./product-runtime.js";
+import { productAgent, productRuntimeToken, type ActorRole, type ProductActor } from "./product-runtime.js";
 import { storedStartOption, storedSystemPrompt } from "./start-option-state.js";
 import { restartStartOptionId } from "../plugin-support/start-options-contract.js";
-import { coordinatorSelection, isRunCoordinator, storedModelChoice } from "./coordinator.js";
+import { chatModelSelection, isChatAgent, storedModelChoice } from "./chat-agent.js";
 import { runtimeBridgeToken } from "./runtime-bridge.js";
 import { workspaceRuntimeToken, type SessionWorkspace } from "./workspace-runtime.js";
 import { globalChatToken, globalRunPolicyOf } from "./global-chat.js";
@@ -145,7 +145,6 @@ export interface Engine {
   catalog: ModelCatalog & { readonly modelList: readonly CatalogModel[] };
   systemPrompt: string;
   startOptions: StartOptionContributionRegistry;
-  systemPromptFor: (runId: string) => string;
   inputCapabilities: (provider: string, model: string) => Promise<readonly string[]>;
   contextLimits: (provider: string, model: string) => Promise<{ contextWindow: number; compactionThreshold: number }>;
   promptContributions: readonly PublicPromptContribution[];
@@ -158,7 +157,7 @@ export interface Engine {
 }
 
 export interface RuntimeContract {
-  audience: "coordinator" | "agent";
+  audience: "chat" | "agent";
   content: string;
 }
 
@@ -204,15 +203,15 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     },
   });
   const productRuntime = options.plugins.service(productRuntimeToken);
-  const { agentToolNames, systemPromptSuffix } = productRuntime;
+  const defaultAgent = productAgent(productRuntime, productRuntime.defaultAgent);
   const globalChat = options.plugins.optionalService(globalChatToken);
   const roleFor = (runId: string, actor: ProductActor): ActorRole =>
-    productRuntime.roleFor(runtime.view(runId), actor);
+    runtime.select(runId, (state) => productRuntime.roleFor(state, actor));
   const contributionContextFor = (context: AgentRuntimeContext): AgentContributionContext => ({
     runId: context.runId,
     agentId: context.agentId,
     workspace: context.workspace,
-    audience: isRunCoordinator(runtime, context.runId, context.agentId) ? "coordinator" : "agent",
+    audience: runtime.select(context.runId, (state) => isChatAgent(state, context.agentId)) ? "chat" : "agent",
   });
   const agentRuntime = new AgentLoopDriver({
     modelRuntime: options.modelRuntime,
@@ -236,14 +235,15 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
   for (const profile of catalog.profiles()) {
     if (profile.driver !== "agent" || !profile.storedDefault) resolveExecution(catalog, { profile: profile.name }, "profile-validation", configuredModels);
   }
-  const globalProfile = catalog.profiles().find((profile) => profile.name === productRuntime.coordinator.profile);
+  const globalAgent = globalChat ? productAgent(productRuntime, globalChat.agent ?? defaultAgent.name) : undefined;
+  const globalProfile = catalog.profiles().find((profile) => profile.name === globalAgent?.name);
   if (globalChat?.model && globalProfile?.driver === "agent") {
     const models = await Promise.all(catalog.modelList.filter((model) => model.driver === "agent").map(async (model) => {
       return { ...model, input: await agentRuntime.inputCapabilities(model.provider, model.model) };
     }));
     await globalChat.model.initialize(models, {
       provider: globalProfile.provider, model: globalProfile.model,
-      thinking: globalProfile.thinking ?? checkedThinkingLevel(config.agentThinking, "AGENT_THINKING"),
+      thinking: globalProfile.thinking ?? "high",
     }, () => {
       const kinds = journal.runIds().filter((runId) => globalChat.isCoordinator(runId)).flatMap((runId) => {
         const view = runtime.view(runId);
@@ -269,75 +269,61 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     ...(workspaceToolNaming ? { workspaceTools: workspaceToolNaming } : {}),
   });
   const promptCatalog = productRuntime.systemPrompts();
-  const catalogFunctions = agentToolNames ?? "all";
-  const baseSnapshot: PublicPromptSnapshot = await options.plugins.prompts.snapshot({ functions: catalogFunctions });
-  const catalogSuffix = (await systemPromptSuffix?.({ functions: catalogFunctions }))?.trim();
-  const globalSuffix = systemPromptSuffix && globalChat
-    ? (await systemPromptSuffix({ functions: globalChat.toolNames.filter((name) => agentToolNames?.includes(name) ?? true) })).trim()
-    : undefined;
+  const catalogFunctions = defaultAgent.tools ?? "all";
+  const catalogContext = { agent: defaultAgent.name, functions: catalogFunctions } as const;
+  const baseSnapshot: PublicPromptSnapshot = await options.plugins.prompts.snapshot(catalogContext);
+  const catalogSuffix = (await defaultAgent.suffix?.(catalogContext))?.trim();
   const optionTexts = new Map<string, string>();
   for (const option of promptCatalog.options) {
-    const text = await renderSystemPromptOption(promptCatalog, { systemPromptIds: [option.id], functions: catalogFunctions });
+    const text = await renderSystemPromptOption(promptCatalog, { ...catalogContext, systemPromptIds: [option.id] });
     optionTexts.set(option.id, text.trim());
   }
   const promptIdsFor = (runId: string): readonly string[] => promptCatalog.mode === "fixed"
     ? promptCatalog.defaultIds
-    : storedSystemPrompt(journal.stateOf(runId)).promptIds ?? promptCatalog.defaultIds;
-  const textsFor = (runId: string): string[] =>
-    selectedSystemPrompts(promptCatalog, promptIdsFor(runId)).map((option) => {
-      const text = optionTexts.get(option.id);
-      if (text === undefined) {
-        throw new Error(`The system prompt ${option.id} of run ${runId} is no longer configured`);
-      }
-      return text;
-    });
+    : runtime.select(runId, (state) => storedSystemPrompt(state).promptIds) ?? promptCatalog.defaultIds;
   /** A contribution may read differently per run or be missing, e.g. the executor's shell platform or a plugin whose run condition does not apply; this also holds for the chosen system prompts. */
-  const contentsFor = (runId: string | null, entries: readonly PublicPromptContribution[], texts: readonly string[], instructionsOnly = false): string[] => {
-    const overrides = runId === null ? undefined : options.plugins.prompts.runOverrides(runId, new Set(entries.map((entry) => entry.id)), instructionsOnly);
+  const contentsFor = (runId: string | null, entries: readonly PublicPromptContribution[], texts: readonly string[], instructionsOnly = false, context?: PromptRenderContext): string[] => {
+    const overrides = runId === null ? undefined : options.plugins.prompts.runOverrides(runId, new Set(entries.map((entry) => entry.id)), instructionsOnly, context);
     return entries.map((entry) => overrides?.get(entry.id)
       ?? (systemPromptSelectionPromptIds.has(entry.id) ? texts.join("\n\n") : entry.content));
   };
-  const initialContributions = (contributions: readonly PublicPromptContribution[]): PublicPromptContribution[] => contributions
-    .filter((entry) => entry.delivery === "initial" && (!systemPromptSuffix || !entry.suffix))
+  const catalogContributions = baseSnapshot.contributions
+    .filter((entry) => entry.delivery === "initial" && (!defaultAgent.suffix || !entry.suffix))
     .sort((left, right) => Number(left.suffix === true) - Number(right.suffix === true));
-  const catalogContributions = initialContributions(baseSnapshot.contributions);
-  /** Rendered for the functions of the actor that reads them, so a text names only functions it has. */
-  const initialFor = (toolNames: readonly string[]): Promise<readonly PublicPromptContribution[]> =>
-    options.plugins.prompts.describe({ functions: toolNames }, { delivery: "initial", excludeSuffix: systemPromptSuffix !== undefined });
-  const chaptersFor = async (runId: string, toolNames: readonly string[], functions: readonly string[]): Promise<string> => {
-    const chapters = await options.plugins.prompts.describe({ functions }, { delivery: "on-demand", toolNames });
-    return contentsFor(runId, chapters, []).filter(Boolean).join("\n\n");
-  };
-  const systemPromptFor = (runId: string): string => (globalChat?.isCoordinator(runId)
-    ? [globalChat.prompt, globalSuffix]
-    : [...contentsFor(runId, catalogContributions, textsFor(runId)), catalogSuffix]).filter(Boolean).join("\n\n");
-  const selectionPrompts = baseSnapshot.contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id));
-  const agentPromptFor = (runId: string, texts: readonly string[], contributions: readonly PublicPromptContribution[], instructionsOnly: boolean): string => {
-    if (!storedSystemPrompt(journal.stateOf(runId)).shareWithAgents) return "";
-    if (selectionPrompts.length === 0) return texts.join("\n\n");
-    return contentsFor(runId, contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id)), texts, instructionsOnly).filter(Boolean).join("\n\n");
+  const chaptersFor = async (runId: string, actor: ExecutableActor, toolNames: readonly string[], functions: readonly string[]): Promise<string> => {
+    const context = { functions, agent: actor.kind === "agent" ? actor.definition : undefined };
+    const chapters = await options.plugins.prompts.describe(context, { delivery: "on-demand", toolNames });
+    return contentsFor(runId, chapters, [], false, context).filter(Boolean).join("\n\n");
   };
   const systemPrompt = [
     ...contentsFor(null, catalogContributions, selectedSystemPrompts(promptCatalog, promptCatalog.defaultIds).map((option) => optionTexts.get(option.id) ?? "")),
     catalogSuffix,
   ].filter(Boolean).join("\n\n");
   const basePromptFor = async (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => {
-    const contributions = initialContributions(await initialFor(toolNames));
+    const agent = actor.kind === "agent" && actor.definition ? productAgent(productRuntime, actor.definition) : undefined;
+    const context = { functions: toolNames, agent: agent?.name };
+    const contributions = [...await options.plugins.prompts.describe(context, { delivery: "initial", excludeSuffix: !!agent?.suffix })]
+      .sort((left, right) => Number(left.suffix === true) - Number(right.suffix === true));
     const bound = contributions.filter((entry) => entry.requiresTools.length > 0);
     const variants = (render: (instructionsOnly: boolean) => string) => ({ systemPrompt: render(false), instructionPrompt: render(true) });
-    if (globalChat?.isCoordinator(runId)) {
-      const suffix = systemPromptSuffix ? "" : outputContractFor("primary");
-      return variants((stable) => [globalChat.prompt, ...contentsFor(runId, bound, [], stable), suffix].filter(Boolean).join("\n\n"));
+    const chatAgent = runtime.select(runId, (state) => isChatAgent(state, actor.id));
+    if (globalChat?.isCoordinator(runId) && chatAgent) {
+      const preamble = await agent?.prompt(context);
+      const suffix = agent?.suffix ? "" : outputContractFor("primary");
+      return variants((stable) => [preamble, globalChat.prompt(toolNames), ...contentsFor(runId, bound, [], stable, context), suffix].filter(Boolean).join("\n\n"));
     }
-    const texts = [await renderSystemPromptOption(promptCatalog, { systemPromptIds: promptIdsFor(runId), functions: toolNames })];
     const role = roleFor(runId, actor);
-    const contracts = systemPromptSuffix ? [] : [productRuntime.contract(role), outputContractFor(role)];
-    const coordinator = isRunCoordinator(runtime, runId, actor.id);
+    const contracts = agent?.suffix ? [] : [productRuntime.contract(role), outputContractFor(role)];
+    const share = chatAgent || runtime.select(runId, (state) => storedSystemPrompt(state).shareWithAgents);
+    const texts = share ? [await renderSystemPromptOption(promptCatalog, { ...context, systemPromptIds: promptIdsFor(runId) })] : [];
+    const selected = contributions.filter((entry) => systemPromptSelectionPromptIds.has(entry.id));
+    if (agent) {
+      const entries = share ? contributions : contributions.filter((entry) => !systemPromptSelectionPromptIds.has(entry.id));
+      return variants((stable) => [...contentsFor(runId, entries, texts, stable, context), ...contracts].filter(Boolean).join("\n\n"));
+    }
     return variants((stable) => {
-      const prompt = coordinator ? contentsFor(runId, contributions, texts, stable)
-        : [agentPromptFor(runId, texts, contributions, stable), actor.kind === "agent" ? actor.prompt : "",
-            ...contentsFor(runId, bound, texts, stable)];
-      return [...prompt, ...contracts].filter(Boolean).join("\n\n");
+      const shared = share && selected.length ? contentsFor(runId, selected, texts, stable, context) : texts;
+      return [...shared, actor.kind === "agent" ? actor.prompt : "", ...contentsFor(runId, bound, texts, stable, context), ...contracts].filter(Boolean).join("\n\n");
     });
   };
   const scheduler = new TurnScheduler(runtime, journal, {
@@ -356,17 +342,17 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     },
     modelSelection: (turn, actor) => {
       if (actor.execution.driver.kind !== "agent") throw new Error("Model choice requires a model actor");
+      const choice = runtime.select(turn.runId, (state) => isChatAgent(state, actor.id) ? storedModelChoice(state) : null);
+      if (!choice || actor.kind !== "agent" || !actor.definition) return actor.execution.driver.config;
       if (globalChat?.isCoordinator(turn.runId) && globalChat.model) return globalChat.model.forTurn(runtime, turn.runId, actor.id, turn.turnId);
-      return isRunCoordinator(runtime, turn.runId, actor.id)
-        ? coordinatorSelection(catalog, productRuntime.coordinator, storedModelChoice(journal.stateOf(turn.runId)), actor.execution.driver.config)
-        : actor.execution.driver.config;
+      return chatModelSelection(catalog, actor.definition, choice, actor.execution.driver.config);
     },
     ...(workspaceToolNaming ? { workspaceToolNaming } : {}),
-    ...(agentToolNames === undefined ? {} : { agentToolNames }),
-    ...(systemPromptSuffix ? { systemPromptSuffix: (functions) => systemPromptSuffix({ functions }) } : {}),
+    systemPromptSuffix: (actor, functions) => actor.kind === "agent" && actor.definition
+      ? productAgent(productRuntime, actor.definition).suffix?.({ agent: actor.definition, functions }) : undefined,
     basePrompt: basePromptFor,
     contract: coreContractFor,
-    toolChapters: (runId, _actor, toolNames, availableTools) => chaptersFor(runId, toolNames, availableTools.map((tool) => tool.name)),
+    toolChapters: (runId, actor, toolNames, availableTools) => chaptersFor(runId, actor, toolNames, availableTools.map((tool) => tool.name)),
     inputOrientation: (runId, input) => globalChat?.inputOrientation && globalChat.isCoordinator(runId)
       ? globalChat.inputOrientation(runtime, runId, input) : "",
     onError: (error) => console.error(`Turn failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`),
@@ -444,13 +430,12 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     catalog,
     systemPrompt,
     startOptions: options.plugins.startOptions,
-    systemPromptFor,
     inputCapabilities: (provider, model) => agentRuntime.inputCapabilities(provider, model),
     contextLimits: (provider, model) => agentRuntime.contextLimits(provider, model),
     promptContributions: baseSnapshot.contributions,
-    runtimeContracts: systemPromptSuffix ? [] : [
+    runtimeContracts: defaultAgent.suffix ? [] : [
       {
-        audience: "coordinator",
+        audience: "chat",
         content: [productRuntime.contract("primary"), outputContractFor("primary")].join("\n\n"),
       },
       {

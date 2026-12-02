@@ -50,6 +50,7 @@ import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 import { sandboxServicesToken } from "../src/plugin-support/workspace-sandbox-host.ts";
 import { checkedProfileSharing, sharingResultOf } from "../src/run-sharing.ts";
 import { coreSources } from "./rpc-fixture.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "ragents-run-sharing-"));
 const dataDirectory = path.join(root, "data");
@@ -270,7 +271,7 @@ const startServer = async () => {
       manifest: { id: "test.product" },
       register: (registration) => {
         registration.provide(productRuntimeToken, {
-          coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "manual", runTitle: "New run", ownerHandle: "owner", ownerDisplayName: "Owner" },
+          ...chatProduct("manual"),
           roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
           contract: () => "", promptComposition: "test",
           systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),

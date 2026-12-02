@@ -39,6 +39,7 @@ import { RunChatSession, type RunScriptStart } from "../src/ragents/session.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
 import { invocationResult, runtimeFor } from "./actor-runtime-fixture.ts";
 import { createActorProgramToolContributors } from "../../../plugins/ragents.actor-programs/server/tool-contributor.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const files = (entries: Record<string, string>): ActorProgramFile[] => Object.entries(entries).map(([file, content]) => ({ path: file, content }));
 
@@ -117,10 +118,10 @@ const brokenScript = (name: string) => files({
   "src/server.ts": 'import { defineActor } from "@ragents/server";\nimport { Type } from "typebox";\nconst wrong: number = "text";\nexport default defineActor({ state: Type.Object({}), functions: {}, input: { capabilities: [] }, parameters: Type.Object({}) }, { functions: {}, onInput: () => {} });',
 });
 
-const script = (handle: string, source: ActorProgramFile[], options: { embeddable?: boolean; programs?: RunScriptStart["programs"]; shared?: string[]; fixed?: Record<string, string>; coordinator?: boolean } = {}): RunScriptStart => ({
-  handle, coordinator: options.coordinator ?? false, embeddable: options.embeddable ?? true, files: source, programs: options.programs ?? [],
+const script = (handle: string, source: ActorProgramFile[], options: { embeddable?: boolean; programs?: RunScriptStart["programs"]; shared?: string[]; fixed?: Record<string, string>; agent?: string | false } = {}): RunScriptStart => ({
+  handle, agent: options.agent ?? false, embeddable: options.embeddable ?? true, files: source, programs: options.programs ?? [],
   ...(options.shared ? { sharedPrograms: options.shared } : {}),
-  entry: { id: `demo.${handle}`, owner: "demo", action: "script", coordinator: options.coordinator ?? false, title: handle, description: `The script ${handle}`,
+  entry: { id: `demo.${handle}`, owner: "demo", action: "script", agent: options.agent ?? false, title: handle, description: `The script ${handle}`,
     ...(options.fixed ? { fixedStartOptions: options.fixed } : {}) },
 });
 
@@ -185,8 +186,8 @@ const fixture = async (t: TestContext, scripts: RunScriptStart[], extra: {
   const hooks: string[] = [];
   session = new RunChatSession({
     engine, id: runId,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "agent", runTitle: "Demo", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Unused coordinator", assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {},
+    product: chatProduct("agent", { runTitle: "Demo", prompt: "Unused coordinator" }),
+    assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {},
     started: async (_id, entry) => { hooks.push(entry?.id ?? "free"); },
     scriptEntryFor: (entryId) => scripts.find((entry) => entry.entry.id === entryId), startEntryFor: () => undefined, actorPrograms: programs,
   });
@@ -255,9 +256,9 @@ test("an embeddable script joins a running run in a room of its own, keeps the p
   assert.deepEqual(f.rooms(), [["demo-setup", null], ["demo-review", null], ["demo-review-2", null], ["demo-legacy", null], ["demo-legacy-2", null]]);
   assert.equal(f.view().primaryActorId, primary, "an embedded start never changes the primary actor");
   assert.deepEqual(f.hooks, ["demo.demo-setup"], "only the new run tells the plugins about its start");
-  assert.deepEqual(f.logOf("demo-setup.demo-setup"), [{ kind: "start", parameters: { topic: "Launch" }, options: { "demo.mode": "plain" }, embedded: false, startedBy: owner, count: 1, room: "demo-setup" }]);
-  assert.deepEqual(f.logOf("demo-review.demo-review"), [{ kind: "start", parameters: { topic: "first" }, options: { "demo.mode": "plain" }, embedded: true, startedBy: owner, count: 1, room: "demo-review" }]);
-  assert.deepEqual(f.logOf("demo-review-2.demo-review"), [{ kind: "start", parameters: { topic: "second" }, options: { "demo.mode": "plain" }, embedded: true, startedBy: owner, count: 1, room: "demo-review-2" }],
+  assert.deepEqual(f.logOf("demo-setup.demo-setup"), [{ kind: "start", parameters: { topic: "Launch" }, options: { "demo.mode": "plain" }, primaryActorId: primary, embedded: false, startedBy: owner, count: 1, room: "demo-setup" }]);
+  assert.deepEqual(f.logOf("demo-review.demo-review"), [{ kind: "start", parameters: { topic: "first" }, options: { "demo.mode": "plain" }, primaryActorId: primary, embedded: true, startedBy: owner, count: 1, room: "demo-review" }]);
+  assert.deepEqual(f.logOf("demo-review-2.demo-review"), [{ kind: "start", parameters: { topic: "second" }, options: { "demo.mode": "plain" }, primaryActorId: primary, embedded: true, startedBy: owner, count: 1, room: "demo-review-2" }],
     "every start names the room it actually opened");
   assert.deepEqual([f.logOf("demo-legacy.demo-legacy"), f.logOf("demo-legacy-2.demo-legacy")], [
     [{ kind: "input", content: JSON.stringify({ parameters: { topic: "old" }, options: { "demo.mode": "plain" } }) }],
@@ -487,13 +488,13 @@ test("a finished start reaches its starter once: the owner in the chat, a TypeSc
 });
 
 test("the coordinator holds script.start without passing it on; the run functions list and start scripts for their caller", async (t) => {
-  const setupScript = script("demo-setup", loggingScript("demo-setup", false), { embeddable: false, coordinator: true });
+  const setupScript = script("demo-setup", loggingScript("demo-setup", false), { embeddable: false, agent: "agent" });
   const review = script("demo-review", loggingScript("demo-review", true, roundParameters));
   const f = await fixture(t, [setupScript, review]);
   await f.session.startAndWait("demo.demo-setup", {});
   await f.idle();
   const view = f.view();
-  const coordinator = view.actors.find((actor) => actor.handle === "coordinator")!;
+  const coordinator = view.actors.find((actor) => actor.id === view.primaryActorId)!;
   const setupActor = f.actorOf("demo-setup.demo-setup")!;
   const start = f.tool("run_script_start");
   assert.deepEqual(describeToolAvailability(start.available).requiredCapabilities, ["script.start"]);

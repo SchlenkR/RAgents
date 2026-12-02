@@ -56,9 +56,11 @@ export const config = {
     AGENT_PROVIDER: "relay",
     RELAY_URL: env("REMOTE_CHECK_MODEL_URL"),
     RELAY_TOKEN: env("REMOTE_CHECK_MODEL_TOKEN"),
-    AGENT_MODEL: "script",
-    AGENT_THINKING: "off",
-    AGENT_COORDINATOR_MODEL: "script",
-    AGENT_COORDINATOR_THINKING: "off",
+    DEFAULT_AGENT: "coordinator",
+    AGENTS: {
+      coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "script", thinking: "off", capabilities: "*" },
+      relay: { label: "Relay", prompt: "", tools: null, model: "script", thinking: "off", capabilities: "*" },
+      standard: { label: "Standard", prompt: "", tools: null, model: "script", thinking: "off", capabilities: "*" },
+    },
   },
 } as const satisfies RAgentsConfig;

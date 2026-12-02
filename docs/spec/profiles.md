@@ -144,15 +144,15 @@ background processes, language servers, and executor contributions on the server
 use their own machine environment.
 
 The section is documentation and a validation frame, NOT a namespace: every key is materialized in
-`process.env` under its bare name. Two products with keys of the same name (`AGENT_MODEL`,
+`process.env` under its bare name. Two products with keys of the same name (`AGENT_PROVIDER`,
 `SYSTEM_PROMPTS_DIR`, ...) therefore cannot be told apart in ONE file - hence a separate file per
 variant.
 
 The `core` profile (product ID `ragents`) is the neutral RAgents variant. It boots without any
 product-specific plugin with one workspace per run, chosen as a start option (machine: server or
 connected workstation; folder: new per run or existing), and is thus at the same time the living
-removal test: chat, coordinator, surface, TypeScript actors, documents, and questions work without
-a domain plugin. The neutral counterparts `ragents.product` (coordinator, models, preamble) and
+removal test: chat, agents, surface, TypeScript actors, documents, and questions work without
+a domain plugin. The neutral counterparts `ragents.product` (declared agents, models, prompts) and
 `ragents.workspace` (working directory per run + sandbox tools from `plugin-support`) provide the
 mandatory contracts `ProductRuntime` and `WorkspaceRuntime`. A profile with its own kind of
 workspace does not replace `ragents.workspace` but contributes it through `workspaceResolverToken`
@@ -192,18 +192,17 @@ data directory; access does not span separately started profiles. A local profil
 the plugin explicitly.
 
 The global coordinator has its own model and reasoning selection, stored in the respective profile
-data directory. The `coordinator` role serves as the initial default. The product default for the
-run coordinator uses `high`. Model selections that are already stored remain explicit defaults. As
-its initial default, the `relay` role uses the same configured model and the same thinking level as
-the `coordinator` role. A regression test checks both roles against the profile's configured models. After
-that, settings and coordinator chat use the same plugin setting. Changes apply from the next turn
-without a restart and change neither the start options nor the models of other runs. The allowed
+data directory. Set `GLOBAL_AGENT` in `ragents.overseer` to choose a declared agent for this chat,
+or omit it to use `DEFAULT_AGENT`. Its definition supplies the preamble, optional suffix,
+capabilities, initial model and reasoning level. Its tool list intersects the global chat plugin's
+management tools. The plugin renders its global instructions for the resulting tools. Changes to
+the saved global model selection apply from the next turn without a restart and change neither the start options nor the models of other runs. The allowed
 selection comes from the configured model catalog and is checked against the model capabilities.
 If the profile no longer offers the stored model or thinking level, the server still starts: the
 settings show the stored selection with a notice, and every turn of the global coordinator fails
 with an error naming it until another selection is saved. A damaged file still aborts the start.
 
-A profile for a single chat coordinator can list just `ragents.workspace` and
+A profile for a single chat agent can list just `ragents.workspace` and
 `ragents.product` in `host.PLUGINS`. Add `ragents.orchestration` to equip agents with
 actor, event, artifact, model discovery and run management functions and their instructions.
 Other plugins declare their own prerequisites. Journaled grants still limit each actor's
@@ -211,41 +210,60 @@ use of the functions installed in the profile.
 
 ### Model tools and system prompt
 
-`AGENT_TOOLS` in `ragents.product` optionally lists the exact function names that built-in LLM
-actors in the profile can receive, including the run and global coordinators. An omitted setting
-allows the full registered set. `[]` supplies no model tools. A list applies on every turn,
-including existing runs and `tools: null` actors. Each actor's own selection, grants, and
-run-time availability narrow it further. Automatic TypeScript tools can only be added if the
-profile list includes them. A name can refer to a function that becomes available later, for
-example through an actor program. Use a JSON array for an environment override.
-
-To offer follow-up replies, include `ragents.suggestions` in `host.PLUGINS`. Its optional
-`SUGGESTIONS_MAX_COUNT` is an integer from 1 to 4, default 4. An invalid limit fails profile
-composition. A profile that sets `AGENT_TOOLS` must include `suggest_replies` to offer the tool
-and its prompt to the primary actor.
-
-`SYSTEM_PROMPT_PATH` replaces the run coordinator's preamble. `SYSTEM_PROMPT_SUFFIX_PATH` replaces
-the general closing sections with the contents of a file. The usual closing sections include
-workspace rules, initial run access, shell platform, role and output guidance, event and
-TypeScript guidance, and the working directory. An empty file leaves the suffix out. Selected
-system prompts and other applicable plugin contributions continue to supply their own text.
-Both paths are resolved from the server's working directory and read as Handlebars templates.
-`available` tests the function names of the actual reader. An actor created with `tools: []`
-continues to use only its own instructions.
+The `ragents.product` section names its default chat agent in `DEFAULT_AGENT` and declares
+each agent under its own name in `AGENTS`. A client can choose any declared agent for a new
+chat. The definition supplies the model, initial instructions, available tools and run
+capabilities. Its optional `label` is the display name for clients. Definition names use
+lowercase, NFC-normalized actor handles. A name starts with a letter or digit and may also
+contain dashes and underscores. If the run owner already holds that handle, the agent receives
+the next free suffix, such as `assistant-1`. The run still records the definition name
+`assistant`.
 
 ```ts
-"ragents.suggestions": {
-  SUGGESTIONS_MAX_COUNT: 2,
-},
 "ragents.product": {
-  AGENT_TOOLS: ["ask_user", "suggest_replies"],
-  SYSTEM_PROMPT_PATH: "./assistant.hbs",
-  SYSTEM_PROMPT_SUFFIX_PATH: "./closing.hbs",
+  DEFAULT_AGENT: "assistant",
+  AGENTS: {
+    assistant: {
+      label: "Assistant",
+      promptPath: "plugin:ragents.product/preamble.hbs",
+      tools: null,
+      model: "example-model",
+      thinking: "high",
+      capabilities: "*",
+    },
+    reviewer: {
+      label: "Reviewer",
+      prompt: "Review the supplied text for clarity.",
+      tools: [],
+      model: "example-model",
+      thinking: "low",
+      capabilities: [],
+    },
+  },
 },
 ```
 
-Restart the host to apply the settings. External runtimes and TypeScript actors use their own
-execution contracts. The preparation chat uses its own handover tool.
+Supply one of `prompt` (text) and `promptPath` (a template file). An optional
+`suffixPath` replaces the general closing sections, including workspace and output
+guidance, with the contents of another template. Relative paths resolve from the
+profile file. The `plugin:<id>/<path>` form selects a file in a plugin bundle.
+The `available` Handlebars helper tests the functions of the actor receiving the prompt.
+
+`tools: null` selects the dynamic set, a list selects exactly those names, and `[]`
+gives the agent no tools. Declared agents with an empty list still receive their prompt and
+initial contributions independent of tools. An explicitly spawned worker with an empty list
+receives its own instructions only. Grants and each function's availability still apply. `capabilities` lists the engine capabilities the agent may receive, or `"*"`
+for all. For example, delegating a task uses `agent.spawn` to create the worker and
+`actor.input` to send it work. A spawned agent can inherit only grants the caller can
+delegate. The host checks definition fields, tool and capability names, prompt files, model
+and thinking selections, and references to definitions at startup.
+
+`CHAT_STEPS_MODE_PRIMARY` controls the initial detail level of the primary chat. The other
+agents use `CHAT_STEPS_MODE_AGENTS`.
+
+To offer follow-up replies, include `ragents.suggestions` in `host.PLUGINS` and include
+`suggest_replies` in the chat agent's tools or use the dynamic set. Its optional
+`SUGGESTIONS_MAX_COUNT` is an integer from 1 to 4, default 4.
 
 ### Model providers
 
@@ -256,8 +274,7 @@ id that a profile can declare. Only `alias` and `relay` are reserved for their r
 providers. Each configured provider gets its key exclusively from its `apiKey: env("NAME")`
 reference; `ragents.product` has no `OPENROUTER_API_KEY` key.
 
-With a configured provider id, `AGENT_MODEL`, `AGENT_COORDINATOR_MODEL`, other role model keys,
-and `AGENT_MODELS` name that provider's model ids directly. Aliases are optional. Without
+With a configured provider id, each agent's `model` and `AGENT_MODELS` name that provider's model ids directly. Aliases are optional. Without
 `AGENT_MODELS`, the selection offers exactly the configured models of that provider; otherwise
 it offers only the listed ids. A missing agent provider is a start error naming the provider key
 and asking to declare the provider in `MODEL_PROVIDERS` or set the key. An unknown role model is a
@@ -270,7 +287,7 @@ RAgents server: `RELAY_URL` names its address, `RELAY_TOKEN` (secret, `env(...)`
 token of a user there. At start, the product plugin fetches `GET /relay/v1/models` and registers
 the provider `relay` through a profile contribution (`providers` in `ProfileContribution`) in the
 server's one model runtime, before the title model, preparation, or engine look up a model.
-`AGENT_MODEL`, `AGENT_COORDINATOR_MODEL`, and `AGENT_MODELS` then name aliases of the relay.
+Each agent's `model` and the list in `AGENT_MODELS` then name aliases of the relay.
 `TITLE_MODEL` can also name a relay alias. The agent model selection shows them as `relay/<alias>`. Each alias comes with the thinking levels it offers on the
 server, including what goes to the target for each level, and with its compaction values; the
 client offers the same levels, sends the same as the server for a chosen level, and compacts with
@@ -334,13 +351,12 @@ data of its target, the levels it offers, and its own compaction values under it
 (`aliasedModel`); a request goes with the real model and the mapped level to its provider, and
 every response, every intermediate state, and every error message comes back with the alias and
 provider `alias`; earlier responses of the alias count as the target's own, so that reasoning
-signatures are preserved across turns. With `AGENT_PROVIDER: "alias"`, `AGENT_MODEL`,
-`AGENT_COORDINATOR_MODEL`, and `AGENT_MODELS` name aliases; without `AGENT_MODELS`, all aliases are
+signatures are preserved across turns. With `AGENT_PROVIDER: "alias"`, each
+agent's `model` and the list in `AGENT_MODELS` name aliases; without `AGENT_MODELS`, all aliases are
 available. The interface and model catalog show an alias without provider (`modelLabel`), the
-journal stores the alias and `alias`. A role thinking level (`AGENT_THINKING`,
-`AGENT_COORDINATOR_THINKING`) without a value takes the thinking level of the alias, otherwise
+journal stores the alias and `alias`. An agent definition without `thinking` takes the thinking level of the alias, otherwise
 `high` (`roleThinkingLevel`); if someone switches to another alias in the chat, that alias's
-thinking level applies, and back on the coordinator model, the coordinator's. If the target of an
+thinking level applies, and back on the initial model, the chat agent's. If the target of an
 alias changes, existing runs continue under the same name with the new target.
 
 An alias or a model definition in `MODEL_PROVIDERS.models` can explicitly set
@@ -448,7 +464,7 @@ visible before sending. Explicitly passed invalid values are rejected.
 Journal replay does not require a stored model selection to remain configured. If a profile
 removes its provider or model, the affected actor's next turn fails with an error naming both;
 server startup, replay, and other runs remain available. An unchanged or no longer offered
-coordinator model keeps its recorded provider; changing the profile's provider does not rebind
+chat agent model keeps its recorded provider; changing the profile's provider does not rebind
 that stored selection. No journal migration is performed.
 
 On a start through chat or setup, the human run participant receives the display name of the user
@@ -461,7 +477,7 @@ limit an operator's access; neutral components contain no product or user querie
 respective user permissions. Without any source - neither plugin folder nor `SYSTEM_PROMPTS_DIR` -
 the catalog stays empty, without an error; the keys act process-wide and must not break another
 product plugin on import. The checkbox "Also pass on to the agents" decides whether the chosen
-text is only in the coordinator prompt or additionally in the system prompt of created agents.
+text is only in the starting agent's prompt or additionally in the system prompt of created agents.
 Plain LLMs with `tools: []` stay excluded and receive exclusively their own prompt. Selection and
 scope freeze with the first message into the journal state `ragents.system-prompt`.
 
@@ -534,7 +550,10 @@ Vite. An external profile file imports `@ragents/host/config-definition.js`.
 
 A profile can also come from another RAgents server. Its plugin `ragents.profile-distribution`
 packs the client profile file and the bundles it names by path into an archive at start (section
-Profile distribution in [plugins.md](plugins.md)). `ragents connect <server-url>` fetches it with
+Profile distribution in [plugins.md](plugins.md)). Agent declarations use the same structure as
+in a local profile. The archive preserves the profile source, including nested `env(...)` and
+`provisioned(...)` references, which provisioning and startup resolve on the client.
+`ragents connect <server-url>` fetches it with
 the personal token from `RAGENTS_TOKEN` (`scripts/remote/connect.ts`, plain Node, no Bash, in the
 checkout `pnpm connect`): description through `ragents.profile.describe`, reconciliation with the
 host, archive under `GET /profile/<version>.tar.gz`, check of SHA-256 and size, storage under
@@ -639,17 +658,13 @@ private MCP definitions remain available for a later connection.
 
 ## Editable model defaults
 
-Under Settings, Models, the active product provides its actual LLM roles: in core `coordinator`,
-`relay`, and `standard`. Per role, model and thinking level are editable. The manual role is not
-among them. Provider, available models, and deliberately restricted thinking levels still come
+Under Settings, Models, the active product lists its declared agents. The core profile declares
+`coordinator`, `relay`, and `standard`. Model and thinking level are editable for each. Provider, available models, and deliberately restricted thinking levels still come
 from the profile file and the checked model catalog; the interface is not a configuration editor.
 
-Each role has model and thinking level separately in the profile file: `AGENT_MODEL` and
-`AGENT_THINKING` for `standard`, `AGENT_COORDINATOR_MODEL` and `AGENT_COORDINATOR_THINKING` for
-`coordinator` and `relay`. A product plugin can register further roles with its own keys; stored
-roles can be adjusted separately in the model settings. Model and thinking level defaults stay
-separate; the run does not override the thinking level at start. The model catalog limits the
-allowed levels per model.
+Each declared agent supplies its own `model` and optional `thinking` in `AGENTS`.
+The model catalog limits the allowed levels. The model settings store a separate choice for each
+named definition.
 
 The product's roles also supply `turnTimeoutMs`, the maximum time without turn progress in
 milliseconds (`null` or zero for no limit). Core's `coordinator`, `relay`, and `standard` roles use
@@ -659,14 +674,15 @@ milliseconds (`null` or zero for no limit). Core's `coordinator`, `relay`, and `
 The defaults are stored under `${DATA_DIR}/plugins/<product-plugin>/model-settings.json`. Each
 product plugin owns its own store and its own methods `ragents.product.modelSettings.read` and
 `.save`. Reading requires `settings.read`, saving additionally `settings.write`. A save transmits
-all actual roles; missing, duplicate, or unknown roles, models not offered, and disallowed thinking
+every declared agent. Missing, duplicate, or unknown agent names, models not offered, and disallowed thinking
 levels are rejected before writing. The file is replaced atomically.
 
 If the file is missing, invalid configured defaults abort the start. A stored file is checked for
-shape, including exact fields and all roles without duplicates. Damaged files abort the start with
+exact fields, duplicate names and unknown names. When a profile adds an agent, its definition
+supplies the model and thinking defaults until settings are saved again. Damaged files abort the start with
 the cause. A stored model or thinking level that is no longer offered keeps the server starting
-and remains visible in settings and start options. Using that default for a new coordinator or an
-agent fails with the role, stored value, source file, and Settings, Models as the place to fix it.
+and remains visible in settings and start options. Using that default for a new chat or a worker
+fails with the agent name, stored value, source file, and Settings, Models as the place to fix it.
 Each affected role has a notice; all affected roles must have an offered model and level before
 saving the complete draft. An explicit valid start or spawn selection remains authoritative;
 existing actors keep their frozen execution. New actors and defaults of runs not yet started use
@@ -675,7 +691,7 @@ of these role defaults.
 
 The global coordinator still has its own immediately effective model selection and its own store.
 Its initial selection is stored at the first initialization only if it validates. A stale inherited
-coordinator default stays in memory, fails when used, and is derived again from the role default at
+agent default stays in memory, fails when used, and is derived again from its definition at
 the next start. Once stored, changes to the product defaults do not switch it, even after a restart;
 conversely, its own selection changes no defaults for new runs or agents.
 
@@ -1019,8 +1035,7 @@ User permissions such as `runs.write` instead control access to application rout
 The `tools` value on spawn selects the actor's function API: `[]` for a plain LLM, a list of
 names for selected functions plus automatic TypeScript tools, or `null` for the dynamic full set.
 `exactTools: true` requires an explicit array and adds no TypeScript tools; names explicitly
-included remain eligible. The profile's `AGENT_TOOLS` list also applies. Each actor has its own
-selection. Delegable engine capabilities are inherited as grants and can be reduced
+included remain eligible. A spawn from a named definition uses its own tool selection. Delegable engine capabilities are inherited as grants and can be reduced
 with `withoutCapabilities`. Prompt instructions describe a role but grant no technical access.
 Actor programs also declare required functions under `capabilities`; this limits calls but does
 not supply missing grants. The [runtime guide](../homepage/guide-runtime.html#equipping-subagents)

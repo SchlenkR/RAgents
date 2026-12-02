@@ -18,8 +18,13 @@ const relayCatalog = {
   data: models.map(({ id, ...catalog }) => ({ id, object: "model", catalog: { ...catalog, compaction } })),
 };
 const defaultProduct = {
-  AGENT_PROVIDER: "local", AGENT_MODEL: "worker", AGENT_COORDINATOR_MODEL: "coordinator",
-  AGENT_THINKING: "off", AGENT_COORDINATOR_THINKING: "off",
+  AGENT_PROVIDER: "local",
+  DEFAULT_AGENT: "coordinator",
+  AGENTS: {
+    coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "coordinator", thinking: "off", capabilities: "*" },
+    relay: { label: "Relay", prompt: "", tools: null, model: "coordinator", thinking: "off", capabilities: "*" },
+    standard: { label: "Standard", prompt: "", tools: null, model: "worker", thinking: "off", capabilities: "*" },
+  },
 };
 
 const fixture = (host: Readonly<Record<string, unknown>> = {}, product: Readonly<Record<string, unknown>> = defaultProduct, withProviders = true) => {
@@ -37,8 +42,8 @@ export const config = {
   const env: NodeJS.ProcessEnv = { ...process.env, RAGENTS_DEV: "1", PRODUCT_PROFILE: "model-check", PRODUCT_PROFILE_FILE: profile,
     DATA_DIR: path.join(directory, "data"), TEST_MODEL_KEY: "test-key", PORT: undefined, BIND_ADDRESS: undefined,
     MODEL_PROVIDERS: undefined, MODEL_ALIASES: undefined, TITLE_MODEL: undefined,
-    AGENT_PROVIDER: undefined, AGENT_MODEL: undefined, AGENT_COORDINATOR_MODEL: undefined, AGENT_MODELS: undefined,
-    AGENT_MODEL_REASONING: undefined, AGENT_THINKING: undefined, AGENT_COORDINATOR_THINKING: undefined, MODEL_SELECTABLE: undefined,
+    AGENT_PROVIDER: undefined, AGENTS: undefined, DEFAULT_AGENT: undefined, AGENT_MODELS: undefined,
+    AGENT_MODEL_REASONING: undefined, MODEL_SELECTABLE: undefined,
     RELAY_URL: undefined, RELAY_TOKEN: undefined, TEST_RELAY_TOKEN: "test-relay-token" };
   return { directory, options: { cwd: path.join(root, "apps/server"), env } };
 };
@@ -65,19 +70,39 @@ test("direct configured models supply the product roles and selection, optionall
   }
 });
 
-test("invalid model configuration fails startup with the key, provider and configured names", { timeout: 120_000 }, () => {
+test("invalid profile configuration fails startup with the offending agent and key", { timeout: 180_000 }, () => {
+  const agent = (overrides: Record<string, unknown>) => ({
+    ...defaultProduct, AGENTS: { ...defaultProduct.AGENTS, standard: { ...defaultProduct.AGENTS.standard, ...overrides } },
+  });
   const cases = [
     { host: {}, product: { ...defaultProduct, AGENT_PROVIDER: undefined }, error: /AGENT_PROVIDER: provider openrouter is not configured; declare it in MODEL_PROVIDERS or set AGENT_PROVIDER/ },
-    ...["AGENT_MODEL", "AGENT_COORDINATOR_MODEL"].map((key) => ({ host: {}, product: { ...defaultProduct, [key]: "missing" }, error: new RegExp(`${key}: model missing is not configured for provider local; configured model ids: worker, coordinator, extra`) })),
-    { host: {}, product: { ...defaultProduct, AGENT_COORDINATOR_THINKING: "max" }, error: /thinking level max of role coordinator is not available/ },
+    { host: {}, product: agent({ model: "missing" }), saved: true, error: /AGENTS.standard.model: model missing is not configured for provider local; configured model ids: worker, coordinator, extra/ },
+    { host: {}, product: { ...defaultProduct, AGENTS: { ...defaultProduct.AGENTS, coordinator: { ...defaultProduct.AGENTS.coordinator, thinking: "max" } } }, saved: true, error: /thinking level max of role coordinator is not available/ },
     { host: {}, product: { ...defaultProduct, AGENT_MODELS: ["worker", "coordinator", "missing"] }, error: /AGENT_MODELS: model missing is not configured for provider local; configured model ids: worker, coordinator, extra/ },
+    { host: {}, product: { ...defaultProduct, AGENTS: { "bad.name": defaultProduct.AGENTS.standard } }, error: /AGENTS.bad.name needs a lowercase actor handle/ },
+    { host: {}, product: { ...defaultProduct, CHAT_STEPS_MODE_COORDINATOR: "grouped" }, error: /CHAT_STEPS_MODE_COORDINATOR was removed; use CHAT_STEPS_MODE_PRIMARY/ },
+    { host: {}, product: agent({ typo: true }), error: /AGENTS.standard: unknown keys typo/ },
+    { host: {}, product: agent({ tools: ["missing_function"] }), error: /AGENTS.standard.tools: unknown tools missing_function/ },
+    { host: {}, product: agent({ capabilities: ["unknown"] }), error: /AGENTS.standard.capabilities: unknown capability unknown/ },
+    { host: {}, product: agent({ prompt: undefined, promptPath: "missing.hbs" }), error: /AGENTS.standard.promptPath: missing file/ },
+    { host: {}, product: agent({ suffixPath: "missing.hbs" }), error: /AGENTS.standard.suffixPath: missing file/ },
+    { host: {}, product: { ...defaultProduct, DEFAULT_AGENT: "absent" }, error: /DEFAULT_AGENT: unknown agent absent/ },
+    { host: {}, product: { AGENT_MODEL: "worker" }, error: /AGENT_MODEL was removed; declare AGENTS and DEFAULT_AGENT/ },
+    { host: { AGENT_THINKING: "low" }, product: defaultProduct, error: /AGENT_THINKING was removed; declare AGENTS and DEFAULT_AGENT/ },
     { host: { TITLE_MODEL: "missing" }, product: defaultProduct, error: /TITLE_MODEL: model missing is not configured; configured model ids: worker, coordinator, extra/ },
     { host: {}, product: { ...defaultProduct, OPENROUTER_API_KEY: { kind: "environment", name: "TEST_MODEL_KEY" } }, error: /ragents\.product\.OPENROUTER_API_KEY is not declared for this plugin/ },
   ];
   for (const entry of cases) {
     const { directory, options } = fixture(entry.host, entry.product);
     try {
-      const result = spawnSync(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], { ...options, encoding: "utf8", timeout: 30_000 });
+      if (entry.saved) {
+        const storage = path.join(options.env.DATA_DIR!, "plugins", "ragents.product");
+        mkdirSync(storage, { recursive: true });
+        writeFileSync(path.join(storage, "model-settings.json"), JSON.stringify({
+          profiles: Object.keys(defaultProduct.AGENTS).map((name) => ({ name, model: "extra", thinking: "off" })),
+        }));
+      }
+      const result = spawnSync(process.execPath, ["--import", "tsx", "src/main.ts", "--stdio"], { ...options, encoding: "utf8", timeout: 30_000 });
       assert.equal(result.error, undefined);
       assert.equal(result.status, 1, `${JSON.stringify(entry.product)}\n${result.stdout}\n${result.stderr}`);
       assert.match(`${result.stdout}\n${result.stderr}`, entry.error);

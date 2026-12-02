@@ -30,7 +30,7 @@ export const handlebarsPrompt = (
     order,
     render: async (context) => {
       template ??= readFile(file, "utf8").then((source) => Handlebars.compile(source));
-      return (await template)({ ...values }, renderOptions(context));
+      return (await template)({ ...values, agent: context.agent }, renderOptions(context));
     },
   };
 };
@@ -51,7 +51,7 @@ const renderOption = async (file: string, context: PromptRenderContext): Promise
   const cached = optionTemplates.get(file)
     ?? readFile(file, "utf8").then((source) => Handlebars.compile(source));
   optionTemplates.set(file, cached);
-  return (await cached)({}, renderOptions(context));
+  return (await cached)({ agent: context.agent }, renderOptions(context));
 };
 
 export const renderSystemPromptOption = async (

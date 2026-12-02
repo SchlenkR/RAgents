@@ -14,6 +14,7 @@ import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/pro
 import { orchestrationToolContributor } from "./functions.js";
 import { createRunScriptToolContributor } from "./run-script-tools.js";
 import { createRunStopContributor } from "./run-stop-tool.js";
+import { productAgent, productRuntimeToken } from "@ragents/host/ragents/product-runtime.js";
 import { runManagementToken } from "@ragents/host/ragents/global-chat.js";
 
 const orchestrationPlugin = (plugins: PluginHost): RAgentsPlugin => ({
@@ -21,11 +22,11 @@ const orchestrationPlugin = (plugins: PluginHost): RAgentsPlugin => ({
   register: (host) => {
     const management = () => host.service(runManagementToken)();
     host.functions(
-      orchestrationToolContributor(() => plugins.actorRuntimes.describe()),
+      orchestrationToolContributor(() => plugins.actorRuntimes.describe(), (name) => productAgent(host.service(productRuntimeToken), name)),
       createRunScriptToolContributor(management),
       createRunStopContributor(
         (runId) => management().stop(runId),
-        (error) => console.error("Run stop by the coordinator failed", error),
+        (error) => console.error("Run stop by an actor failed", error),
       ),
     );
     host.operations({

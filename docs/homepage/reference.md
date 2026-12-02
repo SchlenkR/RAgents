@@ -5905,7 +5905,7 @@ The run scripts of this profile that can join this run: entry, title, descriptio
 
 Owner: ragents.orchestration. Scope: per-turn. Native model tool: yes. Availability: conditional.
 
-Only with the capability script.start, which the coordinator holds and passes to no agent it spawns.
+Only with the first-hand capability script.start.
 
 #### Input
 
@@ -5969,7 +5969,7 @@ A run script is a prepared setup of this profile: a TypeScript actor that arrang
 
 Owner: ragents.orchestration. Scope: per-turn. Native model tool: yes. Availability: conditional.
 
-Only with the capability script.start, which the coordinator holds and passes to no agent it spawns.
+Only with the first-hand capability script.start.
 
 #### Input
 
@@ -9550,11 +9550,11 @@ The bundled examples demonstrate how RAgents concepts work together and provide 
 
 ### Use case
 
-[Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Pass a list through four AI helpers](#start-ragents.reference.20-circle-of-four), [Clarify a decision](#start-ragents.reference.decision-brief), [Learning goal in stages](#start-ragents.reference.learning-sprint), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Hide notes and find them again](#start-ragents.reference.90-actor-notes), [Maintain a list in the chat and in a window](#start-ragents.reference.100-shared-actor-list), [Set up collection board](#start-ragents.reference.shared-actor-list), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round without coordinator](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Editorial workbench](#start-ragents.reference.150-editorial-workbench), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Learning companion with materials](#start-ragents.reference.160-learning-companion), [Image collection with captions](#start-ragents.reference.170-photo-collection), [Decision workbench](#start-ragents.reference.180-decision-workbench), [Review texts and share results selectively](#start-ragents.reference.190-review-queue), [Find errors in an appointment list](#start-ragents.reference.200-typescript-diagnostics), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover), [Approve proposals together](#start-ragents.reference.220-actor-approval-list), [One list in two views](#start-ragents.reference.230-shared-state-views), [Collect answers automatically](#start-ragents.reference.240-live-result-list), [Balcony wizard](#start-ragents.reference.250-balcony-wizard), [Open the helper behind a mini-app](#example-mini-app-owner-inspector), [Switch between chat and apps](#example-switch-chat-and-apps), [Keep an eye on two runs](#example-global-run-overview), [Start a prepared circle globally](#example-global-prepared-run), [Start over after planning](#example-reset-completed-global-chat), [Cancel a reset at first](#example-reset-without-losing-draft), [Set up the coordinator for short answers](#example-coordinator-model-settings), [Choose the model for short titles](#example-title-model-selection), [Turn off automatic titles](#example-disable-generated-titles), [Map a capability to its plugin](#example-extension-capability-settings), [See the language server as a run process](#example-language-server-process), [Open a short-lived local preview](#example-local-preview-process), [Read a draft in the file tree](#example-workspace-draft-preview), [Compare files with the same name in two runs](#example-separate-run-files), [Find a shared list again after a restart](#example-restore-shared-list), [Continue two conversation histories after a restart](#example-restore-conversation-context), [Discuss your own sketch in the chat](#example-image-paste-conversation), [Compare a short clip with its schedule](#example-video-and-document-drop)
+[Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Pass a list through four AI helpers](#start-ragents.reference.20-circle-of-four), [Clarify a decision](#start-ragents.reference.decision-brief), [Learning goal in stages](#start-ragents.reference.learning-sprint), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Hide notes and find them again](#start-ragents.reference.90-actor-notes), [Maintain a list in the chat and in a window](#start-ragents.reference.100-shared-actor-list), [Set up collection board](#start-ragents.reference.shared-actor-list), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Editorial workbench](#start-ragents.reference.150-editorial-workbench), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Learning companion with materials](#start-ragents.reference.160-learning-companion), [Image collection with captions](#start-ragents.reference.170-photo-collection), [Decision workbench](#start-ragents.reference.180-decision-workbench), [Review texts and share results selectively](#start-ragents.reference.190-review-queue), [Find errors in an appointment list](#start-ragents.reference.200-typescript-diagnostics), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover), [Approve proposals together](#start-ragents.reference.220-actor-approval-list), [One list in two views](#start-ragents.reference.230-shared-state-views), [Collect answers automatically](#start-ragents.reference.240-live-result-list), [Balcony wizard](#start-ragents.reference.250-balcony-wizard), [Open the helper behind a mini-app](#example-mini-app-owner-inspector), [Switch between chat and apps](#example-switch-chat-and-apps), [Keep an eye on two runs](#example-global-run-overview), [Start a prepared circle globally](#example-global-prepared-run), [Start over after planning](#example-reset-completed-global-chat), [Cancel a reset at first](#example-reset-without-losing-draft), [Set up the coordinator for short answers](#example-coordinator-model-settings), [Choose the model for short titles](#example-title-model-selection), [Turn off automatic titles](#example-disable-generated-titles), [Map a capability to its plugin](#example-extension-capability-settings), [See the language server as a run process](#example-language-server-process), [Open a short-lived local preview](#example-local-preview-process), [Read a draft in the file tree](#example-workspace-draft-preview), [Compare files with the same name in two runs](#example-separate-run-files), [Find a shared list again after a restart](#example-restore-shared-list), [Continue two conversation histories after a restart](#example-restore-conversation-context), [Discuss your own sketch in the chat](#example-image-paste-conversation), [Compare a short clip with its schedule](#example-video-and-document-drop)
 
 ### Concept demo
 
-[Hello world on the surface](#start-ragents.reference.95-hello-world), [Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Pass a list through four AI helpers](#start-ragents.reference.20-circle-of-four), [Clarify a decision](#start-ragents.reference.decision-brief), [Have a message delivered](#start-ragents.reference.30-llm-without-runtime-knowledge), [Learning goal in stages](#start-ragents.reference.learning-sprint), [Complete three tasks in order](#start-ragents.reference.35-actor-input-fifo), [Listen in on other helpers selectively](#start-ragents.reference.40-subscription-matrix), [Turn a forwarding off again](#start-ragents.reference.50-subscription-removal), [Stop a helper in the conversation circle](#start-ragents.reference.60-stop-in-the-circle), [Pass on a note selectively](#start-ragents.reference.65-artifact-least-privilege), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Find errors in C# and TypeScript](#start-ragents.reference.75-lsp-demo), [Hide notes and find them again](#start-ragents.reference.90-actor-notes), [Maintain a list in the chat and in a window](#start-ragents.reference.100-shared-actor-list), [Set up collection board](#start-ragents.reference.shared-actor-list), [See question, tasks, and document together](#start-ragents.reference.110-all-card-slots), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round without coordinator](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Editorial workbench](#start-ragents.reference.150-editorial-workbench), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Learning companion with materials](#start-ragents.reference.160-learning-companion), [Image collection with captions](#start-ragents.reference.170-photo-collection), [Take stock of the run](#start-ragents.reference.run-roster), [Decision workbench](#start-ragents.reference.180-decision-workbench), [Add a quick note](#start-ragents.reference.quick-note), [Review texts and share results selectively](#start-ragents.reference.190-review-queue), [Find errors in an appointment list](#start-ragents.reference.200-typescript-diagnostics), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover), [Approve proposals together](#start-ragents.reference.220-actor-approval-list), [One list in two views](#start-ragents.reference.230-shared-state-views), [Collect answers automatically](#start-ragents.reference.240-live-result-list), [Balcony wizard](#start-ragents.reference.250-balcony-wizard), [Open the helper behind a mini-app](#example-mini-app-owner-inspector), [Switch between chat and apps](#example-switch-chat-and-apps), [Keep an eye on two runs](#example-global-run-overview), [Start a prepared circle globally](#example-global-prepared-run), [Start over after planning](#example-reset-completed-global-chat), [Cancel a reset at first](#example-reset-without-losing-draft), [Set up the coordinator for short answers](#example-coordinator-model-settings), [Choose the model for short titles](#example-title-model-selection), [Turn off automatic titles](#example-disable-generated-titles), [Map a capability to its plugin](#example-extension-capability-settings), [See the language server as a run process](#example-language-server-process), [Open a short-lived local preview](#example-local-preview-process), [Read a draft in the file tree](#example-workspace-draft-preview), [Compare files with the same name in two runs](#example-separate-run-files), [Find a shared list again after a restart](#example-restore-shared-list), [Continue two conversation histories after a restart](#example-restore-conversation-context), [Discuss your own sketch in the chat](#example-image-paste-conversation), [Compare a short clip with its schedule](#example-video-and-document-drop)
+[Hello world on the surface](#start-ragents.reference.95-hello-world), [Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Pass a list through four AI helpers](#start-ragents.reference.20-circle-of-four), [Clarify a decision](#start-ragents.reference.decision-brief), [Have a message delivered](#start-ragents.reference.30-llm-without-runtime-knowledge), [Learning goal in stages](#start-ragents.reference.learning-sprint), [Complete three tasks in order](#start-ragents.reference.35-actor-input-fifo), [Listen in on other helpers selectively](#start-ragents.reference.40-subscription-matrix), [Turn a forwarding off again](#start-ragents.reference.50-subscription-removal), [Stop a helper in the conversation circle](#start-ragents.reference.60-stop-in-the-circle), [Pass on a note selectively](#start-ragents.reference.65-artifact-least-privilege), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Find errors in C# and TypeScript](#start-ragents.reference.75-lsp-demo), [Hide notes and find them again](#start-ragents.reference.90-actor-notes), [Maintain a list in the chat and in a window](#start-ragents.reference.100-shared-actor-list), [Set up collection board](#start-ragents.reference.shared-actor-list), [See question, tasks, and document together](#start-ragents.reference.110-all-card-slots), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Editorial workbench](#start-ragents.reference.150-editorial-workbench), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Learning companion with materials](#start-ragents.reference.160-learning-companion), [Image collection with captions](#start-ragents.reference.170-photo-collection), [Take stock of the run](#start-ragents.reference.run-roster), [Decision workbench](#start-ragents.reference.180-decision-workbench), [Add a quick note](#start-ragents.reference.quick-note), [Review texts and share results selectively](#start-ragents.reference.190-review-queue), [Find errors in an appointment list](#start-ragents.reference.200-typescript-diagnostics), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover), [Approve proposals together](#start-ragents.reference.220-actor-approval-list), [One list in two views](#start-ragents.reference.230-shared-state-views), [Collect answers automatically](#start-ragents.reference.240-live-result-list), [Balcony wizard](#start-ragents.reference.250-balcony-wizard), [Open the helper behind a mini-app](#example-mini-app-owner-inspector), [Switch between chat and apps](#example-switch-chat-and-apps), [Keep an eye on two runs](#example-global-run-overview), [Start a prepared circle globally](#example-global-prepared-run), [Start over after planning](#example-reset-completed-global-chat), [Cancel a reset at first](#example-reset-without-losing-draft), [Set up the coordinator for short answers](#example-coordinator-model-settings), [Choose the model for short titles](#example-title-model-selection), [Turn off automatic titles](#example-disable-generated-titles), [Map a capability to its plugin](#example-extension-capability-settings), [See the language server as a run process](#example-language-server-process), [Open a short-lived local preview](#example-local-preview-process), [Read a draft in the file tree](#example-workspace-draft-preview), [Compare files with the same name in two runs](#example-separate-run-files), [Find a shared list again after a restart](#example-restore-shared-list), [Continue two conversation histories after a restart](#example-restore-conversation-context), [Discuss your own sketch in the chat](#example-image-paste-conversation), [Compare a short clip with its schedule](#example-video-and-document-drop)
 
 | Concept | Examples |
 | --- | --- |
@@ -9571,12 +9571,12 @@ The bundled examples demonstrate how RAgents concepts work together and provide 
 | Actor chat | [Learning companion with materials](#start-ragents.reference.160-learning-companion), [Image collection with captions](#start-ragents.reference.170-photo-collection) |
 | Controlled chat | [Decision workbench](#start-ragents.reference.180-decision-workbench), [Approve proposals together](#start-ragents.reference.220-actor-approval-list) |
 | Language diagnostics | [Find errors in C# and TypeScript](#start-ragents.reference.75-lsp-demo), [Find errors in an appointment list](#start-ragents.reference.200-typescript-diagnostics) |
-| Primary actor | [Moderated round without coordinator](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover) |
+| Primary actor | [Moderated round](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover) |
 | Start guide | [Set up collection board](#start-ragents.reference.shared-actor-list), [Set up conversation circle](#start-ragents.reference.conversation-circle) |
 | Questions | [See question, tasks, and document together](#start-ragents.reference.110-all-card-slots), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover) |
 | To-dos | [See question, tasks, and document together](#start-ragents.reference.110-all-card-slots), [Hand a conversation over to a moderator](#start-ragents.reference.210-moderator-handover) |
 | Journal inspection | [Complete three tasks in order](#start-ragents.reference.35-actor-input-fifo), [Listen in on other helpers selectively](#start-ragents.reference.40-subscription-matrix), [Stop a helper in the conversation circle](#start-ragents.reference.60-stop-in-the-circle), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Review texts and share results selectively](#start-ragents.reference.190-review-queue) |
-| Run scripts | [Set up collection board](#start-ragents.reference.shared-actor-list), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round without coordinator](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Take stock of the run](#start-ragents.reference.run-roster), [Add a quick note](#start-ragents.reference.quick-note) |
+| Run scripts | [Set up collection board](#start-ragents.reference.shared-actor-list), [Set up conversation circle](#start-ragents.reference.conversation-circle), [Moderated round](#start-ragents.reference.moderated-round), [Set up balcony wizard](#start-ragents.reference.balcony-wizard), [Learning afternoon](#start-ragents.reference.learning-afternoon), [Start word game](#start-ragents.reference.word-game), [Take stock of the run](#start-ragents.reference.run-roster), [Add a quick note](#start-ragents.reference.quick-note) |
 | Skills | [Clarify a decision](#start-ragents.reference.decision-brief), [Learning goal in stages](#start-ragents.reference.learning-sprint) |
 | Actor functions | [Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Count messages without AI](#start-ragents.reference.70-headless-counter), [Hide notes and find them again](#start-ragents.reference.90-actor-notes), [Maintain a list in the chat and in a window](#start-ragents.reference.100-shared-actor-list), [Editorial workbench](#start-ragents.reference.150-editorial-workbench), [Approve proposals together](#start-ragents.reference.220-actor-approval-list), [One list in two views](#start-ragents.reference.230-shared-state-views), [Balcony wizard](#start-ragents.reference.250-balcony-wizard) |
 | View visibility | [Count characters, words, and lines](#start-ragents.reference.80-actor-text-analysis), [Hide notes and find them again](#start-ragents.reference.90-actor-notes) |
@@ -10937,8 +10937,7 @@ Tags: Run scripts, Use case, Concept demo, Start guide, Actor functions, Actor s
     "Mini-apps",
     "LLM actor with view"
   ],
-  "action": "script",
-  "coordinator": true
+  "action": "script"
 }
 ```
 
@@ -10948,7 +10947,7 @@ Complete package sources are in [run-setup.md](run-setup.md).
 
 ### ragents.reference.conversation-circle: Set up conversation circle
 
-A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The coordinator then leads the rounds.
+A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The chat agent then leads the rounds.
 
 Tags: Run scripts, Use case, Concept demo, Start guide, Agent teams.
 
@@ -10957,7 +10956,7 @@ Tags: Run scripts, Use case, Concept demo, Start guide, Agent teams.
   "id": "ragents.reference.conversation-circle",
   "owner": "ragents.reference",
   "title": "Set up conversation circle",
-  "description": "A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The coordinator then leads the rounds.",
+  "description": "A prepared setup shows parameterization through a start guide and the participants of a conversation circle. The chat agent then leads the rounds.",
   "order": 120,
   "guide": "ragents.reference.conversation-circle",
   "tags": [
@@ -10967,8 +10966,7 @@ Tags: Run scripts, Use case, Concept demo, Start guide, Agent teams.
     "Start guide",
     "Agent teams"
   ],
-  "action": "script",
-  "coordinator": true
+  "action": "script"
 }
 ```
 
@@ -10976,9 +10974,9 @@ Complete package sources are in [run-setup.md](run-setup.md).
 
 <a id="start-ragents.reference.moderated-round"></a>
 
-### ragents.reference.moderated-round: Moderated round without coordinator
+### ragents.reference.moderated-round: Moderated round
 
-A prepared setup shows a run that works without a coordinator from the start. The moderator becomes the primary actor and your direct contact in the chat.
+The script creates a moderator and chooses it as the primary actor and your direct contact in the chat.
 
 Tags: Run scripts, Use case, Concept demo, Primary actor, Agent teams.
 
@@ -10986,8 +10984,8 @@ Tags: Run scripts, Use case, Concept demo, Primary actor, Agent teams.
 {
   "id": "ragents.reference.moderated-round",
   "owner": "ragents.reference",
-  "title": "Moderated round without coordinator",
-  "description": "A prepared setup shows a run that works without a coordinator from the start. The moderator becomes the primary actor and your direct contact in the chat.",
+  "title": "Moderated round",
+  "description": "The script creates a moderator and chooses it as the primary actor and your direct contact in the chat.",
   "order": 130,
   "tags": [
     "Run scripts",
@@ -10997,7 +10995,7 @@ Tags: Run scripts, Use case, Concept demo, Primary actor, Agent teams.
     "Agent teams"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 
@@ -11028,7 +11026,7 @@ Tags: Run scripts, Use case, Concept demo, Mini-apps, LLM actor with view, Contr
     "Primary actor"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 
@@ -11060,7 +11058,7 @@ Tags: Run scripts, Use case, Concept demo, Mini-apps, TypeScript actors, Agent t
     "Primary actor"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 
@@ -11091,7 +11089,7 @@ Tags: Run scripts, Use case, Concept demo, Mini-apps, TypeScript actors, Agent t
     "Subscriptions"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 
@@ -11118,7 +11116,7 @@ Tags: Run scripts, Concept demo, TypeScript actors.
     "TypeScript actors"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 
@@ -11145,7 +11143,7 @@ Tags: Run scripts, Concept demo, TypeScript actors.
     "TypeScript actors"
   ],
   "action": "script",
-  "coordinator": false
+  "agent": false
 }
 ```
 

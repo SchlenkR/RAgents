@@ -16,6 +16,7 @@ import { MAX_CHAT_ATTACHMENT_BYTES, MAX_CHAT_REQUEST_BYTES, parseChatAttachments
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
 import { modelStartOption } from "../src/plugin-support/product-start-options.ts";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const attachment = (name = "photo.png", mediaType = "image/png", content = Buffer.from([0, 255, 7, 19])): ChatAttachmentInput =>
   ({ name, mediaType, data: content.toString("base64") });
@@ -39,8 +40,8 @@ const fixture = async (input: readonly string[]) => {
   } as unknown as Engine;
   const create = () => new RunChatSession({
     id: "attachment-run", engine,
-    coordinator: { handle: "coordinator", displayName: "Coordinator", profile: "coordinator", runTitle: "Attachments", ownerHandle: "owner", ownerDisplayName: "Owner" },
-    prompt: () => "Test", assertUsable: () => undefined, prepare: async () => undefined,
+    product: chatProduct("coordinator", { runTitle: "Attachments", prompt: "Test" }),
+    assertUsable: () => undefined, prepare: async () => undefined,
     prepareWorkspace: async () => undefined, started: async () => undefined, scriptEntryFor: () => undefined, startEntryFor: () => undefined,
     actorPrograms: unavailableActorPrograms,
   });

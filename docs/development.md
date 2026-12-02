@@ -5,7 +5,7 @@ architecture, plugins, profiles, configuration, development, and the rules by wh
 documentation are done here. `AGENTS.md` and `CLAUDE.md` point here.
 
 RAgents is a workshop for AI agents: in the browser, in VS Code, and in the console. You chat
-with a coordinator; it can start further agents and equip actors with TypeScript functions and
+with a profile-defined agent that can use its tools to start further agents and equip actors with TypeScript functions and
 mini-apps. Everything that happens is recorded in a journal; the state always comes from
 replaying this journal, never from caches. What a user sees and can do is in `docs/usage.md` and
 on the [homepage](https://schlenkr.github.io/RAgents/), how to install and operate it in

@@ -31,7 +31,7 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       List the host's methods with their one-line descriptions (runs.read and runs.inspect).
   acp [--profile <p>] [--data-dir <folder>]
       Serve Agent Client Protocol v1 over stdio for an editor. Logs go to stderr.
-  run [<folder>] "<task>" [--profile <p>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <isolated|full>] [--json]
+  run [<folder>] "<task>" [--profile <p>] [--agent <name>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <isolated|full>] [--json]
       [--share <user>[:read|:write]]... [--share-all <read|write>]
       Starts the profile's host if none is running, creates a run with a path binding to the
       folder, sends the task and waits until the turn ends. A single value is always the task:
@@ -88,7 +88,7 @@ type ScriptParameterValues = Readonly<Record<string, unknown>>;
 
 export type AgentCommand =
   | CallCommand
-  | { readonly kind: "run"; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: "isolated" | "full" }
+  | { readonly kind: "run"; readonly agent?: string; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: "isolated" | "full" }
   | { readonly kind: "send"; readonly profile: string; readonly runId: string; readonly text: string; readonly json: boolean }
   | { readonly kind: "journal"; readonly profile: string; readonly runId: string; readonly json: boolean; readonly tools: boolean }
   | { readonly kind: "stop-turn"; readonly profile: string; readonly runId: string }
@@ -98,6 +98,7 @@ export type AgentCommand =
   | { readonly kind: "share"; readonly profile: string; readonly runId: string; readonly sharing: RunSharing | undefined; readonly json: boolean };
 
 interface Flags {
+  readonly agent: string | undefined;
   readonly profile: string;
   readonly entry: string | undefined;
   readonly workstation: string | undefined;
@@ -116,7 +117,7 @@ interface Flags {
   readonly positional: readonly string[];
 }
 
-const VALUE_FLAGS = new Set(["--profile", "--entry", "--workstation", "--access", "--parameters", "--share", "--share-all", "--all"]);
+const VALUE_FLAGS = new Set(["--profile", "--agent", "--entry", "--workstation", "--access", "--parameters", "--share", "--share-all", "--all"]);
 
 const scan = (argv: readonly string[], allowed: readonly string[]): Flags => {
   const positional: string[] = [];
@@ -143,6 +144,7 @@ const scan = (argv: readonly string[], allowed: readonly string[]): Flags => {
   return {
     profile: values.get("--profile") ?? defaultProfile(),
     entry: values.get("--entry"),
+    agent: values.get("--agent"),
     workstation: values.get("--workstation"),
     access: values.get("--access"),
     parameters: values.get("--parameters"),
@@ -189,7 +191,7 @@ export const parseArguments = (argv: readonly string[]): AgentCommand => {
     return { kind: "call", profile: flags.profile, method, params, raw: flags.raw };
   }
   if (command === "run") {
-    const flags = scan(rest, ["--profile", "--entry", "--parameters", "--workstation", "--access", "--json", "--share", "--share-all"]);
+    const flags = scan(rest, ["--profile", "--agent", "--entry", "--parameters", "--workstation", "--access", "--json", "--share", "--share-all"]);
     if (flags.positional.length > 2) throw new Error(`run takes at most two values, not ${flags.positional.length}.`);
     const [folder, text] = flags.positional.length === 2 ? flags.positional : [undefined, flags.positional[0]];
     if (!text) throw new Error(`run needs "<task>", optionally preceded by <folder>.\n\n${usage()}`);
@@ -202,6 +204,7 @@ export const parseArguments = (argv: readonly string[]): AgentCommand => {
     if (flags.access !== undefined && flags.access !== "isolated" && flags.access !== "full") throw new Error(`--access takes isolated or full, not ${flags.access}.`);
     const shared = flags.shares.length > 0 || flags.shareAll !== undefined;
     return { kind: "run", profile: flags.profile, folder, text, entry: flags.entry, json: flags.json,
+      ...(flags.agent !== undefined ? { agent: flags.agent } : {}),
       ...(flags.parameters !== undefined ? { parameters: parsedParameters(flags.parameters) } : {}),
       ...(flags.workstation ? { workstation: flags.workstation } : {}),
       ...(flags.access ? { access: flags.access } : {}),
@@ -534,11 +537,12 @@ const runCommand = async (command: Extract<AgentCommand, { kind: "run" }>, write
     note(`== Shared with ${sharingLines(shared.sharing).join(", ")}`);
   }
   const entry = command.entry;
-  if (entry) await withLoginHint(() => rpc.call(coreContracts.chat.start, { runId, entry, ...(command.parameters ? { parameters: command.parameters } : {}) }));
+  const agent = command.agent === undefined ? {} : { agent: command.agent };
+  if (entry) await withLoginHint(() => rpc.call(coreContracts.chat.start, { runId, entry, ...agent, ...(command.parameters ? { parameters: command.parameters } : {}) }));
   const outcome = await withLoginHint(() => follow({ rpc, baseUrl, runId, text: command.text, json: command.json, write,
     send: () => command.entry
       ? sendWhenChatReady(rpc, runId, command.text)
-      : rpc.call(coreContracts.chat.send, { runId, text: command.text }).then(() => undefined) }));
+      : rpc.call(coreContracts.chat.send, { runId, ...agent, text: command.text }).then(() => undefined) }));
   write(`run: ${runId}`);
   return EXIT_CODES[outcome];
 };

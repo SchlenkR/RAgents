@@ -2,14 +2,13 @@
 title: Set up balcony wizard
 description: "A prepared AI interview shows adaptive questions in a mini-app of its own. The advisor is the primary actor from the start; the form counts five answers."
 order: 140
-coordinator: false
+agent: false
 tags: Run scripts, Use case, Concept demo, Mini-apps, LLM actor with view, Controlled chat, Primary actor
 ---
 
 The TypeScript setup creates a balcony advisor with the role `standard` and explicitly
 without tools. The bundled program `actors/balcony-app/` binds a standalone mini-app to
-this actor. The app is available beside Chat; no coordinator
-is created for this run. The advisor becomes the primary actor and keeps its own
+this actor. The app is available beside Chat. The advisor becomes the primary actor and keeps its own
 interview prompt.
 
 In the app, "Start consultation" begins the conversation. The LLM asks one question at a time

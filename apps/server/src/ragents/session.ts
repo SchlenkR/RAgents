@@ -7,7 +7,6 @@ import type { ChatSessionLike, ChatUser, RunScriptListing, ScriptStartRequest, S
 import {
   addressOf,
   attachmentInputKind,
-  capabilityNames,
   DomainError,
   eventSubjectOf,
   firstHandCapabilities,
@@ -34,9 +33,9 @@ import { awaitWithSignal, sharedPreparation } from "../plugin-support/await-with
 import { modelLabel } from "../plugin-support/model-aliases.js";
 import type { StartOptionState } from "../plugin-support/start-options-contract.js";
 import type { Engine } from "./engine.js";
-import type { CoordinatorDescriptor } from "./product-runtime.js";
+import { productAgent, type ProductAgent, type ProductRuntimePolicy } from "./product-runtime.js";
 import { modelStartOptionId, startOptionScope, storedModel, storedStartOption, storedThinking } from "./start-option-state.js";
-import { coordinatorSelection, isRunCoordinator, storedModelChoice } from "./coordinator.js";
+import { chatModelSelection, isChatAgent, storedModelChoice } from "./chat-agent.js";
 import { chatEventsOf, chatHistoryOf, type ChatProjectionScope } from "./chat-projection.js";
 import { ChatTextPositions } from "./chat-text-positions.js";
 import type { GlobalChatPolicy } from "./global-chat.js";
@@ -60,8 +59,8 @@ const liveTurn = (emitProgress: boolean): LiveTurn => ({
   toolResults: new Set(),
 });
 
-const coordinatorGrants = (): CapabilityGrant[] =>
-  capabilityNames.map((capability) => ({
+const agentGrants = (agent: ProductAgent): CapabilityGrant[] =>
+  agent.capabilities.map((capability) => ({
     capability,
     scope: { kind: "run" as const },
     delegable: !firstHandCapabilities.includes(capability),
@@ -77,13 +76,14 @@ const userIdOf = (user: ChatUser | undefined): string | null => user?.id ?? null
 
 /** Who starts a run, through which template, and which start options it fixes. */
 interface StartChoice {
+  readonly agent?: string | false;
   readonly userId: string | null;
   readonly entry: SessionStartedContext["startEntry"];
   readonly fixed: ReadonlyMap<string, JsonValue>;
 }
 
 /** A start without a template fixes nothing. */
-const freeChoice = (userId: string | null): StartChoice => ({ userId, entry: null, fixed: new Map() });
+const freeChoice = (userId: string | null, agent?: string | false): StartChoice => ({ agent, userId, entry: null, fixed: new Map() });
 
 /** A script template together with the package the host installs when it is clicked. */
 export type RunScriptStart = RunScriptPackage & { entry: PublicStartEntry };
@@ -93,13 +93,12 @@ export type RunScriptPrograms = Pick<ActorProgramsService, "scriptParameters" | 
 export interface RunChatSessionOptions {
   engine: Engine;
   id: string;
-  coordinator: CoordinatorDescriptor;
+  product: Pick<ProductRuntimePolicy, "agents" | "defaultAgent" | "runTitle" | "ownerHandle" | "ownerDisplayName">;
   initialTitle?: string;
   toolNames?: readonly string[];
-  agentToolNames?: readonly string[];
+  globalAgent?: { name: string; label: string };
   modelSelection?: () => ModelSelection;
   inputContext?: GlobalChatPolicy["inputContext"];
-  prompt: () => string;
   assertUsable: (id: string) => void;
   prepare: (id: string, emitSystem: (text: string) => void, signal?: AbortSignal) => Promise<void>;
   prepareWorkspace: (id: string, emitSystem: (text: string) => void, signal?: AbortSignal) => Promise<void>;
@@ -113,13 +112,12 @@ export interface RunChatSessionOptions {
 export class RunChatSession implements ChatSessionLike {
   readonly id: string;
   readonly #engine: Engine;
-  readonly #coordinator: CoordinatorDescriptor;
+  readonly #product: RunChatSessionOptions["product"];
   readonly #initialTitle: string | undefined;
   readonly #toolNames: readonly string[] | null;
-  readonly #agentToolNames: readonly string[] | undefined;
+  readonly #globalAgent: RunChatSessionOptions["globalAgent"];
   readonly #modelSelection: (() => ModelSelection) | undefined;
   readonly #inputContext: GlobalChatPolicy["inputContext"];
-  readonly #prompt: () => string;
   readonly #assertUsable: (id: string) => void;
   readonly #prepare: (id: string, emitSystem: (text: string) => void, signal?: AbortSignal) => Promise<void>;
   readonly #prepareWorkspace: (id: string, emitSystem: (text: string) => void, signal?: AbortSignal) => Promise<void>;
@@ -159,13 +157,12 @@ export class RunChatSession implements ChatSessionLike {
   constructor(options: RunChatSessionOptions) {
     this.id = options.id;
     this.#engine = options.engine;
-    this.#coordinator = options.coordinator;
+    this.#product = options.product;
     this.#initialTitle = options.initialTitle;
     this.#toolNames = options.toolNames ?? null;
-    this.#agentToolNames = options.agentToolNames;
+    this.#globalAgent = options.globalAgent;
     this.#modelSelection = options.modelSelection;
     this.#inputContext = options.inputContext;
-    this.#prompt = options.prompt;
     this.#assertUsable = options.assertUsable;
     this.#prepare = options.prepare;
     this.#prepareWorkspace = options.prepareWorkspace;
@@ -192,7 +189,7 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   /** Before the start the run remembers the choice; afterwards it writes a changeable option to the journal. */
-  async selectStartOption(optionId: string, value: unknown, userId: string | null): Promise<StartOptionState> {
+  async selectStartOption(optionId: string, value: unknown, userId: string | null, agent?: string | false): Promise<StartOptionState> {
     const entry = this.#engine.startOptions.entry(optionId);
     if (!entry) throw new DomainError("option-unknown", `The start option ${optionId} is not registered.`, 404);
     if (!entry.option.selectable()) {
@@ -201,13 +198,13 @@ export class RunChatSession implements ChatSessionLike {
     if (this.startLocked && !entry.option.changeable) {
       throw new DomainError("option-locked", "The run is already running, the start options are fixed.", 409);
     }
-    const accepted = this.#engine.startOptions.accept(optionId, value, this.#startContext(userId));
+    const accepted = this.#engine.startOptions.accept(optionId, value, this.#startContext(userId, agent));
     if (!this.startLocked) {
       this.#startValues.set(optionId, accepted);
-      return this.#startOptionState(entry, userId);
+      return this.#startOptionState(entry, userId, agent);
     }
     if (!isDeepStrictEqual(storedStartOption(this.#engine.journal.stateOf(this.id), optionId), accepted)) {
-      if (optionId === modelStartOptionId) await this.#assertCoordinatorCanRead(accepted as { model?: string; thinking?: string });
+      if (optionId === modelStartOptionId) await this.#assertAgentCanRead(accepted as { model?: string; thinking?: string });
       const state = this.#engine.runtime.state(this.id);
       this.#engine.runtime.replacePluginState(
         { actorId: state.ownerId, commandId: `start-option:${optionId}:${this.id}:${this.#engine.runtime.view(this.id).revision}` },
@@ -215,8 +212,8 @@ export class RunChatSession implements ChatSessionLike {
         { pluginId: optionId, scope: startOptionScope, state: accepted },
       );
     }
-    await entry.option.changed?.(accepted, this.#startContext(userId));
-    return this.#startOptionState(entry, userId);
+    await entry.option.changed?.(accepted, this.#startContext(userId, agent));
+    return this.#startOptionState(entry, userId, agent);
   }
 
   /** The sharing this user chose before the start; nobody until they choose. */
@@ -231,12 +228,13 @@ export class RunChatSession implements ChatSessionLike {
     this.#pendingSharing.set(userId, sharing);
   }
 
-  /** Another model must be able to read the attachments the coordinator's conversation already contains. */
-  async #assertCoordinatorCanRead(choice: { model?: string; thinking?: string }): Promise<void> {
+  /** Another model must be able to read the attachments the starting agent's conversation already contains. */
+  async #assertAgentCanRead(choice: { model?: string; thinking?: string }): Promise<void> {
     const view = this.#engine.runtime.view(this.id);
-    const primary = primaryActorOf(view);
-    if (!primary || primary.kind === "human" || primary.execution.driver.kind !== "agent" || !isRunCoordinator(this.#engine.runtime, this.id, primary.id)) return;
-    const { provider, model } = coordinatorSelection(this.#engine.catalog, this.#coordinator,
+    const primary = view.actors.find((actor) => actor.kind === "agent" && actor.definition === view.agent
+      && actor.createdBy === view.ownerId && actor.lifecycle.kind !== "stopped");
+    if (!primary || primary.kind === "human" || primary.execution.driver.kind !== "agent") return;
+    const { provider, model } = chatModelSelection(this.#engine.catalog, this.#agentName(),
       { model: choice.model, thinking: choice.thinking }, primary.execution.driver.config);
     const attached = new Set(view.inputs.filter((input) => input.actorId === primary.id).flatMap((input) => input.artifactIds));
     const kinds = new Set(view.artifacts.filter((artifact) => attached.has(artifact.id)).map((artifact) => attachmentInputKind(artifact.mediaType)));
@@ -247,21 +245,34 @@ export class RunChatSession implements ChatSessionLike {
     }
   }
 
-  #startContext(userId: string | null): StartOptionContext {
-    return { runId: this.id, userId, ...(!this.startLocked ? { values: Object.fromEntries(this.#startValues) } : {}) };
+  #agentName(choice?: string | false): string {
+    return (choice || this.#engine.journal.select(this.id, (state) => state.agent)) ?? this.#globalAgent?.name ?? this.#product.defaultAgent;
+  }
+
+  #checkAgent(name: string | false | undefined): void {
+    if (name === undefined) return;
+    if (name !== false) productAgent(this.#product, name);
+    if (!this.startLocked && this.#globalAgent && name !== this.#globalAgent.name)
+      throw new DomainError("agent-conflict", `The global chat uses the agent ${this.#globalAgent.name}.`, 400);
+    if (this.startLocked && this.#engine.journal.select(this.id, (state) => state.agent) !== (name || null))
+      throw new DomainError("agent-locked", "The agent a run starts with is fixed at creation.", 409);
+  }
+
+  #startContext(userId: string | null, agent?: string | false): StartOptionContext {
+    return { runId: this.id, userId, agent: this.#agentName(agent), ...(!this.startLocked ? { values: Object.fromEntries(this.#startValues) } : {}) };
   }
 
   #startValueOf(entry: RegisteredStartOption, choice: StartChoice): JsonValue {
     const chosen = this.startLocked
       ? this.#engine.journal.select(this.id, (state) => storedStartOption(state, entry.option.id)) ?? undefined
       : choice.fixed.get(entry.option.id) ?? this.#startValues.get(entry.option.id);
-    return chosen ?? this.#engine.startOptions.defaultValue(entry.option.id, this.#startContext(choice.userId));
+    return chosen ?? this.#engine.startOptions.defaultValue(entry.option.id, this.#startContext(choice.userId, choice.agent));
   }
 
   /** The one place where a template fixes start options: accepted with the acting user; a different earlier value is an error. */
-  #startChoice(entry: PublicStartEntry, userId: string | null): StartChoice {
+  #startChoice(entry: PublicStartEntry, userId: string | null, agent?: string | false): StartChoice {
     const state = this.#engine.journal.stateOf(this.id);
-    const context = { ...this.#startContext(userId), values: { ...Object.fromEntries(this.#startValues), ...entry.fixedStartOptions } };
+    const context = { ...this.#startContext(userId, agent), values: { ...Object.fromEntries(this.#startValues), ...entry.fixedStartOptions } };
     const fixed = new Map(Object.entries(entry.fixedStartOptions ?? {}).map(([optionId, value]) => {
       const accepted = this.#engine.startOptions.accept(optionId, value, context);
       const chosen = this.startLocked ? storedStartOption(state, optionId) : this.#startValues.get(optionId);
@@ -272,7 +283,7 @@ export class RunChatSession implements ChatSessionLike {
       }
       return [optionId, accepted] as const;
     }));
-    return { userId, entry: { id: entry.id, action: entry.action }, fixed };
+    return { agent, userId, entry: { id: entry.id, action: entry.action }, fixed };
   }
 
   #skillEntry(entryId: string): PublicStartEntry {
@@ -281,13 +292,13 @@ export class RunChatSession implements ChatSessionLike {
     return entry;
   }
 
-  #startOptionState(entry: RegisteredStartOption, userId: string | null): StartOptionState {
-    const value = this.#startValueOf(entry, freeChoice(userId));
+  #startOptionState(entry: RegisteredStartOption, userId: string | null, agent?: string | false): StartOptionState {
+    const value = this.#startValueOf(entry, freeChoice(userId, agent));
     return {
       id: entry.option.id,
       owner: entry.owner,
       value,
-      presentation: entry.option.describe(value, this.#startContext(userId)),
+      presentation: entry.option.describe(value, this.#startContext(userId, agent)),
       selectable: entry.option.selectable(),
       locked: this.startLocked && !entry.option.changeable,
       chosen: !this.startLocked && this.#startValues.has(entry.option.id),
@@ -317,12 +328,12 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   /** With a skill template, the message starts a new run through it, with the start options it fixes. */
-  send(text: string, attachments?: ChatAttachmentInput[], userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal): Promise<void> {
-    return this.#track(() => this.#send(text, attachments, undefined, userLocation, user, entryId, signal), false);
+  send(text: string, attachments?: ChatAttachmentInput[], userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal, agent?: string): Promise<void> {
+    return this.#track(() => this.#send(text, attachments, undefined, userLocation, user, entryId, signal, agent), false);
   }
 
-  async sendAndWait(text: string, user?: ChatUser, signal?: AbortSignal): Promise<void> {
-    await this.send(text, undefined, undefined, user, undefined, signal);
+  async sendAndWait(text: string, user?: ChatUser, signal?: AbortSignal, agent?: string): Promise<void> {
+    await this.send(text, undefined, undefined, user, undefined, signal, agent);
   }
 
   sendToActor(actorId: string, text: string, attachments?: ChatAttachmentInput[], user?: ChatUser, signal?: AbortSignal): Promise<void> {
@@ -370,6 +381,7 @@ export class RunChatSession implements ChatSessionLike {
   /** Starts a run script, in a new run or as an embeddable one in a running run; refused parameters and options go to the caller, later errors to the chat. */
   async start(entryId: string, request: ScriptStartRequest, user?: ChatUser): Promise<void> {
     const found = this.#scriptEntry(entryId);
+    this.#scriptAgent(found, request);
     this.#assertOptionsBeforeStart(request);
     await this.#checkedParameters(found, request);
     void this.#track(() => this.#start(entryId, request, user));
@@ -421,11 +433,11 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   /** Start options chosen together with a start apply only before the run starts, like a separate choice; a refused one leaves the earlier choices as they were. */
-  async #chooseOptions(request: ScriptStartRequest, userId: string | null): Promise<void> {
+  async #chooseOptions(request: ScriptStartRequest, userId: string | null, agent?: string | false): Promise<void> {
     this.#assertOptionsBeforeStart(request);
     const before = new Map(this.#startValues);
     try {
-      for (const [optionId, value] of Object.entries(request.options ?? {})) await this.selectStartOption(optionId, value, userId);
+      for (const [optionId, value] of Object.entries(request.options ?? {})) await this.selectStartOption(optionId, value, userId, agent);
     } catch (error) {
       this.#startValues.clear();
       for (const [optionId, value] of before) this.#startValues.set(optionId, value);
@@ -523,14 +535,7 @@ export class RunChatSession implements ChatSessionLike {
     await this.settle();
     const spawnId = context("spawn").commandId;
     const spawned = () => runtime.events(this.id).find((event) => event.type === "agent.spawned" && event.commandId === spawnId);
-    if (!spawned()) runtime.spawnAgent(context("spawn"), this.id, {
-      handle: this.#coordinator.handle,
-      displayName: this.#coordinator.displayName,
-      prompt: this.#prompt(),
-      execution: this.#coordinatorExecution(freeChoice(state.ownerUserId)),
-      grants: coordinatorGrants(),
-      toolNames: this.#toolNames === null ? null : [...this.#toolNames],
-    });
+    if (!spawned()) runtime.spawnAgent(context("spawn"), this.id, await this.#spawnSettings(freeChoice(state.ownerUserId)));
     const event = spawned();
     if (event?.type !== "agent.spawned") throw new Error("The replacement coordinator is missing.");
     runtime.selectPrimaryActor(context("primary"), this.id, event.payload.agentId);
@@ -565,21 +570,22 @@ export class RunChatSession implements ChatSessionLike {
     return (system) => this.#emit({ kind: "system", text: system });
   }
 
-  async #send(text: string, supplied?: ChatAttachmentInput[], target?: string, userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal): Promise<void> {
+  async #send(text: string, supplied?: ChatAttachmentInput[], target?: string, userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal, agent?: string): Promise<void> {
     const cancellation = new AbortController();
     const combined = signal ? AbortSignal.any([signal, cancellation.signal]) : cancellation.signal;
     this.#messagePreparations.add(cancellation);
     try {
-      await this.#deliver(text, supplied, target, userLocation, user, entryId, combined);
+      await this.#deliver(text, supplied, target, userLocation, user, entryId, combined, agent);
     } finally {
       this.#messagePreparations.delete(cancellation);
     }
   }
 
-  async #deliver(text: string, supplied?: ChatAttachmentInput[], target?: string, userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal): Promise<void> {
+  async #deliver(text: string, supplied?: ChatAttachmentInput[], target?: string, userLocation?: unknown, user?: ChatUser, entryId?: string, signal?: AbortSignal, agent?: string): Promise<void> {
     signal?.throwIfAborted();
     if (userLocation !== undefined && !this.#inputContext) throw new DomainError("chat-context-unavailable", "This run does not accept UI context.", 400);
-    const choice = entryId === undefined ? freeChoice(userIdOf(user)) : this.#startChoice(this.#skillEntry(entryId), userIdOf(user));
+    this.#checkAgent(agent);
+    const choice = entryId === undefined ? freeChoice(userIdOf(user), agent) : this.#startChoice(this.#skillEntry(entryId), userIdOf(user), agent);
     const attachments = this.#checkedAttachments(supplied);
     if (!text.trim() && attachments.length === 0) throw new DomainError("empty-message", "Text or attachments are missing", 400);
     const existingTarget = target ?? this.#engine.journal.stateOf(this.id)?.primaryActorId;
@@ -590,6 +596,7 @@ export class RunChatSession implements ChatSessionLike {
     this.#assertUsable(this.id);
     if (target && this.#initialStartup) await this.#ensureRun(user, choice, signal);
     const primaryActorId = target ? this.#targetActor(target).id : await this.#ensureRun(user, choice, signal);
+    this.#checkAgent(agent);
     this.#assertUsable(this.id);
     this.#assertChatTarget(primaryActorId);
     if (target) await this.#prepareWorkspace(this.id, this.#emitSystem(), signal);
@@ -648,35 +655,36 @@ export class RunChatSession implements ChatSessionLike {
   }
 
   #executionFor(reference: string, choice: StartChoice): AgentExecution {
-    const state = this.#engine.journal.select(this.id, (state) => ({ primaryActorId: state.primaryActorId, modelChoice: storedModelChoice(state) }));
-    const id = reference === "primary" ? state?.primaryActorId : reference;
+    const id = reference === "primary" ? this.#engine.journal.select(this.id, (state) => state.primaryActorId) : reference;
     if (id) {
-      const execution = this.#targetActor(id).execution;
+      const actor = this.#targetActor(id);
+      const execution = actor.execution;
       if (execution.driver.kind !== "agent") return execution;
-      if (id === state?.primaryActorId && this.#modelSelection) return { ...execution, driver: { kind: "agent", config: this.#modelSelection() } };
-      return isRunCoordinator(this.#engine.runtime, this.id, id)
-        ? { ...execution, driver: { kind: "agent", config: coordinatorSelection(this.#engine.catalog, this.#coordinator, state!.modelChoice, execution.driver.config) } }
-        : execution;
+      const choice = this.#engine.runtime.select(this.id, (state) => isChatAgent(state, actor.id) ? storedModelChoice(state) : null);
+      if (!choice || actor.kind !== "agent" || !actor.definition) return execution;
+      const config = this.#modelSelection?.() ?? chatModelSelection(this.#engine.catalog, actor.definition, choice, execution.driver.config);
+      return { ...execution, driver: { kind: "agent", config } };
     }
     if (reference !== "primary") throw new DomainError("actor-unavailable", "The actor is not available", 404);
-    return this.#coordinatorExecution(choice);
+    return this.#agentExecution(choice);
   }
 
-  #coordinatorExecution(choice: StartChoice): AgentExecution {
+  #agentExecution(choice: StartChoice): AgentExecution {
     const choiceInRun = this.#engine.journal.select(this.id, (state) => storedModelChoice(state));
     const selected = this.#engine.startOptions.entry(modelStartOptionId);
     const modelChoice = selected ? this.#startValueOf(selected, choice) as { model?: string; thinking?: string } : undefined;
-    const profile = this.#engine.catalog.profiles().find((profile) => profile.name === this.#coordinator.profile);
+    const name = this.#agentName(choice.agent);
+    const profile = this.#engine.catalog.profiles().find((profile) => profile.name === name);
     const selectedModel = profile?.driver === "agent" ? this.#modelSelection?.() : undefined;
     const model = selectedModel?.model ?? modelChoice?.model ?? choiceInRun?.model;
     const thinking = selectedModel?.thinking ?? modelChoice?.thinking ?? choiceInRun?.thinking;
     const requestedThinking = !selectedModel && profile?.driver === "agent" && thinking === profile.thinking ? undefined : thinking;
     const execution = resolveExecution(this.#engine.catalog, {
-      profile: this.#coordinator.profile,
+      profile: name,
       ...(selectedModel ? { provider: selectedModel.provider } : {}),
       ...(model ? { model } : {}),
       ...(isThinkingLevel(requestedThinking) ? { thinking: requestedThinking } : {}),
-    }, this.#coordinator.handle, this.#engine.catalog.modelList);
+    }, name, this.#engine.catalog.modelList);
     return execution;
   }
 
@@ -685,8 +693,8 @@ export class RunChatSession implements ChatSessionLike {
     if (this.#disposed || this.started || this.startLocked) {
       throw new DomainError("preparation-unavailable", "Preparation is only possible before the run starts.", 409);
     }
-    const execution = this.#coordinatorExecution(freeChoice(userId));
-    if (execution.driver.kind !== "agent") throw new DomainError("preparation-model-required", "Preparation requires a coordinator with a model runtime.", 400);
+    const execution = this.#agentExecution(freeChoice(userId));
+    if (execution.driver.kind !== "agent") throw new DomainError("preparation-model-required", "Preparation requires an agent with a model runtime.", 400);
     return { ...execution.driver.config };
   }
 
@@ -697,14 +705,14 @@ export class RunChatSession implements ChatSessionLike {
     const { input, model } = await this.#capabilitiesFor(reference, choice);
     const state = this.#engine.journal.stateOf(this.id);
     const id = reference === "primary" ? state?.primaryActorId : reference;
-    const toolNames = id ? this.#targetActor(id).toolNames : this.#toolNames;
+    const toolNames = id ? this.#targetActor(id).toolNames : this.#toolsFor(productAgent(this.#product, this.#agentName(choice.agent)));
     for (const attachment of attachments) {
       const kind = attachmentInputKind(attachment.mediaType);
       if ((kind === "image" || kind === "video" || kind === "file") && !input.includes(kind)) {
         throw new DomainError("attachment-model-unsupported", `The model ${model} does not support ${kind} (${attachment.name}). Inputs: ${input.join(", ")}.`, 400);
       }
       if (kind === "binary" && !["read", "bash"].some((name) =>
-        (toolNames === null || toolNames.includes(name)) && (this.#agentToolNames?.includes(name) ?? true))) {
+        toolNames === null || toolNames.includes(name))) {
         throw new DomainError("attachment-tools-required", `${attachment.name} requires file access, but this actor has neither read nor bash.`, 400);
       }
     }
@@ -722,6 +730,7 @@ export class RunChatSession implements ChatSessionLike {
       else await this.#startingPreparation.wait(signal);
     }
     signal?.throwIfAborted();
+    this.#checkAgent(choice.agent);
     const afterStart = this.#syncPrimaryActor();
     if (afterStart && !this.#initialStartup) return afterStart;
     await this.#exclusiveStart((preparationSignal) => this.#startRun(user, choice, preparationSignal), signal);
@@ -755,11 +764,22 @@ export class RunChatSession implements ChatSessionLike {
     return !this.#initialStartup && this.startLocked && this.#engine.runtime.view(this.id).actors.some((actor) => actor.kind !== "human");
   }
 
+  #scriptAgent(script: RunScriptStart, request: ScriptStartRequest): string | false | undefined {
+    if (request.agent !== undefined && script.agent !== undefined && script.agent !== request.agent)
+      throw new DomainError("agent-conflict", `The template ${script.entry.id} fixes its starting agent.`, 400);
+    const agent = request.agent ?? script.agent;
+    this.#checkAgent(this.#runStarted() ? request.agent : agent);
+    return agent;
+  }
+
   async #startPackage(resolve: () => RunScriptStart, request: ScriptStartRequest, user?: ChatUser, startedBy?: string, callerSignal?: AbortSignal): Promise<StartedScript> {
     callerSignal?.throwIfAborted();
     if (this.#startingPreparation?.signal.aborted) await awaitWithSignal(this.#startingPreparation.promise.catch(() => undefined), callerSignal);
-    if (this.#runStarted()) return this.#startInRun(resolve(), request, user, startedBy, callerSignal);
-    if (this.#starting) throw new DomainError("run-starting", "The run is being started.", 409);
+    const running = this.#runStarted();
+    if (!running && this.#starting) throw new DomainError("run-starting", "The run is being started.", 409);
+    const found = resolve();
+    const agent = this.#scriptAgent(found, request);
+    if (running) return this.#startInRun(found, request, user, startedBy, callerSignal);
     const cancellation = new AbortController();
     this.#startCancellation = cancellation;
     let started: StartedScript | undefined;
@@ -767,11 +787,10 @@ export class RunChatSession implements ChatSessionLike {
       const signal = AbortSignal.any([preparationSignal, cancellation.signal]);
       try {
         signal.throwIfAborted();
-        const found = resolve();
         const parameters = await this.#checkedParameters(found, request, signal);
         signal.throwIfAborted();
-        await this.#chooseOptions(request, userIdOf(user));
-        const choice = this.#startChoice(found.entry, userIdOf(user));
+        await this.#chooseOptions(request, userIdOf(user), agent);
+        const choice = this.#startChoice(found.entry, userIdOf(user), agent);
         await this.#prepare(this.id, this.#emitSystem(), signal);
         signal.throwIfAborted();
         this.#assertUsable(this.id);
@@ -835,12 +854,12 @@ export class RunChatSession implements ChatSessionLike {
       this.#initialStartup = undefined;
       return;
     }
-    this.#createRunIfNeeded(this.#initialTitle ?? this.#coordinator.runTitle, user, choice);
+    this.#createRunIfNeeded(this.#initialTitle ?? this.#product.runTitle, user, choice);
     this.#assertUsable(this.id);
     await this.#prepareWorkspace(this.id, this.#emitSystem(), signal);
     signal?.throwIfAborted();
     this.#assertUsable(this.id);
-    this.#ensureCoordinatorAsPrimary(choice);
+    await this.#ensureChatActor(choice, signal);
     this.#initialStartup = {entry: choice.entry};
     await this.#completeInitialLifecycle(signal);
     signal?.throwIfAborted();
@@ -874,7 +893,7 @@ export class RunChatSession implements ChatSessionLike {
     this.#initialStartup = {entry: pending?.entry ?? choice.entry, script: {entryId: entry.id, installed}};
     signal.throwIfAborted();
     this.#assertUsable(this.id);
-    if (found.coordinator) this.#ensureCoordinatorAsPrimary(choice);
+    if (choice.agent !== false) await this.#ensureChatActor(choice, signal);
     else {
       const state = this.#engine.runtime.state(this.id);
       this.#engine.runtime.selectPrimaryActor({actorId: state.ownerId, commandId: `run-script-primary:${this.id}`}, this.id, installed.actorId);
@@ -891,7 +910,7 @@ export class RunChatSession implements ChatSessionLike {
     }
     const started = this.#enqueueStart(installed, parameters, choice, false);
     this.#initialStartup = undefined;
-    if (found.coordinator) this.#emit({ kind: "system", text: `The run script "${entry.title}" runs as @${installed.actorHandle} and sets up the run.` });
+    if (choice.agent !== false) this.#emit({ kind: "system", text: `The run script "${entry.title}" runs as @${installed.actorHandle} and sets up the run.` });
     return started;
   }
 
@@ -926,9 +945,10 @@ export class RunChatSession implements ChatSessionLike {
         { commandId: `run:${this.id}` },
         {
           runId: this.id,
+          ...(choice.agent === false ? {} : { agent: this.#agentName(choice.agent) }),
           title,
-          ownerHandle: user?.id ?? this.#coordinator.ownerHandle,
-          ownerDisplayName: user?.label ?? this.#coordinator.ownerDisplayName,
+          ownerHandle: user?.id ?? this.#product.ownerHandle,
+          ownerDisplayName: user?.label ?? this.#product.ownerDisplayName,
           ...user ? { ownerUserId: user.id } : {},
           initialPluginStates: this.#startupPluginStates(choice),
           ...sharing ? { sharing } : {},
@@ -941,47 +961,58 @@ export class RunChatSession implements ChatSessionLike {
       this.#persistStartupSelections(choice);
   }
 
-  #ensureCoordinatorAsPrimary(choice: StartChoice): void {
+  #toolsFor(agent: ProductAgent): readonly string[] | null {
+    return this.#toolNames === null ? agent.tools : this.#toolNames.filter((name) => agent.tools === null || agent.tools.includes(name));
+  }
+
+  async #spawnSettings(choice: StartChoice) {
+    const agent = productAgent(this.#product, this.#agentName(choice.agent));
+    const tools = this.#toolsFor(agent);
+    return {
+      definition: agent.name,
+      handle: agent.name,
+      displayName: this.#globalAgent?.label ?? agent.label ?? agent.name,
+      prompt: await agent.prompt({ agent: agent.name, functions: tools ?? "all" }),
+      execution: this.#agentExecution(choice),
+      grants: agentGrants(agent),
+      toolNames: tools,
+      ...(tools === null ? {} : { exactTools: true }),
+    };
+  }
+
+  async #ensureChatActor(choice: StartChoice, signal?: AbortSignal): Promise<void> {
     const state = this.#engine.runtime.state(this.id);
     let primaryActor = primaryActorOf(this.#engine.runtime.view(this.id));
     if (!primaryActor) {
       const current = this.#engine.runtime.view(this.id);
-      let coordinator = current.actors.find((actor) =>
+      let chatActor = current.actors.find((actor) =>
         actor.kind === "agent"
-        && actor.handle === this.#coordinator.handle
+        && isChatAgent(state, actor.id)
         && actor.lifecycle.kind !== "stopped");
 
-      if (!coordinator) {
-        const spawnCommandId = `coordinator:${this.id}:${current.revision}`;
-        this.#engine.runtime.spawnAgent(
-          { actorId: state.ownerId, commandId: spawnCommandId },
-          this.id,
-          {
-            handle: this.#coordinator.handle,
-            displayName: this.#coordinator.displayName,
-            prompt: this.#prompt(),
-            execution: this.#coordinatorExecution(choice),
-            grants: coordinatorGrants(),
-            toolNames: this.#toolNames === null ? null : [...this.#toolNames],
-          },
-        );
+      if (!chatActor) {
+        const spawnCommandId = `chat-agent:${this.id}:${current.revision}`;
+        const settings = await this.#spawnSettings(choice);
+        signal?.throwIfAborted();
+        this.#assertUsable(this.id);
+        this.#engine.runtime.spawnAgent({ actorId: state.ownerId, commandId: spawnCommandId }, this.id, settings);
         const spawned = [...this.#engine.runtime.events(this.id)].reverse().find((event) =>
           event.commandId === spawnCommandId && event.type === "agent.spawned");
         if (!spawned || spawned.type !== "agent.spawned")
           throw new Error("The primary actor could not be resolved after spawning");
 
-        coordinator = this.#engine.runtime.view(this.id).actors.find((actor) =>
+        chatActor = this.#engine.runtime.view(this.id).actors.find((actor) =>
           actor.id === spawned.payload.agentId && actor.kind === "agent");
       }
 
-      if (!coordinator)
-        throw new Error("The coordinator could not be resolved");
+      if (!chatActor)
+        throw new Error("The starting chat agent could not be resolved");
 
       const revision = this.#engine.runtime.view(this.id).revision;
       this.#engine.runtime.selectPrimaryActor(
-        { actorId: state.ownerId, commandId: `primary:${this.id}:${coordinator.id}:${revision}` },
+        { actorId: state.ownerId, commandId: `primary:${this.id}:${chatActor.id}:${revision}` },
         this.id,
-        coordinator.id,
+        chatActor.id,
       );
       primaryActor = primaryActorOf(this.#engine.runtime.view(this.id));
     }
@@ -993,7 +1024,7 @@ export class RunChatSession implements ChatSessionLike {
   #startupPluginStates(choice: StartChoice): readonly { pluginId: string; state: JsonValue }[] {
     const entries = this.#engine.startOptions.entries();
     const values = Object.fromEntries(entries.map((entry) => [entry.option.id, this.#startValueOf(entry, choice)]));
-    const context = { ...this.#startContext(choice.userId), values };
+    const context = { ...this.#startContext(choice.userId, choice.agent), values };
     return entries.map((entry) => ({
       pluginId: entry.option.id,
       state: choice.fixed.has(entry.option.id) || this.#startValues.has(entry.option.id)

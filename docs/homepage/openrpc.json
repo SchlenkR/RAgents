@@ -793,6 +793,63 @@
       "x-timeout-ms": 30000
     },
     {
+      "name": "ragents.agents.list",
+      "description": "The agent names and client labels declared by this profile and the default for new chats.",
+      "params": [
+        {
+          "name": "input",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      ],
+      "paramStructure": "by-name",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "defaultAgent",
+            "agents"
+          ],
+          "properties": {
+            "defaultAgent": {
+              "type": "string"
+            },
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "x-owner": "host",
+      "x-rights": [
+        "runs.read"
+      ],
+      "x-scope": "unrestricted",
+      "x-implemented-by": "server",
+      "x-timeout-ms": 30000
+    },
+    {
       "name": "ragents.api.openrpc",
       "description": "Read OpenRPC 1.3 for all core and plugin methods and channels registered in this profile.",
       "params": [
@@ -1102,7 +1159,7 @@
     },
     {
       "name": "ragents.chat.send",
-      "description": "A message to the run's coordinator; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.",
+      "description": "A message to the run's primary actor; starts a new run or cuts into a running one. With entry, it starts the run through this skill template and the start options it fixes. Rights: runs.read and runs.write, for a new run runs.create; for the global chat its rights.",
       "params": [
         {
           "name": "input",
@@ -1118,6 +1175,11 @@
                 "minLength": 1,
                 "maxLength": 64,
                 "description": "Id of the run"
+              },
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name from ragents.agents.list to use when creating the run"
               },
               "text": {
                 "type": "string"
@@ -1266,6 +1328,11 @@
                 "minLength": 1,
                 "maxLength": 64,
                 "description": "Id of the run"
+              },
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name from ragents.agents.list to use when creating the run"
               },
               "entry": {
                 "type": "string",
@@ -2364,6 +2431,11 @@
                     "minLength": 1,
                     "pattern": "\\S"
                   },
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
                   "options": {
                     "type": "object",
                     "patternProperties": {
@@ -2448,6 +2520,11 @@
                 ],
                 "properties": {
                   "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "agent": {
                     "type": "string",
                     "minLength": 1,
                     "pattern": "\\S"
@@ -2543,6 +2620,11 @@
                 ],
                 "properties": {
                   "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "agent": {
                     "type": "string",
                     "minLength": 1,
                     "pattern": "\\S"
@@ -3410,9 +3492,13 @@
             "revision",
             "title",
             "ownerId",
+            "agent",
             "primaryActorId",
+            "stoppedPrimaryActorId",
+            "stopped",
             "createdAt",
             "forkedFrom",
+            "rooms",
             "actors",
             "inputs",
             "turns",
@@ -3434,10 +3520,45 @@
             "ownerId": {
               "type": "string"
             },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "primaryActorId": {
               "anyOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stoppedPrimaryActorId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stopped": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "x-typescript-type": "RunStopped",
+                  "x-source": "packages/ragents/src/domain/model.ts",
+                  "description": "Unabridged domain value RunStopped; nested fields are deliberately an open JSON schema here."
                 },
                 {
                   "type": "null"
@@ -3469,6 +3590,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "rooms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "x-typescript-type": "Room",
+                "x-source": "packages/ragents/src/domain/model.ts",
+                "description": "Unabridged domain value Room; nested fields are deliberately an open JSON schema here."
+              }
             },
             "actors": {
               "type": "array",
@@ -4097,7 +4229,7 @@
     },
     {
       "name": "ragents.product.modelSettings.read",
-      "description": "The model defaults of the roles with the available model catalog. Right: settings.read.",
+      "description": "The model defaults of the declared agents with the available model catalog. Right: settings.read.",
       "params": [
         {
           "name": "input",
@@ -4128,7 +4260,7 @@
     },
     {
       "name": "ragents.product.modelSettings.save",
-      "description": "Save the model defaults of the roles. Rights: settings.read and settings.write.",
+      "description": "Save the model defaults of the declared agents. Rights: settings.read and settings.write.",
       "params": [
         {
           "name": "input",
@@ -4468,7 +4600,7 @@
     },
     {
       "name": "ragents.runs.list",
-      "description": "All runs of the profile the caller sees, its own and those shared with it, with title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.",
+      "description": "All runs of the profile the caller sees, its own and those shared with it, with its starting agent (null for a script-only start), title, times, state (stopped, running, waiting, idle, ended), pending actions, the caller's own seenRevision, whether the caller operates it (operable), its sharing for the caller (canShare and shared for whoever may change it, sharing with recipient labels only for the signed-in owner, sharedAccess for whoever sees it only through a share), metadata and its list lines. Right: runs.read.",
       "params": [
         {
           "name": "input",
@@ -4547,7 +4679,7 @@
     },
     {
       "name": "ragents.runs.prepare",
-      "description": "Work out the task of a new run in a conversation with a separate coordinator instance. Rights: runs.read, runs.write, runs.create.",
+      "description": "Prepare a new run's task in a separate conversation using its selected model. Rights: runs.read, runs.write, runs.create.",
       "params": [
         {
           "name": "input",
@@ -5360,6 +5492,11 @@
                 "minLength": 1,
                 "maxLength": 64,
                 "description": "Id of the run"
+              },
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name from ragents.agents.list to use when creating the run"
               },
               "entry": {
                 "type": "string",
@@ -6701,7 +6838,7 @@
     },
     {
       "name": "ragents.chat",
-      "description": "The coordinator's chat history: first the stored history, then live. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.",
+      "description": "The primary actor's chat history, first stored events and then live updates. Rights as for reading the run; it ends as soon as the caller no longer sees the run because a share was taken back.",
       "params": {
         "type": "object",
         "required": [

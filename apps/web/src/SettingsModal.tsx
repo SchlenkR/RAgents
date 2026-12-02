@@ -419,7 +419,7 @@ function RuntimePage({ groups, registry, settings }: {
             <details className={disclosureClass} key={contract.audience}>
               <summary className={summaryClass}>
                 <span className={cardCopyClass}>
-                  <strong className={cardTitleClass}>{contract.audience === "coordinator" ? "Coordinator" : "Agent"}</strong>
+                  <strong className={cardTitleClass}>{contract.audience === "chat" ? "Chat agent" : "Agent"}</strong>
                   <small className={cardNoteClass}>Added at runtime</small>
                 </span>
               </summary>
@@ -536,7 +536,7 @@ function PluginPage({ group, settings, onOpenPlugin }: {
                 )}
                 {entry.action === "script" && (
                   <p className={cardCopyTextClass}>
-                    {entry.coordinator ? "With coordinator" : "Without coordinator, the script chooses the primary actor"}
+                    {entry.agent === false ? "The script chooses the primary actor" : `Chat agent: ${entry.agent ?? "profile default"}`}
                     {entry.guide ? <> · guide <code>{entry.guide}</code></> : " · no guide"}
                   </p>
                 )}

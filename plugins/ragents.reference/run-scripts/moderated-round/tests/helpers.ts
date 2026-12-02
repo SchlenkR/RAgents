@@ -14,7 +14,7 @@ export const setupContext = (profiles = [{ name: "coordinator", driver: "agent" 
     }
     return name === "model_list" ? {
       profiles: profiles.map((profile) => ({ ...profile, description: "Test profile", turnTimeoutMs: null,
-        isolateWorkspace: false, provider: "test", model: "test" })), models: [],
+        isolateWorkspace: false, ...(profile.driver === "agent" ? { provider: "test", model: "test" } : {}) })), models: [],
     } : name === "actor_input" ? [] : null;
   }]));
   return { calls, context: createTestContext<{ built?: boolean }>({ state: {}, functions }) };

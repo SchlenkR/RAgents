@@ -24,7 +24,7 @@ test("the coordinator gets the participants' addresses from the main room, in th
     return calls.at(-1)?.input as { to: string; message: string };
   };
   const repeated = await task("conversation-circle-2");
-  assert.equal(repeated.to, "@coordinator");
+  assert.equal(repeated.to, "chat-actor-id");
   assert.match(repeated.message, /^The circle is ready: @conversation-circle-2\.mira, @conversation-circle-2\.jon, @conversation-circle-2\.ada are set up\./);
   assert.match((await task(null)).message, /^The circle is ready: @mira, @jon, @ada are set up\./);
 });

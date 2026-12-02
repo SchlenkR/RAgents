@@ -25,7 +25,7 @@ const readControl = (policy: ChatDisplayPolicy, storageKeyPrefix?: string): Chat
 
 test("the global chat starts independently of the run with the current, manually selectable step", (context) => {
   const values = new Map([
-    ["ragents.chat-steps.coordinator", "full"],
+    ["ragents.chat-steps.primary", "full"],
     ["ragents.chat-steps.agents", "compact"],
   ]);
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -40,26 +40,26 @@ test("the global chat starts independently of the run with the current, manually
 
   const runPolicy = { ...defaultChatDisplayPolicy, selectable: true };
   const global = () => readControl(overseerChatDisplayPolicy, overseerChatStorageKeyPrefix);
-  assert.equal(global().mode("coordinator"), "grouped");
+  assert.equal(global().mode("primary"), "grouped");
   assert.equal(global().selectable, true);
   assert.equal(global().stepsExpandable, true);
-  assert.equal(readControl(runPolicy).mode("coordinator"), "full");
+  assert.equal(readControl(runPolicy).mode("primary"), "full");
   assert.equal(readControl(runPolicy).mode("agents"), "compact");
 
-  global().setMode("coordinator", "chips");
-  assert.equal(values.get(`${overseerChatStorageKeyPrefix}.coordinator`), "chips");
-  assert.equal(global().mode("coordinator"), "chips", "the global choice is kept after reopening");
-  assert.equal(readControl(runPolicy).mode("coordinator"), "full");
-  readControl(runPolicy).setMode("coordinator", "compact");
-  assert.equal(global().mode("coordinator"), "chips");
+  global().setMode("primary", "chips");
+  assert.equal(values.get(`${overseerChatStorageKeyPrefix}.primary`), "chips");
+  assert.equal(global().mode("primary"), "chips", "the global choice is kept after reopening");
+  assert.equal(readControl(runPolicy).mode("primary"), "full");
+  readControl(runPolicy).setMode("primary", "compact");
+  assert.equal(global().mode("primary"), "chips");
 
-  global().setMode("coordinator", "off");
-  assert.equal(global().mode("coordinator"), "off");
-  values.set(`${overseerChatStorageKeyPrefix}.coordinator`, "invalid");
-  assert.equal(global().mode("coordinator"), "grouped", "an invalid saved detail level falls back to the global default");
+  global().setMode("primary", "off");
+  assert.equal(global().mode("primary"), "off");
+  values.set(`${overseerChatStorageKeyPrefix}.primary`, "invalid");
+  assert.equal(global().mode("primary"), "grouped", "an invalid saved detail level falls back to the global default");
   values.clear();
-  assert.equal(readControl(runPolicy).mode("coordinator"), "grouped", "the run default uses the grouped view");
-  assert.equal(global().mode("coordinator"), "grouped");
+  assert.equal(readControl(runPolicy).mode("primary"), "grouped", "the run default uses the grouped view");
+  assert.equal(global().mode("primary"), "grouped");
 });
 
 test("run panel and inspector of the same chat remember their detail level separately", (context) => {
@@ -97,9 +97,9 @@ test("the global default merges thinking text and tool calls into one group with
     { key: "tool", role: "tool", text: "bash", tool: { id: "call", name: "bash", arguments: "{}", result: "Result data" } },
     { key: "answer", role: "assistant", text: "Visible answer" },
   ];
-  assert.equal(overseerChatDisplayPolicy.modes.coordinator, "grouped");
+  assert.equal(overseerChatDisplayPolicy.modes.primary, "grouped");
   const grouped = renderToStaticMarkup(createElement(ChatMessages, {
-    messages, detailMode: overseerChatDisplayPolicy.modes.coordinator,
+    messages, detailMode: overseerChatDisplayPolicy.modes.primary,
   }));
   assert.ok(grouped.includes("Visible answer"));
   assert.ok(grouped.includes("2 steps"));

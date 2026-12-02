@@ -465,7 +465,7 @@ host.agentRuntime({
     const count = typeof call.kept === "number" ? call.kept + 1 : 1;
     call.keep(count);
     return agent.audience === "agent" && count % 10 === 0
-      ? "Briefly report your status to the coordinator before you continue working."
+      ? "Briefly report your status to the actor that assigned the task before you continue working."
       : undefined;
   },
   afterToolCall: (_agent, outcome) => outcome.toolName === "example_probe" && outcome.isError
@@ -549,10 +549,10 @@ Place of use: Inside register(host); skillDirectory is the absolute path of the 
 host.prompts({
   id: "ragents.example.prompt", order: 200,
   requiresTools: ["example_trim"],
-  render: () => "Use example_trim for outer whitespace.",
+  render: ({ agent }) => agent === "reviewer" ? "Use example_trim for outer whitespace." : "",
 });
 host.skills({
-  id: "ragents.example.skills", audiences: ["coordinator", "agent"],
+  id: "ragents.example.skills", audiences: ["chat", "agent"],
   paths: () => [skillDirectory],
 });
 ```
@@ -1017,7 +1017,7 @@ const productUi = {
   id: "ragents.example",
   brand: { title: "Example workshop", Logo: () => <span>E</span> },
   chatDisplayPolicy: {
-    modes: { coordinator: "chips", agents: "compact" },
+    modes: { primary: "chips", agents: "compact" },
     stepsVisible: true, stepsExpandable: true, selectable: true,
   },
 } satisfies WebPlugin;
@@ -1506,7 +1506,7 @@ Place of use: RUN.md; next to it are package.json, src/server.ts, and tests/*.te
 title: Prepare example
 description: Counts the first start task.
 order: 100
-coordinator: true
+agent: reviewer
 ---
 
 The setup uses the actor program from this chapter.
@@ -1516,11 +1516,11 @@ The package folder determines the handle. package.json.ragents.backend names the
 
 Further prepared programs live under actors/<name>/. The host copies them into @actors; the setup activates them with actor_program_activate and an optional actor handle.
 
-coordinator: false omits the usual coordinator. The setup must then designate another actor as the primary chat partner.
+An omitted agent uses the run's selection or the profile default. With agent: false, the setup chooses the primary actor.
 
 embeddable: true also lets the script start inside a running run without changing its primary actor; every start opens a room of its own with its own setup actor. onStart receives each start with embedded, startedBy, count, and room.
 
-Contract fields: runScript.handle, runScript.coordinator, runScript.embeddable, runScript.sharedPrograms, runScript.files, runScript.programs.
+Contract fields: runScript.handle, runScript.agent, runScript.embeddable, runScript.sharedPrograms, runScript.files, runScript.programs.
 
 ### End a start with a result
 
@@ -1889,16 +1889,16 @@ Contract fields: chat.read, chat.subscribe, chat.send.
 
 ### Provide a product policy
 
-The coordinator is the central AI contact of a run and can distribute tasks to further agents. The product policy defines its start, the roles of the participants, and their instructions. A custom application provides these rules as a service.
+The product policy supplies the named agent definitions for starting a chat or spawning a worker and chooses the default chat agent. A custom application provides these rules as a service.
 
 Place of use: register(host); policy satisfies ProductRuntimePolicy, productRuntimeToken comes from the neutral server host.
 
 ```typescript
 const policy: ProductRuntimePolicy = {
-  coordinator: {
-    handle: "coordinator", displayName: "Coordinator", profile: "example-reviewer",
-    runTitle: "New task", ownerHandle: "owner", ownerDisplayName: "User",
-  },
+  defaultAgent: "reviewer",
+  agents: [{ name: "reviewer", label: "Reviewer", tools: [], capabilities: [],
+    prompt: () => "Review the supplied text." }],
+  runTitle: "New task", ownerHandle: "owner", ownerDisplayName: "User",
   roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
   contract: (role) => role === "primary" ? "Coordinate the task." : "Work on your subtask.",
   promptComposition: "Product prompt and role contract are used together.",
@@ -1907,13 +1907,13 @@ const policy: ProductRuntimePolicy = {
 host.provide(productRuntimeToken, policy);
 ```
 
-coordinator describes handle, display name, profile, run title, and owner. roleFor determines primary or worker, contract returns the role prompt, promptComposition the composition, and systemPrompts the catalog.
+Each declared name identifies its model-bearing role. The default agent supplies the chat actor when the client omits the choice.
 
-agentToolNames limits model tools for this profile. systemPromptSuffix renders a replacement for the general closing sections using the reader's available functions.
+Each agent defines its own tools, capabilities, and prompt. Its optional suffix renderer can replace the general closing sections.
 
 A new domain plugin does not register a second product service next to an existing product. The configuration must provide a complete model catalog for the profile in use.
 
-Contract fields: product.coordinator, product.roleFor, product.contract, product.promptComposition, product.systemPrompts, product.agentToolNames, product.systemPromptSuffix.
+Contract fields: product.defaultAgent, product.agents, product.runTitle, product.ownerHandle, product.ownerDisplayName, product.roleFor, product.contract, product.promptComposition, product.systemPrompts.
 
 ### Resolve workspaces
 
@@ -2133,7 +2133,7 @@ Contract fields: executorMachine.startManagedService, executorMachine.withoutPro
 
 ## Built-in permissions
 
-The list comes from the permission contracts of the host and the coordinator plugin; plugins can use additional exact names.
+The list comes from the permission contracts of the host and the global chat plugin; plugins can use additional exact names.
 
 - runs.read: View runs, chats, journals and workspaces.
 
@@ -2174,6 +2174,8 @@ Generated automatically from the registered contracts; the host checks methods w
 | Method | Permissions |
 
 | --- | --- |
+
+| ragents.agents.list | runs.read |
 
 | ragents.api.openrpc | runs.read, runs.inspect |
 
@@ -2629,7 +2631,7 @@ Source in the repository: packages/ragents/src/plugin-types.ts
 ```typescript
 export interface RunScriptPackage {
   handle: string;
-  coordinator: boolean;
+  agent?: string | false;
   /** Whether the script may also start inside a run that is already running; without it, only a new run. */
   embeddable?: boolean;
   /** Shared actor packages of the profile that the host copies into the run before the setup, by name. */
@@ -3003,13 +3005,15 @@ Source in the repository: apps/server/src/ragents/product-runtime.ts
 
 ```typescript
 export interface ProductRuntimePolicy {
-  coordinator: CoordinatorDescriptor;
+  defaultAgent: string;
+  agents: readonly ProductAgent[];
+  runTitle: string;
+  ownerHandle: string;
+  ownerDisplayName: string;
   roleFor: (view: ActorRoleView, actor: ProductActor) => ActorRole;
   contract: (role: ActorRole) => string;
   promptComposition: string;
   systemPrompts: () => SystemPromptCatalog;
-  agentToolNames?: readonly string[];
-  systemPromptSuffix?: (context: PromptRenderContext) => string | Promise<string>;
 }
 ```
 

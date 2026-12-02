@@ -191,10 +191,10 @@ test("the model choice of the alias provider offers all aliases with the levels 
   assert.deepEqual(option.accept({ model: "strong" }, context), { model: "strong", thinking: "high" });
   assert.deepEqual(option.accept({ model: "reasoning" }, context), { model: "reasoning", thinking: "off" });
   assert.deepEqual(option.accept({ model: "fast", thinking: "max" }, context), { model: "fast", thinking: "max" });
-  assert.equal(roleThinkingLevel(undefined, "AGENT_THINKING", ALIAS_PROVIDER, "standard"), "medium");
-  assert.equal(roleThinkingLevel("low", "AGENT_REVIEWER_THINKING", ALIAS_PROVIDER, "standard"), "low");
-  assert.equal(roleThinkingLevel(undefined, "AGENT_THINKING", ALIAS_PROVIDER, "reasoning"), "high");
-  assert.equal(roleThinkingLevel(undefined, "AGENT_THINKING", "openrouter", "strong-target"), "high");
+  assert.equal(roleThinkingLevel(undefined, "AGENTS.worker.thinking", ALIAS_PROVIDER, "standard"), "medium");
+  assert.equal(roleThinkingLevel("low", "AGENTS.reviewer.thinking", ALIAS_PROVIDER, "standard"), "low");
+  assert.equal(roleThinkingLevel(undefined, "AGENTS.worker.thinking", ALIAS_PROVIDER, "reasoning"), "high");
+  assert.equal(roleThinkingLevel(undefined, "AGENTS.worker.thinking", "openrouter", "strong-target"), "high");
 });
 
 test("the model runtime sends the target model with exactly the chosen level to OpenRouter for every level", async () => {

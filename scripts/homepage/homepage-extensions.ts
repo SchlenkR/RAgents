@@ -372,7 +372,7 @@ host.agentRuntime({
     const count = typeof call.kept === "number" ? call.kept + 1 : 1;
     call.keep(count);
     return agent.audience === "agent" && count % 10 === 0
-      ? "Briefly report your status to the coordinator before you continue working."
+      ? "Briefly report your status to the actor that assigned the task before you continue working."
       : undefined;
   },
   afterToolCall: (_agent, outcome) => outcome.toolName === "example_probe" && outcome.isError
@@ -421,10 +421,10 @@ host.profiles({
 host.prompts({
   id: "ragents.example.prompt", order: 200,
   requiresTools: ["example_trim"],
-  render: () => "Use example_trim for outer whitespace.",
+  render: ({ agent }) => agent === "reviewer" ? "Use example_trim for outer whitespace." : "",
 });
 host.skills({
-  id: "ragents.example.skills", audiences: ["coordinator", "agent"],
+  id: "ragents.example.skills", audiences: ["chat", "agent"],
   paths: () => [skillDirectory],
 });`, ["host.prompts", "host.skills"], [
     "requiresTools binds a prompt part to the functions that are actually available. A skill is not an executable actor and not a plugin.",
@@ -700,7 +700,7 @@ const productUi = {
   id: "ragents.example",
   brand: { title: "Example workshop", Logo: () => <span>E</span> },
   chatDisplayPolicy: {
-    modes: { coordinator: "chips", agents: "compact" },
+    modes: { primary: "chips", agents: "compact" },
     stepsVisible: true, stepsExpandable: true, selectable: true,
   },
 } satisfies WebPlugin;`, ["web.brand", "web.chatDisplayPolicy"], ["Several branding contributions or several chat display policies are errors. A domain plugin next to an existing product normally provides neither."], "tsx"),
@@ -941,13 +941,13 @@ await context.functions.event_subscribe({
 title: Prepare example
 description: Counts the first start task.
 order: 100
-coordinator: true
+agent: reviewer
 ---
 
-The setup uses the actor program from this chapter.`, ["runScript.handle", "runScript.coordinator", "runScript.embeddable", "runScript.sharedPrograms", "runScript.files", "runScript.programs"], [
+The setup uses the actor program from this chapter.`, ["runScript.handle", "runScript.agent", "runScript.embeddable", "runScript.sharedPrograms", "runScript.files", "runScript.programs"], [
     "The package folder determines the handle. package.json.ragents.backend names the entry point with defineActor and onInput. The capabilities and the parameters appear only in the TypeScript contract.",
     "Further prepared programs live under actors/<name>/. The host copies them into @actors; the setup activates them with actor_program_activate and an optional actor handle.",
-    "coordinator: false omits the usual coordinator. The setup must then designate another actor as the primary chat partner.",
+    "An omitted agent uses the run's selection or the profile default. With agent: false, the setup chooses the primary actor.",
     "embeddable: true also lets the script start inside a running run without changing its primary actor; every start opens a room of its own with its own setup actor. onStart receives each start with embedded, startedBy, count, and room.",
   ], "markdown"),
   entry("run-script-results", "Actor programs", "End a start with a result", "A run script can be started again and inside a running run. It receives each start in onStart and ends it with a result that the host delivers once to whoever started it.", "src/server.ts of a run script whose RUN.md sets embeddable: true.", `
@@ -1169,20 +1169,20 @@ createRoot(document.getElementById("root")!).render(<App />);`, ["chat.read", "c
     "UI.MessageList shows controlled messages with named senders. The app provides order and content; the building block creates no answers.",
     "The building block reference shows current props and local demos of the components.",
   ], "tsx"),
-  entry("product-policy", "Product and runtime contracts", "Provide a product policy", "The coordinator is the central AI contact of a run and can distribute tasks to further agents. The product policy defines its start, the roles of the participants, and their instructions. A custom application provides these rules as a service.", "register(host); policy satisfies ProductRuntimePolicy, productRuntimeToken comes from the neutral server host.", `
+  entry("product-policy", "Product and runtime contracts", "Provide a product policy", "The product policy supplies the named agent definitions for starting a chat or spawning a worker and chooses the default chat agent. A custom application provides these rules as a service.", "register(host); policy satisfies ProductRuntimePolicy, productRuntimeToken comes from the neutral server host.", `
 const policy: ProductRuntimePolicy = {
-  coordinator: {
-    handle: "coordinator", displayName: "Coordinator", profile: "example-reviewer",
-    runTitle: "New task", ownerHandle: "owner", ownerDisplayName: "User",
-  },
+  defaultAgent: "reviewer",
+  agents: [{ name: "reviewer", label: "Reviewer", tools: [], capabilities: [],
+    prompt: () => "Review the supplied text." }],
+  runTitle: "New task", ownerHandle: "owner", ownerDisplayName: "User",
   roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
   contract: (role) => role === "primary" ? "Coordinate the task." : "Work on your subtask.",
   promptComposition: "Product prompt and role contract are used together.",
   systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
 };
-host.provide(productRuntimeToken, policy);`, ["product.coordinator", "product.roleFor", "product.contract", "product.promptComposition", "product.systemPrompts", "product.agentToolNames", "product.systemPromptSuffix"], [
-    "coordinator describes handle, display name, profile, run title, and owner. roleFor determines primary or worker, contract returns the role prompt, promptComposition the composition, and systemPrompts the catalog.",
-    "agentToolNames limits model tools for this profile. systemPromptSuffix renders a replacement for the general closing sections using the reader's available functions.",
+host.provide(productRuntimeToken, policy);`, ["product.defaultAgent", "product.agents", "product.runTitle", "product.ownerHandle", "product.ownerDisplayName", "product.roleFor", "product.contract", "product.promptComposition", "product.systemPrompts"], [
+    "Each declared name identifies its model-bearing role. The default agent supplies the chat actor when the client omits the choice.",
+    "Each agent defines its own tools, capabilities, and prompt. Its optional suffix renderer can replace the general closing sections.",
     "A new domain plugin does not register a second product service next to an existing product. The configuration must provide a complete model catalog for the profile in use.",
   ]),
   entry("workspace-policy", "Product and runtime contracts", "Resolve workspaces", "A workspace determines in which directories the agents of a run work with files and processes. The WorkspaceRuntime service resolves this area and describes it. An optional WorkspaceResolver can adjust the assignment without replacing the entire service.", "register(host); workspaceResolverToken comes from the neutral server host.", `

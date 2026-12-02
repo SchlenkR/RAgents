@@ -40,8 +40,8 @@ including when an actor program activates functions. Plain LLMs with `tools: []`
 their own instructions.
 
 An explicit `tools` array with `exactTools: true` receives no automatic TypeScript tools.
-`typescript_api` and `typescript_eval` must be named explicitly to remain available. A configured
-`AGENT_TOOLS` list also applies to automatic tools ([core.md](../spec/core.md#equipping-subagents)).
+`typescript_api` and `typescript_eval` must be named explicitly to remain available. A spawn from a declared agent definition takes
+its [tool selection](../spec/core.md#equipping-subagents) from that definition.
 
 ### Short descriptions and details
 

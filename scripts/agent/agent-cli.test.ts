@@ -421,8 +421,8 @@ test("run without a folder chooses no binding; profile or template determine it"
 
 test("if the template fixes the binding, run with a given folder aborts, without a folder it runs", { timeout: 20_000 }, async (t) => {
   const fresh: PublicStartEntry = { id: "example.fresh", owner: "example", title: "Fresh", description: "Works in a new folder", action: "script",
-    coordinator: true, fixedStartOptions: { [WORKSPACE_BINDING_OPTION_ID]: { machine: "server", folder: "fresh" } } };
-  const free: PublicStartEntry = { id: "example.free", owner: "example", title: "Free", description: "Takes any folder", action: "script", coordinator: true };
+    fixedStartOptions: { [WORKSPACE_BINDING_OPTION_ID]: { machine: "server", folder: "fresh" } } };
+  const free: PublicStartEntry = { id: "example.free", owner: "example", title: "Free", description: "Takes any folder", action: "script" };
   const context = await harness(t, "completed", { startEntries: [fresh, free] });
   const run = { kind: "run", profile: "developer", folder: context.directory, text: "Build", json: false } as const;
   await assert.rejects(execute({ ...run, entry: "example.fresh" }),
@@ -439,7 +439,7 @@ test("if the template fixes the binding, run with a given folder aborts, without
 
 test("a template may set up its chat partner first; the task waits for it", { timeout: 20_000 }, async (t) => {
   const implementTask: PublicStartEntry = { id: "workshop.tickets.implement-task", owner: "workshop", title: "Implement", description: "Implements a task",
-    action: "script", coordinator: false };
+    action: "script", agent: false };
   const context = await harness(t, "completed", { binding: false, refusals: 2, startEntries: [implementTask] });
   assert.equal(await execute({ kind: "run", profile: "developer", folder: context.directory, text: "Task at the template", entry: "workshop.tickets.implement-task", json: false }, collect(context.lines)), 0);
   assert.deepEqual(context.entries, ["workshop.tickets.implement-task"]);
@@ -447,7 +447,7 @@ test("a template may set up its chat partner first; the task waits for it", { ti
 });
 
 test("run hands the parameters of its template to ragents.chat.start", { timeout: 20_000 }, async (t) => {
-  const review: PublicStartEntry = { id: "demo.review", owner: "demo", title: "Review", description: "Reviews", action: "script", coordinator: false };
+  const review: PublicStartEntry = { id: "demo.review", owner: "demo", title: "Review", description: "Reviews", action: "script", agent: false };
   const context = await harness(t, "completed", { binding: false, startEntries: [review] });
   assert.equal(await execute({ kind: "run", profile: "developer", folder: undefined, text: "Review it", entry: "demo.review", json: false, parameters: { topic: "Launch", rounds: 2 } }, collect(context.lines)), 0);
   assert.deepEqual(context.entries, ['demo.review:{"topic":"Launch","rounds":2}']);
@@ -512,6 +512,9 @@ test("the command line names command, folder, task and switches", () => {
   });
   assert.deepEqual(parseArguments(["run", "/work", "Build", "--workstation", "laptop-0001"]), {
     kind: "run", profile: "developer", folder: "/work", text: "Build", entry: undefined, json: false, workstation: "laptop-0001",
+  });
+  assert.deepEqual(parseArguments(["run", "Review", "--agent", "reviewer"]), {
+    kind: "run", profile: "developer", folder: undefined, text: "Review", entry: undefined, json: false, agent: "reviewer",
   });
   for (const access of ["isolated", "full"]) assert.deepEqual(parseArguments(["run", "Build", "--access", access]), {
     kind: "run", profile: "developer", folder: undefined, text: "Build", entry: undefined, json: false, access,

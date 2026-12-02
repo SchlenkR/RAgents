@@ -98,9 +98,12 @@ export const config = {
 
   "ragents.product": {
     AGENT_PROVIDER: "openrouter",
-    AGENT_MODEL: "z-ai/glm-5.3-flash",
-    AGENT_COORDINATOR_MODEL: "z-ai/glm-5.3-flash",
-    AGENT_COORDINATOR_THINKING: "low",
+    DEFAULT_AGENT: "coordinator",
+    AGENTS: {
+      coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "z-ai/glm-5.3-flash", thinking: "low", capabilities: "*" },
+      relay: { label: "Relay", prompt: "", tools: null, model: "z-ai/glm-5.3-flash", thinking: "low", capabilities: "*" },
+      standard: { label: "Standard", prompt: "", tools: null, model: "z-ai/glm-5.3-flash", capabilities: "*" },
+    },
     AGENT_MODELS: ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4-flash-0731"],
   },
 

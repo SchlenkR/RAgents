@@ -62,8 +62,8 @@ test("the coordinator default is independent from the displayed model order", ()
 test("a coordinator default outside AGENT_MODELS fails explicitly", () => {
   const configured = choice({ AGENT_MODELS: ["other-first"] }, "coordinator-default");
 
-  assert.throws(() => configured.options, /coordinator model coordinator-default is not in AGENT_MODELS/);
-  assert.throws(() => configured.defaultModel, /coordinator model coordinator-default is not in AGENT_MODELS/);
+  assert.throws(() => configured.options, /default agent model coordinator-default is not in AGENT_MODELS/);
+  assert.throws(() => configured.defaultModel, /default agent model coordinator-default is not in AGENT_MODELS/);
 });
 
 test("without AGENT_MODELS the selection offers every configured provider model", () => {

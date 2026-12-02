@@ -7,13 +7,6 @@ import type { ProductModelDraft, ProductModelSettings as Settings } from "@ragen
 import { modelDraftOf, requestProductModelSettings, unavailableModelDefaults } from "./model-settings";
 import { modelDefaultsChangedEvent } from "../model-settings-events";
 
-const profileLabels: Record<string, { title: string; description: string }> = {
-  coordinator: { title: "Run coordinator", description: "The default when a new run starts." },
-  relay: { title: "Relay", description: "Agents that pass on messages and results." },
-  standard: { title: "Agents", description: "The default for further agents in the run." },
-  reviewer: { title: "Review", description: "The default for agents with a review task." },
-};
-
 type LoadState = { status: "loading" } | { status: "failed"; error: string }
   | { status: "ready"; settings: Settings };
 const messageOf = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
@@ -90,7 +83,6 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
       {settings.profiles.map((profile) => {
         const value = draft.profiles.find((entry) => entry.name === profile.name)!;
         const metadata = settings.models.find((model) => model.provider === profile.provider && model.id === value.model);
-        const label = profileLabels[profile.name] ?? { title: profile.name, description: profile.description };
         const offeredModels = settings.models.filter((model) => model.provider === profile.provider).map((model) => ({ value: model.id, label: model.label }));
         const modelOptions = [...(!metadata ? [{ value: value.model, label: `${profile.provider}/${value.model} (unavailable)` }] : []), ...offeredModels];
         const thinkingOptions = [
@@ -98,8 +90,8 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
           ...metadata?.thinking.map((thinking) => ({ value: thinking, label: thinkingLabel(thinking) })) ?? [],
         ];
         return <fieldset className="min-w-0 border-t border-border pt-4 first:border-t-0 first:pt-0" key={profile.name} disabled={!writable || pending}>
-          <legend className="float-left w-full text-lg font-semibold">{label.title}</legend>
-          <p className="clear-both mt-0.5 mb-3 text-base text-muted-foreground">{label.description}</p>
+          <legend className="float-left w-full text-lg font-semibold">{profile.label ?? profile.name}</legend>
+          <p className="clear-both mt-0.5 mb-3 text-base text-muted-foreground">{profile.description}</p>
           {unavailable.some((entry) => entry.name === profile.name) && <p className="mb-3 text-base text-destructive" role="alert">The choice {profile.provider}/{value.model} with thinking level {value.thinking} is no longer configured for {profile.name}. Choose an offered model and reasoning level.</p>}
           <ModelPickers appearance="form" disabled={!writable || pending} model={value.model} models={modelOptions}
             onModel={(model) => {
@@ -107,7 +99,7 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
               if (!next) return;
               const thinking = next.thinking.includes(value.thinking) ? value.thinking : next.thinking[0]!;
               change(profile.name, model, thinking);
-              if (thinking !== value.thinking) setNotice(`The available reasoning level ${thinkingLabel(thinking)} was chosen for ${label.title}. Check it before saving.`);
+              if (thinking !== value.thinking) setNotice(`The available reasoning level ${thinkingLabel(thinking)} was chosen for ${profile.label ?? profile.name}. Check it before saving.`);
             }}
             onReasoning={(thinking) => {
               const level = metadata?.thinking.find((entry) => entry === thinking);
@@ -117,7 +109,7 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
         </fieldset>;
       })}
     </div>
-    {unavailable.length > 0 && <p className="text-base text-destructive" role="alert">Choose a valid model and reasoning level for every affected role before saving: {unavailable.map((profile) => profile.name).join(", ")}.</p>}
+    {unavailable.length > 0 && <p className="text-base text-destructive" role="alert">Choose a valid model and reasoning level for every affected agent before saving: {unavailable.map((profile) => profile.name).join(", ")}.</p>}
     <div className="flex flex-wrap items-center gap-3">
       <Button type="submit" disabled={!writable || pending || !dirty || unavailable.length > 0}>{pending ? "Saving ..." : "Save defaults"}</Button>
       {dirty && <Button disabled={pending} variant="outline" onClick={() => {

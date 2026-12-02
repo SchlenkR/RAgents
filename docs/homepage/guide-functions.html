@@ -760,8 +760,8 @@ and short descriptions. This applies to coordinators and subagents and updates d
 including when an actor program activates functions. Plain LLMs with <code>tools: []</code> receive only
 their own instructions.</p>
 <p>An explicit <code>tools</code> array with <code>exactTools: true</code> receives no automatic TypeScript tools.
-<code>typescript_api</code> and <code>typescript_eval</code> must be named explicitly to remain available. A configured
-<code>AGENT_TOOLS</code> list also applies to automatic tools (<a href="../spec/core.md#equipping-subagents">core.md</a>).</p>
+<code>typescript_api</code> and <code>typescript_eval</code> must be named explicitly to remain available. A spawn from a declared agent definition takes
+its <a href="../spec/core.md#equipping-subagents">tool selection</a> from that definition.</p>
 <h3 id="short-descriptions-and-details">Short descriptions and details</h3>
 <p>A function registered with <code>defineRunFunction</code> has a technical <code>name</code> for calls and a readable
 <code>label</code> for people. <code>description</code> briefly explains its purpose and appears in the automatic

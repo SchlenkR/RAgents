@@ -35,14 +35,15 @@ import { runScriptFromDirectory } from "../src/plugin-support/run-scripts.ts";
 import type { ScriptParameters } from "../src/plugin-support/actor-programs/script-parameters.ts";
 import { noScriptParameters } from "./actor-programs-fixture.ts";
 import { capabilityNames } from "@ragents/engine";
+import { chatProduct } from "./fixtures/chat-product.ts";
 
 const packageOf = (overrides: Partial<RunScriptPackage> = {}, entry: Partial<RunScriptStart["entry"]> = {}): RunScriptStart => ({
   handle: "example",
-  coordinator: true,
+
   files: [{path: "package.json", content: '{"private":true}'}, {path: "src/server.ts", content: "export const program = {};"}],
   programs: [],
   ...overrides,
-  entry: {id: "test.example", owner: "test", action: "script", coordinator: overrides.coordinator ?? true,
+  entry: {id: "test.example", owner: "test", action: "script", agent: overrides.agent,
     title: "Example run", description: "A run from the test", ...entry},
 });
 
@@ -66,16 +67,18 @@ const createFixture = (runId: string, packages: readonly RunScriptStart[], contr
   const catalogModels: CatalogModel[] = [
     { driver: "agent", provider: "test", model: "coordinator-default", label: "test/coordinator-default", thinking: ["low", "high"] },
   ];
-  const profiles: AgentProfile[] = [{
-    name: "coordinator",
-    description: "Test coordinator",
+  const product = chatProduct("coordinator", { prompt: "Coordinator prompt" });
+  const agents = [...product.agents, ...chatProduct("reviewer", { label: "Reviewer", prompt: "Review the run" }).agents];
+  const profiles: AgentProfile[] = agents.map(({ name, label }) => ({
+    name,
+    description: label,
     driver: "agent",
     provider: "test",
     model: "coordinator-default",
     thinking: "low",
     turnTimeoutMs: null,
     isolateWorkspace: false,
-  }];
+  }));
   const systemPrompts: SystemPromptCatalog = {
     mode: "selectable",
     options: [{ id: "general", label: "General", file: "general.md", text: "General prompt" }],
@@ -90,7 +93,7 @@ const createFixture = (runId: string, packages: readonly RunScriptStart[], contr
     thinkingOptionsFor: () => ["low", "high"],
   };
   const startOptions = new StartOptionContributionRegistry();
-  startOptions.register("test.product", productStartOptions({ modelChoice, coordinatorThinking: "low", systemPrompts: () => systemPrompts }));
+  startOptions.register("test.product", productStartOptions({ modelChoice, preferredThinking: "low", systemPrompts: () => systemPrompts }));
   const files = mkdtempSync("/private/tmp/ragents-run-script-files-");
   const imports: Array<{name: string; files: RunScriptPackage["files"]; programs: string[]}> = [];
   const starts: Array<{entry: SessionStartedContext["startEntry"]; actors: number; inputs: number}> = [];
@@ -111,15 +114,7 @@ const createFixture = (runId: string, packages: readonly RunScriptStart[], contr
   const options: RunChatSessionOptions = {
     engine,
     id: runId,
-    coordinator: {
-      handle: "coordinator",
-      displayName: "Coordinator",
-      profile: "coordinator",
-      runTitle: "New run",
-      ownerHandle: "owner",
-      ownerDisplayName: "Owner",
-    },
-    prompt: () => "Coordinator prompt",
+    product: { ...product, agents },
     assertUsable: () => undefined,
     prepare: async (_id, _emitSystem, signal) => controls.prepare?.(signal),
     prepareWorkspace: async (_id, _emitSystem, signal) => controls.prepareWorkspace?.(signal),
@@ -196,7 +191,7 @@ test("all script start entry points synchronously publish preparation, replay ea
     const preparation = phase();
     const workspace = phase();
     const importing = phase();
-    const script = packageOf({ coordinator: false });
+    const script = packageOf({ agent: false });
     const f = createFixture(`startup-${method.toLowerCase()}`, [script], {
       prepare: preparation.wait,
       prepareWorkspace: workspace.wait,
@@ -432,7 +427,7 @@ test("a local package transports all sources and node tests through the common i
     assert.throws(() => runScriptFromDirectory("own-setup"), /absolute server file path/);
     const {script, ...entry} = runScriptFromDirectory(directory);
     assert.deepEqual(script.files.map((file) => file.path), ["package.json", "src/lib/value.ts", "src/server.ts", "tests/app.test.ts"]);
-    await fixture.session.startPackageAndWait({...script, entry: {...entry, owner: "test", coordinator: script.coordinator}}, {parameters: {topic: "Local topic"}});
+    await fixture.session.startPackageAndWait({...script, entry: {...entry, owner: "test", agent: script.agent}}, {parameters: {topic: "Local topic"}});
     assert.deepEqual(fixture.imports, [{name: "own-setup", files: script.files, programs: []}]);
     const view = fixture.runtime.view("local-package");
     assert.equal(view.title, "Own setup");
@@ -444,7 +439,7 @@ test("a local package transports all sources and node tests through the common i
 });
 
 test("a script start tells the plugins its template after installing the script and before its first input", async () => {
-  const fixture = createFixture("script-start-hook", [packageOf({ coordinator: false })]);
+  const fixture = createFixture("script-start-hook", [packageOf({ agent: false })]);
   try {
     await fixture.session.startAndWait("test.example", {});
     assert.deepEqual(fixture.starts, [{entry: {id: "test.example", action: "script"}, actors: 1, inputs: 0}]);
@@ -461,15 +456,18 @@ test("a rejected package exposes its failure before creating the coordinator", a
   } finally {fixture.journal.close(); rmSync(fixture.files, {recursive: true, force: true});}
 });
 
-test("a run script starts over HTTP with coordinator primary and the selected start values", async () => {
-  const runId = "run-script-start-coordinator";
-  const fixture = createFixture(runId, [packageOf()], {parameters: topicParameters});
+test("a run script starts over HTTP with its declared agent and the selected start values", async () => {
+  const runId = "run-script-start-reviewer";
+  const fixture = createFixture(runId, [packageOf({agent: "reviewer"})], {parameters: topicParameters});
   try {
+    assert.equal(await startThroughChatHttp(fixture.session, runId, {entry: "test.example", agent: "coordinator", parameters: {topic: "Test topic"}}), 400);
+    assert.equal(fixture.journal.hasRun(runId), false);
     assert.equal(await startThroughChatHttp(fixture.session, runId, {entry: "test.example", parameters: {topic: "Test topic"}}), 202);
     const view = fixture.runtime.view(runId);
     assert.equal(view.title, "Example run");
     const primary = view.actors.find((actor) => actor.id === view.primaryActorId);
-    assert.ok(primary && primary.kind === "agent" && primary.handle === "coordinator");
+    assert.equal(view.agent, "reviewer");
+    assert.ok(primary && primary.kind === "agent" && primary.definition === "reviewer");
     const script = view.actors.find((actor) => actor.kind === "script");
     assert.ok(script && script.kind === "script");
     assert.equal(script.handle, "example");
@@ -574,7 +572,7 @@ test("ragents.runs.scripts lists the declared parameters, ragents.runs.scriptPar
 
 test("unlisted scripts stay absent from run-script listings and start by ID only with permission", async (t) => {
   const runId = "unlisted-script";
-  const script = packageOf({ coordinator: false }, { listed: false });
+  const script = packageOf({ agent: false }, { listed: false });
   const fixture = createFixture(runId, [script], { parameters: parametersOf({ row: { type: "integer" } }) });
   t.after(async () => { await fixture.session.drain(); fixture.session.dispose(); fixture.journal.close(); rmSync(fixture.files, { recursive: true, force: true }); });
   assert.deepEqual(await fixture.session.runScripts([script.entry], null), []);
@@ -594,9 +592,9 @@ test("authenticated HTTP script starts use the trusted user's label despite Owne
   const access = createAccessContext({ enabled: true, user: {
     id: "operator-account", label: "Operator", rights: ["runs.read", "runs.write"], startEntries: ["test.example"],
   } });
-  for (const coordinator of [true, false]) await t.test(coordinator ? "with coordinator" : "headless", async (t) => {
-    const runId = `script-user-${coordinator}`;
-    const fixture = createFixture(runId, [packageOf({ coordinator })]);
+  for (const agent of ["reviewer", false] as const) await t.test(agent || "headless", async (t) => {
+    const runId = `script-user-${agent}`;
+    const fixture = createFixture(runId, [packageOf({ agent })]);
     const started = t.mock.method(fixture.session, "start");
     t.after(async () => { await fixture.session.drain(); fixture.session.dispose(); fixture.journal.close(); rmSync(fixture.files, { recursive: true, force: true }); });
     assert.equal(await startThroughChatHttp(fixture.session, runId, {
@@ -652,7 +650,7 @@ test("another logged-in user can continue a restored run without rewriting its e
 
 test("without a coordinator the setup actor is immediately primary and can select a successor", async () => {
   const runId = "run-script-start-headless";
-  const fixture = createFixture(runId, [packageOf({coordinator: false})]);
+  const fixture = createFixture(runId, [packageOf({agent: false})]);
   try {
     await fixture.session.startAndWait("test.example", {});
     let view = fixture.runtime.view(runId);
@@ -714,7 +712,7 @@ for (const phaseName of ["prepare", "prepareWorkspace", "importPackage", "starte
     const preparation = phase();
     let pause = true;
     let preparationSignal: AbortSignal | undefined;
-    const f = createFixture(`rpc-cancel-${phaseName.toLowerCase()}`, [packageOf({coordinator: false})], {
+    const f = createFixture(`rpc-cancel-${phaseName.toLowerCase()}`, [packageOf({agent: false})], {
       [phaseName]: (signal?: AbortSignal) => {
         preparationSignal = signal;
         return pause ? preparation.wait(signal) : Promise.resolve();

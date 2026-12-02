@@ -215,13 +215,15 @@ host: {
 },
 "ragents.product": {
   AGENT_PROVIDER: "local",
-  AGENT_MODEL: "example-model",
-  AGENT_COORDINATOR_MODEL: "example-model",
+  DEFAULT_AGENT: "assistant",
+  AGENTS: {
+    assistant: { prompt: "Answer the user.", tools: null, capabilities: "*", model: "example-model" },
+  },
 },
 ```
 
-`AGENT_PROVIDER` selects a configured provider; every role model key and `AGENT_MODELS` then
-names model ids from that provider. Without `AGENT_MODELS`, all its configured models are offered;
+`AGENT_PROVIDER` selects a configured provider. Each agent's `model` and the `AGENT_MODELS` list then
+name model ids from that provider. Without `AGENT_MODELS`, all its configured models are offered;
 with it, only the listed models are offered. The default agent provider is `openrouter`.
 Each agent uses its own model and catalog limits for compaction. To enable automatic run titles
 by default, set `host.TITLE_MODEL` to a unique configured model id or alias that accepts text and

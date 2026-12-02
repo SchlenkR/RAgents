@@ -12,8 +12,12 @@ const providers = [{
 
 export const referenceModelEnvironment = {
   AGENT_PROVIDER: "reference",
-  AGENT_MODEL: "reference-agent",
-  AGENT_COORDINATOR_MODEL: "reference-coordinator",
+  DEFAULT_AGENT: "coordinator",
+  AGENTS: JSON.stringify({
+    coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "reference-coordinator", capabilities: "*" },
+    relay: { label: "Relay", prompt: "", tools: null, model: "reference-coordinator", capabilities: "*" },
+    standard: { label: "Standard", prompt: "", tools: null, model: "reference-agent", capabilities: "*" },
+  }),
   MODEL_PROVIDERS: JSON.stringify(providers),
   REFERENCE_MODEL_KEY: "documentation-only",
   BRAVE_API_KEY: "documentation-only",

@@ -30,6 +30,7 @@ const create = async (context: ManagementContext, body: CreateInput, access: Acc
   for (const optionId of Object.keys(body.options ?? {})) context.root.startOptions.assertRights(optionId, access);
   const common = {
     title: body.title.trim(),
+    ...(body.agent !== undefined ? { agent: body.agent } : {}),
     user: access.user ? { id: access.user.id, label: access.user.label } : null,
     ...(body.options ? { options: body.options as Record<string, JsonValue> } : {}),
     ...(body.sharing ? { sharing: body.sharing } : {}),

@@ -11,7 +11,7 @@ const contract = {
   }),
 } as const;
 
-/** The address of a name of this start's room as the coordinator in the main room writes it. */
+/** The address of a name of this start's room from the main room. */
 const addressIn = (room: string | null, name: string): string => room === null ? name : `${room}.${name}`;
 
 export default defineActor(contract, {
@@ -19,13 +19,13 @@ export default defineActor(contract, {
   onInput: () => {},
   onStart: async (start, context) => {
     if (context.state.read().built) return;
+    if (!start.primaryActorId) throw new Error("This setup needs a primary chat actor.");
     const title = start.parameters.title?.trim() ?? "Shared list";
     const firstEntry = start.parameters.firstEntry?.trim() ?? "Hello from the run script";
 
     const catalog = await context.functions.model_list({});
-    const profiles = catalog.profiles.filter((profile) => profile.driver === "agent" && profile.name !== "coordinator");
-    const first = profiles[0];
-    if (!first) throw new Error("No role other than coordinator; agent_spawn needs one.");
+    const first = catalog.profiles.find((profile) => profile.driver === "agent");
+    if (!first) throw new Error("No model-bearing role is available for agent_spawn.");
 
     await context.functions.run_configure({ title: `Collection board: ${title}` });
 
@@ -44,7 +44,7 @@ export default defineActor(contract, {
       message: `Use your function append_to_list to add the entry ${JSON.stringify(firstEntry)} to the shared collection ${JSON.stringify(title)} and report the state of the list.`,
     });
     await context.functions.actor_input({
-      to: "@coordinator",
+      to: start.primaryActorId,
       message: `The shared collection is called ${JSON.stringify(title)}. The run script has bound the program ${addressIn(start.room, "shared-list")} to @${addressIn(start.room, helper.handle)}. Its view is visible on the surface; the helper is currently adding the first entry with append_to_list. `
         + "Use the addressee selector to inspect its owner with chat and details. Open the mini-app from the app catalog. "
         + "Explain to the user in three sentences how to use the visible list, how to open the helper, and that the view and the function share the same list state.",

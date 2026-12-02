@@ -33,7 +33,7 @@ const sharing = Type.Object({
   everyone: Type.Union([shareAccess, Type.Null()], { description: "Access of every user of the profile; null shares with nobody as a whole" }),
   users: Type.Array(object({ userId: text(), access: shareAccess }), { description: "Individual users of the profile with their own access; never the caller, who owns the new run" }),
 }, { additionalProperties: false, description: "Whom the new run is shared with from its creation on, as ragents.runs.share sets it; only with sign-in" });
-const commonStart = { title: text(), options: Type.Optional(jsonObject), sharing: Type.Optional(sharing) };
+const commonStart = { title: text(), agent: Type.Optional(text()), options: Type.Optional(jsonObject), sharing: Type.Optional(sharing) };
 const createInput = Type.Union([
   object({ ...commonStart, message: text() }),
   object({ ...commonStart, script: text(), parameters: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: "The run script's parameters by name" })) }),
@@ -51,9 +51,11 @@ const eventSchema = object({
 });
 const viewSchema = object({
   id: Type.String(), revision: Type.Integer(), title: Type.String(), ownerId: Type.String(),
-  primaryActorId: Type.Union([Type.String(), Type.Null()]), createdAt: Type.String(),
+  agent: Type.Union([Type.String(), Type.Null()]),
+  primaryActorId: Type.Union([Type.String(), Type.Null()]), stoppedPrimaryActorId: Type.Union([Type.String(), Type.Null()]),
+  stopped: Type.Union([domainObject("RunStopped"), Type.Null()]), createdAt: Type.String(),
   forkedFrom: Type.Union([object({ runId: Type.String(), sequence: Type.Integer() }), Type.Null()]),
-  actors: Type.Array(domainObject("Actor")), inputs: Type.Array(domainObject("ActorInput")), turns: Type.Array(domainObject("Turn")),
+  rooms: Type.Array(domainObject("Room")), actors: Type.Array(domainObject("Actor")), inputs: Type.Array(domainObject("ActorInput")), turns: Type.Array(domainObject("Turn")),
   subscriptions: Type.Array(domainObject("EventSubscription")), pluginStates: Type.Array(domainObject("PluginState")),
   actions: Type.Array(domainObject("Action")), artifacts: Type.Array(domainObject("Artifact")),
 });

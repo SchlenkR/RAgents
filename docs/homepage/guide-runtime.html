@@ -972,7 +972,7 @@ takes names from their results instead of building them.</p>
 <p><code>agent_spawn</code> creates exactly one LLM agent or external actor in the run, with the fields of the
 subagent tools of common agent harnesses: <code>description</code> is a required label of a few words,
 <code>prompt</code> is the first task, and <code>name</code> is the requested handle. <code>instructions</code> holds the lasting role and rules for the
-agent&#39;s system prompt; a role from <code>model_list</code> supplies none. With <code>prompt</code>, the command that
+system prompt of an explicitly equipped agent. With <code>prompt</code>, the command that
 writes <code>agent.spawned</code> also enqueues the task as the agent&#39;s first input, so the agent starts at
 once; this needs <code>actor.input</code> besides <code>agent.spawn</code>. Without <code>prompt</code> the agent stays idle until
 an <code>actor_input</code> reaches it. Nothing waits for the agent: the call returns <code>{ id, handle }</code>, and
@@ -982,6 +982,15 @@ once, a subscription made afterwards can miss the first answer; whoever needs it
 agent without <code>prompt</code>, subscribes, and then sends the task with <code>actor_input</code>. A prepared setup
 joins a run through <code>run_script_start</code> and a TypeScript actor comes from an actor program;
 <code>agent_spawn</code> creates neither, and no function of a run creates another run.</p>
+<p>The <code>model_list</code> descriptions identify the profile&#39;s declared agent definitions. To spawn from
+one of them, name it as <code>profile: &quot;agent:&lt;name&gt;&quot;</code> and pass
+<code>tools: null</code>. The definition supplies the prompt, functions, model, thinking level and
+capabilities. The new actor still gets its own handle and can receive an initial task.</p>
+<pre><code class="language-ts">await context.functions.agent_spawn({
+  name: &quot;review&quot;, description: &quot;reviews the draft&quot;,
+  profile: &quot;agent:reviewer&quot;, tools: null, prompt: &quot;Check the draft for clarity.&quot;,
+});
+</code></pre>
 <p>For an external actor, select <code>runtime</code> from the names and titles in <code>model_list</code> and the
 configured runtime choices of <code>agent_spawn</code>. Use <code>tools: null</code>; its coding tools belong to its
 runtime, and no RAgents functions are passed to it. <code>provider</code>, <code>model</code>, <code>thinking</code>, and <code>forkOf</code>
@@ -1013,7 +1022,6 @@ and <code>typescript_eval</code>. They appear only if named in that array; witho
 from model requests and rejected on calls. <code>exactTools: true</code> with <code>tools: null</code> is invalid.
 The journal preserves the choice across replay and restarts. It changes only function selection,
 not spawn rights, grants, or delegation. Run scripts use the same <code>agent_spawn</code> field.
-The profile&#39;s <code>AGENT_TOOLS</code> list limits the resolved set, including the automatic TypeScript tools.
 The scheduler checks the resulting functions again when tools refresh during a turn.</p>
 <p>A missing selection or unknown names are rejected before spawning. Actors created any other
 way, by the host, a run script, or an actor program, are checked by the scheduler: when an actor

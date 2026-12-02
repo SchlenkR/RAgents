@@ -20,33 +20,37 @@ export class ProductModelSettingsStore {
   readonly #file: string;
   readonly #baseProfiles: readonly AgentProfile[];
   readonly #choice: ModelChoice;
-  #current: ProductModelDraft;
-  #stored = false;
+  readonly #defaultAgent: string;
+  readonly #defaults: ProductModelDraft;
+  #stored: ProductModelDraft = { profiles: [] };
   #pending: Promise<unknown> = Promise.resolve();
-  readonly modelChoice: ModelChoice;
 
-  constructor(file: string, choice: ModelChoice, profiles: readonly AgentProfile[]) {
+  constructor(file: string, choice: ModelChoice, profiles: readonly AgentProfile[], defaultAgent: string) {
     this.#file = file;
     this.#choice = choice;
+    this.#defaultAgent = defaultAgent;
     this.#baseProfiles = profiles.map((profile) => ({ ...profile }));
     for (const profile of this.#agentProfiles()) {
       if (profile.provider !== choice.provider) throw invalid(`The role ${profile.name} uses a different provider.`);
     }
-    let saved: unknown;
-    try { saved = JSON.parse(readFileSync(file, "utf8")); this.#stored = true; }
-    catch (error) {
+    this.#defaults = this.#validate({ profiles: this.#agentProfiles().map(({ name, model, thinking }) => ({ name, model, thinking })) });
+    try {
+      const saved = JSON.parse(readFileSync(file, "utf8"));
+      this.#stored = this.#parsed(saved, false);
+    } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      saved = this.#validate({ profiles: this.#agentProfiles().map(({ name, model, thinking }) => ({ name, model, thinking })) });
     }
-    this.#current = this.#parsed(saved);
-    const store = this;
-    this.modelChoice = {
+  }
+
+  readonly modelChoiceFor = (agent = this.#defaultAgent): ModelChoice => {
+    const choice = this.#choice;
+    const selected = this.#selection(agent);
+    return {
       provider: choice.provider,
       get options() { return choice.options; },
       get selectable() { return choice.selectable; },
-      get defaultModel() { return store.#selection("coordinator").model; },
+      defaultModel: selected.model,
       thinkingOptionsFor: (model) => {
-        const selected = store.#selection("coordinator");
         const id = model ?? selected.model;
         if (!choice.options.includes(id)) return [];
         const allowed = choice.thinkingOptionsFor(id);
@@ -54,9 +58,9 @@ export class ProductModelSettingsStore {
       },
       ...(choice.defaultThinkingFor ? { defaultThinkingFor: choice.defaultThinkingFor } : {}),
     };
-  }
+  };
 
-  readonly coordinatorThinking = (): ThinkingLevel => this.#selection("coordinator").thinking;
+  readonly thinkingFor = (agent = this.#defaultAgent): ThinkingLevel => this.#selection(agent).thinking;
 
   readonly profiles = (): AgentProfile[] => this.#baseProfiles.map((profile) => {
     if (profile.driver !== "agent") return { ...profile };
@@ -64,14 +68,15 @@ export class ProductModelSettingsStore {
     return {
       ...profile, ...selected,
       description: `${selected.model} with thinking level ${selected.thinking}. ${profile.description}`,
-      ...(this.#stored ? { storedDefault: "From model-settings.json; change it in Settings, Models." } : {}),
+      ...(this.#stored.profiles.some((entry) => entry.name === profile.name) ? { storedDefault: "From model-settings.json; change it in Settings, Models." } : {}),
     };
   });
 
   get(): ProductModelSettings {
     return {
-      profiles: this.profiles().filter((profile): profile is AgentModelProfile => profile.driver === "agent")
-        .map(({ name, description, provider, model, thinking }) => ({ name, description, provider, model, thinking: thinking! })),
+      profiles: this.#agentProfiles().map(({ name, description, provider }) => ({
+        ...this.#selection(name), label: description, description: name, provider,
+      })),
       models: this.#choice.options.map((id) => ({
         id, provider: this.#choice.provider, label: modelLabel(this.#choice.provider, id),
         thinking: [...this.#choice.thinkingOptionsFor(id)],
@@ -85,8 +90,7 @@ export class ProductModelSettingsStore {
       await mkdir(path.dirname(this.#file), { recursive: true, mode: 0o700 });
       await writeFile(`${this.#file}.tmp`, JSON.stringify(selected), { mode: 0o600 });
       renameSync(`${this.#file}.tmp`, this.#file);
-      this.#current = selected;
-      this.#stored = true;
+      this.#stored = selected;
       return this.get();
     });
     this.#pending = operation.catch(() => undefined);
@@ -98,15 +102,15 @@ export class ProductModelSettingsStore {
   }
 
   #selection(name: string): ProductModelDraft["profiles"][number] {
-    const selected = this.#current.profiles.find((profile) => profile.name === name);
+    const selected = this.#stored.profiles.find((profile) => profile.name === name) ?? this.#defaults.profiles.find((profile) => profile.name === name);
     if (!selected) throw invalid(`The role ${name} has no model default.`);
     return selected;
   }
 
-  #parsed(value: unknown): ProductModelDraft {
+  #parsed(value: unknown, complete: boolean): ProductModelDraft {
     const { profiles } = objectOf(value, ["profiles"]);
     const expected = this.#agentProfiles();
-    if (!Array.isArray(profiles) || profiles.length !== expected.length) throw invalid(`All of these roles are required: ${expected.map((profile) => profile.name).join(", ")}.`);
+    if (!Array.isArray(profiles) || !profiles.length || (complete && profiles.length !== expected.length)) throw invalid(`All of these roles are required: ${expected.map((profile) => profile.name).join(", ")}.`);
     const seen = new Set<string>();
     const validated = profiles.map((item: unknown) => {
       const entry = objectOf(item, ["name", "model", "thinking"]);
@@ -117,11 +121,11 @@ export class ProductModelSettingsStore {
       if (typeof entry.model !== "string" || typeof entry.thinking !== "string") throw invalid(`The role ${profile.name} needs model and thinking strings.`);
       return { name: profile.name, model: entry.model, thinking: entry.thinking as ThinkingLevel };
     });
-    return { profiles: expected.map((profile) => validated.find((entry) => entry.name === profile.name)!) };
+    return { profiles: expected.filter((profile) => seen.has(profile.name)).map((profile) => validated.find((entry) => entry.name === profile.name)!) };
   }
 
   #validate(value: unknown): ProductModelDraft {
-    const parsed = this.#parsed(value);
+    const parsed = this.#parsed(value, true);
     for (const entry of parsed.profiles) {
       if (!this.#choice.options.includes(entry.model)) throw invalid(`The model ${entry.model} of role ${entry.name} is not available for selection.`);
       const allowed = this.#choice.thinkingOptionsFor(entry.model);

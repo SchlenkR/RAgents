@@ -18,7 +18,7 @@ export const solutionQuestion = (options: readonly string[]): AskQuestion => ({
   header: "Solution",
   options: options.map((option) => ({
     label: option,
-    description: option === NO_SOLUTION ? "Start without C# diagnostics; the coordinator can load one later." : "Load this solution for C# diagnostics.",
+    description: option === NO_SOLUTION ? "Start without C# diagnostics; the primary actor can load one later." : "Load this solution for C# diagnostics.",
   })),
   multiSelect: false,
 });
@@ -50,7 +50,7 @@ export const solutionStartStep = (listing: LanguageServerSolutions, preferred?: 
   return { kind: "ask", options: [...candidates, NO_SOLUTION] };
 };
 
-/** A freely worded answer that names no option goes to the coordinator so it does not get lost. */
+/** A freely worded answer that names no option goes to the primary actor so it does not get lost. */
 export const solutionAnswer = (options: readonly string[], outcome: AskOutcome): SolutionAnswer => {
   if (outcome.kind === "dismissed") return { kind: "none" };
   const answer = outcome.answers[0]!;
@@ -89,7 +89,7 @@ export const createSolutionOnStart = (options: SolutionOnStartOptions): Solution
     await options.sandbox().execute(runId, openTool, { root: path, ifNoneOpen }, { signal });
   };
 
-  const answered = async (runId: string, coordinatorId: string, choices: readonly string[], outcome: AskOutcome, signal: AbortSignal) => {
+  const answered = async (runId: string, recipientId: string, choices: readonly string[], outcome: AskOutcome, signal: AbortSignal) => {
     const answer = solutionAnswer(choices, outcome);
     if (answer.kind === "open") return load(runId, answer.path, false, signal);
     if (answer.kind === "none") return;
@@ -97,11 +97,11 @@ export const createSolutionOnStart = (options: SolutionOnStartOptions): Solution
     runtime.enqueueInput(
       { actorId: runtime.state(runId).ownerId, commandId: `${options.pluginId}.solution-answer:${runId}` },
       runId,
-      { actorId: coordinatorId, content: `${answerMessageOf([solutionQuestion(choices)], outcome, "the")}\n${openTool} loads a solution.` },
+      { actorId: recipientId, content: `${answerMessageOf([solutionQuestion(choices)], outcome, "the")}\n${openTool} loads a solution.` },
     );
   };
 
-  const begin = async (runId: string, ownerId: string, coordinatorId: string, signal: AbortSignal): Promise<{ rest: Promise<void> }> => {
+  const begin = async (runId: string, ownerId: string, recipientId: string, signal: AbortSignal): Promise<{ rest: Promise<void> }> => {
     const listing = await options.sandbox().execute(runId, languageServerSolutionsOperation(options.adapterId), null, { signal }) as LanguageServerSolutions;
     const step = solutionStartStep(listing, options.preferred);
     if (step.kind === "none") return { rest: Promise.resolve() };
@@ -111,11 +111,11 @@ export const createSolutionOnStart = (options: SolutionOnStartOptions): Solution
       {
         questions: [solutionQuestion(step.options)],
         description: "The workspace contains several solutions; Roslyn loads the chosen one for diagnostics without a build.",
-        recipient: coordinatorId,
+        recipient: recipientId,
       },
       signal,
     );
-    return { rest: outcome.then((answer) => answered(runId, coordinatorId, step.options, answer, signal)) };
+    return { rest: outcome.then((answer) => answered(runId, recipientId, step.options, answer, signal)) };
   };
 
   const finish = (runId: string, controller: AbortController, error?: unknown): void => {
@@ -152,7 +152,7 @@ export const createSolutionOnStart = (options: SolutionOnStartOptions): Solution
         { pluginId: options.pluginId, scope: { kind: "run" }, state: { version: 1, startEntry: startEntry?.id ?? null } },
       );
       if (startEntry?.action === "script") return;
-      if (!primaryActorId) throw new Error(`The run ${runId} has no coordinator on start that could receive an answer`);
+      if (!primaryActorId) throw new Error(`The run ${runId} has no primary actor on start that could receive an answer`);
       const controller = new AbortController();
       running.set(runId, controller);
       try {

@@ -48,8 +48,11 @@ actor programs are available for workflows that need to react to later responses
 A run brings together a task, its participants, working files, and events. Its participants are
 called actors. An LLM actor processes messages with a model; a TypeScript actor uses its
 program. An external actor uses a complete agent runtime supplied by a plugin, with its own
-coding tools and conversation. A coordinator is itself an LLM actor that can assign work to
-other participants. A prepared sample can also operate without a coordinator.
+coding tools and conversation. A profile declares which agents can start a chat and which one
+starts it by default. A client can choose an agent for a new chat. Its replies appear in the
+chat because the run selects it as its primary actor. An agent equipped for orchestration
+can delegate work. A prepared script can also create the participants and choose its own
+primary actor.
 
 The word game has four LLM actors for the words and one TypeScript actor for the workflow. In
 the learning-afternoon sample, two LLM actors work in parallel while the program collects their
@@ -345,7 +348,7 @@ used for it. Code terms appear in names, methods, and contracts.
 | selectable remote server or local profile in VS Code | environment | `Connection` | target |
 | chat of a user across all of their runs on one server | global coordinator | plugin `ragents.overseer` | parent coordinator, overseer |
 | file `ragents.config.<name>.ts` | profile | `PRODUCT_PROFILE` | application profile, product profile |
-| model default `coordinator`, `standard`, `relay` | role | `profile` in `model_list` and journal | agent profile, coordinator profile, role profile |
+| named prompt, tools, grants and model for chat or spawning | agent definition | `ragents.product.AGENTS` | coordinator profile |
 | extension unit of RAgents | plugin | `plugin` | extension |
 | add-on to VS Code | extension | `apps/vscode` | plugin |
 | intervention in model and tool calls of an agent | hook | `agentRuntime` | agent extension |
@@ -379,7 +382,7 @@ Profile, for example core
   |     +-- shared input, turn, output, and lifecycle contracts
   |
   +-- product and workspace contracts
-  |     +-- ProductRuntime: coordinator, display, profile, and role contract
+  |     +-- ProductRuntime: agent definitions, default agent, and role contract
   |     +-- WorkspaceRuntime: static or run-bound workspace
   |
   +-- web plugin host

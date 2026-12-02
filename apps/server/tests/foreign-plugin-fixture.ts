@@ -59,7 +59,12 @@ export const config = {
   host: { PORT: 4790, PRODUCT_PROFILE: ${JSON.stringify(name)}, PRODUCT_ID: "acme", PRODUCT_TITLE: "Acme", PLUGINS: ${JSON.stringify(plugins)},
     MODEL_PROVIDERS: [{ id: "openrouter", baseUrl: "https://models.invalid/v1", apiKey: env("ACME_MODEL_KEY"),
       models: [{ id: "z-ai/glm-5.3-flash", contextWindow: 262144, maxTokens: 32768, reasoning: true, input: ["text"] }] }] },
-  "ragents.product": { AGENT_MODEL: "z-ai/glm-5.3-flash", AGENT_COORDINATOR_MODEL: "z-ai/glm-5.3-flash" },
+  "ragents.product": {
+    DEFAULT_AGENT: "coordinator",
+    AGENTS: {
+      coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "z-ai/glm-5.3-flash", capabilities: "*" },
+    },
+  },
   ${extra}
 };
 `;

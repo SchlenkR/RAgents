@@ -44,8 +44,7 @@ export type TurnSchedulerOptions = {
     /** The prompt of the actor before its contract; toolNames are its functions, native and snippet-only. */
     basePrompt?: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => BasePrompt | Promise<BasePrompt>;
     contract?: (actor: ExecutableActor, toolNames: readonly string[]) => string;
-    systemPromptSuffix?: (toolNames: readonly string[]) => string | Promise<string>;
-    agentToolNames?: readonly string[];
+    systemPromptSuffix?: (actor: ExecutableActor, toolNames: readonly string[]) => string | Promise<string> | undefined;
     toolChapters?: (runId: string, actor: ExecutableActor, toolNames: readonly string[], availableTools: readonly RunFunction[]) => string | Promise<string>;
     /** What a model reads before one of its inputs, such as the interface context of a message; journaled with the input, never in the system prompt. */
     inputOrientation?: (runId: string, input: DeliveredInput) => string;
@@ -160,7 +159,6 @@ export class TurnScheduler {
     readonly #basePrompt: (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => BasePrompt | Promise<BasePrompt>;
     readonly #contract: NonNullable<TurnSchedulerOptions["contract"]>;
     readonly #systemPromptSuffix: TurnSchedulerOptions["systemPromptSuffix"];
-    readonly #agentToolNames: ReadonlySet<string> | undefined;
     readonly #toolChapters: (
         runId: string,
         actor: ExecutableActor,
@@ -205,7 +203,6 @@ export class TurnScheduler {
         this.#basePrompt = options.basePrompt ?? ((_runId, actor) => (actor.kind === "agent" ? actor.prompt : ""));
         this.#contract = options.contract ?? (() => "");
         this.#systemPromptSuffix = options.systemPromptSuffix;
-        this.#agentToolNames = options.agentToolNames === undefined ? undefined : new Set(options.agentToolNames);
         this.#toolChapters = options.toolChapters ?? (() => "");
         this.#inputOrientation = options.inputOrientation ?? (() => "");
         this.#modelSelection = options.modelSelection;
@@ -227,13 +224,13 @@ export class TurnScheduler {
     }
 
     async #systemPromptFor(runId: string, actor: ExecutableActor, functions: readonly RunFunction[]) {
-        if (actor.kind === "agent" && actor.toolNames?.length === 0) return { systemPrompt: actor.prompt.trim() };
+        if (actor.kind === "agent" && actor.toolNames?.length === 0 && !actor.definition) return { systemPrompt: actor.prompt.trim() };
         const toolNames = functions.map((tool) => tool.name);
         const base = await this.#basePrompt(runId, actor, toolNames);
-        const customSuffix = actor.kind === "agent" ? this.#systemPromptSuffix : undefined;
-        const suffix = customSuffix ? (await customSuffix(toolNames)).trim()
+        const customSuffix = await this.#systemPromptSuffix?.(actor, toolNames);
+        const suffix = customSuffix !== undefined ? customSuffix.trim()
             : [this.#contract(actor, toolNames).trim(), actor.kind === "agent" ? toolOrientationText(functions) : ""].filter(Boolean).join("\n\n");
-        const workspace = !customSuffix && this.#workspaceToolsFor(actor).some((name) => toolNames.includes(name))
+        const workspace = customSuffix === undefined && this.#workspaceToolsFor(actor).some((name) => toolNames.includes(name))
             ? this.#workspaces.description(runId, toolNames) : undefined;
         return {
             systemPrompt: [(typeof base === "string" ? base : base.systemPrompt).trim(), suffix, workspace].filter(Boolean).join("\n\n"),
@@ -988,7 +985,6 @@ export class TurnScheduler {
                 registry: driverRef.kind === "external" ? { resolve: async () => [] } : this.#registry,
                 workspace,
                 signal: controller.signal,
-                agentToolNames: this.#agentToolNames,
                 chapters: (toolNames) => this.#toolChapters(runId, actor, toolNames, toolset.functions),
             });
             const configuredWorkspace = this.#workspaceToolNaming?.agentToolNames(driverRef.kind);
@@ -1024,7 +1020,7 @@ export class TurnScheduler {
                 workspace,
                 storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => this.#workspaces.storeAttachment(runId, name, content, reuseIdentical),
                 tools: driverRef.kind === "script" ? toolset.functions : toolset.tools,
-                allowedToolNames: driverRef.kind === "agent" && this.#agentToolNames?.size === 0 ? [] : actor.toolNames,
+                allowedToolNames: actor.toolNames,
                 refreshTools: async () => {
                     await toolset.refresh();
                     return {
