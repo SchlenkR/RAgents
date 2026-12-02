@@ -1550,9 +1550,11 @@ Each entry is a message the user could send next, in the user's language and voi
 accepts one or more entries up to the profile's configured maximum. Each entry must fit on one
 line, contain a letter or digit and have at most 120 Unicode code points. The prompt and schema
 description ask for one short sentence per entry.
-The prompt calls for a single tool call alongside every final answer; it is skipped only while
-work is in progress or after the user has ended the conversation. Options the answer would offer at
-its end go into the suggestions instead. A successful call returns `null` and ends the turn without another model request. The
+The prompt calls for a single tool call alongside the final answer. Every suggestion builds on the
+conversation: a follow-up question, the next step on the same topic or a change to what was just
+shown. The call is skipped while work is in progress, after the user has ended the conversation or
+when nothing leads to a sensible next message. Options the answer would offer at its end go into the
+suggestions instead. A successful call returns `null` and ends the turn without another model request. The
 usual turn rules apply when the model mixes tools, corrects an error or receives steering.
 
 Clients discover the plugin through `ragents.plugins.bootstrap`. Its descriptor includes
