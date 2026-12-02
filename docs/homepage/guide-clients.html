@@ -1404,6 +1404,9 @@ and must be a JSON object. Use <code>-</code> to read them from stdin:</p>
 ragents call ragents.api.reference --profile demo
 ragents call ragents.api.openrpc --profile demo &gt; openrpc.json
 </code></pre>
+<p>With the suggested replies plugin enabled, read the messages the coordinator offers after its
+answer with <code>ragents call ragents.suggestions.current &#39;{&quot;runId&quot;:&quot;example&quot;}&#39;</code>. Send one as the
+next message to continue. The list is empty when there is no suggested follow-up.</p>
 <p><code>call --list</code> reads the core OpenRPC reference and prints each server method with its one-line
 description, including plugin methods; client callbacks are omitted. Like the reference, it
 requires <code>runs.read</code> and <code>runs.inspect</code>. A direct call needs only the called method&#39;s rights and

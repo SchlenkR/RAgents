@@ -22,6 +22,7 @@ import { RunUrls, chatCodeBlocks } from "./chat/QuasselHost";
 import { StoppedActorNotice } from "./chat/StoppedActorNotice";
 import { ChatViewSwitches, useChatViewSettings } from "./chat-view-settings";
 import { useChat } from "./chat/useChat";
+import { visibleChatMessages } from "./chat/suggestions";
 import { ChatContextUsage } from "./chat/ChatContextUsage";
 import { runUserLocation, type ChatRunLocation } from "./chat/user-location";
 import { dismissAction, interruptActorTurn, type SessionInfo } from "./api";
@@ -123,10 +124,13 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     const { pluginId, type, payload, at } = event;
     setPluginEvents((current) => appendPluginEvent(current, { pluginId, type, payload, at }));
   }, []);
-  const { messages, running, connected, startup, send: sendMessage, startSkill, start } = useChat(session.id, onChatEvent, !startOnly);
+  const { messages, suggestions, running, connected, startup, send: sendMessage, startSkill, start } = useChat(session.id, onChatEvent, !startOnly, registry.chatSuggestions);
   const send = useCallback((text: string, attachments?: ChatAttachmentInput[], entryId?: string) =>
     entryId === undefined ? sendMessage(text, attachments) : startSkill(entryId, text, attachments), [sendMessage, startSkill]);
   const runStore = useRunStore(session.id, startOnly || registry.needsRunView || onViewed !== undefined, !startOnly);
+  const actorConversations = useMemo(() => runStore.conversations && registry.chatSuggestions
+    ? Object.fromEntries(Object.entries(runStore.conversations).map(([id, history]) => [id, visibleChatMessages(history, registry.chatSuggestions)]))
+    : runStore.conversations, [runStore.conversations, registry.chatSuggestions]);
   useEffect(() => {
     const view = runStore.view;
     if (!viewing || !onViewed || runStore.error || !isRecord(view) || view.id !== session.id || typeof view.revision !== "number") return;
@@ -161,7 +165,8 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     connected,
     pluginEvents,
     messages,
-    actorConversations: runStore.conversations,
+    suggestions,
+    actorConversations,
     conversationError: runStore.error,
     runView: runStore.view,
     running,
@@ -169,7 +174,7 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     send,
     session,
     start,
-  }), [connected, pluginEvents, messages, runStore.view, runStore.conversations, runStore.error, running, startup, send, session, start]);
+  }), [connected, pluginEvents, messages, suggestions, runStore.view, actorConversations, runStore.error, running, startup, send, session, start]);
 
   const registeredTabs = useMemo(() => registry.registeredTabs(sessionContext, access).filter((tab) => !tab.hosts || tab.hosts.includes(host.kind)), [access, host.kind, registry, sessionContext]);
   const availableTabs = useMemo(() => registry.availableTabs(sessionContext, access).filter((tab) => !tab.hosts || tab.hosts.includes(host.kind)), [access, host.kind, registry, sessionContext]);
@@ -501,6 +506,7 @@ function ChatSurface({
             autoFocus={autoFocus}
             onAutoFocusSettled={onAutoFocusSettled}
             disabled={!session.connected || !writable}
+            suggestions={writable && session.connected ? session.suggestions : undefined}
             sendDisabled={startOptions.applyingPresets || startOptions.presetErrors.length > 0}
             maxRows={4}
             texts={writable ? undefined : { placeholder: readOnlyReason(session.session) }}

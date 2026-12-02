@@ -149,7 +149,7 @@ export function ActorViewFrame({
     }
     const generation = bridgeGenerationRef.current;
     const publish = (capabilities: Pick<ChatSnapshot, "attachmentCapabilities" | "attachmentCapabilitiesError">) => {
-      if (generation !== bridgeGenerationRef.current || port !== portRef.current || !watchedChats.current.has(actor)) return;
+      if (generation !== bridgeGenerationRef.current || port !== portRef.current || current !== sessionRef.current || !watchedChats.current.has(actor)) return;
       const chat = chatSnapshotOf(current, actor);
       const snapshot = { ...chat, ...capabilities, readOnly: chat.readOnly === true || !writableRef.current };
       const signature = JSON.stringify(snapshot);

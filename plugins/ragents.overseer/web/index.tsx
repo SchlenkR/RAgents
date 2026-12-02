@@ -52,7 +52,7 @@ function OverseerToolbar(context: OverviewPanelContext) {
   </ChatStepsProvider>;
 }
 
-function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, runId }: OverviewPanelContext & { runId: string }) {
+function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, registry, runId }: OverviewPanelContext & { runId: string }) {
   const writable = useAccess().can("ragents.overseer.write");
   const [activated, setActivated] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -83,10 +83,13 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, run
     }
     if (event.kind === "replay-end") conversationId.current = event.conversationId;
   }, [clearConversation]);
-  const chat = useChat(runId, onEvent, activated);
+  const chat = useChat(runId, onEvent, activated, registry.chatSuggestions);
   const chatView = useChatViewSettings(runId, "primary", "coordinator", undefined, "latest");
   const modelState = useModelSettings(open);
-  const attachments = useAttachmentCapabilities(runId, "primary", JSON.stringify(modelState.settings && [modelState.settings.provider, modelState.settings.model]));
+  const input = {
+    ...useAttachmentCapabilities(runId, "primary", JSON.stringify(modelState.settings && [modelState.settings.provider, modelState.settings.model])),
+    suggestions: chat.suggestions,
+  };
   const messages = useMemo(() => withToolSummaries(chat.messages), [chat.messages]);
   useEffect(() => { if (open) setActivated(true); }, [open]);
   useEffect(() => onBusy(chat.running), [chat.running, onBusy]);
@@ -144,7 +147,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, run
         <ChatPanel className="flex-1" composer={<div className="[--qsl-input-card-radius:var(--radius-lg)]">
           {connectionNote && <p className={noteClass} role="status">{connectionNote}</p>}
           {error && <p className={errorClass} role="alert">{error}</p>}
-          <ChatInputToolbar {...attachments} handleRef={composer}
+          <ChatInputToolbar {...input} handleRef={composer}
             disabled={!writable || resetting || confirmReset} sendDisabled={!chat.connected || modelState.status === "saving" || resetting}
             maxRows={4} rows={1} onErrorChange={setComposerError} onSend={(text, attachments) => chat.send(text, attachments, userLocation)}
             onStop={writable && chat.running ? () => { if (!resetPending.current) perform(async () => {

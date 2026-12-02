@@ -393,6 +393,30 @@ test("bound mini-app chats retain script history without a composer and keep LLM
   }
 });
 
+test("actor-bound mini-app inputs show the run suggestions and restore their placeholder when cleared", (context) => {
+  const appGlobal = globalThis as typeof globalThis & { __ragentsAppContext?: { chat: ChatConnection } };
+  const previous = appGlobal.__ragentsAppContext;
+  context.after(() => {
+    if (previous === undefined) delete appGlobal.__ragentsAppContext;
+    else appGlobal.__ragentsAppContext = previous;
+  });
+  let current = session({ running: false });
+  appGlobal.__ragentsAppContext = { chat: {
+    read: (target) => chatSnapshotOf(current, target), subscribe: () => () => {}, send: async () => {},
+  } };
+  const render = (actor: string) => renderToStaticMarkup(createElement(AppChat, { actor, placeholder: "Write a reply" }));
+  assert.equal("suggestions" in chatSnapshotOf(current, "primary"), false);
+  assert.match(render("primary"), /placeholder="Write a reply"/);
+  current = session({ running: false, suggestions: ["Compare the options.", "Explain the first option."] });
+  for (const actor of ["primary", "@reviewer"]) {
+    const markup = render(actor);
+    assert.match(markup, /placeholder="Compare the options\."/);
+    assert.doesNotMatch(markup, /Explain the first option/);
+  }
+  current = session({ running: false, suggestions: [] });
+  assert.match(render("@reviewer"), /placeholder="Write a reply"/);
+});
+
 
 test("actor chats render show_document through the registered document presenter", () => {
   const message: Message = {

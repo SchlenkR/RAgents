@@ -710,6 +710,10 @@ and no input. The host bridge keeps this restriction even with write permission 
 send attempts are rejected. A controlled chat with its own `onSend` remains an interface defined by
 the program.
 
+An actor-bound `UI.Chat` receives the run's current suggested replies in its chat input when
+the profile offers them. A controlled `UI.Chat` or standalone `UI.ChatInput` can supply its
+own ordered list through the optional `suggestions` prop.
+
 `showInput={false}` shows only the history in both forms. Title, input placeholder, timestamps, and
 detail display can be set through props. `UI.ChatMessages` and `UI.ChatInput` offer history and
 input separately. `UI.Markdown` renders its `text`; `UI.Select`, `UI.Button`, `UI.Toggle`,
@@ -784,7 +788,8 @@ Publicly, the client sees the imported, typed `context`:
 - `context.state.read()` reads the last received intrinsic actor state.
 - `context.state.subscribe(listener)` reports later state changes.
 - `context.chat.read(actor)` returns the current snapshot with `messages`, `running`, model
-  capabilities for attachments, optional `owner` as the resolved actor, and optional errors;
+  capabilities for attachments, optional `owner` as the resolved actor, optional `suggestions`
+  and optional errors;
   `undefined` before the first delivery.
 - `context.chat.subscribe(actor, listener)` subscribes to changes of this actor view and returns an
   unsubscribe function; `actor` is `primary` or an actor address of the app's run, such as

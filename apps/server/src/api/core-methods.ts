@@ -1,7 +1,7 @@
 import { canStartEntry, DomainError, hasWorkstationOwner, implement, implementChannel, type AccessContext, type ChannelContribution, type MethodContribution, type PluginHost, type RunSharing } from "@ragents/engine";
 import { parseChatAttachments } from "@schlenkr/quassel/events";
 import type { ChatSessionLike, ChatSessionProvider, ChatUser } from "../chat-handler.js";
-import { accessibleActorConversations, accessibleChatEvent } from "../access-projection.js";
+import { accessibleActorConversations, chatEventProjection, hiddenRedactedTools } from "../access-projection.js";
 import type { StartOptionState } from "../plugin-support/start-options-contract.js";
 import type { RunPreparationResponse } from "../run-preparation-contract.js";
 import type { RunTransferExport, RunTransferImport } from "../run-transfer.js";
@@ -186,7 +186,7 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
     implement(coreContracts.chat.actorHistory, async ({ runId }, { access }) => {
       const current = await session(access, runId, "read");
       if (!current.actorConversations) throw new DomainError("actor-history-unavailable", "Actor histories are not available", 404);
-      return accessibleActorConversations(current.actorConversations(), access);
+      return accessibleActorConversations(current.actorConversations(), access, hiddenRedactedTools(sources.plugins, access));
     }),
     implement(coreContracts.startOptions.list, ({ runId }, { access }) =>
       sessions.startOptions(runId, userIdOf(access)).filter((option) => sources.plugins.startOptions.missingRight(option.id, access) === undefined)),
@@ -235,8 +235,9 @@ export const coreChannels = (sources: Pick<CoreMethodSources, "sessions" | "plug
     implementChannel(coreContracts.channels.chat, async ({ runId }, emit, { access }) => {
       assertRunRights(access, runId, "read", policy);
       const current = await sessions.get(runId);
+      const project = chatEventProjection(access, sources.plugins);
       return current.subscribe((event) => {
-        const visible = accessibleChatEvent(event, access, sources.plugins.accessProjections);
+        const visible = project(event);
         if (visible) emit(visible);
       });
     }),

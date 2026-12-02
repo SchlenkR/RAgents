@@ -1027,6 +1027,35 @@ Several branding contributions or several chat display policies are errors. A do
 
 Contract fields: web.brand, web.chatDisplayPolicy.
 
+### Suggested replies in the chat input
+
+A plugin supplies short messages the user can insert into an empty chat input. The host refreshes them as the run changes.
+
+Place of use: Properties of a WebPlugin. The plugin reads hiddenToolNames from its public configuration and defines a replies contract that takes a run ID.
+
+```tsx
+import { rpc } from "@ragents/web/rpc";
+
+const current = defineOperation({
+  id: "ragents.example.replies", description: "Read a run's suggested replies.",
+  input: Type.Object({ runId: Type.String() }),
+  result: Type.Object({ suggestions: Type.Array(Type.String()) }),
+});
+
+const replies = (hiddenToolNames: readonly string[]): WebPlugin => ({
+  id: "ragents.example",
+  chatSuggestions: {
+    hiddenToolNames,
+    read: async (runId, signal) =>
+      (await rpc.call(current, { runId }, { signal })).suggestions,
+  },
+});
+```
+
+The registry accepts one active suggestion provider. hiddenToolNames identifies the steps clients can hide. The input preserves reply order and lets the user edit a selection before sending.
+
+Contract fields: web.chatSuggestions, chatSuggestions.hiddenToolNames, chatSuggestions.read.
+
 ### Addresses in the Markdown of a run
 
 Inside a run, chat answers and documents name files with relative paths. A plugin can map such an address to one the page can load, for example to its content route; the host applies the mapping to every Markdown display below the run.
@@ -2647,6 +2676,7 @@ export interface WebPlugin extends WebPluginDescriptor {
   surfaceElements?: SurfaceElementContribution[];
   cardSections?: CardSectionContribution[];
   chatDisplayPolicy?: ChatDisplayPolicy;
+  chatSuggestions?: ChatSuggestions;
   resolveRunUrl?: RunUrlResolver;
   startOptions?: StartOptionContribution[];
   needsRunView?: boolean;
@@ -2674,6 +2704,17 @@ Source in the repository: apps/web/src/PluginRegistry.tsx
 ```typescript
 export interface WebPluginDescriptor {
   id: string;
+}
+```
+
+### ChatSuggestions
+
+Source in the repository: apps/web/src/chat/suggestions.ts
+
+```typescript
+export interface ChatSuggestions {
+  hiddenToolNames: readonly string[];
+  read: (runId: string, signal: AbortSignal) => Promise<readonly string[]>;
 }
 ```
 

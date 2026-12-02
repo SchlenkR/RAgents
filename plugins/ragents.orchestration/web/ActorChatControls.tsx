@@ -14,7 +14,7 @@ const controlsClass = "flex flex-shrink-0 items-center gap-2 border-t border-bor
 
 const noteClass = "mt-2 text-sm text-muted-foreground";
 
-export function ActorChatControls({ actor, autoFocus, onAutoFocusSettled, view, composerVisible = true, presentation = "inspector", display = presentation, running = false, toolbarLeft, toolbarRight }: {
+export function ActorChatControls({ actor, view, composerVisible = true, presentation = "inspector", display = presentation, running = false, toolbarLeft, toolbarRight, ...input }: {
   actor: RunActor;
   autoFocus?: boolean;
   onAutoFocusSettled?: () => void;
@@ -23,6 +23,7 @@ export function ActorChatControls({ actor, autoFocus, onAutoFocusSettled, view, 
   presentation?: "inspector" | "panel";
   display?: string;
   running?: boolean;
+  suggestions?: readonly string[];
   toolbarLeft?: ReactNode;
   toolbarRight?: ReactNode;
 }) {
@@ -44,8 +45,7 @@ export function ActorChatControls({ actor, autoFocus, onAutoFocusSettled, view, 
     <StoppedRunNotice runId={view.id} view={view} />
     <ChatInputToolbar
       {...attachments}
-      autoFocus={autoFocus}
-      onAutoFocusSettled={onAutoFocusSettled}
+      {...input}
       disabled={disabledReason !== undefined}
       maxRows={4}
       onSend={(text, files) => sendActorMessage(view.id, actor.id, text, files)}

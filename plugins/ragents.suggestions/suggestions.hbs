@@ -1,0 +1,11 @@
+{{#if (available "suggest_replies")}}
+# Suggested replies
+
+Every time you finish answering the user, also after a short reply to a simple question, call
+`suggest_replies` as the only tool in that same response, right after your answer text. Offer up
+to {{maxCount}} distinct messages the user could send next. Write each as one short sentence in
+the user's language and voice, passed as a plain string. If your answer would end with an offer
+or a question about what to do next, put those options into the suggestions instead. Never
+repeat work you just finished. Skip the call only while work is still in progress or when the
+user has clearly ended the conversation.
+{{/if}}

@@ -104,6 +104,11 @@ See [Restart the server](operations.md#restart-the-server) for the profile setti
 
 ## Use chat and mini-apps
 
+With suggested replies enabled, the empty chat input can show a follow-up you could send after
+the coordinator's answer. Press the Up or Down arrow to browse the replies and Tab to insert
+one into your draft. Edit it if you like, then press Enter to send. You can also type your own
+message. Sending a message or starting a new turn clears the suggestions.
+
 Activated visible mini-apps become available automatically, including those from an embedded setup.
 Programs cannot arrange the host interface. Runs saved with removed layout functions or placements
 are locked with an explanation; their original files are kept. Start a new run with updated programs.
@@ -1647,6 +1652,10 @@ printf '%s' '{"name":"demo"}' | ragents call acme.demo.inspect - --raw
 ragents call ragents.api.reference --profile demo
 ragents call ragents.api.openrpc --profile demo > openrpc.json
 ```
+
+With the suggested replies plugin enabled, read the messages the coordinator offers after its
+answer with `ragents call ragents.suggestions.current '{"runId":"example"}'`. Send one as the
+next message to continue. The list is empty when there is no suggested follow-up.
 
 `call --list` reads the core OpenRPC reference and prints each server method with its one-line
 description, including plugin methods; client callbacks are omitted. Like the reference, it

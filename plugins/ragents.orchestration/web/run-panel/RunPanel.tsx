@@ -129,7 +129,8 @@ export function ActorRunPanelChat({ actor, autoFocus, onAutoFocusSettled, cardSe
     <div className={`${cardSectionsClass} max-h-[40%] flex-none overflow-auto overscroll-contain border-t-0 border-b`} data-slot="card-sections">
       {cardSections.map(({ id, Section }) => <Section actor={actor} key={id} navigation={navigation} session={session} />)}
     </div>
-    <ChatPanel className="flex-1" composer={<ActorChatControls actor={actor} autoFocus={autoFocus} onAutoFocusSettled={onAutoFocusSettled} presentation="panel" running={running} display="panel" toolbarLeft={toolbarLeft} view={view} />}>
+    <ChatPanel className="flex-1" composer={<ActorChatControls actor={actor} autoFocus={autoFocus} onAutoFocusSettled={onAutoFocusSettled} presentation="panel"
+      running={running} display="panel" suggestions={session.suggestions} toolbarLeft={toolbarLeft} view={view} />}>
       {notice ?? <ActorChat actor={actor} conversation={session.actorConversations?.[actor.id]} historyError={session.conversationError} onNavigate={onNavigate}
         presentation="inspector" primaryMessages={session.messages} running={running} display="panel" view={view} />}
     </ChatPanel>

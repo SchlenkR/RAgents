@@ -747,6 +747,10 @@ ragents call ragents.api.reference --profile demo
 ragents call ragents.api.openrpc --profile demo > openrpc.json
 ```
 
+With the suggested replies plugin enabled, read the messages the coordinator offers after its
+answer with `ragents call ragents.suggestions.current '{"runId":"example"}'`. Send one as the
+next message to continue. The list is empty when there is no suggested follow-up.
+
 `call --list` reads the core OpenRPC reference and prints each server method with its one-line
 description, including plugin methods; client callbacks are omitted. Like the reference, it
 requires `runs.read` and `runs.inspect`. A direct call needs only the called method's rights and

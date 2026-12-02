@@ -234,7 +234,7 @@ class list. There is no
 compiled catalog and no loading from a foreign source: what exists as a bundle and is listed in
 the profile can be composed, nothing more.
 
-Plugins are NOT npm packages. Currently there are 23, 16 of them with a web part. The five packages under
+Plugins are NOT npm packages. Currently there are 24, 17 of them with a web part. The five packages under
 `packages/` are libraries that plugins are built against - not plugins.
 
 Even things that seem deeply embedded are plugins: the three language servers (`ragents.lsp-roslyn`,
@@ -288,7 +288,7 @@ to the plugin (`packages/ragents/src/plugin-types.ts`):
 ### Extension points in the web
 
 A web plugin fills slots in the frontend (`WebPlugin` in `apps/web/src/PluginRegistry.tsx`):
-`brand`, `surface` (one `RunPanel`), `surfaceElements`, `cardSections`, `chatDisplayPolicy`, `resolveRunUrl`, `startOptions`,
+`brand`, `surface` (one `RunPanel`), `surfaceElements`, `cardSections`, `chatDisplayPolicy`, `chatSuggestions`, `resolveRunUrl`, `startOptions`,
 `needsRunView`, `SessionProvider`, `sessionHeaders`, `sessionStatus`, `overviewPanels`, `pages`,
 `settings`, `workspaceTabs`, `workspaceTabsFor`, `toolPresenters`, `entityPresenters`, `guides`,
 `sessionMetadata`, `actionViews`, `attention`; plus `activate` and `enabled`. `actionViews`
@@ -516,9 +516,10 @@ machine, with Docker), and `scripts/maintenance/` (concept audit).
 ### Developing quassel and RAgents together
 
 The chat building blocks are the quassel library (github.com/SchlenkR/quassel, npm `@schlenkr/quassel`; up to
-0.4.9 the unscoped `quassel`); RAgents uses it as an ordinary dependency (pinned to `0.9.1` in the root,
-`apps/web`, and `apps/server`, `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` for freshly published
-versions). Anyone changing both at the same time temporarily links quassel to its sources:
+0.4.9 the unscoped `quassel`). The root, `apps/web`, and `apps/server` each pin the package.
+The web client uses the `suggestions` prop from 0.10.0. The `minimumReleaseAgeExclude` entry in
+`pnpm-workspace.yaml` allows freshly published versions. Anyone changing both at the same time
+temporarily links quassel to its sources:
 
 ```yaml
 # pnpm-workspace.yaml, local only

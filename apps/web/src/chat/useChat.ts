@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { coreContracts } from "@ragents/host/api/contracts";
 import { applyEvent, type ChatEvent, type Message, type ChatAttachmentInput, type ChatStartupStatus } from "@schlenkr/quassel/events";
 import type { ChatUserLocation } from "../../../server/src/chat-context";
 import { rpc } from "../rpc";
 import { sendChatMessage, startChatEntry, startSkillEntry } from "./requests";
+import { runSuggestions, subscribeRunSuggestions, visibleChatMessages, type ChatSuggestions } from "./suggestions";
 
 const applyEvents = (messages: Message[], events: ChatEvent[]) => events.reduce(applyEvent, messages);
 
-export function useChat(sessionId: string, onEvent?: (event: ChatEvent) => void, enabled = true): {
+export function useChat(sessionId: string, onEvent?: (event: ChatEvent) => void, enabled = true, source?: ChatSuggestions): {
   messages: Message[];
+  suggestions?: readonly string[];
   running: boolean;
   connected: boolean;
   startup: ChatStartupStatus | undefined;
@@ -17,6 +19,9 @@ export function useChat(sessionId: string, onEvent?: (event: ChatEvent) => void,
   start: (entryId: string, parameters: Readonly<Record<string, unknown>>) => Promise<void>;
 } {
   const [messages, dispatch] = useReducer(applyEvents, [] as Message[]);
+  const visible = useMemo(() => visibleChatMessages(messages, source), [messages, source]);
+  const subscribe = useCallback((listener: () => void) => subscribeRunSuggestions(sessionId, enabled ? source : undefined, listener), [sessionId, enabled, source]);
+  const suggestions = useSyncExternalStore(subscribe, () => enabled && source ? runSuggestions(sessionId) : undefined, () => undefined);
   const [running, setRunning] = useState(false);
   const [connected, setConnected] = useState(false);
   const [startup, setStartup] = useState<ChatStartupStatus>();
@@ -70,5 +75,5 @@ export function useChat(sessionId: string, onEvent?: (event: ChatEvent) => void,
 
   const start = useCallback((entryId: string, parameters: Readonly<Record<string, unknown>>) => startChatEntry(sessionId, entryId, parameters), [sessionId]);
 
-  return { messages, running, connected, startup, send, startSkill, start };
+  return { messages: visible, suggestions, running, connected, startup, send, startSkill, start };
 }

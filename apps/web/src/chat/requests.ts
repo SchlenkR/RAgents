@@ -6,6 +6,7 @@ import type { StartEntry } from "../../../server/src/plugin-support/start-entrie
 import { preparedRunInput } from "../../../server/src/run-preparation-input";
 import { rpc } from "../rpc";
 import type { RpcClient } from "../rpc/client";
+import { sendingRunMessage } from "./suggestions";
 
 export async function sendChatMessage(
   runId: string,
@@ -14,12 +15,12 @@ export async function sendChatMessage(
   userLocation?: ChatUserLocation,
   client: RpcClient = rpc,
 ): Promise<void> {
-  await client.call(coreContracts.chat.send, { runId, text, attachments, userLocation });
+  await sendingRunMessage(runId, () => client.call(coreContracts.chat.send, { runId, text, attachments, userLocation }));
 }
 
 /** The first message of a run from a skill template; the server uses it to set the run's start options. */
 export async function startSkillEntry(runId: string, entry: string, text: string, attachments?: ChatAttachmentInput[], client: RpcClient = rpc): Promise<void> {
-  await client.call(coreContracts.chat.send, { runId, text, attachments, entry });
+  await sendingRunMessage(runId, () => client.call(coreContracts.chat.send, { runId, text, attachments, entry }));
 }
 
 export async function startChatEntry(runId: string, entry: string, parameters: Readonly<Record<string, unknown>>, client: RpcClient = rpc): Promise<void> {

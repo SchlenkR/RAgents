@@ -7,6 +7,7 @@ import type { RpcClient } from "./rpc/client";
 import type { ChatAttachmentInput, Message } from "@schlenkr/quassel/events";
 import { startOptionStateFrom, type StartOptionState } from "../../server/src/plugin-support/start-options-contract";
 import type { ListedSession } from "@ragents/host/chat-handler";
+import { sendingRunMessage } from "./chat/suggestions";
 
 export type { ListedSession, StartOptionState };
 
@@ -20,7 +21,7 @@ export const restartChatActor = async (runId: string, actorId: string, client: R
 };
 
 export const sendActorMessage = async (runId: string, actorId: string, text: string, attachments?: ChatAttachmentInput[], client: RpcClient = rpc): Promise<void> => {
-  await client.call(coreContracts.chat.sendToActor, { runId, actorId, text, attachments });
+  await sendingRunMessage(runId, () => client.call(coreContracts.chat.sendToActor, { runId, actorId, text, attachments }));
 };
 
 export const stopRun = async (runId: string, reason?: string, client: RpcClient = rpc): Promise<void> => {

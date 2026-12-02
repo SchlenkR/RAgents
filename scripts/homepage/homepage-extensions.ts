@@ -66,6 +66,7 @@ const contracts: Contract[] = [
   { id: "start", file: "packages/ragents/src/plugin-types.ts", name: "StartEntryBase" },
   { id: "web", file: "apps/web/src/PluginRegistry.tsx", name: "WebPlugin" },
   { id: "webIdentity", file: "apps/web/src/PluginRegistry.tsx", name: "WebPluginDescriptor" },
+  { id: "chatSuggestions", file: "apps/web/src/chat/suggestions.ts", name: "ChatSuggestions" },
   { id: "surfaceElement", file: "apps/web/src/PluginRegistry.tsx", name: "SurfaceElementDefinition" },
   { id: "choiceSelect", file: "apps/web/src/ui/choice-select.tsx", name: "ChoiceSelectProps" },
   { id: "overflowTab", file: "apps/web/src/ui/overflow-tabs.tsx", name: "OverflowTabItem" },
@@ -703,6 +704,23 @@ const productUi = {
     stepsVisible: true, stepsExpandable: true, selectable: true,
   },
 } satisfies WebPlugin;`, ["web.brand", "web.chatDisplayPolicy"], ["Several branding contributions or several chat display policies are errors. A domain plugin next to an existing product normally provides neither."], "tsx"),
+  entry("web-chat-suggestions", "Web contributions", "Suggested replies in the chat input", "A plugin supplies short messages the user can insert into an empty chat input. The host refreshes them as the run changes.", "Properties of a WebPlugin. The plugin reads hiddenToolNames from its public configuration and defines a replies contract that takes a run ID.", `
+import { rpc } from "@ragents/web/rpc";
+
+const current = defineOperation({
+  id: "ragents.example.replies", description: "Read a run's suggested replies.",
+  input: Type.Object({ runId: Type.String() }),
+  result: Type.Object({ suggestions: Type.Array(Type.String()) }),
+});
+
+const replies = (hiddenToolNames: readonly string[]): WebPlugin => ({
+  id: "ragents.example",
+  chatSuggestions: {
+    hiddenToolNames,
+    read: async (runId, signal) =>
+      (await rpc.call(current, { runId }, { signal })).suggestions,
+  },
+});`, ["web.chatSuggestions", "chatSuggestions.hiddenToolNames", "chatSuggestions.read"], ["The registry accepts one active suggestion provider. hiddenToolNames identifies the steps clients can hide. The input preserves reply order and lets the user edit a selection before sending."], "tsx"),
   entry("web-run-urls", "Web contributions", "Addresses in the Markdown of a run", "Inside a run, chat answers and documents name files with relative paths. A plugin can map such an address to one the page can load, for example to its content route; the host applies the mapping to every Markdown display below the run.", "Properties of a WebPlugin; at most one active contribution.", `
 const urls = {
   id: "ragents.example",

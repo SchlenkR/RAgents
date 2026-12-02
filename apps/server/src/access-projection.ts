@@ -1,4 +1,4 @@
-import { emptyUsage, type AccessContext, type AccessProjectionRegistry, type RunView } from "@ragents/engine";
+import { emptyUsage, type AccessContext, type AccessProjectionRegistry, type PluginHost, type RunView } from "@ragents/engine";
 import type { ChatEvent, Message } from "@schlenkr/quassel/events";
 import type { ActorConversations } from "./ragents/actor-chat-history.js";
 
@@ -49,7 +49,31 @@ export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, pro
   return event;
 };
 
-const visibleMessage = (message: Message, actorId: string, trace: boolean): Message[] => {
+export const hiddenRedactedTools = (plugins: PluginHost, access: AccessContext): ReadonlySet<string> | undefined => {
+  if (access.can("runs.inspect") || access.can("runs.trace")) return undefined;
+  const names = plugins.publicProfile(access).plugins.flatMap(({ config }) =>
+    Array.isArray(config?.hiddenToolNames) ? config.hiddenToolNames.filter((name): name is string => typeof name === "string") : []);
+  return names.length ? new Set(names) : undefined;
+};
+
+export const chatEventProjection = (access: AccessContext, plugins: PluginHost) => {
+  const hidden = hiddenRedactedTools(plugins, access);
+  const calls = new Set<string>();
+  return (event: ChatEvent) => {
+    if (hidden) {
+      if (event.kind === "reset" || event.kind === "turn-done") calls.clear();
+      if (event.kind === "tool" && hidden.has(event.name)) {
+        calls.add(event.id);
+        return undefined;
+      }
+      if (event.kind === "tool-result" && calls.delete(event.id)) return undefined;
+    }
+    return accessibleChatEvent(event, access, plugins.accessProjections);
+  };
+};
+
+const visibleMessage = (message: Message, actorId: string, trace: boolean, hidden?: ReadonlySet<string>): Message[] => {
+  if (message.tool && hidden?.has(message.tool.name)) return [];
   if (message.role === "system" || message.role === "assistant" && message.sender !== actorId) return [];
   if (trace && (message.role === "thinking" || message.role === "tool")) return [message];
   if (message.role === "thinking") return [{ key: message.key, role: "thinking", sender: message.sender, text: "", closed: message.closed, at: message.at }];
@@ -64,8 +88,8 @@ const visibleMessage = (message: Message, actorId: string, trace: boolean): Mess
   return [message];
 };
 
-export const accessibleActorConversations = (history: ActorConversations, access: AccessContext): ActorConversations =>
+export const accessibleActorConversations = (history: ActorConversations, access: AccessContext, hidden?: ReadonlySet<string>): ActorConversations =>
   access.can("runs.inspect") ? history : {
     revision: history.revision,
-    actors: Object.fromEntries(Object.entries(history.actors).map(([id, messages]) => [id, messages.flatMap((message) => visibleMessage(message, id, access.can("runs.trace")))])),
+    actors: Object.fromEntries(Object.entries(history.actors).map(([id, messages]) => [id, messages.flatMap((message) => visibleMessage(message, id, access.can("runs.trace"), hidden))])),
   };

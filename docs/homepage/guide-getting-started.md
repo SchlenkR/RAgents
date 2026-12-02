@@ -537,6 +537,11 @@ See [Restart the server](../operations.md#restart-the-server) for the profile se
 
 ## Use chat and mini-apps
 
+With suggested replies enabled, the empty chat input can show a follow-up you could send after
+the coordinator's answer. Press the Up or Down arrow to browse the replies and Tab to insert
+one into your draft. Edit it if you like, then press Enter to send. You can also type your own
+message. Sending a message or starting a new turn clears the suggestions.
+
 Activated visible mini-apps become available automatically, including those from an embedded setup.
 Programs cannot arrange the host interface. Runs saved with removed layout functions or placements
 are locked with an explanation; their original files are kept. Start a new run with updated programs.

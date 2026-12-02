@@ -5,7 +5,7 @@ import { createAccessContext, emptyUsage, PluginHost, unrestrictedAccess, type A
 import { coreContracts } from "../src/api/contracts.ts";
 import { coreMethods } from "../src/api/core-methods.ts";
 import { EXTENSION_API_VERSION } from "../src/extension-api.ts";
-import { accessibleActorConversations, accessibleChatEvent as projectedChatEvent, accessibleRunView as projectedRunView } from "../src/access-projection.ts";
+import { accessibleActorConversations, accessibleChatEvent as projectedChatEvent, accessibleRunView as projectedRunView, chatEventProjection, hiddenRedactedTools } from "../src/access-projection.ts";
 import { productStartOptions } from "../src/plugin-support/product-start-options.ts";
 import { actorProgramAccessProjections } from "../../../plugins/ragents.actor-programs/server/access-projections.ts";
 import { applyEvent, type ChatEvent, type Message } from "@schlenkr/quassel/events";
@@ -258,6 +258,26 @@ test("restricted actor history keeps only status fields for tool and thinking ma
   assert.equal(visible.actors.helper[0].closed, true);
   assert.equal(visible.actors.helper[1].tool?.result, "");
   assert.equal(visible.actors.helper[2].tool?.result, undefined);
+  assert.equal(accessibleActorConversations(history, unrestrictedAccess), history);
+});
+
+test("restricted chats omit marked tool calls and matching results before redacting names", () => {
+  const host = profileHost();
+  host.register({ manifest: { id: "test.replies" }, register: (registration) => registration.clientConfig({ hiddenToolNames: ["suggest_replies"] }) });
+  const events: ChatEvent[] = [
+    { kind: "tool", id: "marked", name: "suggest_replies", arguments: "{}" },
+    { kind: "tool", id: "ordinary", name: "lookup", arguments: "{}" },
+    { kind: "tool-result", id: "marked", result: "null" },
+    { kind: "tool-result", id: "ordinary", result: "Found" },
+  ];
+  assert.deepEqual(events.map(chatEventProjection(operator, host)).filter(Boolean), [
+    { kind: "tool", id: "ordinary", name: "", arguments: "", at: undefined },
+    { kind: "tool-result", id: "ordinary", result: "", isError: undefined },
+  ]);
+  assert.deepEqual(events.map(chatEventProjection(unrestrictedAccess, host)), events);
+  const history = { revision: 1, actors: { primary: events.reduce<Message[]>(applyEvent, []) } };
+  const visible = accessibleActorConversations(history, operator, hiddenRedactedTools(host, operator));
+  assert.deepEqual(visible.actors.primary.map((message) => message.tool?.id), ["ordinary"]);
   assert.equal(accessibleActorConversations(history, unrestrictedAccess), history);
 });
 

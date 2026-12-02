@@ -229,6 +229,7 @@ export const config = {
       "ragents.brave-search",
       "ragents.mcp",
       "ragents.ask",
+      "ragents.suggestions",
       "ragents.acp",
       "ragents.todo",
       "ragents.watch",
@@ -248,6 +249,10 @@ export const config = {
 
   "ragents.mcp": {
     MCP_SERVERS: {},
+  },
+
+  "ragents.suggestions": {
+    SUGGESTIONS_MAX_COUNT: 4,
   },
 
   "ragents.product": {

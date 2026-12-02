@@ -1543,6 +1543,53 @@ including when results or journals larger than the pipe buffer are piped into an
 The web client (`apps/web/src/rpc/client.ts`) also runs
 under Node; the VS Code extension and `pnpm driver` use it with their own `fetch`.
 
+### Suggested replies
+
+`ragents.suggestions` gives the primary actor the native tool `suggest_replies({ suggestions })`.
+Each entry is a message the user could send next, in the user's language and voice. The tool
+accepts one or more entries up to the profile's configured maximum. Each entry must fit on one
+line, contain a letter or digit and have at most 120 Unicode code points. The prompt and schema
+description ask for one short sentence per entry.
+The prompt calls for a single tool call alongside every final answer; it is skipped only while
+work is in progress or after the user has ended the conversation. Options the answer would offer at
+its end go into the suggestions instead. A successful call returns `null` and ends the turn without another model request. The
+usual turn rules apply when the model mixes tools, corrects an error or receives steering.
+
+Clients discover the plugin through `ragents.plugins.bootstrap`. Its descriptor includes
+`"config": { "hiddenToolNames": ["suggest_replies"] }`. A client can omit matching
+`ragents.chat` tool steps by name and their tool results by the matching call ID.
+The restricted chat stream and actor history omit the marked call before its name is redacted.
+Full traces retain it for client-side hiding.
+Subscribe to `ragents.run` with `{ "runId": "example" }`. On its initial `{ "kind": "ready" }`
+and subsequent `{ "kind": "run" }` notifications, call `ragents.suggestions.current` with
+the same run ID. It uses the run's ordinary read access. An example result is
+
+```json
+{ "suggestions": ["Show me an example.", "Compare the two options."] }
+```
+
+Replace the input's suggestions with each result, preserving order. Serialize or coalesce
+refreshes so that an older response cannot overwrite a newer one. A selected reply is ordinary
+message text for `ragents.chat.send`. On send, clear the suggestions immediately and discard
+any read still in flight from before the send.
+
+At most one active web plugin supplies `WebPlugin.chatSuggestions`. Its `read(runId, signal)`
+returns the ordered texts, and its `hiddenToolNames` comes from the plugin's public
+configuration. The web host supplies `SessionContext.suggestions` to the run panel, actor chats
+and chats bound to an actor in a mini-app. The global coordinator input reads its own run
+through the same contribution. Its separate built-in tool list omits `suggest_replies`.
+The host filters the marked tool steps from the transcript. A profile without the contribution makes no suggestion
+requests. The shared input displays the first suggestion as a placeholder when the draft is
+empty. The Up and Down arrows browse, Tab inserts the selected text and the usual send action
+submits the draft.
+
+The read method projects the successful native call in the last model step of the latest
+completed turn from the journal. An empty list clears the input when any new turn starts, a
+human message arrives, or a turn finishes without replies. A turn answering an earlier input
+cannot publish stale replies over a newer user message. The same read after reload or reconnect
+recovers the current list up to the profile's current maximum. Before the first turn it returns
+an empty list.
+
 ## Web as plugin host
 
 Chat content uses the host's `--chat-max-width` token (900 pixels). quassel's inherited
@@ -2473,7 +2520,7 @@ outside the token file.
 
 Answers, documents, file previews, Settings previews, and mini-app Markdown all render through
 quassel's `Markdown` component and its own scope. There is no separate `type-prose` or `.prose`
-stylesheet. quassel 0.9.1 fixes Markdown h1/h2/h3 at 1.6/1.3/1.1 of the base, with line heights
+stylesheet. quassel sets Markdown h1/h2/h3 at 1.6/1.3/1.1 of the base, with line heights
 1.25/1.3/1.35; h4-h6 use the base with line height 1.4. Inline code and code blocks use 0.9 of
 the surrounding text size, with inherited line height; code inside a block inherits without
 another reduction. Lists have deeper indentation, more space between items, and muted markers;
@@ -2649,7 +2696,7 @@ around every plugin, and the mini-app building blocks around their chat, `ChatMe
 and `DocumentViewer`. The history is not a live region: quassel announces finished responses and new actions
 once through its shared region; the global coordinator switches that off with
 `announce={false}`.
-The host uses quassel 0.9.1's default assistant layout and card composer. Pill composition,
+The host uses quassel's default assistant layout and card composer. Pill composition,
 multi-party rows, threads, reactions, and mentions remain optional library features for callers
 that supply their props; the host does not turn them on for existing chats. The six additional
 value exports are available under both `@schlenkr/quassel` and the deprecated `quassel` alias.

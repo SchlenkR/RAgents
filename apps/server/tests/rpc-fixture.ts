@@ -51,7 +51,10 @@ export const coreSources = (
   sessions: Partial<CoreMethodSources["sessions"]>,
   overrides: Partial<Omit<CoreMethodSources, "sessions">> = {},
 ): CoreMethodSources => ({
-  plugins: { publicProfile: missing("plugins.publicProfile"), startOptions: new StartOptionContributionRegistry(), accessProjections: new AccessProjectionRegistry() } as unknown as CoreMethodSources["plugins"],
+  plugins: {
+    publicProfile: () => ({ product: { id: "test", title: "Test" }, plugins: [], startEntries: [] }),
+    startOptions: new StartOptionContributionRegistry(), accessProjections: new AccessProjectionRegistry(),
+  } as unknown as CoreMethodSources["plugins"],
   version: "1.0.0",
   global: undefined,
   runOwner: () => undefined,

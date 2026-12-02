@@ -160,7 +160,7 @@ workspace does not replace `ragents.workspace` but contributes it through `works
 
 Plugin list of `core` in order: `ragents.orchestration`, `ragents.workspace`, `ragents.compaction`, `ragents.product`,
 `ragents.overseer`, `ragents.activity`, `ragents.processes`, `ragents.documents`,
-`ragents.browser`, `ragents.brave-search`, `ragents.mcp`, `ragents.ask`, `ragents.acp`, `ragents.todo`, `ragents.watch`,
+`ragents.browser`, `ragents.brave-search`, `ragents.mcp`, `ragents.ask`, `ragents.suggestions`, `ragents.acp`, `ragents.todo`, `ragents.watch`,
 `ragents.actor-programs`, `ragents.global-apps`, `ragents.lsp-roslyn`, `ragents.lsp-fsharp`, `ragents.lsp-typescript`,
 `ragents.model-relay`, `ragents.profile-distribution`. `ragents.brave-search` is inactive until
 `BRAVE_API_KEY` is set (`plugins.md`, section Web search); its profile section is optional and absent
@@ -219,6 +219,11 @@ run-time availability narrow it further. Automatic TypeScript tools can only be 
 profile list includes them. A name can refer to a function that becomes available later, for
 example through an actor program. Use a JSON array for an environment override.
 
+To offer follow-up replies, include `ragents.suggestions` in `host.PLUGINS`. Its optional
+`SUGGESTIONS_MAX_COUNT` is an integer from 1 to 4, default 4. An invalid limit fails profile
+composition. A profile that sets `AGENT_TOOLS` must include `suggest_replies` to offer the tool
+and its prompt to the primary actor.
+
 `SYSTEM_PROMPT_PATH` replaces the run coordinator's preamble. `SYSTEM_PROMPT_SUFFIX_PATH` replaces
 the general closing sections with the contents of a file. The usual closing sections include
 workspace rules, initial run access, shell platform, role and output guidance, event and
@@ -229,8 +234,11 @@ Both paths are resolved from the server's working directory and read as Handleba
 continues to use only its own instructions.
 
 ```ts
+"ragents.suggestions": {
+  SUGGESTIONS_MAX_COUNT: 2,
+},
 "ragents.product": {
-  AGENT_TOOLS: ["ask_user"],
+  AGENT_TOOLS: ["ask_user", "suggest_replies"],
   SYSTEM_PROMPT_PATH: "./assistant.hbs",
   SYSTEM_PROMPT_SUFFIX_PATH: "./closing.hbs",
 },

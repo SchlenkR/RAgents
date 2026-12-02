@@ -1,5 +1,25 @@
 # Decisions
 
+## 2026-12-02: Suggested replies can be edited in the chat input
+
+Chapters `spec/plugins.md` and `spec/actor-programs.md`.
+
+The web plugin reads the same journal-backed replies as other clients. Passing them to the
+shared chat input gives run chats the same keyboard controls and lets the user edit a reply
+before sending it. The plugin also identifies its tool step so the transcript can keep the
+answer visible without displaying the controls behind the suggestions.
+
+## 2026-12-02: Suggested replies belong to the finished turn
+
+Chapters `spec/plugins.md` and `spec/profiles.md`.
+
+A profile can let the primary actor offer follow-up messages with its final answer. A native
+turn-ending call avoids paying for a second completion. Its validated arguments and outcome are
+already journaled, so clients can recover the same replies after a reload and use the existing
+run notifications to clear them when the conversation moves on. The prompt asks for one short
+sentence per reply. Counting sentences would mistake abbreviations for boundaries and force
+unnecessary model retries.
+
 ## 2026-11-30: Model aliases can summarize history when instructions change
 
 Chapters `spec/core.md`, `spec/plugins.md`, and `spec/profiles.md`.

@@ -29,6 +29,7 @@ export const chatSnapshotOf = (session: SessionContext, target: string): ChatSna
       owner: actor.id,
       messages: actorChatMessages(view, actor, session.messages, session.actorConversations?.[actor.id]),
       running: primary ? session.running : actor.lifecycle?.kind === "running",
+      ...(session.suggestions && { suggestions: session.suggestions }),
       ...(actor.kind === "script" ? { readOnly: true } : {}),
       ...(error ? { error } : {}),
     };

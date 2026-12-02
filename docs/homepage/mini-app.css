@@ -5251,6 +5251,9 @@
   .qsl\:mt-2\.5 {
     margin-top: calc(var(--qsl-spacing) * 2.5);
   }
+  .qsl\:mt-3\.5 {
+    margin-top: calc(var(--qsl-spacing) * 3.5);
+  }
   .qsl\:mt-4 {
     margin-top: calc(var(--qsl-spacing) * 4);
   }
@@ -5259,6 +5262,9 @@
   }
   .qsl\:mt-\[var\(--qsl-chat-message-gap\,10px\)\] {
     margin-top: var(--qsl-chat-message-gap,10px);
+  }
+  .qsl\:mr-2 {
+    margin-right: calc(var(--qsl-spacing) * 2);
   }
   .qsl\:mb-0\.5 {
     margin-bottom: calc(var(--qsl-spacing) * 0.5);

@@ -13,6 +13,7 @@ import { RenderBoundary } from "./RenderBoundary";
 import { unrestrictedAccess, type AccessContext } from "../../../packages/ragents/src/access";
 import { DETAIL_MODES, type ChatAttachmentInput, type DetailMode, type Message, type PendingAction, type ToolInfo, type ChatStartupStatus } from "@schlenkr/quassel";
 import type { SessionInfo } from "./api";
+import type { ChatSuggestions } from "./chat/suggestions";
 import type { ChatUserLocation } from "../../server/src/chat-context";
 import { CHAT_STEP_SCOPES, type ChatStepScope } from "../../server/src/plugin-support/chat-display-contract";
 import type { StartOptionState } from "../../server/src/plugin-support/start-options-contract";
@@ -94,6 +95,7 @@ export interface SessionContext {
   /** The 100 most recent plugin events since the last chat reset. */
   pluginEvents: readonly PluginEvent[];
   messages: Message[];
+  suggestions?: readonly string[];
   actorConversations?: Readonly<Record<string, readonly Message[]>>;
   conversationError?: string;
   runView: unknown;
@@ -378,6 +380,7 @@ export interface WebPlugin extends WebPluginDescriptor {
   surfaceElements?: SurfaceElementContribution[];
   cardSections?: CardSectionContribution[];
   chatDisplayPolicy?: ChatDisplayPolicy;
+  chatSuggestions?: ChatSuggestions;
   resolveRunUrl?: RunUrlResolver;
   startOptions?: StartOptionContribution[];
   needsRunView?: boolean;
@@ -425,6 +428,7 @@ export class PluginRegistry {
   readonly surfaceElements: readonly SurfaceElementContribution[];
   readonly cardSections: readonly CardSectionContribution[];
   readonly chatDisplayPolicy: ChatDisplayPolicy;
+  readonly chatSuggestions: ChatSuggestions | undefined;
   readonly resolveRunUrl: RunUrlResolver | undefined;
   readonly startOptions: ReadonlyMap<string, StartOptionContribution>;
   readonly activePlugins: readonly WebPlugin[];
@@ -486,6 +490,9 @@ export class PluginRegistry {
     const chatPolicies = this.activePlugins.flatMap((plugin) => plugin.chatDisplayPolicy ? [plugin.chatDisplayPolicy] : []);
     if (chatPolicies.length > 1) throw new Error(`Multiple chat display policies registered: ${chatPolicies.length}`);
     this.chatDisplayPolicy = chatPolicies[0] ?? defaultChatDisplayPolicy;
+    const suggestions = this.activePlugins.flatMap((plugin) => plugin.chatSuggestions ? [plugin.chatSuggestions] : []);
+    if (suggestions.length > 1) throw new Error(`Multiple chat suggestion providers registered: ${suggestions.length}`);
+    this.chatSuggestions = suggestions[0];
     const urlResolvers = this.activePlugins.flatMap((plugin) => plugin.resolveRunUrl ? [plugin.resolveRunUrl] : []);
     if (urlResolvers.length > 1) throw new Error(`Multiple run URL resolvers registered: ${urlResolvers.length}`);
     this.resolveRunUrl = urlResolvers[0];

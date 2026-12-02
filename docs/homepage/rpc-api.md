@@ -105,6 +105,7 @@ Ids from results are reused programmatically, not copied by hand.
 | ragents.settings.titles.save | host | settings.write | unrestricted |
 | ragents.startOptions.list | host | runs.read, runs.create | unrestricted |
 | ragents.startOptions.select | host | runs.read, runs.write, runs.create | unrestricted |
+| ragents.suggestions.current | ragents.suggestions | no fixed rights | unrestricted |
 | ragents.workspace.accessRequest.answer | ragents.workspace | runs.read, runs.write | unrestricted |
 | ragents.workspace.accessRequest.availability | ragents.workspace | runs.read, runs.write | unrestricted |
 | ragents.workspace.browse.list | ragents.workspace | runs.read, runs.inspect | unrestricted |
@@ -5609,6 +5610,57 @@ Default client deadline: 30000 ms; callers may override it.
   "type": "object",
   "additionalProperties": true,
   "x-typescript-type": "StartOptionState"
+}
+```
+
+## ragents.suggestions.current
+
+Read the suggested replies for the latest finished turn. Refresh on the ragents.run channel. Rights as for reading the run.
+
+Owner: ragents.suggestions. Rights: no fixed rights. Access scope: unrestricted. Execution: the server.
+Default client deadline: 30000 ms; callers may override it.
+
+### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "runId"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Run id"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "suggestions"
+  ],
+  "properties": {
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "description": "One short sentence in the user's own voice and language, ready to send"
+      },
+      "maxItems": 4
+    }
+  },
+  "additionalProperties": false
 }
 ```
 

@@ -230,6 +230,7 @@ export const config = {
       "ragents.brave-search",
       "ragents.mcp",
       "ragents.ask",
+      "ragents.suggestions",
       "ragents.acp",
       "ragents.todo",
       "ragents.watch",

@@ -21,6 +21,7 @@ export interface ChatSnapshot {
   attachmentCapabilitiesError?: string;
   messages: Message[];
   running: boolean;
+  suggestions?: readonly string[];
   error?: string;
 }
 
@@ -46,6 +47,7 @@ export interface ChatInputProps {
   attachmentCapabilitiesError?: string;
   onSend: (text: string, attachments?: ChatAttachmentInput[]) => void | Promise<void>;
   placeholder?: string;
+  suggestions?: readonly string[];
   rows?: number;
   maxRows?: number;
   running?: boolean;
@@ -74,6 +76,7 @@ export interface ControlledChatProps extends ChatBaseProps {
   messages: Message[];
   onSend?: (text: string, attachments?: ChatAttachmentInput[]) => void | Promise<void>;
   running?: boolean;
+  suggestions?: readonly string[];
 }
 
 export type ChatProps = ActorChatProps | ControlledChatProps;

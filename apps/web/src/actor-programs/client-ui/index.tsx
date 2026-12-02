@@ -39,7 +39,7 @@ function ChatInput({ onSend, placeholder, ...props }: ChatInputProps) {
   }} /></QuasselHost>;
 }
 
-function ChatView({ title, showInput = true, onSend, placeholder, rows = 2, maxRows = 6,
+function ChatView({ title, showInput = true, onSend, placeholder, suggestions, rows = 2, maxRows = 6,
   className, error, disabled, attachmentCapabilities, attachmentCapabilitiesError, ...messages }: ControlledChatProps & { error?: string; disabled?: boolean }) {
   return (
     <section aria-label={title ?? "Chat"} className={cn(chatDisplay, "[&_[data-chat=composer]]:px-3 [&_[data-chat=composer]]:pb-3", className)} data-slot="chat">
@@ -54,6 +54,7 @@ function ChatView({ title, showInput = true, onSend, placeholder, rows = 2, maxR
         placeholder={placeholder}
         rows={rows}
         running={messages.running}
+        suggestions={suggestions}
       /> : undefined}>
         <QuasselChatMessages codeBlockOptions={chatCodeBlocks} {...messages} />
       </ChatPanel></QuasselHost>
@@ -77,6 +78,7 @@ function ActorChat({ actor, ...props }: ActorChatProps) {
     owner={props.owner === undefined ? snapshot?.owner : props.owner}
     onSend={send}
     running={snapshot?.running ?? false}
+    suggestions={snapshot?.suggestions}
   />;
 }
 

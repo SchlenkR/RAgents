@@ -361,7 +361,7 @@ migrations; the plugin contract still calls a run `Session` in type names (`Sess
 ```text
 Profile, for example core
   |
-  +-- ordered list of plugins (21 in core)
+  +-- ordered list of plugins (23 in core)
   |
   +-- RAgents Core
   |     +-- run, journal, actors, inputs, turns, events, subscriptions, and artifacts

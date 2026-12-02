@@ -6121,6 +6121,50 @@ Available in every model turn.
 }
 ```
 
+### suggest_replies
+
+Suggested replies
+
+Offer short follow-up messages the user could send next, each as a plain string. Call once as the only tool alongside your final answer to end the turn.
+
+Owner: ragents.suggestions. Scope: per-turn. Native model tool: yes. Availability: conditional.
+
+Available to the primary actor whose answer appears in the run chat.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "suggestions"
+  ],
+  "properties": {
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "description": "One short sentence in the user's own voice and language, ready to send"
+      },
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "Distinct next messages in display order, each written from the user's perspective"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "null"
+}
+```
+
 ### task_output
 
 task_output
@@ -8219,6 +8263,7 @@ export interface ChatSnapshot {
   attachmentCapabilitiesError?: string;
   messages: Message[];
   running: boolean;
+  suggestions?: readonly string[];
   error?: string;
 }
 
@@ -8244,6 +8289,7 @@ export interface ChatInputProps {
   attachmentCapabilitiesError?: string;
   onSend: (text: string, attachments?: ChatAttachmentInput[]) => void | Promise<void>;
   placeholder?: string;
+  suggestions?: readonly string[];
   rows?: number;
   maxRows?: number;
   running?: boolean;
@@ -8272,6 +8318,7 @@ export interface ControlledChatProps extends ChatBaseProps {
   messages: Message[];
   onSend?: (text: string, attachments?: ChatAttachmentInput[]) => void | Promise<void>;
   running?: boolean;
+  suggestions?: readonly string[];
 }
 
 export type ChatProps = ActorChatProps | ControlledChatProps;
@@ -11162,6 +11209,10 @@ Complete package sources are in [run-setup.md](run-setup.md).
   },
   {
     "id": "ragents.ask",
+    "requires": []
+  },
+  {
+    "id": "ragents.suggestions",
     "requires": []
   },
   {

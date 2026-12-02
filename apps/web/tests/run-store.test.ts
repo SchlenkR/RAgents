@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { subscribeRunView } from "../src/RunStore.ts";
+import { applyEvent, type Message } from "@schlenkr/quassel/events";
+import { PluginRegistry } from "../src/PluginRegistry.tsx";
+import { sendActorMessage } from "../src/api.ts";
+import { sendChatMessage } from "../src/chat/requests.ts";
+import { runSuggestions, subscribeRunSuggestions, visibleChatMessages } from "../src/chat/suggestions.ts";
+import { webPlugin } from "../../../plugins/ragents.suggestions/web/index.tsx";
 
 interface RpcCall {
   id: number;
@@ -11,6 +17,7 @@ interface RpcCall {
 
 interface PendingRequest {
   method: string;
+  params: Record<string, unknown>;
   resolve: (result: unknown) => void;
   fail: (message: string) => void;
 }
@@ -55,9 +62,10 @@ function fixture(t: TestContext) {
       channels.push(subscription);
       return answer(call.id, { subscription });
     }
+    if (call.method === "rpc.cancel") return new Response(null, { status: 204 });
     if (call.method === "rpc.unsubscribe") return answer(call.id, null);
     return new Promise<Response>((resolve) => requests.push({
-      method: call.method,
+      method: call.method, params: call.params,
       resolve: (result) => resolve(answer(call.id, result)),
       fail: (message) => resolve(Response.json({ jsonrpc: "2.0", id: call.id, error: { code: -32000, message } })),
     }));
@@ -77,6 +85,15 @@ function fixture(t: TestContext) {
     deliver?.(JSON.stringify({ jsonrpc: "2.0", method: "rpc.event", params: { subscription: channels[channel], channel: "ragents.run", message: { kind } } }));
     await settled();
   };
+  const watchSuggestions = async (enabled = true) => {
+    const registry = new PluginRegistry({
+      plugins: enabled ? [webPlugin] : [], product: { id: "test", title: "Test" }, brand: { title: "Test" }, startEntries: [],
+    }, new Map([[webPlugin.id, { hiddenToolNames: ["suggest_replies"] }]]));
+    const close = subscribeRunSuggestions("demo", registry.chatSuggestions, () => {});
+    closers.push(close);
+    await settled();
+    return { close, source: registry.chatSuggestions };
+  };
   const tick = async (ms = 2000) => {
     t.mock.timers.tick(ms);
     await settled();
@@ -86,8 +103,82 @@ function fixture(t: TestContext) {
     visibility.dispatchEvent(new Event("visibilitychange"));
     await settled();
   };
-  return { requests, views, errors, conversations, subscribe, emit, settled, tick, visible };
+  return { requests, channels, views, errors, conversations, subscribe, watchSuggestions, emit, settled, tick, visible };
 }
+
+test("run chats share one suggestions read on ready, refresh on change, and reload the latest replies", async (t) => {
+  const f = fixture(t);
+  const first = await f.watchSuggestions();
+  const second = await f.watchSuggestions();
+  assert.equal(f.channels.length, 1);
+  assert.equal(f.requests.length, 0);
+  await f.emit("ready");
+  assert.equal(f.requests[0].method, "ragents.suggestions.current");
+  assert.deepEqual(f.requests[0].params, { runId: "demo" });
+  const replies = ["Compare the options.", "Show an example."];
+  f.requests[0].resolve({ suggestions: replies });
+  await f.settled();
+  assert.deepEqual(runSuggestions("demo"), replies);
+  await f.emit("run");
+  await f.tick();
+  f.requests[1].resolve({ suggestions: [] });
+  await f.settled();
+  assert.deepEqual(runSuggestions("demo"), []);
+  first.close();
+  second.close();
+  assert.equal(runSuggestions("demo"), undefined);
+  await f.watchSuggestions();
+  await f.emit("ready");
+  f.requests[2].resolve({ suggestions: replies });
+  await f.settled();
+  assert.deepEqual(runSuggestions("demo"), replies);
+});
+
+test("sending clears all suggestions before either chat send finishes and discards older reads", async (t) => {
+  const f = fixture(t);
+  await f.watchSuggestions();
+  await f.emit("ready");
+  f.requests[0].resolve({ suggestions: ["Show an example."] });
+  await f.settled();
+  assert.deepEqual(runSuggestions("demo"), ["Show an example."]);
+  await f.emit("run");
+  await f.tick();
+  const stale = f.requests[1];
+  const primary = sendChatMessage("demo", "Show an example.");
+  assert.deepEqual(runSuggestions("demo"), []);
+  const actor = sendActorMessage("demo", "worker", "Check the example.");
+  stale.resolve({ suggestions: ["A stale reply."] });
+  await f.emit("run");
+  await f.tick();
+  assert.deepEqual(runSuggestions("demo"), []);
+  assert.deepEqual(f.requests.slice(2).map((call) => call.method), ["ragents.chat.send", "ragents.chat.sendToActor"]);
+  f.requests[2].resolve(null);
+  await primary;
+  await f.tick();
+  assert.equal(f.requests.length, 4);
+  f.requests[3].resolve(null);
+  await actor;
+  await f.tick(0);
+  f.requests[4].resolve({ suggestions: ["Review the example."] });
+  await f.settled();
+  assert.deepEqual(runSuggestions("demo"), ["Review the example."]);
+});
+
+test("chat steps hide configured tool calls and their results only with the plugin", async (t) => {
+  const f = fixture(t);
+  const off = await f.watchSuggestions(false);
+  await f.tick();
+  assert.equal(f.channels.length, 0);
+  assert.equal(f.requests.length, 0);
+  const { source } = await f.watchSuggestions();
+  const visible = (messages: Message[]) => visibleChatMessages(messages, source).map((message) => message.tool ?? message.text);
+  const ordinary = { id: "a", name: "lookup", arguments: "{}" };
+  const messages = applyEvent(applyEvent([], { kind: "tool", ...ordinary }), { kind: "tool", id: "b", name: "suggest_replies", arguments: "{}" });
+  assert.deepEqual(visible(messages), [ordinary]);
+  const results = applyEvent(applyEvent(messages, { kind: "tool-result", id: "b", result: "null" }), { kind: "tool-result", id: "a", result: "Found" });
+  assert.deepEqual(visible(results), [{ ...ordinary, result: "Found", isError: undefined }]);
+  assert.equal(visibleChatMessages(results, off.source), results);
+});
 
 test("slow run responses stay visible during continuous channel events", async (t) => {
   const f = fixture(t);
