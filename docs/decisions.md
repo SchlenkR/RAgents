@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-06: Summary requests carry only the summarization instructions
+
+Chapters `spec/core.md`, `usage.md`, and `operations.md`.
+
+The instruction-change summary sent the agent's current system prompt along so the summary would
+be written under the new instructions. A large agent prompt then filled the summary request on
+its own and the compaction failed before any conversation was summarized, which failed the turn.
+The summarizer does not need the agent's instructions to describe what happened; it needs room
+for the conversation. Every summary request now sends only the summarization system prompt and
+the conversation. The request budget counted UTF-8 bytes against a token budget; it now uses the
+shared estimate of four characters per token for every part, so fixed instructions and chunks are
+measured in the same unit as the window and the compaction threshold.
+
 ## 2026-12-02: Existing chats use the profile's default agent
 
 Chapters `spec/profiles.md` and `spec/core.md`.

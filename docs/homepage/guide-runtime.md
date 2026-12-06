@@ -132,7 +132,7 @@ A new actor starts with its
 own context or, when spawned with `forkOf`, with an unchanged copy of the context another LLM actor
 of the same run had before the spawn, including completed idle compaction and excluding any running
 turn. By default a changed system prompt applies to the existing conversation. A profile can have
-the agent first summarize earlier work under the new instructions when its prompt or tools change.
+the agent first summarize earlier work when its prompt or tools change.
 The actor roster and skills selected for a task arrive with the turn's input.
 
 Programmed actor state stores explicitly assigned data for functions and mini-apps. Before a

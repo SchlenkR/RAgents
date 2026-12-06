@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { ModelRuntime } from "@ragents/agent";
-import { createAssistantMessageEventStream, registerFauxProvider, type AssistantMessage, type Context, type InputModality, type ModelCompaction } from "@ragents/ai";
+import { createAssistantMessageEventStream, registerFauxProvider, type AssistantMessage, type Context, type InputModality, type ModelCompaction, type SimpleStreamOptions } from "@ragents/ai";
 import { turnModelContext } from "../src/agents/model-context.ts";
 import { defineRunFunction, type RunFunction } from "../src/agents/tools.ts";
 import { claimTurn } from "../src/agents/turn.ts";
@@ -165,20 +165,21 @@ export const nativeTool = (name: string, description = `Execute ${name}.`): RunF
 export const hooksOf = (...contributions: AgentContribution[]) => (context: { runId: string; agentId: string; workspace: string }): AgentHook[] =>
     contributions.map((contribution) => agentHookOf(contribution, { ...context, audience: "agent" }));
 
-export const scriptedRuntime = (id: string, respond: (context: Context) => AssistantMessage,
-    compaction: ModelCompaction = { threshold: 3_000, keepRecentTokens: 200, summaryTokens: 800 }) => {
+export const scriptedRuntime = (id: string, respond: (context: Context, options?: SimpleStreamOptions) => AssistantMessage,
+    compaction: ModelCompaction = { threshold: 3_000, keepRecentTokens: 200, summaryTokens: 800 },
+    size: { contextWindow: number; maxTokens: number } = { contextWindow: 4_000, maxTokens: 1_000 }) => {
     const setup = fauxModelRuntime(id);
     const model = setup.faux.getModel();
     setup.modelRuntime.registerProvider(model.provider, {
         baseUrl: model.baseUrl, apiKey: "faux-key", api: setup.faux.api,
         models: [{
-            id, name: id, reasoning: false, input: model.input, cost: model.cost, maxTokens: 1_000, contextWindow: 4_000,
+            id, name: id, reasoning: false, input: model.input, cost: model.cost, ...size,
             compaction,
         }],
     });
-    setup.modelRuntime.streamSimple = (requestModel, context) => {
+    setup.modelRuntime.streamSimple = (requestModel, context, options) => {
         const stream = createAssistantMessageEventStream();
-        const message = { ...respond(context), api: requestModel.api, provider: requestModel.provider, model: requestModel.id };
+        const message = { ...respond(context, options), api: requestModel.api, provider: requestModel.provider, model: requestModel.id };
         stream.push(message.stopReason === "error" || message.stopReason === "aborted"
             ? { type: "error", reason: message.stopReason, error: message }
             : { type: "done", reason: message.stopReason, message });

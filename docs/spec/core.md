@@ -226,7 +226,7 @@ A new actor starts with its
 own context or, when spawned with `forkOf`, with an unchanged copy of the context another LLM actor
 of the same run had before the spawn, including completed idle compaction and excluding any running
 turn. By default a changed system prompt applies to the existing conversation. A profile can have
-the agent first summarize earlier work under the new instructions when its prompt or tools change.
+the agent first summarize earlier work when its prompt or tools change.
 The actor roster and skills selected for a task arrive with the turn's input.
 
 Programmed actor state stores explicitly assigned data for functions and mini-apps. Before a
@@ -528,10 +528,11 @@ the option is off. Tool results inherit the fingerprint of their call. At turn s
 runtime compares the current fingerprint with the known fingerprints in active history, including
 the latest checkpoint, its retained results and recent messages. Older entries without a
 fingerprint can still be replayed. A known mismatch triggers compaction even in a mixed history.
-The model summarizes the entire active history before this turn as historical material under the
-current instructions. This includes the previous summary and pinned results. The summary describes
-goals, decisions, results and artifacts, and paraphrases older conventions instead of reproducing
-code, formulas or commands from that history. Only the new turn's input stays verbatim.
+The model summarizes the entire active history before this turn as historical material. This
+includes the previous summary and pinned results. Like every summary request, it carries neither
+the old nor the current system prompt. The summary describes goals, decisions, results and
+artifacts, and paraphrases earlier conventions instead of reproducing code, formulas or commands
+from that history. Only the new turn's input stays verbatim.
 The validated checkpoint carries the current fingerprint. Later automatic retention starts at
 that checkpoint's boundary. Earlier results remain available for deliberate recovery. The journal event carries `reason: "instructions-changed"`
 and the chat note explains why the history was summarized. A failed summary fails the turn before normal dispatch,
@@ -559,15 +560,20 @@ allowance for its thinking level to that target and caps the total at the model'
 reasoning must not consume the text allowance. If there
 is only an existing checkpoint plus a new turn prefix, one call updates that checkpoint within
 the whole budget; a one-token budget also uses one call. The existing checkpoint reaches this
-call even when there is no additional history. Both summary paths use bounded chronological chunks
+call even when there is no additional history. Every summary request, whether triggered by the
+threshold, an overflow, the idle phase, a split turn or changed instructions, sends only the
+summarization system prompt and one user message with the conversation to summarize, the
+previous checkpoint and the summary instructions; the agent's system prompt, skills and tools
+never reach it. Both summary paths use bounded chronological chunks
 and merge each completed checkpoint into the next request. Oversized single messages and previous
 checkpoints become explicitly marked excerpts; attachments that cannot fit are explicitly omitted.
 `SUMMARIZATION_WINDOW_FRACTION = 0.9` and `SUMMARIZATION_REQUEST_RESERVE_TOKENS = 256`
 bound each request to 90 percent of the model window remaining after its full output allowance,
 minus a 256-token
-reserve, including instructions, wrappers, the previous checkpoint and media allowances. UTF-8
-text bytes count conservatively as tokens, with attachments charged at least 4800 and otherwise
-their encoded size. A request is checked before dispatch. Only a normally completed, non-empty text summary
+reserve, including instructions, wrappers, the previous checkpoint and media allowances. All
+parts use the same token estimate as the rest of compaction, four characters per token, with an
+image counted as 1200 tokens and a file as at least 1200 tokens or a quarter of its encoded size.
+Truncated excerpts are cut at four UTF-8 bytes per budgeted token. A request is checked before dispatch. Only a normally completed, non-empty text summary
 can replace context; a `length` stop, error, abort, or reasoning-only answer leaves the original
 context in place. Deterministic file inventories and plugin recovery notes accompany the summary.
 Whether a

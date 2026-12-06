@@ -2,7 +2,7 @@
 
 import type { AgentMessage, StreamFn, ThinkingLevel } from "../../loop/index.ts";
 import type { AssistantMessage, Context, Model, ModelCompaction, SimpleStreamOptions, Usage, UserAttachment } from "@ragents/ai";
-import { completeSimple, estimateMessageTokens, getSupportedThinkingLevels, isContextOverflow, isRetryableAssistantError } from "@ragents/ai";
+import { CHARS_PER_TOKEN, completeSimple, estimateMessageTokens, estimateTextAndImageContentTokens, estimateTextTokens, getSupportedThinkingLevels, isContextOverflow, isRetryableAssistantError } from "@ragents/ai";
 import { type ContextCompaction, type ContextLogEntry, contextMessages, latestCompaction } from "../context-log.ts";
 import { convertToLlm } from "../messages.ts";
 import { contextToolResults, retainedToolResultMessage } from "../tool-results.ts";
@@ -437,8 +437,7 @@ async function completeSummarization(
 
 export const SUMMARIZATION_WINDOW_FRACTION = 0.9;
 export const SUMMARIZATION_REQUEST_RESERVE_TOKENS = 256;
-const textBytes = (text: string): number => new TextEncoder().encode(text).length;
-const attachmentBytes = (part: UserAttachment): number => Math.max(4_800, part.data.length);
+const attachmentTokens = (parts: UserAttachment[]): number => parts.reduce((sum, part) => sum + estimateTextAndImageContentTokens([part]), 0);
 
 async function summarizeInChunks(
 	messages: AgentMessage[],
@@ -448,15 +447,14 @@ async function summarizeInChunks(
 	previousSummary: string | undefined,
 	name: string,
 	streamFn?: StreamFn,
-	systemPrompt = SUMMARIZATION_SYSTEM_PROMPT,
 ): Promise<string> {
 	const inputBudget = Math.floor((model.contextWindow - (options.maxTokens ?? 0)) * SUMMARIZATION_WINDOW_FRACTION)
 		- SUMMARIZATION_REQUEST_RESERVE_TOKENS;
 	const wrap = (conversation: string, previous?: string) => `<conversation>\n${conversation}\n</conversation>\n\n`
 		+ (previous ? `<previous-summary>\n${previous}\n</previous-summary>\n\nMerge this checkpoint with the next conversation chunk.\n\n` : "") + prompt;
-	const fixedBytes = textBytes(systemPrompt) + textBytes(wrap("", "checkpoint"));
-	if (inputBudget <= fixedBytes + 128) throw new Error("The model window is too small for the summarization instructions and output budget.");
-	const available = inputBudget - fixedBytes;
+	const fixedTokens = estimateTextTokens(SUMMARIZATION_SYSTEM_PROMPT) + estimateTextTokens(wrap("", "checkpoint"));
+	if (inputBudget <= fixedTokens + 128) throw new Error("The model window is too small for the summarization instructions and output budget.");
+	const available = inputBudget - fixedTokens;
 	const previousBudget = Math.floor(available / 3);
 	const conversationBudget = available - previousBudget;
 	const llmMessages = convertToLlm(messages);
@@ -465,14 +463,14 @@ async function summarizeInChunks(
 	for (const message of llmMessages) {
 		let text = serializeConversation([message]);
 		const attachments = collectUserAttachments([message]);
-		const mediaBytes = attachments.reduce((sum, part) => sum + attachmentBytes(part), 0);
-		const includeMedia = mediaBytes + textBytes(text) <= conversationBudget;
+		const mediaTokens = attachmentTokens(attachments);
+		const includeMedia = mediaTokens + estimateTextTokens(text) <= conversationBudget;
 		const omittedMedia = !includeMedia && attachments.length > 0;
 		if (omittedMedia) text += "\n[Attachments omitted from this summary request to fit the model window; originals remain in the journal.]";
-		text = boundedText(text, conversationBudget, `Message truncated for summarization${omittedMedia ? "; attachments omitted" : ""}; originals remain in the journal.`);
+		text = boundedText(text, conversationBudget * CHARS_PER_TOKEN, `Message truncated for summarization${omittedMedia ? "; attachments omitted" : ""}; originals remain in the journal.`);
 		const selected = includeMedia ? attachments : [];
-		const used = textBytes(chunk.text) + chunk.attachments.reduce((sum, part) => sum + attachmentBytes(part), 0);
-		if (used + textBytes(text) + (includeMedia ? mediaBytes : 0) + 2 > conversationBudget && chunk.text) {
+		const used = estimateTextTokens(chunk.text) + attachmentTokens(chunk.attachments);
+		if (used + estimateTextTokens(text) + (includeMedia ? mediaTokens : 0) + 1 > conversationBudget && chunk.text) {
 			chunks.push(chunk);
 			chunk = { text: "", attachments: [] };
 		}
@@ -483,14 +481,13 @@ async function summarizeInChunks(
 	let summary = previousSummary;
 	for (const part of chunks) {
 		options.signal?.throwIfAborted();
-		const previous = summary ? boundedText(summary, previousBudget, "Previous summary truncated to fit the model window.") : undefined;
+		const previous = summary ? boundedText(summary, previousBudget * CHARS_PER_TOKEN, "Previous summary truncated to fit the model window.") : undefined;
 		const context: Context = {
-			systemPrompt,
+			systemPrompt: SUMMARIZATION_SYSTEM_PROMPT,
 			messages: [{ role: "user", content: [{ type: "text", text: wrap(part.text, previous) }, ...part.attachments], timestamp: Date.now() }],
 		};
-		const requestBytes = textBytes(systemPrompt) + textBytes(wrap(part.text, previous))
-			+ part.attachments.reduce((sum, attachment) => sum + attachmentBytes(attachment), 0);
-		if (requestBytes > inputBudget) throw new Error("The summarization request exceeds its bounded input budget.");
+		const requestTokens = estimateTextTokens(SUMMARIZATION_SYSTEM_PROMPT) + estimateTextTokens(wrap(part.text, previous)) + attachmentTokens(part.attachments);
+		if (requestTokens > inputBudget) throw new Error("The summarization request exceeds its bounded input budget.");
 		const response = await completeSummarization(model, context, options, streamFn);
 		summary = completedSummary(response, name, model.contextWindow);
 	}
@@ -513,7 +510,6 @@ export async function generateSummary(
 	thinkingLevel?: ThinkingLevel,
 	streamFn?: StreamFn,
 	env?: Record<string, string>,
-	systemPrompt?: string,
 ): Promise<string> {
 	const maxTokens = Math.min(summaryTokens, model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY);
 
@@ -525,7 +521,7 @@ export async function generateSummary(
 
 	basePrompt += `\n\nUse at most ${maxTokens} tokens for the summary text; the output allowance also includes reasoning.`;
 	const completionOptions = createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel);
-	return summarizeInChunks(currentMessages, model, completionOptions, basePrompt, previousSummary, "Summarization", streamFn, systemPrompt);
+	return summarizeInChunks(currentMessages, model, completionOptions, basePrompt, previousSummary, "Summarization", streamFn);
 }
 
 export class CompactionError extends Error {
@@ -717,7 +713,6 @@ export async function compact(
 	thinkingLevel?: ThinkingLevel,
 	streamFn?: StreamFn,
 	env?: Record<string, string>,
-	instructionPrompt?: string,
 ): Promise<CompactionResult> {
 	const {
 		firstKeptId,
@@ -777,8 +772,6 @@ export async function compact(
 			thinkingLevel,
 			streamFn,
 			env,
-			instructionPrompt === undefined ? undefined : [SUMMARIZATION_SYSTEM_PROMPT, instructionPrompt,
-				"Apply the current instructions to this checkpoint. Describe goals, decisions, results, and created artifacts by name, purpose, and current state. Paraphrase obsolete conventions. Do not copy code, formulas, commands, or syntax verbatim from the old conversation or its previous summary."].join("\n\n"),
 		);
 	}
 

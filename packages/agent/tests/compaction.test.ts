@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall, registerFauxProvider, type AssistantMessage, type Context } from "../../ai/src/index.ts";
+import { createAssistantMessageEventStream, estimateMessageTokens, estimateTextTokens, fauxAssistantMessage, fauxToolCall, registerFauxProvider, type AssistantMessage, type Context } from "../../ai/src/index.ts";
 import { compact, compactionFailureReason, compactionProblem, effectiveCompactionThreshold, estimateTokens, generateSummary, modelOutputReserve, prepareCompaction, reasoningReserve } from "../src/core/compaction/compaction.ts";
 import { buildBaseOptions } from "../../ai/src/api/simple-options.ts";
 import { collectUserAttachments, computeFileLists, createFileOps, extractFileOpsFromMessage, serializeConversation } from "../src/core/compaction/utils.ts";
@@ -18,6 +18,7 @@ const modelFor = (t: TestContext) => {
 	t.after(() => faux.unregister());
 	return faux.getModel();
 };
+const requestTokens = (context: Context) => estimateTextTokens(context.systemPrompt ?? "") + context.messages.reduce((sum, message) => sum + estimateMessageTokens(message), 0);
 const streamFor = (response: AssistantMessage, requests: Context[] = [], budgets: number[] = []) => (_model: unknown, context: Context, options?: { maxTokens?: number }) => {
 	requests.push(structuredClone(context));
 	budgets.push(options?.maxTokens ?? 0);
@@ -164,8 +165,7 @@ test("an overfull history and a multi-MB message compact through requests below 
 	const requests: Context[] = [];
 	const budgets: number[] = [];
 	const stream = (_model: unknown, context: Context, options?: { maxTokens?: number }) => {
-		const input = Buffer.byteLength(context.systemPrompt ?? "") + Buffer.byteLength(serializeConversation(context.messages));
-		assert.ok(input + (options?.maxTokens ?? 0) < model.contextWindow, "fake provider rejects any request above its window");
+		assert.ok(requestTokens(context) + (options?.maxTokens ?? 0) < model.contextWindow, "fake provider rejects any request above its window");
 		return streamFor(fauxAssistantMessage(`Checkpoint ${requests.length + 1}.`), requests, budgets)(_model, context, options);
 	};
 	const compacted = await compact(prepared, model, "faux-key", undefined, undefined, undefined, undefined, stream);
@@ -184,7 +184,7 @@ test("a multi-MB turn prefix and previous checkpoint fit the summarizer, with ex
 	entry.message.content.push(...Array.from({ length: 20 }, () => ({ type: "image" as const, mimeType: "image/png", data: "aW1hZ2U=" })));
 	const requests: Context[] = [];
 	const stream = (_model: unknown, context: Context, options?: { maxTokens?: number }) => {
-		assert.ok(Buffer.byteLength(context.systemPrompt ?? "") + Buffer.byteLength(serializeConversation(context.messages)) + (options?.maxTokens ?? 0) < model.contextWindow);
+		assert.ok(requestTokens(context) + (options?.maxTokens ?? 0) < model.contextWindow);
 		return streamFor(fauxAssistantMessage("Small checkpoint."), requests)(_model, context, options);
 	};
 	await generateSummary([entry.message], model, 800, "faux-key", undefined, undefined, undefined, "Previous requirement. ".repeat(200_000), undefined, stream);
@@ -221,10 +221,9 @@ for (const split of [false, true]) {
 		const requests: Context[] = [];
 		const budgets: number[] = [];
 		const fake = (_model: unknown, context: Context, options?: { maxTokens?: number; reasoning?: string }) => {
-			const input = Buffer.byteLength(context.systemPrompt ?? "") + Buffer.byteLength(serializeConversation(context.messages));
 			const limit = buildBaseOptions(model, context, options as never).maxTokens!;
 			assert.equal(limit, options?.maxTokens, "the provider adapter must preserve the summary's complete output budget");
-			assert.ok(input + limit < model.contextWindow, "fake provider enforces the shared input/output window");
+			assert.ok(requestTokens(context) + limit < model.contextWindow, "fake provider enforces the shared input/output window");
 			const reasoning = options?.reasoning === "xhigh" ? 16_000 : 0;
 			const response = limit <= reasoning + 400
 				? fauxAssistantMessage([{ type: "thinking", thinking: "Reasoning." }], { stopReason: "length" })

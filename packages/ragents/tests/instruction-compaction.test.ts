@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { Type, type TSchema } from "typebox";
-import { fauxAssistantMessage, fauxToolCall, type AssistantMessage, type Context, type ModelCompaction } from "@ragents/ai";
+import { estimateMessageTokens, estimateTextTokens, fauxAssistantMessage, fauxToolCall, type AssistantMessage, type Context, type ModelCompaction, type SimpleStreamOptions } from "@ragents/ai";
 import { TurnScheduler } from "../src/agents/scheduler.ts";
 import { AgentLoopDriver } from "../src/drivers/agent.ts";
 import { AgentRuntimeManager } from "../src/drivers/agent-runtime.ts";
@@ -18,16 +18,17 @@ const enabled = { ...limits, onInstructionChange: true };
 const checkpointsOf = (harness: ReturnType<typeof journalHarness>) =>
     harness.runtime.events(harness.runId).filter((event) => event.type === "context.compacted");
 
-const fixture = (t: TestContext, respond: (context: Context) => AssistantMessage, options: {
+const fixture = (t: TestContext, respond: (context: Context, options?: SimpleStreamOptions) => AssistantMessage, options: {
     directory?: string;
     compaction?: ModelCompaction;
+    size?: { contextWindow: number; maxTokens: number };
     resolveHooks?: ReturnType<typeof hooksOf>;
 } = {}) => {
     const calls: Context[] = [];
-    const setup = scriptedRuntime("instructions", (context) => {
-        calls.push({ ...context, messages: structuredClone(context.messages) });
-        return respond(context);
-    }, options.compaction ?? enabled);
+    const setup = scriptedRuntime("instructions", (context, streamOptions) => {
+        calls.push({ ...context, messages: options.size && !isSummary(context) ? [] : structuredClone(context.messages) });
+        return respond(context, streamOptions);
+    }, options.compaction ?? enabled, options.size);
     const harness = journalHarness(setup.selection, options.directory);
     const manager = new AgentRuntimeManager({ modelRuntime: setup.modelRuntime, ...(options.resolveHooks ? { resolveHooks: options.resolveHooks } : {}) });
     t.after(async () => { await manager.shutdown(); harness.journal.close(); setup.faux.unregister(); });
@@ -56,11 +57,10 @@ test("changed role text, tool description or schema compacts even a short histor
     await send("Fourth message", "New role.", "Read carefully.");
     await send("Fifth message", "New role.", "Read carefully.", revised);
     assert.deepEqual(calls.map(isSummary), [false, false, true, false, true, false, true, false]);
-    assert.match(calls[2]!.systemPrompt!, /New role/);
-    assert.doesNotMatch(calls[2]!.systemPrompt!, /First role/);
-    assert.match(calls[2]!.systemPrompt!, /paraphrase/i);
-    assert.match(calls[2]!.systemPrompt!, /artifacts.*name, purpose, and current state/i);
-    assert.match(calls[2]!.systemPrompt!, /do not copy code, formulas, commands, or syntax verbatim/i);
+    assert.doesNotMatch(calls[2]!.systemPrompt!, /New role|First role/);
+    assert.match(JSON.stringify(calls[2]!.messages), /paraphrase/i);
+    assert.match(JSON.stringify(calls[2]!.messages), /artifacts.*name, purpose, and current state/i);
+    assert.match(JSON.stringify(calls[2]!.messages), /do not copy code, formulas, commands, or syntax verbatim/i);
     const events = harness.runtime.events(harness.runId);
     const fingerprints = events.filter((event) => event.type === "model.input.presented").map((event) => event.payload.instructionFingerprint);
     for (const hash of fingerprints) assert.match(hash!, /^[a-f0-9]{64}$/);
@@ -268,6 +268,58 @@ test("an idle checkpoint uses the dispatched instructions when the final tool re
     assert.equal(checkpoint.payload.instructionFingerprint, step.payload.instructionFingerprint);
     assert.equal((await turnOf(run.harness, run.manager, "Resume.", { systemPrompt: prompt })).result.failure, null);
     assert.equal(checkpointsOf(run.harness)[1]!.payload.reason, "instructions-changed");
-    assert.match(run.calls.at(-2)!.systemPrompt!, /Revised instructions/);
+    assert.doesNotMatch(JSON.stringify(run.calls.at(-2)!), /Revised instructions/);
+    assert.match(run.calls.at(-1)!.systemPrompt!, /Revised instructions/);
     assert.doesNotMatch(JSON.stringify(run.calls.at(-1)!.messages), /Original work|Work completed/);
+});
+
+test("a long chat with a large agent prompt compacts at rest, within a tool loop and after a prompt update without the prompt in any summary request", async (t) => {
+    const size = { contextWindow: 262_144, maxTokens: 32_768 };
+    const promptOf = (version: string) => `Agent role ${version} for the acme reports.\n` + "Follow the demo-projekt conventions for every report. ".repeat(4_800);
+    let prompt = promptOf("v1");
+    let lookups = 0;
+    let looping = false;
+    const overflows: number[] = [];
+    const run = fixture(t, (context, options) => {
+        const input = estimateTextTokens(context.systemPrompt ?? "") + estimateTextTokens(JSON.stringify(context.tools ?? []))
+            + context.messages.reduce((sum, message) => sum + estimateMessageTokens(message), 0);
+        if (input + (options?.maxTokens ?? 0) > size.contextWindow) {
+            overflows.push(input);
+            return fauxAssistantMessage([], { stopReason: "error", errorMessage: "maximum context length exceeded" });
+        }
+        if (isSummary(context)) return fauxAssistantMessage("Checkpoint of the acme report work.");
+        if (looping && checkpointsOf(run.harness).length < 2)
+            return fauxAssistantMessage([fauxToolCall("lookup", {}, { id: `lookup-${++lookups}` })], { stopReason: "toolUse" });
+        return fauxAssistantMessage("Report updated.");
+    }, { size, compaction: { threshold: 200_000, keepRecentTokens: 20_000, summaryTokens: 12_000, idleThreshold: 100_000, onInstructionChange: true } });
+    assert.ok(prompt.length > 250_000);
+    const tools = [nativeTool("lookup")];
+    const send = (text: string) => turnOf(run.harness, run.manager, text, { systemPrompt: prompt, tools, invoke: async () => "Log line of the acme report. ".repeat(1_000) });
+    const summaries = () => run.calls.filter(isSummary);
+    for (let index = 1; index <= 11; index++)
+        assert.equal((await send(`Requirement ${index}: ` + "Detail for the acme report. ".repeat(1_430))).result.failure, null);
+    const resting = await send("Show the current state.");
+    assert.equal(resting.result.failure, null);
+    assert.equal(checkpointsOf(run.harness).length, 0);
+    const finish = run.harness.runtime.events(run.harness.runId).findLast((event) => event.type === "turn.finished")!;
+    await resting.result.compactWhenIdle!(new AbortController().signal, finish.eventId);
+    assert.equal(checkpointsOf(run.harness).length, 1);
+    looping = true;
+    assert.equal((await send("Check every log of the acme report.")).result.failure, null);
+    looping = false;
+    assert.equal(checkpointsOf(run.harness).length, 2);
+    assert.ok(summaries().some((context) => JSON.stringify(context.messages).includes("PREFIX of a turn")));
+    prompt = promptOf("v2");
+    assert.equal((await send("Continue with the revised conventions.")).result.failure, null);
+    const checkpoints = checkpointsOf(run.harness);
+    assert.deepEqual(checkpoints.map((event) => event.payload.reason), [undefined, undefined, "instructions-changed"]);
+    assert.deepEqual(overflows, []);
+    assert.ok(summaries().length >= 4);
+    assert.equal(new Set(summaries().map((context) => context.systemPrompt)).size, 1);
+    for (const context of summaries()) {
+        assert.ok(context.systemPrompt!.length < 1_000);
+        assert.doesNotMatch(JSON.stringify(context), /Agent role v[12]|demo-projekt conventions/);
+    }
+    assert.match(JSON.stringify(summaries().at(-1)!.messages), /do not copy code, formulas, commands, or syntax verbatim/i);
+    assert.match(run.calls.at(-1)!.systemPrompt!, /Agent role v2/);
 });

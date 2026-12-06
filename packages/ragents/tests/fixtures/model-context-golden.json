@@ -394,7 +394,7 @@
   "compaction/worker": [
     {
       "role": "compactionSummary",
-      "summary": "## Goal\nRunning summary 4.\n\n---\n\n**Turn Context (split turn):**\n\n## Goal\nRunning summary 5.",
+      "summary": "## Goal\nRunning summary 3.\n\n---\n\n**Turn Context (split turn):**\n\n## Goal\nRunning summary 4.",
       "tokensBefore": 907
     },
     {

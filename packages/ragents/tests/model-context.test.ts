@@ -366,7 +366,7 @@ test("model context: compaction on the model's threshold and after a context ove
         });
         const compactions = setup.runtime.events(setup.runId).filter((event) => event.type === "context.compacted");
         assert.equal(answers.length, 0);
-        assert.deepEqual(summaries, ["initial", "update", "update", "update", "initial"]);
+        assert.deepEqual(summaries, ["initial", "update", "update", "initial"]);
         assert.equal(compactions.length, 2);
         assert.ok(setup.runtime.view(setup.runId).turns.every((turn) => turn.status === "completed"));
         for (const compaction of compactions)

@@ -1217,7 +1217,7 @@ and checks its regular limit before dispatch. Omit `idleThreshold` to disable co
 Set `onInstructionChange: true` in the same `compaction` object to summarize the full active
 history before a new turn uses changed instructions. A change to a tool description or schema
 counts even if the tool keeps its name. For example, after deploying a revised prompt, the agent
-summarizes earlier work under that prompt before answering the next message. This can happen
+summarizes earlier work before answering the next message with that prompt. This can happen
 below both token thresholds. Changing the workspace directory or an MCP connection status
 alone does not trigger a summary. Changes to an MCP server's instructions or exposed tools do.
 The default is `false`. Older journal entries with no fingerprint do not by themselves trigger a summary.

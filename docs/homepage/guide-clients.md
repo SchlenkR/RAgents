@@ -69,7 +69,7 @@ restart. A restored file excerpt is a historical snapshot. Read the file again f
 contents. An incomplete summary leaves the original active context intact.
 
 A profile can require a fresh summary when the agent's instructions or tools change. After a
-change, the next turn first summarizes the earlier conversation under the current instructions.
+change, the next turn first summarizes the earlier conversation.
 A system note explains the change. Even pinned results enter this summary as prose.
 `context_list` and `context_recall` can still recover older originals by their usual references.
 `context_keep` can pin results from the new turn onward. Your new message stays verbatim. If

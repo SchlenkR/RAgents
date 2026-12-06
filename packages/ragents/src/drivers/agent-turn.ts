@@ -73,6 +73,9 @@ export type AgentTurnOptions = {
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+const INSTRUCTION_CHANGE_FOCUS = "The agent's instructions changed after this conversation. Describe goals, decisions, results, and created artifacts by name, purpose, and current state. "
+    + "Paraphrase earlier conventions instead of quoting them. Do not copy code, formulas, commands, or syntax verbatim from the old conversation or its previous summary.";
+
 const usageOf = (usage: AgentUsage | undefined): TurnUsage => ({
     inputTokens: usage?.input ?? 0,
     outputTokens: usage?.output ?? 0,
@@ -906,7 +909,7 @@ export class AgentTurn {
             model,
             auth?.auth.apiKey,
             headers,
-            undefined,
+            changed ? INSTRUCTION_CHANGE_FOCUS : undefined,
             signal,
             thinkingLevel,
             async (streamModel, context, options) => {
@@ -920,7 +923,6 @@ export class AgentTurn {
                 return stream;
             },
             auth?.env,
-            changed ? this.#systemPrompt : undefined,
         ));
 
         signal.throwIfAborted();

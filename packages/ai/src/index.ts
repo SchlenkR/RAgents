@@ -18,5 +18,5 @@ export * from "./utils/overflow.ts";
 export * from "./utils/retry.ts";
 export * from "./utils/typebox-helpers.ts";
 export * from "./utils/validation.ts";
-export { estimateMessageTokens } from "./utils/estimate.ts";
+export { CHARS_PER_TOKEN, estimateMessageTokens, estimateTextAndImageContentTokens, estimateTextTokens } from "./utils/estimate.ts";
 export { reasoningReplayProblem } from "./models.ts";
