@@ -6,7 +6,7 @@ import {
 } from "@ragents/agent";
 import type { AssistantMessage, ImageContent, TextContent, ToolResultMessage, UserContent, UserMessage } from "@ragents/ai";
 
-import type { EventPayloads, JournalEvent, ModelInputContent, ModelToolResultPart } from "../domain/events.ts";
+import type { EventPayloads, JournalEvent, ModelInputContent, ModelToolResultPart, NewestOnlyMark } from "../domain/events.ts";
 import type { JsonValue } from "../domain/json.ts";
 import { pluginStateKey } from "../domain/model.ts";
 import { forkContextCut } from "../domain/model-context-boundary.ts";
@@ -26,6 +26,8 @@ export type ModelContext = {
 };
 
 type ToolEvent = Extract<JournalEvent, { type: "tool.call.completed" | "tool.call.failed" }>;
+
+type ToolResultEntry = Extract<ContextLogEntry, { kind: "message" }> & { message: ToolResultMessage };
 
 const fingerprintOf = (entry?: { instructionFingerprint?: string }) =>
     entry?.instructionFingerprint === undefined ? {} : { instructionFingerprint: entry.instructionFingerprint };
@@ -79,18 +81,21 @@ const assistantMessageOf = (
     return message;
 };
 
-/** The context log of one actor from its own events, built event by event. */
-class OwnContextLog {
-    readonly entries: ContextLogEntry[] = [];
+/** The context log of one actor from its own events after what a fork inherited, built event by event. */
+class ActorContextLog {
+    readonly entries: ContextLogEntry[];
     readonly #actorId: string;
     readonly #media: MediaSource;
+    readonly #newest: Map<string, { index: number; outdated: ToolResultEntry }>;
     readonly #toolResults = new Map<string, ToolEvent>();
     readonly #observedByCommand = new Map<string, JournalEvent[]>();
     readonly #pendingTools = new Map<string, { turnId: string; id: string; name: string; instructionFingerprint?: string }>();
 
-    constructor(actorId: string, media: MediaSource) {
+    constructor(actorId: string, media: MediaSource, inherited?: ActorContextLog) {
         this.#actorId = actorId;
         this.#media = media;
+        this.entries = [...(inherited?.entries ?? [])];
+        this.#newest = new Map(inherited ? inherited.#newest : []);
     }
 
     /** Takes one event of the run; true when the context of the actor changed. */
@@ -127,7 +132,10 @@ class OwnContextLog {
 
             case "model.tool-result.presented": {
                 const key = `${event.payload.turnId}\0${event.payload.toolCallId}`;
-                this.entries.push({ kind: "message", id: event.eventId, ...fingerprintOf(this.#pendingTools.get(key)), message: toolResultMessageOf(event, this.#toolResults, this.#media) });
+                const entry: ToolResultEntry = { kind: "message", id: event.eventId, ...fingerprintOf(this.#pendingTools.get(key)), message: toolResultMessageOf(event, this.#toolResults, this.#media) };
+                this.entries.push(entry);
+                if (event.payload.newestOnly)
+                    this.#keepNewestOnly(event.payload.newestOnly, entry);
                 this.#toolResults.delete(key);
                 this.#pendingTools.delete(key);
                 return true;
@@ -154,6 +162,18 @@ class OwnContextLog {
         }
     }
 
+    /** The previous result of the same hook and kind turns into its outdated text; the new one stays in full until a newer one follows. */
+    #keepNewestOnly(mark: NewestOnlyMark, entry: ToolResultEntry) {
+        const key = `${mark.hook}\0${mark.kind}`;
+        const previous = this.#newest.get(key);
+        if (previous)
+            this.entries[previous.index] = previous.outdated;
+        this.#newest.set(key, {
+            index: this.entries.length - 1,
+            outdated: { ...entry, message: { ...entry.message, content: [{ type: "text", text: mark.outdatedText }] } },
+        });
+    }
+
     #closeTools(event: Extract<JournalEvent, { type: "turn.interrupted" | "turn.finished" }>): boolean {
         const pending = [...this.#pendingTools.entries()].filter(([, call]) => call.turnId === event.payload.turnId);
         for (const [key, call] of pending) {
@@ -171,15 +191,6 @@ class OwnContextLog {
         return pending.length > 0;
     }
 }
-
-const ownEntries = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ContextLogEntry[] => {
-    const log = new OwnContextLog(actorId, media);
-
-    for (const event of events)
-        log.apply(event);
-
-    return log.entries;
-};
 
 const toolResultMessageOf = (
     event: Extract<JournalEvent, { type: "model.tool-result.presented" }>,
@@ -211,26 +222,35 @@ const toolResultMessageOf = (
 };
 
 /** What a fork took over from its source: an unchanged copy of the context of the source's finished turns. */
-const inheritedEntries = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ContextLogEntry[] => {
+const inheritedLog = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ActorContextLog | undefined => {
     const spawn = events.find((event): event is Extract<JournalEvent, { type: "agent.spawned" }> =>
         event.type === "agent.spawned" && event.payload.agentId === actorId);
     const source = spawn?.payload.forkOf;
 
     if (!source)
-        return [];
+        return undefined;
 
     const cut = forkContextCut(events, source, spawn.sequence);
-    const inherited = modelContextLog(events.filter((event) => event.sequence < cut), source, media);
+    const inherited = contextLogOf(events.filter((event) => event.sequence < cut), source, media);
 
-    if (inherited.length === 0)
+    if (inherited.entries.length === 0)
         throw new Error(`Fork source ${source} had no model context from a finished turn at the spawn.`);
 
     return inherited;
 };
 
+const contextLogOf = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ActorContextLog => {
+    const log = new ActorContextLog(actorId, media, inheritedLog(events, actorId, media));
+
+    for (const event of events)
+        log.apply(event);
+
+    return log;
+};
+
 /** The context log of an actor, including the part a fork took over from its source at its spawn. */
 export const modelContextLog = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ContextLogEntry[] =>
-    [...inheritedEntries(events, actorId, media), ...ownEntries(events, actorId, media)];
+    contextLogOf(events, actorId, media).entries;
 
 const contextOf = (entries: ContextLogEntry[], conversation: string): ModelContext => ({
     entries,
@@ -238,7 +258,7 @@ const contextOf = (entries: ContextLogEntry[], conversation: string): ModelConte
     key: `${conversation}:${latestCompaction(entries)?.id ?? ""}`,
 });
 
-/** The model context of an actor as a pure projection of the journal; no rendering, only stored forms. */
+/** The model context of an actor as a pure projection of the journal; only stored forms, an outdated newest-only result as its outdated text. */
 export const modelContextOf = (events: readonly JournalEvent[], actorId: string, media: MediaSource): ModelContext =>
     contextOf(modelContextLog(events, actorId, media), events.find((event) => event.type === "run.created")?.eventId ?? "");
 
@@ -262,8 +282,7 @@ export type ModelContextSource = {
 type CachedContext = {
     conversation: string;
     sequence: number;
-    inherited: ContextLogEntry[];
-    own: OwnContextLog;
+    log: ActorContextLog;
     context: ModelContext | null;
 };
 
@@ -286,8 +305,7 @@ export class ModelContexts {
             cached = {
                 conversation,
                 sequence: 0,
-                inherited: deepFreeze(inheritedEntries(events, actorId, this.#source.media)),
-                own: new OwnContextLog(actorId, this.#source.media),
+                log: new ActorContextLog(actorId, this.#source.media, inheritedLog(events, actorId, this.#source.media)),
                 context: null,
             };
             this.#extend(cached, events);
@@ -297,7 +315,7 @@ export class ModelContexts {
 
         actors.set(actorId, cached);
         this.#runs.set(runId, actors);
-        cached.context ??= deepFreeze(contextOf([...cached.inherited, ...cached.own.entries], conversation));
+        cached.context ??= deepFreeze(contextOf([...cached.log.entries], conversation));
 
         return cached.context;
     }
@@ -327,7 +345,7 @@ export class ModelContexts {
 
             cached.sequence = event.sequence;
 
-            if (cached.own.apply(event))
+            if (cached.log.apply(event))
                 cached.context = null;
         }
     }
@@ -356,6 +374,7 @@ export const turnModelContext = (
                     toolName: entry.toolName,
                     isError: entry.isError,
                     content: entry.content,
+                    ...(entry.newestOnly ? { newestOnly: entry.newestOnly } : {}),
                 });
             else
                 runtime.compactContext(context(entry.kind), runId, actorId, { turnId, ...entry.compaction });

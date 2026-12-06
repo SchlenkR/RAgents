@@ -152,6 +152,9 @@ status group, stays a parameter instead of expanded text the model has to carry 
 Open-ended output such as shell output, logs, queries, and event lists has a small default limit
 and a limit per line, puts relevant parts first (errors, warnings, the end of a log), and says how
 to read more. Reading unchanged content again returns a short notice instead of the content.
+A function that returns the full current state of something that keeps changing, such as a
+snapshot of an interface, lets an `afterToolCall` contribution mark its results with
+`newestOnly`, so older snapshots shrink to a short text in the model context.
 Measure result sizes in real runs; a result that regularly exceeds a few kilobytes needs a
 narrower contract.
 

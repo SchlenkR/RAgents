@@ -607,7 +607,7 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
         }
 
         case "model.tool-result.presented": {
-            const payload = exactObject(value, path, ["turnId", "toolCallId", "toolName", "isError"], ["content"]);
+            const payload = exactObject(value, path, ["turnId", "toolCallId", "toolName", "isError"], ["content", "newestOnly"]);
             stringOf(payload.turnId, `${path}.turnId`);
             nonEmptyStringOf(payload.toolCallId, `${path}.toolCallId`);
             stringOf(payload.toolName, `${path}.toolName`);
@@ -615,6 +615,13 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
 
             if (Object.hasOwn(payload, "content"))
                 arrayOf(payload.content, `${path}.content`, modelToolResultPartOf);
+
+            if (Object.hasOwn(payload, "newestOnly")) {
+                const mark = exactObject(payload.newestOnly, `${path}.newestOnly`, ["hook", "kind", "outdatedText"]);
+                nonEmptyStringOf(mark.hook, `${path}.newestOnly.hook`);
+                nonEmptyStringOf(mark.kind, `${path}.newestOnly.kind`);
+                nonEmptyStringOf(mark.outdatedText, `${path}.newestOnly.outdatedText`);
+            }
 
             return;
         }

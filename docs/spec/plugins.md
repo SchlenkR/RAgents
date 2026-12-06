@@ -153,6 +153,9 @@ status group, stays a parameter instead of expanded text the model has to carry 
 Open-ended output such as shell output, logs, queries, and event lists has a small default limit
 and a limit per line, puts relevant parts first (errors, warnings, the end of a log), and says how
 to read more. Reading unchanged content again returns a short notice instead of the content.
+A function that returns the full current state of something that keeps changing, such as a
+snapshot of an interface, lets an `afterToolCall` contribution mark its results with
+`newestOnly`, so older snapshots shrink to a short text in the model context.
 Measure result sizes in real runs; a result that regularly exceeds a few kilobytes needs a
 narrower contract.
 
@@ -414,7 +417,11 @@ agent, including the global coordinator:
   failed. A returned result made of text and image parts replaces what the model sees of
   the call; `isError` marks it as an error. Optional `outcome.toolCallId` identifies the
   completed call, so a plugin can take its stored image result by run and call ID even
-  when several calls run in parallel.
+  when several calls run in parallel. `newestOnly: { kind, outdatedText }`, alone or next to
+  `content`, marks a result of which only the newest counts, such as a full snapshot of an
+  interface: once the agent gets a newer result of the same contribution and `kind`, the model
+  sees this one only as `outdatedText`. `{ newestOnly }` alone keeps the result as it is. Both
+  strings must not be empty; the mark is journaled with the result (`core.md`, Projection).
 
 All see `call.signal` of the running call and `call.modelReadsImages`. Before-model and
 before-compaction calls also name the actual native `toolNames` and the retention budget.
@@ -448,8 +455,9 @@ context. `context_list` searches full original text, tool names, and file paths,
 previews, pagination, and explicit-pin status; it omits the context tools' own results.
 `context_recall` restores exact text in character pages and, for a native call at offset zero,
 the original images. A model without image input receives an error instead of image bytes.
-TypeScript calls receive text. Both functions read only the caller's own log and need no state
-write grant. `context_keep` pins or releases references in actor-scoped journal state and requires
+TypeScript calls receive text. An outdated newest-only result appears in both only as its
+outdated text. Both functions read only the caller's own log and need no state write grant.
+`context_keep` pins or releases references in actor-scoped journal state and requires
 `plugin.state.write`. Tool selection and availability apply to all three functions.
 
 Recovery notes name only selected recovery functions. Original results, short references, and

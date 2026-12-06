@@ -75,6 +75,10 @@ A system note explains the change. Even pinned results enter this summary as pro
 `context_keep` can pin results from the new turn onward. Your new message stays verbatim. If
 the summary fails, the chat reports the failure and you can send another message to retry.
 
+A plugin can mark results that show a full current state, such as snapshots of an interface,
+so that only the newest one stays in the agent's context. Older ones reach the model as a short
+note; the chat keeps showing them in full.
+
 Oversized tool results carry a truncation notice and an `@attachments/<name>` reference to the full text.
 The agent reads that file in parts. This also applies to old results after restart. If context
 recovery cannot finish a summary, the chat reports its short cause, such as an output limit or an

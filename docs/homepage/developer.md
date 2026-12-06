@@ -2478,7 +2478,7 @@ export interface AgentContribution {
     agent: AgentContributionContext,
     call: ModelCallContext,
   ) => string | undefined | Promise<string | undefined>;
-  /** After each tool call; a returned result replaces what the model sees of it. */
+  /** After each tool call; a returned result replaces what the model sees of it, `newestOnly` lets a newer result of the same kind outdate it. */
   readonly afterToolCall?: (
     agent: AgentContributionContext,
     outcome: ToolCallOutcome,

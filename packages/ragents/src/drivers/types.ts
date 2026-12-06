@@ -1,7 +1,7 @@
 import type { ImageContent, TextContent, UserContent } from "@ragents/ai";
 
 import type { AgentDriverKind, ModelSelection } from "../domain/driver.ts";
-import type { EventPayloads } from "../domain/events.ts";
+import type { EventPayloads, NewestOnlyMark } from "../domain/events.ts";
 import type { CompletedModelStep } from "../runtime/decisions/turns.ts";
 import type { ModelContext } from "../agents/model-context.ts";
 import type { JsonValue } from "../domain/json.ts";
@@ -66,7 +66,7 @@ export type DriverEvent =
 export type ModelContextRecord =
     | { kind: "input"; inputId: string | null; content: string | readonly UserContent[]; instructionFingerprint?: string }
     | { kind: "step"; step: CompletedModelStep }
-    | { kind: "tool-result"; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[] }
+    | { kind: "tool-result"; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[]; newestOnly?: NewestOnlyMark }
     | { kind: "compaction"; compaction: Omit<EventPayloads["context.compacted"], "turnId"> };
 
 export type DriverToolEvent =

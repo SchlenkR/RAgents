@@ -46,8 +46,10 @@ import {
 
 import { ignoredFieldsNotice } from "../agents/toolset.ts";
 import type { RunFunction } from "../agents/tools.ts";
+import type { NewestOnlyMark } from "../domain/events.ts";
 import { assertJsonValue, type JsonValue } from "../domain/json.ts";
 import { addUsage, emptyUsage, type TurnUsage } from "../domain/model.ts";
+import type { NewestOnly } from "../plugin-types.ts";
 import { canonicalHash } from "../runtime/canonical-hash.ts";
 import type { CompletedModelStep } from "../runtime/decisions/turns.ts";
 import type { AgentHook } from "./agent-hooks.ts";
@@ -112,6 +114,13 @@ const asText = (value: unknown): string => {
     return asJson(value);
 };
 
+const newestOnlyMark = (hook: string, { kind, outdatedText }: NewestOnly): NewestOnlyMark => {
+    if (!kind || !outdatedText)
+        throw new Error("newestOnly needs a non-empty kind and outdatedText.");
+
+    return { hook, kind, outdatedText };
+};
+
 const lastAssistantOf = (messages: readonly AgentMessage[]): AssistantMessage | undefined =>
     [...messages].reverse().find((message): message is AssistantMessage => message.role === "assistant");
 
@@ -138,6 +147,7 @@ export class AgentTurn {
     readonly #unexecutedManagedCalls = new Map<string, { name: string; input: JsonValue }>();
     readonly #directToolCalls = new Map<string, { name: string; input: unknown }>();
     readonly #toolResultFiles = new Map<string, Promise<string>>();
+    readonly #newestOnly = new Map<string, NewestOnlyMark>();
     #activeManagedNames = new Set<string>();
     #agent: Agent | null = null;
     #active = true;
@@ -262,6 +272,7 @@ export class AgentTurn {
         this.#active = false;
         this.#unexecutedManagedCalls.clear();
         this.#directToolCalls.clear();
+        this.#newestOnly.clear();
 
         if (this.#options.signal.aborted)
             this.#recordInterruptedOutput();
@@ -501,6 +512,12 @@ export class AgentTurn {
                 if (!replacement)
                     continue;
 
+                if (replacement.newestOnly)
+                    this.#newestOnly.set(toolCallId, newestOnlyMark(hook.id, replacement.newestOnly));
+
+                if (!("content" in replacement))
+                    continue;
+
                 content = replacement.content.map((part) => ({ ...part }));
                 error = replacement.isError ?? error;
                 replaced = true;
@@ -629,7 +646,12 @@ export class AgentTurn {
 
         if (message.role === "toolResult") {
             const result = message as ToolResultMessage;
-            request.recordContext({ kind: "tool-result", toolCallId: result.toolCallId, toolName: result.toolName, isError: result.isError, content: result.content });
+            const newestOnly = this.#newestOnly.get(result.toolCallId);
+            this.#newestOnly.delete(result.toolCallId);
+            request.recordContext({
+                kind: "tool-result", toolCallId: result.toolCallId, toolName: result.toolName, isError: result.isError, content: result.content,
+                ...(newestOnly ? { newestOnly } : {}),
+            });
             return;
         }
 

@@ -316,7 +316,9 @@ to the completed turn. The binding payloads are in `domain/events.ts`.
   `afterToolCall` and before the bounded projection, with `isError`, images as a hash. If it is exactly the text of the
   `tool.call.completed` (output as text or JSON) or `tool.call.failed` of the same call, `content`
   is omitted (`domain/tool-result-text.ts`); it becomes necessary through a notice about ignored
-  fields, through `recordOutput`, or through a hook.
+  fields, through `recordOutput`, or through a hook. From format 18, `newestOnly` (`hook`, `kind`,
+  `outdatedText`) marks a result of which only the newest counts (section Projection); the stored
+  content stays complete.
 - `context.compacted`: a compaction with summary, the first kept context event
   (`firstKeptEventId`), `tokensBefore`, the model used, and the files read and changed, from file
   format 9 also the model's threshold and its origin (`threshold` with `tokens` and `source`:
@@ -360,6 +362,15 @@ or abort, for tool calls without a result (a synthetic error result), and for re
 with the same model stay in `packages/ai/src/api/transform-messages.ts`. Model choice and thinking
 level are not context: every step names its model itself. The runtime adds to what the projection
 delivers per request only the notes of the hooks (`AgentTurn` in `drivers/agent-turn.ts`).
+
+A tool result with `newestOnly` counts only until the same actor gets a newer result with the
+same hook and `kind`. From then on the projection shows the older one as a text part with its own
+`outdatedText`, keeping call ID, tool name, and `isError`; all other entries stay byte-equal.
+Results of other actors and unmarked results are never affected. A fork continues the marks of
+its inherited context, so its own newer result also outdates an inherited one. Model requests,
+summaries, retained results, context usage, and `context_list` and `context_recall` all read this
+projection, so none of them sees an outdated result in full. The journal keeps the complete
+result: chat, VS Code, and the event API show it unchanged.
 
 Only the latest checkpoint contributes a summary; older checkpoint entries inside a retained
 slice never reappear. Reasoning from the same model is replayed completely by default, in its
@@ -618,10 +629,11 @@ check before the first step measures the existing context against the new model'
 
 The runtime calls the plugins' hooks (`beforeModelCall`, `beforeCompaction`, `afterToolCall`, `plugins.md`) directly
 (`AgentHook`, `drivers/agent-hooks.ts`). It attaches the notes of `beforeModelCall` only to the one
-request; they are not context. What a hook keeps with `call.keep` is stored in the journal as
-`plugin.state-replaced` with actor scope under the identifier of the contribution and comes back as
-`call.kept`, also after a restart. Arbitrary TypeScript code from the working repository is not
-executed.
+request; they are not context. A `newestOnly` returned by `afterToolCall` is recorded with the
+result under the hook's identifier; if several hooks return one, the last one applies. What a
+hook keeps with `call.keep` is stored in the journal as `plugin.state-replaced` with actor scope
+under the identifier of the contribution and comes back as `call.kept`, also after a restart.
+Arbitrary TypeScript code from the working repository is not executed.
 
 The agent runtime lives in two packages of its own under `packages/`: `@ragents/ai` connects
 OpenRouter through Vercel AI SDK Core (`ai`) and `@openrouter/ai-sdk-provider`. An adapter
@@ -1555,7 +1567,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 17 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 18 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1598,7 +1610,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 17 and reads formats 7 to 17, all with internal event schema 3. Format
+The journal writes file format 18 and reads formats 7 to 18, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1611,11 +1623,12 @@ format 14 retained tool-result IDs on `context.compacted` (section Projection), 
 origins, server-stop interruption causes, and `turn.restart-recovered` (section Continue after a
 server restart), and format 16 `run.stopped` and `run.continued` (section Stopping and continuing a
 run). Format 17 adds instruction fingerprints on model inputs, steps and compaction checkpoints,
-and the reason for an instruction-change checkpoint (section Retries and compaction). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
+and the reason for an instruction-change checkpoint (section Retries and compaction). Format 18
+adds `newestOnly` on `model.tool-result.presented` (section Projection). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
 the legacy restart-recovery outcome `paused` to `stopped`, without rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 17 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 18 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken

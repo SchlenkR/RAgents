@@ -252,7 +252,7 @@ test("the stop and held actors survive replay and a restart; the next human mess
     postTo(runtime, view, workerId, "held-1", "First.");
     postTo(runtime, view, workerId, "held-2", "Second.");
     const persisted = readFileSync(join(directory, view.id, "journal.jsonl"));
-    assert.ok(persisted.toString().trim().split("\n").every((line) => JSON.parse(line).formatVersion === 17));
+    assert.ok(persisted.toString().trim().split("\n").every((line) => JSON.parse(line).formatVersion === 18));
     journal.close();
 
     let next = 0;

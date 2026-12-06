@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-06: Tool results can count only while they are the newest of their kind
+
+Chapters `spec/core.md`, `spec/plugins.md`, `usage.md`, and the handbook's journal example.
+
+A tool that returns a full snapshot of changing state, such as an interface, can be called many
+times in one conversation. Only the newest snapshot is still true, but every older one stayed in
+the model context in full and cost thousands of tokens per call. `afterToolCall` can now mark a
+result with `newestOnly` and a short `outdatedText`. The mark is journaled with the result, so the
+projection derives the same context after a restart, and summaries, retention, and recall read the
+same projection instead of a second rule. Grouping by contribution and kind per actor keeps plugins
+and agents apart. An older result changes only when a newer one of its kind arrives, so the
+request prefix stays cacheable otherwise. Older versions would reject the new field, so the journal
+format rises to 18.
+
 ## 2026-12-06: Summary requests carry only the summarization instructions
 
 Chapters `spec/core.md`, `usage.md`, and `operations.md`.

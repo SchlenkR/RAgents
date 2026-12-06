@@ -1,6 +1,6 @@
 import type { ImageContent, TextContent, UserContent } from "@ragents/ai";
 
-import type { EventPayloads, JournalEvent, ModelInputContent, ModelToolResultPart, UncommittedEvent } from "../domain/events.ts";
+import type { EventPayloads, JournalEvent, ModelInputContent, ModelToolResultPart, NewestOnlyMark, UncommittedEvent } from "../domain/events.ts";
 import { derivedToolResultText } from "../domain/tool-result-text.ts";
 import { ModelContexts } from "../agents/model-context.ts";
 import { assertJsonValue, type JsonObject, type JsonValue } from "../domain/json.ts";
@@ -583,7 +583,7 @@ export class Orchestration {
         context: CommandContext,
         runId: string,
         actorId: string,
-        input: { turnId: string; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[] },
+        input: { turnId: string; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[]; newestOnly?: NewestOnlyMark },
     ) {
         const content: ModelToolResultPart[] = input.content.map((part) => part.type === "text"
             ? { type: "text", text: part.text }
@@ -603,6 +603,7 @@ export class Orchestration {
             toolName: input.toolName,
             isError: input.isError,
             ...(derived ? {} : { content }),
+            ...(input.newestOnly ? { newestOnly: { ...input.newestOnly } } : {}),
         };
 
         return this.#run(context, runId, "model.tool-result.present", { actorId, ...payload }, turns.presentToolResult(actorId, payload));

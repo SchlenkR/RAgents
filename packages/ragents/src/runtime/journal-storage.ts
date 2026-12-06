@@ -8,10 +8,10 @@ import { isRunId } from "../domain/portable-id.ts";
 import { syncDirectory } from "./durable-fs.ts";
 import type { CommandRecord, JournalCommand } from "./journal.ts";
 
-/** Rises whenever an older version would reject newly written lines; formats 7 to 16 stay readable. */
-export const journalStorageVersion = 17;
+/** Rises whenever an older version would reject newly written lines; formats 7 to 17 stay readable. */
+export const journalStorageVersion = 18;
 const oldestReadableJournalStorageVersion = 7;
-const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, journalStorageVersion];
+const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, journalStorageVersion];
 export const journalPayloadThresholdBytes = 4096;
 
 type PayloadReference = { sha256: string; bytes: number };
@@ -167,6 +167,8 @@ const decodedEventOf = (format: unknown, type: unknown, payload: Record<string, 
     if (typeof format === "number" && format < 17
         && (Object.hasOwn(payload, "instructionFingerprint") || type === "context.compacted" && Object.hasOwn(payload, "reason")))
         throw new Error(`${location} instruction metadata requires journal format 17.`);
+    if (typeof format === "number" && format < 18 && type === "model.tool-result.presented" && Object.hasOwn(payload, "newestOnly"))
+        throw new Error(`${location} newestOnly requires journal format 18.`);
     return { type, payload };
 };
 

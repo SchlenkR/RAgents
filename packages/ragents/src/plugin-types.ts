@@ -223,10 +223,16 @@ export type ToolResultPart =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image"; readonly data: string; readonly mimeType: string };
 
-export interface ToolResultReplacement {
-  readonly content: readonly ToolResultPart[];
-  readonly isError?: boolean;
+/** Only the newest result of this kind counts: once the agent gets a newer one of the same kind, the model sees this one as `outdatedText`. */
+export interface NewestOnly {
+  readonly kind: string;
+  readonly outdatedText: string;
 }
+
+/** Replaces what the model sees of a tool result, or only marks it as newest-only and keeps it. */
+export type ToolResultReplacement =
+  | { readonly content: readonly ToolResultPart[]; readonly isError?: boolean; readonly newestOnly?: NewestOnly }
+  | { readonly newestOnly: NewestOnly };
 
 /** Hooks into the model calls of every agent; the host resolves them per agent and knows nothing of the agent runtime behind them. */
 export interface AgentContribution {
@@ -240,7 +246,7 @@ export interface AgentContribution {
     agent: AgentContributionContext,
     call: ModelCallContext,
   ) => string | undefined | Promise<string | undefined>;
-  /** After each tool call; a returned result replaces what the model sees of it. */
+  /** After each tool call; a returned result replaces what the model sees of it, `newestOnly` lets a newer result of the same kind outdate it. */
   readonly afterToolCall?: (
     agent: AgentContributionContext,
     outcome: ToolCallOutcome,

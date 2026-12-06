@@ -18,7 +18,7 @@ import {
 } from "@ragents/ai";
 
 import { resolveExecution, StaticModelCatalog, type CatalogModel } from "../src/agents/catalog.ts";
-import { modelContextOf } from "../src/agents/model-context.ts";
+import { modelContextOf, type ModelContext } from "../src/agents/model-context.ts";
 import { ToolRegistry } from "../src/agents/plugins.ts";
 import { TurnScheduler } from "../src/agents/scheduler.ts";
 import { defineRunFunction, type RunFunction } from "../src/agents/tools.ts";
@@ -332,6 +332,84 @@ test("model context: attachments as native media, embedded text and a stored fil
         const presented = setup.runtime.events(setup.runId).find((event) => event.type === "model.tool-result.presented");
         assert.ok(presented?.type === "model.tool-result.presented" && presented.payload.content?.some((part) => part.type === "image" && "hash" in part));
     } finally {
+        await close(setup);
+    }
+});
+
+test("model context: newest-only tool results keep only the newest of their kind in full, for the model, the summary and after a restart", async () => {
+    let views = 0;
+    const page = (view: number) => `View ${view}: ${"button ".repeat(250)}`;
+    const hook: AgentContribution = {
+        id: "test.views",
+        afterToolCall: (_agent, outcome) => outcome.toolName === "view"
+            ? { newestOnly: { kind: "ui-snapshot", outdatedText: "An older view." } }
+            : outcome.toolName === "render"
+                ? { content: [{ type: "text", text: "Rendered view." }], newestOnly: { kind: "ui-snapshot", outdatedText: "An older rendering." } }
+                : undefined,
+    };
+    const setup = harness("newest-only", {
+        tools: [tool("view", () => page(++views)), tool("render"), tool("lookup")],
+        hooks: [hook],
+        contextWindow: 16_000,
+        compaction: { threshold: 12_000, keepRecentTokens: 200, summaryTokens: 800 },
+    });
+    let reopened: Journal | undefined;
+    try {
+        const worker = setup.spawn("worker");
+        const helper = setup.spawn("helper");
+        const seen: Context[] = [];
+        const summaries: string[] = [];
+        const answers = [
+            fauxAssistantMessage([fauxToolCall("view", {}, { id: "view-1" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([fauxToolCall("view", {}, { id: "view-2" }), fauxToolCall("lookup", {}, { id: "lookup-1" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([fauxText("Seen.")]),
+            fauxAssistantMessage([fauxToolCall("render", {}, { id: "render-1" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([], { stopReason: "error", errorMessage: "prompt is too long: 213462 tokens > 200000 maximum" }),
+            fauxAssistantMessage([fauxText("Rendered.")]),
+            fauxAssistantMessage([fauxToolCall("view", {}, { id: "view-3" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([fauxToolCall("view", {}, { id: "view-4" }), fauxToolCall("lookup", {}, { id: "lookup-2" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([fauxText("Checked.")]),
+            fauxAssistantMessage([fauxToolCall("view", {}, { id: "view-5" })], { stopReason: "toolUse" }),
+            fauxAssistantMessage([fauxText("Helper done.")]),
+        ];
+        const respond: FauxResponseStep = (context: Context) => {
+            if (context.systemPrompt?.startsWith("You are a context summarization assistant")) {
+                summaries.push(JSON.stringify(context.messages));
+                return fauxAssistantMessage("## Goal\nShow the page.");
+            }
+            seen.push(context);
+            const answer = answers.shift();
+            assert.ok(answer, "unexpected model request");
+            return answer;
+        };
+        const resultsOf = (context: Context | ModelContext) => Object.fromEntries(context.messages.flatMap((message) => message.role === "toolResult"
+            ? [[message.toolCallId, message.content.map((part) => part.type === "text" ? part.text : part.type).join("")]]
+            : []));
+        await run(setup, Array.from({ length: 12 }, () => respond), async () => {
+            for (const task of ["Show the page.", "Render it.", "Check it again."]) {
+                setup.post(worker, task);
+                await setup.scheduler.waitForIdle();
+            }
+            setup.post(helper, "Look at it.");
+        });
+        assert.equal(answers.length, 0);
+        assert.deepEqual(resultsOf(seen[1]!), { "view-1": page(1) }, "the newest view is complete");
+        assert.deepEqual(resultsOf(seen[2]!), { "view-1": "An older view.", "view-2": page(2), "lookup-1": "lookup done" }, "an unmarked result stays");
+        assert.equal(summaries.length, 1);
+        assert.ok(summaries[0]!.includes("An older view.") && !summaries[0]!.includes("View 1:") && !summaries[0]!.includes("View 2:"), "the summary sees only outdated views");
+        assert.deepEqual(resultsOf(seen.at(-1)!), { "view-5": page(5) }, "another agent's results stay apart");
+        const presented = setup.runtime.events(setup.runId).flatMap((event) => event.type === "model.tool-result.presented" && event.payload.toolCallId === "view-3" ? [event.payload] : []);
+        assert.deepEqual(presented, [{ turnId: presented[0]!.turnId, toolCallId: "view-3", toolName: "view", isError: false,
+            newestOnly: { hook: "test.views", kind: "ui-snapshot", outdatedText: "An older view." } }], "the journal keeps the full result and the mark");
+        const before = setup.runtime.modelContext(setup.runId, worker);
+        assert.deepEqual(resultsOf(before), { "view-3": "An older view.", "view-4": page(4), "lookup-2": "lookup done" });
+        await setup.scheduler.stop();
+        setup.journal.close();
+        reopened = new Journal(join(setup.directory, "runs"), testServices());
+        const restarted = new Orchestration(reopened, testServices()).modelContext(setup.runId, worker);
+        assert.equal(JSON.stringify(restarted), JSON.stringify(before), "a restart projects the same context");
+    } finally {
+        reopened?.close();
         await close(setup);
     }
 });

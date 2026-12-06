@@ -31,6 +31,9 @@ export type ModelInputContent = string | (ModelTextPart | ModelMediaPart)[];
 
 export type ModelToolResultPart = ModelTextPart | { type: "image"; mimeType: string; hash: string };
 
+/** Only the newest tool result of an agent with the same hook and kind counts; the model sees an older one as its `outdatedText`. */
+export type NewestOnlyMark = { hook: string; kind: string; outdatedText: string };
+
 /** A block of a model step; text and thinking without their own field stand in the observation events of the same command, in order. */
 export type ModelStepBlock =
     | { type: "text"; text?: string; textSignature?: string }
@@ -176,6 +179,7 @@ export type EventPayloads = {
         isError: boolean;
         /** Absent when the model saw exactly the text of the call's tool.call.completed or tool.call.failed. */
         content?: ModelToolResultPart[];
+        newestOnly?: NewestOnlyMark;
     };
     "context.compacted": {
         turnId: TurnId;

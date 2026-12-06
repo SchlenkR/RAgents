@@ -1,4 +1,4 @@
-import type { EventPayloads, ModelStepBlock, ModelToolResultPart, UncommittedEvent } from "../../domain/events.ts";
+import type { EventPayloads, ModelStepBlock, ModelToolResultPart, NewestOnlyMark, UncommittedEvent } from "../../domain/events.ts";
 import { canCompactAfterTurn } from "../../domain/model-context-boundary.ts";
 import type { JsonValue } from "../../domain/json.ts";
 import { isPendingActorInput, type TurnUsage } from "../../domain/model.ts";
@@ -159,7 +159,7 @@ export const completeModelStep =
 export const presentToolResult =
     (
         actorId: string,
-        input: { turnId: string; toolCallId: string; toolName: string; isError: boolean; content?: ModelToolResultPart[] },
+        input: { turnId: string; toolCallId: string; toolName: string; isError: boolean; content?: ModelToolResultPart[]; newestOnly?: NewestOnlyMark },
     ): Decision =>
     (state, context) => {
         runningTurn(state, context, actorId, input.turnId);
