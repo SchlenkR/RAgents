@@ -134,6 +134,9 @@ export const journalLines = (events: readonly JournalEvent[], mode: JournalMode,
       const applied = payload.reason === "instructions-changed" ? " because the instructions changed"
         : threshold ? ` (threshold ${String(threshold.tokens)} from ${String(threshold.source)})` : "";
       lines.push(`[${event.sequence}] CONTEXT COMPACTED ${actor}: about ${String(payload.tokensBefore)} tokens summarized${applied}`);
+    } else if (type === "context.masked" && mode !== "tools") {
+      const masks = Array.isArray(payload.masks) ? payload.masks.length : 0;
+      lines.push(`[${event.sequence}] CONTEXT MASKED ${actor}: ${masks} older tool results, about ${String(payload.tokensBefore)} tokens before, ${String(payload.tokensAfter)} after`);
     } else if (type === "turn.input-steered" && mode !== "tools") {
       lines.push(`[${event.sequence}] STEERING -> ${actor}: ${String(payload.inputId ?? "")} in ${String(payload.turnId ?? "")}`);
     } else if (type === "run.stopped" && mode !== "tools") {

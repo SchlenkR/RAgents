@@ -1,4 +1,4 @@
-import { contextToolResults, DomainError, instructionHistoryStart, type ContextLogEntry, type ContextToolResult, type JsonValue } from "@ragents/engine";
+import { contextToolResults, DomainError, instructionHistoryStart, serializeToolCall, type ContextLogEntry, type ContextToolResult, type JsonValue } from "@ragents/engine";
 
 export const COMPACTION_PLUGIN_ID = "ragents.compaction";
 export const isContextTool = (name: string): boolean => ["context_list", "context_recall", "context_keep"].includes(name);
@@ -58,6 +58,7 @@ export function retainedResults(results: readonly ContextToolResult[], state: Re
     const file = fileOf(result);
     if (file && !result.message.isError && (result.message.toolName === "write" || result.message.toolName === "edit")) changed.add(file);
     if (selected.some((entry) => entry.entryId === result.entryId)) continue;
+    if (result.masked) continue;
     if (result.message.isError || result.message.toolName !== "read") continue;
     if (!modelReadsImages && hasImages(result)) continue;
     if (file && changed.has(file)) continue;
@@ -69,6 +70,17 @@ export function retainedResults(results: readonly ContextToolResult[], state: Re
     remaining -= result.tokens;
   }
   return selected;
+}
+
+const MASKED_CALL_CHARS = 200;
+
+/** The one line the model sees instead of a masked result: what was called, how large the result was, and its reference for context_recall. */
+export function maskedText(result: ContextToolResult): string {
+  const call = result.call ? serializeToolCall(result.call) : result.message.toolName;
+  const shown = call.length > MASKED_CALL_CHARS ? `${call.slice(0, MASKED_CALL_CHARS - 3)}...` : call;
+  const images = result.message.content.filter((part) => part.type === "image").length;
+  const size = `${textOf(result).length} characters${images > 0 ? ` and ${images} image${images === 1 ? "" : "s"}` : ""}`;
+  return `Masked tool result ${result.reference}: ${shown} ${result.message.isError ? "failed with" : "returned"} ${size}. context_recall restores it by this reference.`;
 }
 
 export function recoveryNotes(results: readonly ContextToolResult[], tokens: number, canKeep = true): string {

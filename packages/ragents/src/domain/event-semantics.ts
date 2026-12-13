@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import { activeContextEntries } from "@ragents/agent";
+
 import type { JournalEvent } from "./events.ts";
 import type { JsonValue } from "./json.ts";
 import type {
@@ -610,6 +612,27 @@ export const assertEventSemantics = (
                     throw new Error(`Compaction retains ${id}, which is not an archived tool result.`);
                 if (index < earliestResultIndex)
                     throw new Error(`Compaction retains ${id}, which precedes the latest instruction change.`);
+            }
+            break;
+        }
+
+        case "context.masked": {
+            const turn = runningTurnOf(state, event.payload.turnId);
+            assertTurnAuthor(turn, event);
+            const entries = modelContextLog([...context.events.values()], turn.actorId, (hash) => hash);
+            const active = new Set(activeContextEntries(entries).flatMap((entry) => entry.kind === "message" && entry.message.role === "toolResult" ? [entry.id] : []));
+            const ids = event.payload.masks.map((mask) => mask.toolResultId);
+            if (new Set(ids).size !== ids.length)
+                throw new Error("Masking names a tool result twice.");
+            for (const id of ids) {
+                const entry = entries.find((candidate) => candidate.id === id);
+                if (!entry || entry.kind !== "message" || !active.has(id))
+                    throw new Error(`Masking names ${id}, which is no tool result in this actor's active context.`);
+                if (entry.original)
+                    throw new Error(`Masking names ${id}, which is already masked.`);
+                const presented = context.events.get(id);
+                if (presented?.type === "model.tool-result.presented" && presented.payload.newestOnly)
+                    throw new Error(`Masking names ${id}, which counts only while it is the newest of its kind.`);
             }
             break;
         }

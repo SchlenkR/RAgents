@@ -4,6 +4,8 @@ Inbox for everything; the owner and the AI write here. One line per entry, newes
 
 ## Open
 
+- Check live (13.12.2026): set `compaction.maskThreshold` on an alias and run a long tool loop of reads and searches with a real model: judge whether it restores masked results with `context_recall` when it needs them instead of repeating the tool calls, how often batches happen, and the prompt-cache reads before and after a batch; scripted-model tests cover triggers, projection, recall, forks, and restart, not model behavior.
+- Masking leaves tool-call arguments in full (13.12.2026): a large `write` or `edit` call keeps its content in the model context until compaction; masking older call arguments would need its own stub rule for assistant steps.
 - Run script discovery for clients: `apps/server/src/api/core-methods.ts` registers run-script RPC methods for every profile and `apps/web/src/run-panel/RunPanelHeader.tsx` offers writers the menu even when their profile supplies no scripts. Decide which contribution should own this client interface.
 - Resolve the plugin service `aliasCompletionModel` against initialized model providers. Its synchronous metadata lookup in `apps/server/src/plugin-support/model-completion.ts` can reject a valid alias targeting a fetched relay catalog.
 - Review role selection across providers in `plugins/ragents.product/server/config.ts`: `AGENT_PROVIDER` selects one catalog for all roles and also decides whether the product registers the relay.

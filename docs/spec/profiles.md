@@ -333,13 +333,19 @@ budget for recent context kept verbatim, and `summaryTokens` the summary budget.
 `idleThreshold` enables compaction between turns when the context exceeds that many tokens.
 It must be a positive integer strictly below `threshold`. Independently, the optional boolean
 `onInstructionChange` requires the agent to summarize prior context before the next reply when
-its lasting instructions or visible tool definitions change. Both options default to off.
+its lasting instructions or visible tool definitions change. Optional `maskThreshold` lets the
+agent mask older tool results above that many tokens, before any summary: the model sees them as
+one-line references it restores with `context_recall`. It must be a positive integer below
+`threshold` and above `keepRecentTokens`, and it needs a plugin that masks, `ragents.compaction`
+in the bundled profiles; a host whose models set it without one refuses to start. All three
+options default to off.
 See [Retries and compaction](core.md#retries-and-compaction).
 
 An alias can set a smaller usable context
 than the configured model's window, for example when an upstream routes requests to endpoints
 with different limits. The start aborts with alias and cause if `compaction` is missing, a token count is not a
-positive integer, `keepRecentTokens + summaryTokens` is not below `threshold`,
+positive integer, `keepRecentTokens + summaryTokens` is not below `threshold`, `maskThreshold` is
+not between `keepRecentTokens` and `threshold`,
 `threshold + summaryTokens` is not below the target's context window, or `summaryTokens` is above
 its output limit. A threshold that leaves less room than the largest reasoning/output reserve of
 the alias's offered levels also aborts startup, with the alias, reserve and maximum valid threshold.

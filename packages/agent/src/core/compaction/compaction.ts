@@ -3,7 +3,7 @@
 import type { AgentMessage, StreamFn, ThinkingLevel } from "../../loop/index.ts";
 import type { AssistantMessage, Context, Model, ModelCompaction, SimpleStreamOptions, Usage, UserAttachment } from "@ragents/ai";
 import { CHARS_PER_TOKEN, completeSimple, estimateMessageTokens, estimateTextAndImageContentTokens, estimateTextTokens, getSupportedThinkingLevels, isContextOverflow, isRetryableAssistantError } from "@ragents/ai";
-import { type ContextCompaction, type ContextLogEntry, contextMessages, latestCompaction } from "../context-log.ts";
+import { type ContextCompaction, type ContextLogEntry, contextMessages, latestCompaction, latestContextBoundary } from "../context-log.ts";
 import { convertToLlm } from "../messages.ts";
 import { contextToolResults, retainedToolResultMessage } from "../tool-results.ts";
 import { boundedText } from "../tool-result-limit.ts";
@@ -90,6 +90,7 @@ export function compactionOf(model: Model<any>): { values: ModelCompaction; sour
 }
 
 const REQUIRED_COMPACTION_KEYS: readonly string[] = ["threshold", "keepRecentTokens", "summaryTokens"];
+const OPTIONAL_COMPACTION_KEYS: readonly string[] = ["idleThreshold", "maskThreshold", "onInstructionChange"];
 
 /** Why a value is no valid set of compaction values, or undefined; with a model also whether they fit its context window and output limit. */
 export function compactionProblem(
@@ -100,16 +101,21 @@ export function compactionProblem(
 		return "compaction needs threshold, keepRecentTokens and summaryTokens";
 	}
 	const fields = value as Record<string, unknown>;
-	const unknown = Object.keys(fields).find((key) => key !== "idleThreshold" && key !== "onInstructionChange" && !REQUIRED_COMPACTION_KEYS.includes(key));
+	const unknown = Object.keys(fields).find((key) => !OPTIONAL_COMPACTION_KEYS.includes(key) && !REQUIRED_COMPACTION_KEYS.includes(key));
 	if (unknown) return `compaction.${unknown} is not supported`;
 	const invalid = REQUIRED_COMPACTION_KEYS.find((key) => !Number.isSafeInteger(fields[key]) || (fields[key] as number) < 1);
 	if (invalid) return `compaction.${invalid} must be a positive integer`;
-	const { threshold, idleThreshold, keepRecentTokens, summaryTokens } = value as ModelCompaction;
+	const { threshold, idleThreshold, maskThreshold, keepRecentTokens, summaryTokens } = value as ModelCompaction;
 	if (Object.hasOwn(fields, "onInstructionChange") && typeof fields.onInstructionChange !== "boolean")
 		return "compaction.onInstructionChange must be a boolean";
 	if (Object.hasOwn(fields, "idleThreshold")) {
 		if (typeof idleThreshold !== "number" || !Number.isSafeInteger(idleThreshold) || idleThreshold < 1) return "compaction.idleThreshold must be a positive integer";
 		if (idleThreshold >= threshold) return `compaction.idleThreshold (${idleThreshold}) must stay below threshold (${threshold})`;
+	}
+	if (Object.hasOwn(fields, "maskThreshold")) {
+		if (typeof maskThreshold !== "number" || !Number.isSafeInteger(maskThreshold) || maskThreshold < 1) return "compaction.maskThreshold must be a positive integer";
+		if (maskThreshold >= threshold) return `compaction.maskThreshold (${maskThreshold}) must stay below threshold (${threshold})`;
+		if (maskThreshold <= keepRecentTokens) return `compaction.maskThreshold (${maskThreshold}) must stay above keepRecentTokens (${keepRecentTokens})`;
 	}
 	if (keepRecentTokens + summaryTokens >= threshold) {
 		return `compaction: keepRecentTokens plus summaryTokens (${keepRecentTokens + summaryTokens}) must stay below threshold (${threshold})`;
@@ -213,12 +219,15 @@ export function estimateContextTokens(messages: AgentMessage[], usageStartIndex 
 	};
 }
 
+/** The first message whose reported usage measures the context: after the latest compaction or masking, each later entry is one message. */
+function usageStartIndex(entries: readonly ContextLogEntry[], messages: readonly AgentMessage[]): number {
+	const boundary = latestContextBoundary(entries);
+	return boundary ? messages.length - (entries.length - entries.lastIndexOf(boundary) - 1) : 0;
+}
+
 export function estimateContextUsage(entries: readonly ContextLogEntry[], contextWindow?: number): ContextUsageEstimate {
 	const messages = contextMessages(entries, contextWindow);
-	const compaction = latestCompaction(entries);
-	const compactionIndex = compaction ? entries.lastIndexOf(compaction) : -1;
-	const usageStartIndex = compactionIndex < 0 ? 0 : messages.length - (entries.length - compactionIndex - 1);
-	return estimateContextTokens(messages, usageStartIndex);
+	return estimateContextTokens(messages, usageStartIndex(entries, messages));
 }
 
 /** Whether a context of this size lies above the compaction threshold. */
@@ -587,6 +596,25 @@ export function prepareInstructionCompaction(entries: ContextLogEntry[], firstKe
 	};
 }
 
+/** Where the active history starts: at the latest compaction's first kept entry, else behind that compaction. */
+function activeHistoryStart(entries: readonly ContextLogEntry[]): number {
+	const previous = latestCompaction(entries);
+	if (!previous) return 0;
+	const firstKeptEntryIndex = entries.findIndex((entry) => entry.id === previous.firstKeptId);
+	return firstKeptEntryIndex >= 0 ? firstKeptEntryIndex : entries.lastIndexOf(previous) + 1;
+}
+
+/** A masking step must free at least this share of the request estimate, so that it repays its prompt-cache invalidation within a few requests. */
+export const MASKING_MIN_GAIN_FRACTION = 1 / 8;
+
+/** Tool results of the active history before the recent part a compaction would keep, neither masked yet nor excluded. */
+export function maskableToolResults(entries: ContextLogEntry[], keepRecentTokens: number, excluded: ReadonlySet<string>): string[] {
+	const start = activeHistoryStart(entries);
+	const { firstKeptEntryIndex } = findCutPoint(entries, start, entries.length, keepRecentTokens);
+	return entries.slice(start, firstKeptEntryIndex).flatMap((entry) => entry.kind === "message" && entry.message.role === "toolResult"
+		&& !entry.original && !excluded.has(entry.id) ? [entry.id] : []);
+}
+
 export interface CompactionRetention {
 	toolResultIds: readonly string[];
 	contextNotes?: string;
@@ -603,25 +631,12 @@ export function prepareCompaction(
 		return undefined;
 	}
 
-	let prevCompactionIndex = -1;
-	for (let i = entries.length - 1; i >= 0; i--) {
-		if (entries[i].kind === "compaction") {
-			prevCompactionIndex = i;
-			break;
-		}
-	}
-
-	const previous = prevCompactionIndex >= 0 ? (entries[prevCompactionIndex] as ContextCompaction) : undefined;
-	let boundaryStart = 0;
-	if (previous) {
-		const firstKeptEntryIndex = entries.findIndex((entry) => entry.id === previous.firstKeptId);
-		boundaryStart = firstKeptEntryIndex >= 0 ? firstKeptEntryIndex : prevCompactionIndex + 1;
-	}
+	const previous = latestCompaction(entries);
+	const boundaryStart = activeHistoryStart(entries);
 	const boundaryEnd = entries.length;
 
 	const messages = contextMessages(entries);
-	const usageStartIndex = previous ? messages.length - (entries.length - prevCompactionIndex - 1) : 0;
-	const tokensBefore = estimateContextTokens(messages, usageStartIndex).tokens;
+	const tokensBefore = estimateContextTokens(messages, usageStartIndex(entries, messages)).tokens;
 
 	const retainedIds = new Set(retention?.toolResultIds ?? []);
 	const results = contextToolResults(entries);

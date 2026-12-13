@@ -40,6 +40,7 @@ import {
   type Workspaces,
 } from "@ragents/engine";
 import { config } from "../config.js";
+import { modelLabel } from "../plugin-support/model-aliases.js";
 import { accessibleRunView } from "../access-projection.js";
 import { assertRunRights } from "../api/rights.js";
 import { runOwnerOf, runOwnerOnly, runSharingOf } from "./run-owner.js";
@@ -237,6 +238,9 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     if (invalid.length) throw new Error(`The thinking levels ${invalid.join(", ")} do not exist for ${model.provider}/${model.model}; valid: ${supported.join(", ")}.`);
     return model;
   }));
+  const masked = (await options.modelRuntime)?.getModels().find((model) => model.compaction?.maskThreshold !== undefined);
+  if (masked && !options.plugins.agentRuntime.offersMasking())
+    throw new Error(`The model ${modelLabel(masked.provider, masked.id)} sets compaction.maskThreshold, but no active plugin implements beforeMasking; add a plugin that masks tool results to host.PLUGINS or remove the value.`);
   const catalog = new ProductCatalog(configuredModels, () => options.plugins.profiles.profiles(), () => options.plugins.actorRuntimes.describe());
   for (const profile of catalog.profiles()) {
     if (profile.driver !== "agent" || !profile.storedDefault) resolveExecution(catalog, { profile: profile.name }, "profile-validation", configuredModels);

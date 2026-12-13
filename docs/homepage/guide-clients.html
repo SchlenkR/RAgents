@@ -804,6 +804,13 @@ the summary fails, the chat reports the failure and you can send another message
 <p>A plugin can mark results that show a full current state, such as snapshots of an interface,
 so that only the newest one stays in the agent&#39;s context. Older ones reach the model as a short
 note; the chat keeps showing them in full.</p>
+<p>A model can also mask older tool results before any summary is due. The agent then sees each
+older result as a one-line reference with the call and its size, for example
+<code>Masked tool result result-7: read(file_path=&quot;src/app.ts&quot;, limit=400) returned 12408 characters. context_recall restores it by this reference.</code>,
+and restores it with <code>context_recall</code> when needed. A system note such as &quot;Model context masked:
+the model now sees 3 earlier tool results only as one-line references it can restore&quot; marks
+each step; the chat keeps showing every result in full. A masked result cannot be kept with
+<code>context_keep</code>; restore it and keep the restored result instead.</p>
 <p>Oversized tool results carry a truncation notice and an <code>@attachments/&lt;name&gt;</code> reference to the full text.
 The agent reads that file in parts. This also applies to old results after restart. If context
 recovery cannot finish a summary, the chat reports its short cause, such as an output limit or an

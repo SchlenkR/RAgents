@@ -393,7 +393,7 @@ its optional agent hooks hook precisely into the agents' model calls.
 ### Agent hooks
 
 `host.agentRuntime(...contributions)` takes contributions with an ID and at least one of
-three hooks; one without a hook is a registration error. All first receive the agent
+four hooks; one without a hook is a registration error. All first receive the agent
 (`AgentContributionContext`: run, agent, audience, working directory) and run for every
 agent, including the global coordinator:
 
@@ -413,6 +413,15 @@ agent, including the global coordinator:
   `keep` expires when that attempt completes or new input cancels it. A hook failure aborts
   the compaction and preserves the original context. When changed instructions require a fresh
   summary, prior results, including pins, can enter only as summarized history.
+- `beforeMasking(agent, call)` when the model sets `compaction.maskThreshold`, the next request
+  exceeds it, and older tool results could free at least an eighth of it (`core.md`, Retries and
+  compaction). `call.toolResultIds` are those candidates; the hook returns `masks`, each with a
+  `toolResultId` from that list and the one-line `text` the model sees instead from then on.
+  The runtime drops a mask that is not smaller than its result and records the rest as one
+  `context.masked` event; an unknown or repeated ID or an empty text discards the step, and
+  without masks nothing happens. A hook must not return a stub the agent cannot resolve. This
+  hook also has `kept` and `keep`. A host refuses to start when a model sets `maskThreshold` and
+  no active plugin implements this hook.
 - `afterToolCall(agent, outcome, call)` after every tool call, with its name and whether it
   failed. A returned result made of text and image parts replaces what the model sees of
   the call; `isError` marks it as an error. Optional `outcome.toolCallId` identifies the
@@ -423,8 +432,8 @@ agent, including the global coordinator:
   sees this one only as `outdatedText`. `{ newestOnly }` alone keeps the result as it is. Both
   strings must not be empty; the mark is journaled with the result (`core.md`, Projection).
 
-All see `call.signal` of the running call and `call.modelReadsImages`. Before-model and
-before-compaction calls also name the actual native `toolNames` and the retention budget.
+All see `call.signal` of the running call and `call.modelReadsImages`. Before-model,
+before-compaction, and before-masking calls also name the actual native `toolNames` and the retention budget.
 The users are context retention, the
 project check of the actor programs (a note on new or fixed errors, state in
 `call.kept`), image reads, and the browser's image display (replaces the result of
@@ -437,8 +446,8 @@ The engine binds every contribution to the agent and calls it directly
 `ragents.compaction` adds a bounded working set and the functions `context_list`,
 `context_recall`, and `context_keep`. It is included in `core`, `showcase`, and `developer` and
 has no web half or storage outside the journal. The engine supplies only the generic compaction
-hook, retained-result projection, and `contextToolResults` index; selection and tools belong to
-the plugin.
+and masking hooks, retained-result and masked-result projection, and the `contextToolResults`
+index; selection, stub text, and tools belong to the plugin.
 
 Explicit pins have priority. The remaining budget keeps the newest successful `read` results,
 deduplicated by `file_path` and starting line. A successful `write` or `edit` invalidates earlier
@@ -456,11 +465,24 @@ previews, pagination, and explicit-pin status; it omits the context tools' own r
 `context_recall` restores exact text in character pages and, for a native call at offset zero,
 the original images. A model without image input receives an error instead of image bytes.
 TypeScript calls receive text. An outdated newest-only result appears in both only as its
-outdated text. Both functions read only the caller's own log and need no state write grant.
-`context_keep` pins or releases references in actor-scoped journal state and requires
-`plugin.state.write`. Tool selection and availability apply to all three functions.
+outdated text, a masked result in full. Both functions read only the caller's own log and need
+no state write grant. `context_keep` pins or releases references in actor-scoped journal state
+and requires `plugin.state.write`. It refuses to pin a masked result (`context-result-masked`):
+the model restores it with `context_recall` and can pin that newer result instead; releasing
+always works. Tool selection and availability apply to all three functions.
 
-Recovery notes name only selected recovery functions. Original results, short references, and
+For a model with `compaction.maskThreshold`, the plugin answers `beforeMasking` only for an
+agent that sees `context_recall`; for any other agent it masks nothing. It masks every candidate
+except pinned results. The stub names the reference, the call in the same `name(key=value)` form
+as summaries, cut at 200 characters, whether it returned or failed, its size in characters and
+images, and `context_recall`, for example
+`Masked tool result result-7: read(file_path="src/app.ts", limit=400) returned 12408 characters. context_recall restores it by this reference.`
+The automatic working set skips masked results.
+
+Recovery notes, stubs, and the descriptions of the context functions name only functions the
+agent can see: recovery notes need `context_list` and `context_recall` and mention
+`context_keep` only when it is selected, stubs appear only for agents with `context_recall`, and
+no function description names another context function. Original results, short references, and
 pins survive restart and run fork; an actor fork inherits original results from the source's
 finished context but has its own pin state. The tools read historical results, never current
 files. Removing this plugin removes its functions and automatic selection; existing retained

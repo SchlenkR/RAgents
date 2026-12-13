@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-13: Older tool results can be masked before compaction
+
+Chapters `spec/core.md`, `spec/plugins.md`, `spec/profiles.md`, `operations.md`, `usage.md`, and
+the handbook's journal example.
+
+In long tool loops most of the context is old tool output the model no longer reads, and the only
+remedy was a summary that also loses the agent's own reasoning and costs a model call. A model can
+now set `compaction.maskThreshold`: above it, older tool results outside the recent part reach the
+model as one-line references it restores with `context_recall`. The engine owns the trigger, the
+candidates (the cut of compaction, nothing newest-only or masked already), the size and gain rules,
+the journal event, and the projection; `ragents.compaction` owns the selection and the stub text
+through the generic `beforeMasking` hook, as it does for compaction. Masking runs in batches that
+free at least an eighth of the request, so each prompt-cache miss pays for itself within about
+eight requests and the prefix stays byte-equal between batches. A plugin masks only for agents
+that see `context_recall`, and a host whose models set the value without a masking plugin refuses
+to start, so no model sees a reference it cannot resolve. A masked result cannot be pinned, because
+pinning would bring the original back behind the model's back; the agent restores it and pins
+that result. Older versions would reject the new event, so the journal format rises to 19.
+
 ## 2026-12-06: Tool results can count only while they are the newest of their kind
 
 Chapters `spec/core.md`, `spec/plugins.md`, `usage.md`, and the handbook's journal example.

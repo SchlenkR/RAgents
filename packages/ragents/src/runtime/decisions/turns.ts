@@ -178,6 +178,14 @@ export const compactContext =
         return [event(context, { type: "context.compacted", payload: input })];
     };
 
+export const maskContext =
+    (actorId: string, input: EventPayloads["context.masked"]): Decision =>
+    (state, context) => {
+        runningTurn(state, context, actorId, input.turnId);
+
+        return [event(context, { type: "context.masked", payload: input })];
+    };
+
 export const startToolCall =
     (actorId: string, input: { turnId: string; toolCallId: string; name: string; input: JsonValue; ignoredFields?: string[] }): Decision =>
     (state, context) => {

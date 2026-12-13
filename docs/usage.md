@@ -454,6 +454,14 @@ A plugin can mark results that show a full current state, such as snapshots of a
 so that only the newest one stays in the agent's context. Older ones reach the model as a short
 note; the chat keeps showing them in full.
 
+A model can also mask older tool results before any summary is due. The agent then sees each
+older result as a one-line reference with the call and its size, for example
+`Masked tool result result-7: read(file_path="src/app.ts", limit=400) returned 12408 characters. context_recall restores it by this reference.`,
+and restores it with `context_recall` when needed. A system note such as "Model context masked:
+the model now sees 3 earlier tool results only as one-line references it can restore" marks
+each step; the chat keeps showing every result in full. A masked result cannot be kept with
+`context_keep`; restore it and keep the restored result instead.
+
 Oversized tool results carry a truncation notice and an `@attachments/<name>` reference to the full text.
 The agent reads that file in parts. This also applies to old results after restart. If context
 recovery cannot finish a summary, the chat reports its short cause, such as an output limit or an

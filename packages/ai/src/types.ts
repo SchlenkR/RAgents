@@ -569,6 +569,8 @@ export interface ModelCompaction {
 	threshold: number;
 	/** Optional earlier threshold for compaction after a completed turn. */
 	idleThreshold?: number;
+	/** Optional earlier threshold above which older tool results reach the model as one-line references. */
+	maskThreshold?: number;
 	onInstructionChange?: boolean;
 	/** Tokens of the newest context the compaction keeps verbatim. */
 	keepRecentTokens: number;

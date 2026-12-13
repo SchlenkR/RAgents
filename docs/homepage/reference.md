@@ -3382,7 +3382,7 @@ Only for LLM actors with plugin.state.write, for their own model context.
       "items": {
         "type": "string",
         "minLength": 1,
-        "description": "A short tool-result reference from context_list or the compaction checkpoint, such as result-3"
+        "description": "A short tool-result reference such as result-3"
       },
       "minItems": 1,
       "maxItems": 50,
@@ -3505,9 +3505,9 @@ Only for an LLM actor's own model context, including its inherited context.
 
 Restore Earlier Tool Result
 
-Read an original tool result by reference. Restore exact text after compaction; native calls also restore its images.
+Read an original tool result by reference. Restore exact text after compaction or masking; native calls also restore its images.
 
-Use context_list to find references. Text is paged by zero-based character offset; a continuation names the next offset. This restores a historical result, not the current contents of a file. Read the file again when its current version matters. Use context_keep to preserve an important result through future compactions. TypeScript callers receive the text only.
+Text is paged by zero-based character offset; a continuation names the next offset. This restores a historical result, not the current contents of a file. Read the file again when its current version matters. TypeScript callers receive the text only.
 
 Owner: ragents.compaction. Scope: per-turn. Native model tool: yes. Availability: conditional.
 
@@ -3525,7 +3525,7 @@ Only for an LLM actor's own model context, including its inherited context.
     "reference": {
       "type": "string",
       "minLength": 1,
-      "description": "A short tool-result reference from context_list or the compaction checkpoint, such as result-3"
+      "description": "A short tool-result reference such as result-3"
     },
     "offset": {
       "type": "integer",

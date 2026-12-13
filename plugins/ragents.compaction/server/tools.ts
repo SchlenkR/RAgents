@@ -13,7 +13,7 @@ const canKeep = defineToolAvailability({
   requiredCapabilities: ["plugin.state.write"],
 }, (actor, view) => available(actor, view) && holdsUsable(actor, "plugin.state.write"));
 
-const reference = Type.String({ minLength: 1, description: "A short tool-result reference from context_list or the compaction checkpoint, such as result-3" });
+const reference = Type.String({ minLength: 1, description: "A short tool-result reference such as result-3" });
 
 const retentionOf = ({ runtime, caller }: ToolScope) => currentRetention(runtime.modelContext(caller.runId, caller.actorId).entries,
   runtime.view(caller.runId).pluginStates.find((entry) => entry.pluginId === COMPACTION_PLUGIN_ID && entry.scope.kind === "actor" && entry.scope.actorId === caller.actorId)?.state);
@@ -71,10 +71,10 @@ export const createContextTools = () => [
   defineRunFunction({
     name: "context_recall",
     label: "Restore Earlier Tool Result",
-    description: "Read an original tool result by reference. Restore exact text after compaction; native calls also restore its images.",
-    longDescription: "Use context_list to find references. Text is paged by zero-based character offset; a continuation names the next offset. "
+    description: "Read an original tool result by reference. Restore exact text after compaction or masking; native calls also restore its images.",
+    longDescription: "Text is paged by zero-based character offset; a continuation names the next offset. "
       + "This restores a historical result, not the current contents of a file. Read the file again when its current version matters. "
-      + "Use context_keep to preserve an important result through future compactions. TypeScript callers receive the text only.",
+      + "TypeScript callers receive the text only.",
     schema: Type.Object({
       reference,
       offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character offset in the original text, zero-based; defaults to 0" })),
@@ -105,6 +105,8 @@ export const createContextTools = () => [
         const result = resultByReference(results, reference);
         if (input.keep !== false && !eligible.includes(result))
           throw new DomainError("context-retention-instructions", `Result ${reference} predates the current instructions. Use context_recall to read it.`, 400);
+        if (input.keep !== false && result.masked)
+          throw new DomainError("context-result-masked", `Result ${reference} is masked in your context. Restore it with context_recall and keep that result instead.`, 400);
       }
       const kept = input.keep === false ? state.kept.filter((entry) => !input.references.includes(entry)) : [...new Set([...state.kept, ...input.references])];
       const next = { ...state, kept };

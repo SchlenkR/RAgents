@@ -97,6 +97,11 @@ const eventPayloads = {
         turnId: Type.String({ description: "Turn in which the context was compacted" }),
         tokensBefore: Type.Integer(),
     }),
+    "context.masked": payloadOf<"context.masked">({
+        turnId: Type.String({ description: "Turn in which older tool results were masked" }),
+        tokensBefore: Type.Integer(),
+        tokensAfter: Type.Integer(),
+    }),
     "model.output.completed": payloadOf<"model.output.completed">({
         turnId: Type.String({ description: "Turn the output belongs to" }),
     }),

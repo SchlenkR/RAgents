@@ -93,6 +93,20 @@ test("an alias accepts an optional positive idle threshold below its request thr
     assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.idleThreshold.*below.*threshold/i);
 });
 
+test("an alias accepts an optional mask threshold between keepRecentTokens and its request threshold", () => {
+  const entry = (maskThreshold: unknown) => aliasEntry("worker", "openrouter/standard-target", { compaction: { ...compaction, maskThreshold } });
+  const maskThreshold = Math.floor(compaction.threshold / 2);
+  const models = configuredRuntime();
+  models.registerAliases(ALIAS_PROVIDER, parseModelAliases([entry(maskThreshold)]));
+  assert.deepEqual(models.getModel(ALIAS_PROVIDER, "worker")!.compaction, { ...compaction, maskThreshold });
+  for (const value of [0, -1, 1.5, "100", null])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.maskThreshold must be a positive integer/);
+  for (const value of [compaction.threshold, compaction.threshold + 1])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.maskThreshold \(\d+\) must stay below threshold/);
+  for (const value of [compaction.keepRecentTokens, compaction.keepRecentTokens - 1])
+    assert.throws(() => parseModelAliases([entry(value)]), /worker: compaction\.maskThreshold \(\d+\) must stay above keepRecentTokens/);
+});
+
 test("aliases accept boolean instruction-change compaction alongside an idle threshold", () => {
   const entry = (onInstructionChange: unknown) => aliasEntry("worker", "openrouter/standard-target", {
     compaction: { ...compaction, idleThreshold: 80_000, onInstructionChange },

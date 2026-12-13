@@ -143,6 +143,7 @@ const turnProgressEvents = new Set<JournalEvent["type"]>([
     "turn.input-steered",
     "runtime.output.recorded",
     "context.compacted",
+    "context.masked",
 ]);
 
 export class TurnScheduler {

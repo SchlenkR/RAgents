@@ -926,6 +926,7 @@ default <code>thinking</code> level, optional <code>thinkingLevels</code> mappin
 and mandatory <code>compaction</code> values: <code>threshold</code>, <code>keepRecentTokens</code>, and <code>summaryTokens</code>.
 Set <code>compaction.idleThreshold</code> for earlier compaction between turns. Enable
 <code>compaction.onInstructionChange</code> to summarize earlier work when the agent&#39;s prompt or tools change.
+Set <code>compaction.maskThreshold</code> to have agents mask older tool results before any summary.
 A target must name a configured model or the configured relay. <code>AGENT_PROVIDER: &quot;alias&quot;</code> makes
 role model keys name these aliases, and the interface, chat, and journal show their names.</p>
 <p>Alternatively, a profile can obtain its models from another RAgents server running the

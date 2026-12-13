@@ -88,6 +88,7 @@ export function actorChatHistoryOf(view: RunView, events: readonly JournalEvent[
       case "tool.call.failed":
       case "runtime.output.recorded":
       case "context.compacted":
+      case "context.masked":
       case "turn.finished":
       case "turn.restart-recovered":
       case "turn.interrupted": {

@@ -2984,6 +2984,10 @@ Default client deadline: 30000 ms; callers may override it.
         },
         {
           "type": "string",
+          "const": "context.masked"
+        },
+        {
+          "type": "string",
           "const": "model.output.completed"
         },
         {
@@ -3230,6 +3234,10 @@ Default client deadline: 30000 ms; callers may override it.
               {
                 "type": "string",
                 "const": "context.compacted"
+              },
+              {
+                "type": "string",
+                "const": "context.masked"
               },
               {
                 "type": "string",

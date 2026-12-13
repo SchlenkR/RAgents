@@ -1,5 +1,5 @@
 export * from "./access.ts";
-export { contextToolResults, instructionHistoryStart, type ContextLogEntry, type ContextToolResult } from "@ragents/agent";
+export { contextToolResults, instructionHistoryStart, serializeToolCall, type ContextLogEntry, type ContextToolResult } from "@ragents/agent";
 export {
     builtinProfiles,
     resolveExecution,

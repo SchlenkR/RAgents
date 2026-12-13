@@ -1,3 +1,4 @@
+import type { ToolResultMessage } from "@ragents/ai";
 import type { AgentMessage } from "../loop/index.ts";
 import { createCompactionSummaryMessage } from "./messages.ts";
 import { contextToolResults, retainedToolResultMessage } from "./tool-results.ts";
@@ -18,13 +19,31 @@ export interface ContextCompaction {
 	retainedToolResultIds?: string[];
 }
 
-/** One entry of an agent's model context in the order the conversation produced it. */
-export type ContextLogEntry = { kind: "message"; id: string; message: AgentMessage; instructionFingerprint?: string } | ContextCompaction;
+/** A masking step: from here on the tool results it names reach the model as their stubs, and earlier usage no longer measures the context. */
+export interface ContextMasking {
+	kind: "masking";
+	id: string;
+}
+
+/** One entry of an agent's model context in the order the conversation produced it; a masked tool result carries its stub as `message` and keeps the `original`. */
+export type ContextLogEntry =
+	| { kind: "message"; id: string; message: AgentMessage; instructionFingerprint?: string; original?: ToolResultMessage }
+	| ContextCompaction
+	| ContextMasking;
 
 export function latestCompaction(entries: readonly ContextLogEntry[]): ContextCompaction | undefined {
 	for (let index = entries.length - 1; index >= 0; index--) {
 		const entry = entries[index];
 		if (entry.kind === "compaction") return entry;
+	}
+	return undefined;
+}
+
+/** The latest compaction or masking: reported usage before it no longer measures the context, and the context's identity changes with it. */
+export function latestContextBoundary(entries: readonly ContextLogEntry[]): ContextCompaction | ContextMasking | undefined {
+	for (let index = entries.length - 1; index >= 0; index--) {
+		const entry = entries[index];
+		if (entry.kind !== "message") return entry;
 	}
 	return undefined;
 }
@@ -63,9 +82,8 @@ export function activeContextEntries(entries: readonly ContextLogEntry[], contex
 }
 
 export function contextEntryMessages(entry: ContextLogEntry): AgentMessage[] {
-	return entry.kind === "message"
-		? [entry.message]
-		: [createCompactionSummaryMessage(entry.summary, entry.tokensBefore, entry.timestamp)];
+	if (entry.kind === "message") return [entry.message];
+	return entry.kind === "compaction" ? [createCompactionSummaryMessage(entry.summary, entry.tokensBefore, entry.timestamp)] : [];
 }
 
 /** The messages of the model context, compaction-aware; the order is the order of the log. */

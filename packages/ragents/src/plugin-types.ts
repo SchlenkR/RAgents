@@ -213,6 +213,21 @@ export interface CompactionContribution {
   readonly contextNotes?: string;
 }
 
+/** A masking step: the tool results older than the recent part that the runtime may mask. */
+export interface MaskingCallContext extends ModelCallContext {
+  readonly toolResultIds: readonly string[];
+}
+
+/** The one-line text the model sees instead of a tool result from the masking on. */
+export interface ToolResultMask {
+  readonly toolResultId: string;
+  readonly text: string;
+}
+
+export interface MaskingContribution {
+  readonly masks: readonly ToolResultMask[];
+}
+
 export interface ToolCallOutcome {
   readonly toolName: string;
   readonly isError: boolean;
@@ -241,6 +256,11 @@ export interface AgentContribution {
     agent: AgentContributionContext,
     call: CompactionCallContext,
   ) => CompactionContribution | undefined | Promise<CompactionContribution | undefined>;
+  /** When the context crosses the model's mask threshold; returned masks replace those results in the model context, and without any no result is masked. */
+  readonly beforeMasking?: (
+    agent: AgentContributionContext,
+    call: MaskingCallContext,
+  ) => MaskingContribution | undefined | Promise<MaskingContribution | undefined>;
   /** Before each model call of a turn; a returned text reaches the model as a hidden note after the conversation. */
   readonly beforeModelCall?: (
     agent: AgentContributionContext,

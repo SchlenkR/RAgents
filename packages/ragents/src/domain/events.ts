@@ -34,6 +34,9 @@ export type ModelToolResultPart = ModelTextPart | { type: "image"; mimeType: str
 /** Only the newest tool result of an agent with the same hook and kind counts; the model sees an older one as its `outdatedText`. */
 export type NewestOnlyMark = { hook: string; kind: string; outdatedText: string };
 
+/** From its masking on, the model sees the tool result `toolResultId` as `text`; the journal keeps the original. */
+export type MaskedToolResult = { toolResultId: string; text: string };
+
 /** A block of a model step; text and thinking without their own field stand in the observation events of the same command, in order. */
 export type ModelStepBlock =
     | { type: "text"; text?: string; textSignature?: string }
@@ -197,6 +200,13 @@ export type EventPayloads = {
         /** The compaction threshold of the model and whether it is the model's own or the catalog standard; absent before file format 9. */
         threshold?: { tokens: number; source: "model" | "catalog" };
     };
+    "context.masked": {
+        turnId: TurnId;
+        masks: MaskedToolResult[];
+        /** The request estimate that crossed the model's mask threshold, and the estimate after the masks. */
+        tokensBefore: number;
+        tokensAfter: number;
+    };
     "model.output.completed": {
         turnId: TurnId;
         text: string;
@@ -320,6 +330,7 @@ export const eventTypeMap: Record<EventType, true> = {
     "model.step.completed": true,
     "model.tool-result.presented": true,
     "context.compacted": true,
+    "context.masked": true,
     "model.output.completed": true,
     "model.output.interrupted": true,
     "model.reasoning.completed": true,

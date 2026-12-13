@@ -3038,6 +3038,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "context.masked"
+                  },
+                  {
+                    "type": "string",
                     "const": "model.output.completed"
                   },
                   {
@@ -3284,6 +3288,10 @@
                       {
                         "type": "string",
                         "const": "context.compacted"
+                      },
+                      {
+                        "type": "string",
+                        "const": "context.masked"
                       },
                       {
                         "type": "string",

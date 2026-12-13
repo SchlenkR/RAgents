@@ -419,6 +419,7 @@ export function applyEvent(
         case "model.step.completed":
         case "model.tool-result.presented":
         case "context.compacted":
+        case "context.masked":
             break;
 
         case "model.input.presented":

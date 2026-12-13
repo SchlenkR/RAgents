@@ -269,11 +269,16 @@ export class AgentContributionRegistry {
 
   register(owner: string, contributions: readonly AgentContribution[]): void {
     for (const contribution of contributions) {
-      if (!contribution.beforeModelCall && !contribution.afterToolCall && !contribution.beforeCompaction) {
+      if (!contribution.beforeModelCall && !contribution.afterToolCall && !contribution.beforeCompaction && !contribution.beforeMasking) {
         throw new Error(`Agent contribution ${contribution.id} has no hook`);
       }
     }
     this.#contributions.register(owner, contributions);
+  }
+
+  /** Whether a contribution can answer a masking step; without one, no model's mask threshold has an effect. */
+  offersMasking(): boolean {
+    return this.#contributions.entries().some(({ value }) => value.beforeMasking !== undefined);
   }
 
   resolve(context: AgentContributionContext): readonly AgentHook[] {

@@ -28,6 +28,8 @@ import {
     prepareCompaction,
     prepareInstructionCompaction,
     instructionHistoryStart,
+    MASKING_MIN_GAIN_FRACTION,
+    maskableToolResults,
     retainedToolResultMessage,
     type Skill,
     type ThinkingLevel,
@@ -46,7 +48,7 @@ import {
 
 import { ignoredFieldsNotice } from "../agents/toolset.ts";
 import type { RunFunction } from "../agents/tools.ts";
-import type { NewestOnlyMark } from "../domain/events.ts";
+import type { MaskedToolResult, NewestOnlyMark } from "../domain/events.ts";
 import { assertJsonValue, type JsonValue } from "../domain/json.ts";
 import { addUsage, emptyUsage, type TurnUsage } from "../domain/model.ts";
 import type { NewestOnly } from "../plugin-types.ts";
@@ -415,7 +417,7 @@ export class AgentTurn {
             const cut = entries.findIndex((entry) => !this.#priorContextIds.has(entry.id));
             if (cut < 0) throw new Error("The current turn has no opening input in the model context.");
             const history = activeContextEntries(entries.slice(0, cut));
-            if (history.some((entry) => entry.instructionFingerprint !== undefined && entry.instructionFingerprint !== this.#instructionFingerprint)) {
+            if (history.some((entry) => entry.kind !== "masking" && entry.instructionFingerprint !== undefined && entry.instructionFingerprint !== this.#instructionFingerprint)) {
                 const attempt = signal ? AbortSignal.any([signal, this.#options.signal]) : this.#options.signal;
                 try {
                     await this.#writeCompaction(entries, [], attempt, { kind: "instructions-changed", firstKeptId: entries[cut]!.id });
@@ -800,7 +802,71 @@ export class AgentTurn {
             return this.#compact(true, notes);
         }
 
+        await this.#mask(notes);
         return this.#nextRequestTokens(notes) > effectiveCompactionThreshold(model, this.#options.thinkingLevel) ? this.#compact(false, notes) : false;
+    }
+
+    /** Above the model's mask threshold, replaces every eligible older tool result by a hook's stub in one journaled step that frees enough to be worth its cache invalidation. */
+    async #mask(notes: readonly AgentMessage[]) {
+        const { model } = this.#options;
+        const threshold = model.compaction?.maskThreshold;
+        const hooks = this.#options.hooks.filter((hook) => hook.beforeMasking);
+        if (threshold === undefined || hooks.length === 0 || !this.#active)
+            return;
+        const tokensBefore = this.#nextRequestTokens(notes);
+        if (tokensBefore <= threshold)
+            return;
+        const entries = this.#contextEntries();
+        const window = model.contextWindow;
+        const tokensOf = (message: ToolResultMessage) => estimateTokens({ ...message, content: boundedToolResult(message.content, window) });
+        const results = new Map(entries.flatMap((entry) => entry.kind === "message" && entry.message.role === "toolResult" ? [[entry.id, entry.message as ToolResultMessage]] : []));
+        const candidates = maskableToolResults(entries, model.compaction!.keepRecentTokens, this.#request.modelContext().newestOnlyIds);
+        const minimum = tokensBefore * MASKING_MIN_GAIN_FRACTION;
+        if (candidates.reduce((sum, id) => sum + tokensOf(results.get(id)!), 0) < minimum)
+            return;
+        const signal = this.#agent?.signal;
+        try {
+            const masks: MaskedToolResult[] = [];
+            for (const hook of hooks) {
+                const contribution = await this.#options.track(hook.beforeMasking!({
+                    signal,
+                    modelReadsImages: model.input.includes("image"),
+                    retentionTokens: Math.floor(compactionOf(model).values.keepRecentTokens / 2),
+                    toolNames: this.#agent?.state.tools.map((tool) => tool.name) ?? [],
+                    toolResultIds: candidates,
+                    kept: this.#request.hookState.kept(hook.id),
+                    keep: (value) => {
+                        if (!this.#active)
+                            throw new Error(`The hook ${hook.id} is stale: its agent turn has ended.`);
+
+                        this.#request.hookState.keep(hook.id, value);
+                    },
+                }));
+                signal?.throwIfAborted();
+                for (const { toolResultId, text } of contribution?.masks ?? []) {
+                    if (!candidates.includes(toolResultId) || masks.some((mask) => mask.toolResultId === toolResultId))
+                        throw new Error(`The hook ${hook.id} masks ${toolResultId}, which is no maskable tool result or was masked twice.`);
+                    if (!text)
+                        throw new Error(`The hook ${hook.id} gives ${toolResultId} an empty mask.`);
+                    const original = results.get(toolResultId)!;
+                    if (tokensOf({ ...original, content: [{ type: "text", text }] }) < tokensOf(original))
+                        masks.push({ toolResultId, text });
+                }
+            }
+            if (masks.length === 0 || !this.#active)
+                return;
+            const byId = new Map(masks.map((mask) => [mask.toolResultId, mask.text]));
+            const masked: ContextLogEntry[] = [...entries.map((entry) => entry.kind === "message" && byId.has(entry.id)
+                ? { ...entry, message: { ...entry.message as ToolResultMessage, content: [{ type: "text" as const, text: byId.get(entry.id)! }] }, original: entry.message as ToolResultMessage }
+                : entry), { kind: "masking", id: "masking-result" }];
+            const estimated = (log: readonly ContextLogEntry[]) => contextMessages(log, window).reduce((sum, message) => sum + estimateTokens(message), 0);
+            if (estimated(entries) - estimated(masked) < minimum)
+                return;
+            this.#request.recordContext({ kind: "masking", masking: { masks, tokensBefore, tokensAfter: this.#nextRequestTokens(notes, masked) } });
+        } catch (error) {
+            if (!signal?.aborted && !this.#options.signal.aborted)
+                this.#options.onDiagnostic(`Masking of the model context failed: ${errorMessage(error)}`);
+        }
     }
 
     #contextEntries(entries = this.#request.modelContext().entries): ContextLogEntry[] {
@@ -863,7 +929,7 @@ export class AgentTurn {
         const { model } = this.#options;
         const compaction = compactionOf(model);
         const initial = prepareCompaction(entries, compaction.values);
-        const lastEntry = entries.at(-1);
+        const lastEntry = entries.findLast((entry) => entry.kind === "message");
         const canCloseLoop = entries.some((entry) => entry.kind === "message" && entry.message.role === "assistant" && entry.message.content.length > 0)
             && lastEntry?.kind === "message" && (lastEntry.message.role === "assistant" || lastEntry.message.role === "toolResult");
         if (!initial && !canCloseLoop)

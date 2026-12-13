@@ -364,6 +364,17 @@ export class Orchestration {
                 };
             }
 
+            if (entry.type === "context.masked") {
+                return {
+                    ...entry,
+                    ...identities,
+                    payload: {
+                        ...entry.payload,
+                        masks: entry.payload.masks.map((mask) => ({ ...mask, toolResultId: rewriteEventId(mask.toolResultId) })),
+                    },
+                };
+            }
+
             if (entry.type === "subscription.failed") {
                 return {
                     ...entry,
@@ -611,6 +622,10 @@ export class Orchestration {
 
     compactContext(context: CommandContext, runId: string, actorId: string, input: EventPayloads["context.compacted"]) {
         return this.#run(context, runId, "context.compact", { actorId, ...input }, turns.compactContext(actorId, input));
+    }
+
+    maskContext(context: CommandContext, runId: string, actorId: string, input: EventPayloads["context.masked"]) {
+        return this.#run(context, runId, "context.mask", { actorId, ...input }, turns.maskContext(actorId, input));
     }
 
     startToolCall(

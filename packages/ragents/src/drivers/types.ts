@@ -67,7 +67,8 @@ export type ModelContextRecord =
     | { kind: "input"; inputId: string | null; content: string | readonly UserContent[]; instructionFingerprint?: string }
     | { kind: "step"; step: CompletedModelStep }
     | { kind: "tool-result"; toolCallId: string; toolName: string; isError: boolean; content: readonly (TextContent | ImageContent)[]; newestOnly?: NewestOnlyMark }
-    | { kind: "compaction"; compaction: Omit<EventPayloads["context.compacted"], "turnId"> };
+    | { kind: "compaction"; compaction: Omit<EventPayloads["context.compacted"], "turnId"> }
+    | { kind: "masking"; masking: Omit<EventPayloads["context.masked"], "turnId"> };
 
 export type DriverToolEvent =
     | { kind: "started"; id: string; name: string; input: JsonValue }

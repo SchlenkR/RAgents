@@ -58,6 +58,9 @@ const contracts: Contract[] = [
   { id: "modelCall", file: "packages/ragents/src/plugin-types.ts", name: "ModelCallContext" },
   { id: "compactionCall", file: "packages/ragents/src/plugin-types.ts", name: "CompactionCallContext" },
   { id: "compactionResult", file: "packages/ragents/src/plugin-types.ts", name: "CompactionContribution" },
+  { id: "maskingCall", file: "packages/ragents/src/plugin-types.ts", name: "MaskingCallContext" },
+  { id: "maskingResult", file: "packages/ragents/src/plugin-types.ts", name: "MaskingContribution" },
+  { id: "toolResultMask", file: "packages/ragents/src/plugin-types.ts", name: "ToolResultMask" },
   { id: "plugin", file: "packages/ragents/src/plugin-types.ts", name: "RAgentsPlugin" },
   { id: "host", file: "packages/ragents/src/plugin-types.ts", name: "PluginRegistration" },
   { id: "storage", file: "packages/ragents/src/plugin-types.ts", name: "PluginStorage" },
@@ -404,6 +407,30 @@ host.agentRuntime({
     "firstKeptEventId is the initial cut before retention. Returned IDs must belong to original results in this actor's complete context, including inherited context; results already in the recent tail are not duplicated.",
     "Result tokens and context notes count against keepRecentTokens. An invalid ID, exhausted budget, or hook error leaves the original context intact. Existing checkpoints replay even without the selecting plugin.",
     "The bundled ragents.compaction plugin implements bounded file selection, explicit pins, and search and recall tools through this contract.",
+  ]),
+  entry("agent-masking", "Server contributions", "Mask older tool results", "Before compaction is due, a plugin can replace older tool results in the model context with one-line references. The model sees the reference from then on and can restore the original; the journal and the chat keep the complete result.", "Inside register(host).", `
+import { contextToolResults } from "@ragents/engine";
+import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
+
+const runtime = host.service(runtimeProviderToken);
+host.agentRuntime({
+  id: "ragents.example.masking",
+  beforeMasking: (agent, call) => {
+    call.signal?.throwIfAborted();
+    if (!call.toolNames?.includes("context_recall")) return undefined;
+    const candidates = new Set(call.toolResultIds);
+    const results = contextToolResults(runtime().modelContext(agent.runId, agent.agentId).entries);
+    return {
+      masks: results.filter((result) => candidates.has(result.entryId)).map((result) => ({
+        toolResultId: result.entryId,
+        text: \`Masked tool result \${result.reference}: \${result.message.toolName}. context_recall restores it by this reference.\`,
+      })),
+    };
+  },
+});`, ["agentContribution.beforeMasking", "maskingCall.signal", "maskingCall.modelReadsImages", "maskingCall.kept", "maskingCall.keep", "maskingCall.retentionTokens", "maskingCall.toolNames", "maskingCall.toolResultIds", "maskingResult.masks", "toolResultMask.toolResultId", "toolResultMask.text"], [
+    "The runtime asks only when the next request exceeds the model's compaction.maskThreshold and the offered results could free at least an eighth of it. toolResultIds are this actor's results before the recent part of keepRecentTokens that are neither masked already nor newest-only.",
+    "All masks of one step land in one context.masked event and change the model context once. A mask that is not smaller than its result is dropped; an unknown or repeated ID or an empty text discards the step. Without masks nothing is recorded.",
+    "Return no mask the agent cannot resolve. The bundled ragents.compaction plugin masks only for agents that see context_recall and leaves pinned results alone; a host refuses to start when a model sets maskThreshold and no plugin implements this hook.",
   ]),
   entry("models", "Server contributions", "Models and roles", "The model catalog names the AI models that can be selected for agents. A role combines a model with settings such as thinking depth and execution limits. Such roles describe individual agents; the profile assembles the entire installation.", "register(host); modelId is a previously checked, configured OpenRouter model identifier.", `
 host.profiles({

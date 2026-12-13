@@ -51,6 +51,8 @@ test("search and recall need no state write grant, while pinning follows plugin.
   assert.deepEqual(tools.filter((tool) => tool.available(actor, {} as RunView)).map((tool) => tool.name), ["context_list", "context_recall"]);
   const granted = { ...actor, grants: [{ capability: "plugin.state.write" as const, scope: { kind: "run" as const }, delegable: false }] };
   assert.equal(tools.find((tool) => tool.name === "context_keep")!.available(granted, {} as RunView), true);
+  const recall = tools.find((tool) => tool.name === "context_recall")!;
+  assert.doesNotMatch(JSON.stringify([recall.description, recall.longDescription, recall.schema]), /context_keep|context_list/, "recall names no other tool the agent may lack");
 });
 
 test("context_list searches complete originals and pages only this actor's results with stable short references", () => {

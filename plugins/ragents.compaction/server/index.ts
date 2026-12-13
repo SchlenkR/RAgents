@@ -2,7 +2,7 @@ import { contextToolResults, type AgentContribution, type Orchestration, type RA
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
 import { toolDescriptorFrom } from "@ragents/host/plugin-support/agent-tool.js";
-import { COMPACTION_PLUGIN_ID, currentRetention, recalledContent, recoveryNotes, resultByReference, retainedResults, retentionState } from "./context.js";
+import { COMPACTION_PLUGIN_ID, currentRetention, maskedText, recalledContent, recoveryNotes, resultByReference, retainedResults, retentionState } from "./context.js";
 import { createContextTools } from "./tools.js";
 
 export const compactionContribution = (runtime: () => Orchestration): AgentContribution => ({
@@ -22,6 +22,14 @@ export const compactionContribution = (runtime: () => Orchestration): AgentContr
       toolResultIds: selected.map((result) => result.entryId),
       ...(canRecall ? { contextNotes: recoveryNotes(eligible, Math.floor(call.retentionTokens / 2), call.toolNames!.includes("context_keep")) } : {}),
     };
+  },
+  beforeMasking: (agent, call) => {
+    if (!call.toolNames?.includes("context_recall")) return undefined;
+    const kept = new Set(retentionState(call.kept).kept);
+    const candidates = new Set(call.toolResultIds);
+    const results = contextToolResults(runtime().modelContext(agent.runId, agent.agentId).entries);
+    return { masks: results.filter((result) => candidates.has(result.entryId) && !kept.has(result.reference))
+      .map((result) => ({ toolResultId: result.entryId, text: maskedText(result) })) };
   },
   afterToolCall: (agent, outcome, call) => {
     if (outcome.toolName !== "context_recall" || outcome.isError || !outcome.toolCallId) return;

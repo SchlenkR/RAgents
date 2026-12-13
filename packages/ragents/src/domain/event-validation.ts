@@ -665,6 +665,21 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
             return;
         }
 
+        case "context.masked": {
+            const payload = exactObject(value, path, ["turnId", "masks", "tokensBefore", "tokensAfter"]);
+            stringOf(payload.turnId, `${path}.turnId`);
+            arrayOf(payload.masks, `${path}.masks`, (entry, entryPath) => {
+                const mask = exactObject(entry, entryPath, ["toolResultId", "text"]);
+                nonEmptyStringOf(mask.toolResultId, `${entryPath}.toolResultId`);
+                nonEmptyStringOf(mask.text, `${entryPath}.text`);
+            });
+            if ((payload.masks as unknown[]).length === 0)
+                fail(`${path}.masks`, "must not be empty");
+            nonNegativeIntegerOf(payload.tokensBefore, `${path}.tokensBefore`);
+            nonNegativeIntegerOf(payload.tokensAfter, `${path}.tokensAfter`);
+            return;
+        }
+
         case "model.output.completed":
         case "model.output.interrupted":
         case "model.reasoning.completed":

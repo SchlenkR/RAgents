@@ -2,12 +2,14 @@ import type { ToolCall, ToolResultMessage, UserMessage } from "@ragents/ai";
 import type { ContextLogEntry } from "./context-log.ts";
 import { estimateTokens } from "./compaction/compaction.ts";
 
+/** A tool result of the context log by its stable reference; `message` is the original, also when the model context shows it masked. */
 export interface ContextToolResult {
 	reference: string;
 	entryId: string;
 	instructionFingerprint?: string;
 	call: ToolCall | undefined;
 	message: ToolResultMessage;
+	masked: boolean;
 	tokens: number;
 }
 
@@ -26,7 +28,8 @@ export function contextToolResults(entries: readonly ContextLogEntry[]): Context
 				entryId: entry.id,
 				...(entry.instructionFingerprint ? { instructionFingerprint: entry.instructionFingerprint } : {}),
 				call: calls.get(entry.message.toolCallId),
-				message: entry.message,
+				message: entry.original ?? entry.message,
+				masked: entry.original !== undefined,
 				tokens: 0,
 			};
 			results.push({ ...result, tokens: estimateTokens(retainedToolResultMessage(result)) });

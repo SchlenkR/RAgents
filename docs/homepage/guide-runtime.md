@@ -150,6 +150,12 @@ and how long the summary may be are values of the model. A profile can also have
 summarizing after a turn while it waits for input. Sending a message interrupts an unfinished
 idle summary and the agent starts the next turn with its previous context.
 
+A model can also set an earlier mask threshold. Above it, the agent masks older tool results
+before any summary is due: the model then sees each of them only as a one-line reference with
+the tool call, the size of the result, and how to restore it with `context_recall`. Masking
+happens in batches, is recorded in the journal like a compaction, and the chat shows a short
+system note. The chat itself keeps every complete result.
+
 RAgents shows context usage as a ring in the built-in model chats. Its pop-out lists used tokens,
 the context window, and the compaction threshold. Estimates are marked; after compaction the
 ring measures the summary and retained context.

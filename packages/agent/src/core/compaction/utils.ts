@@ -85,6 +85,11 @@ export function formatFileOperations(readFiles: string[], modifiedFiles: string[
 // Message Serialization
 // ============================================================================
 
+/** One tool call on one line as name(key=value, ...) with JSON values. */
+export function serializeToolCall(call: { name: string; arguments: Record<string, unknown> }): string {
+	return `${call.name}(${Object.entries(call.arguments).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(", ")})`;
+}
+
 /** Serializes complete text for summarization; convert custom messages with convertToLlm first. */
 export function serializeConversation(messages: Message[]): string {
 	const parts: string[] = [];
@@ -109,11 +114,7 @@ export function serializeConversation(messages: Message[]): string {
 				} else if (block.type === "thinking") {
 					thinkingParts.push(block.thinking);
 				} else if (block.type === "toolCall") {
-					const args = block.arguments as Record<string, unknown>;
-					const argsStr = Object.entries(args)
-						.map(([k, v]) => `${k}=${JSON.stringify(v)}`)
-						.join(", ");
-					toolCalls.push(`${block.name}(${argsStr})`);
+					toolCalls.push(serializeToolCall(block));
 				}
 			}
 

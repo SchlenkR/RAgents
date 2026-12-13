@@ -516,6 +516,42 @@ The bundled ragents.compaction plugin implements bounded file selection, explici
 
 Contract fields: agentContribution.beforeCompaction, compactionCall.signal, compactionCall.modelReadsImages, compactionCall.kept, compactionCall.keep, compactionCall.retentionTokens, compactionCall.toolNames, compactionCall.firstKeptEventId, compactionResult.toolResultIds, compactionResult.contextNotes.
 
+### Mask older tool results
+
+Before compaction is due, a plugin can replace older tool results in the model context with one-line references. The model sees the reference from then on and can restore the original; the journal and the chat keep the complete result.
+
+Place of use: Inside register(host).
+
+```typescript
+import { contextToolResults } from "@ragents/engine";
+import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
+
+const runtime = host.service(runtimeProviderToken);
+host.agentRuntime({
+  id: "ragents.example.masking",
+  beforeMasking: (agent, call) => {
+    call.signal?.throwIfAborted();
+    if (!call.toolNames?.includes("context_recall")) return undefined;
+    const candidates = new Set(call.toolResultIds);
+    const results = contextToolResults(runtime().modelContext(agent.runId, agent.agentId).entries);
+    return {
+      masks: results.filter((result) => candidates.has(result.entryId)).map((result) => ({
+        toolResultId: result.entryId,
+        text: `Masked tool result ${result.reference}: ${result.message.toolName}. context_recall restores it by this reference.`,
+      })),
+    };
+  },
+});
+```
+
+The runtime asks only when the next request exceeds the model's compaction.maskThreshold and the offered results could free at least an eighth of it. toolResultIds are this actor's results before the recent part of keepRecentTokens that are neither masked already nor newest-only.
+
+All masks of one step land in one context.masked event and change the model context once. A mask that is not smaller than its result is dropped; an unknown or repeated ID or an empty text discards the step. Without masks nothing is recorded.
+
+Return no mask the agent cannot resolve. The bundled ragents.compaction plugin masks only for agents that see context_recall and leaves pinned results alone; a host refuses to start when a model sets maskThreshold and no plugin implements this hook.
+
+Contract fields: agentContribution.beforeMasking, maskingCall.signal, maskingCall.modelReadsImages, maskingCall.kept, maskingCall.keep, maskingCall.retentionTokens, maskingCall.toolNames, maskingCall.toolResultIds, maskingResult.masks, toolResultMask.toolResultId, toolResultMask.text.
+
 ### Models and roles
 
 The model catalog names the AI models that can be selected for agents. A role combines a model with settings such as thinking depth and execution limits. Such roles describe individual agents; the profile assembles the entire installation.
@@ -2473,6 +2509,11 @@ export interface AgentContribution {
     agent: AgentContributionContext,
     call: CompactionCallContext,
   ) => CompactionContribution | undefined | Promise<CompactionContribution | undefined>;
+  /** When the context crosses the model's mask threshold; returned masks replace those results in the model context, and without any no result is masked. */
+  readonly beforeMasking?: (
+    agent: AgentContributionContext,
+    call: MaskingCallContext,
+  ) => MaskingContribution | undefined | Promise<MaskingContribution | undefined>;
   /** Before each model call of a turn; a returned text reaches the model as a hidden note after the conversation. */
   readonly beforeModelCall?: (
     agent: AgentContributionContext,
@@ -2540,6 +2581,51 @@ Source in the repository: packages/ragents/src/plugin-types.ts
 export interface CompactionContribution {
   readonly toolResultIds: readonly string[];
   readonly contextNotes?: string;
+}
+```
+
+### MaskingCallContext
+
+Source in the repository: packages/ragents/src/plugin-types.ts
+
+```typescript
+export interface AgentHookContext {
+  readonly signal: AbortSignal | undefined;
+  readonly modelReadsImages: boolean;
+}
+
+export interface ModelCallContext extends AgentHookContext {
+  readonly retentionTokens?: number;
+  readonly toolNames?: readonly string[];
+  /** What this contribution kept last in the agent's conversation, also after a restart of the host. */
+  readonly kept: JsonValue | undefined;
+  /** Keeps a value in the agent's conversation for later calls; the model never sees it. */
+  readonly keep: (value: JsonValue) => void;
+}
+
+export interface MaskingCallContext extends ModelCallContext {
+  readonly toolResultIds: readonly string[];
+}
+```
+
+### MaskingContribution
+
+Source in the repository: packages/ragents/src/plugin-types.ts
+
+```typescript
+export interface MaskingContribution {
+  readonly masks: readonly ToolResultMask[];
+}
+```
+
+### ToolResultMask
+
+Source in the repository: packages/ragents/src/plugin-types.ts
+
+```typescript
+export interface ToolResultMask {
+  readonly toolResultId: string;
+  readonly text: string;
 }
 ```
 

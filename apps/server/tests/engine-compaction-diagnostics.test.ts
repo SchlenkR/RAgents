@@ -65,3 +65,25 @@ test("failed compaction reaches the server log with run and actor and the turn w
     await engine.shutdown();
   }
 });
+
+test("a mask threshold without a plugin that masks tool results stops the start with a clear error", async (t) => {
+  const setup = scriptedRuntime("server-mask-without-plugin", () => fauxAssistantMessage("Unused."),
+    { threshold: 3_000, maskThreshold: 1_500, keepRecentTokens: 200, summaryTokens: 800 });
+  t.after(() => setup.faux.unregister());
+  const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
+  plugins.provideHost(productRuntimeToken, {
+    ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
+    roleFor: () => "worker", contract: () => "", promptComposition: "",
+    systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
+  });
+  plugins.provideHost(workspaceRuntimeToken, {
+    resolve: async () => { throw new Error("Test uses a remembered workspace."); },
+    describe: () => ({ mode: "test", directoryPattern: directory }),
+  });
+  const workspaces = new SessionWorkspaces(() => ({
+    execute: () => Promise.reject(new Error("The test stores no attachments.")),
+    serverProcessContextFor: async (runId: string) => ({ runId, cwd: directory }) as never,
+  }));
+  await assert.rejects(createEngine({ plugins, workspaces, modelRuntime: setup.modelRuntime, assertAvailable: () => {}, assertRunUsable: () => {} }),
+    /server-mask-without-plugin sets compaction\.maskThreshold, but no active plugin implements beforeMasking; add a plugin that masks tool results to host\.PLUGINS or remove the value\./);
+});

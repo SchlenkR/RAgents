@@ -68,6 +68,10 @@ export const journalChatEventsOf = (
       if (event.payload.reason === "instructions-changed")
         return [{ kind: "system", text: "Model context compacted because the instructions changed. Earlier messages have been summarized under the current instructions.", at }];
       return [{ kind: "system", text: `Model context compacted: the model now sees the history before this point (about ${event.payload.tokensBefore} tokens) only as a summary.`, at }];
+    case "context.masked": {
+      const count = event.payload.masks.length;
+      return [{ kind: "system", text: `Model context masked: the model now sees ${count} earlier tool result${count === 1 ? "" : "s"} only as one-line references it can restore (about ${event.payload.tokensBefore} tokens before, ${event.payload.tokensAfter} after).`, at }];
+    }
     default:
       return [];
   }

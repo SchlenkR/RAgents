@@ -45,6 +45,10 @@ test("journalLines filters by mode and sequence", () => {
   const checkpoint = events.find((event) => event.type === "context.compacted")!;
   assert.match(journalLines([{ ...checkpoint, payload: { ...checkpoint.payload, reason: "instructions-changed" } }], "chat", 0)[0]!,
     /tokens summarized because the instructions changed$/);
+  assert.deepEqual(journalLines([{ ...checkpoint, type: "context.masked", payload: { masks: [{ toolResultId: "event-2", text: "Masked" }], tokensBefore: 9000, tokensAfter: 4000 } }], "chat", 0), [
+    "[7] CONTEXT MASKED agent_coordina: 1 older tool results, about 9000 tokens before, 4000 after",
+    "-- last sequence: 7",
+  ]);
   assert.equal(journalLines(events, "all", 0).length, 8);
 });
 

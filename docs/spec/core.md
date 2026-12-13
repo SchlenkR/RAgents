@@ -244,6 +244,12 @@ and how long the summary may be are values of the model. A profile can also have
 summarizing after a turn while it waits for input. Sending a message interrupts an unfinished
 idle summary and the agent starts the next turn with its previous context.
 
+A model can also set an earlier mask threshold. Above it, the agent masks older tool results
+before any summary is due: the model then sees each of them only as a one-line reference with
+the tool call, the size of the result, and how to restore it with `context_recall`. Masking
+happens in batches, is recorded in the journal like a compaction, and the chat shows a short
+system note. The chat itself keeps every complete result.
+
 RAgents shows context usage as a ring in the built-in model chats. Its pop-out lists used tokens,
 the context window, and the compaction threshold. Estimates are marked; after compaction the
 ring measures the summary and retained context.
@@ -294,7 +300,7 @@ instructions and tools stay the same, this arrangement lets providers reuse the 
 
 ### What goes into the journal
 
-Four events carry the context, each attributed to its actor and turn. An idle checkpoint belongs
+Five events carry the context, each attributed to its actor and turn. An idle checkpoint belongs
 to the completed turn. The binding payloads are in `domain/events.ts`.
 
 - `model.input.presented`: a user message exactly as it went to the model, at its position between
@@ -326,6 +332,10 @@ to the completed turn. The binding payloads are in `domain/events.ts`.
   `retainedToolResultIds`, the original tool results kept verbatim alongside the summary.
   An idle checkpoint that summarizes through the end of a turn uses that turn's finish event as
   its boundary. The next input can follow the summary and retained results directly.
+- `context.masked` (from format 19): one masking step with `masks`, each the event ID of a
+  `model.tool-result.presented` (`toolResultId`) and the one-line `text` the model sees instead
+  from then on, plus the request estimate before and after (`tokensBefore`, `tokensAfter`). The
+  presented result itself stays unchanged in the journal.
 
 A model step is context only once its command is written. The agent loop gets the context anew from
 the projection before every model request (`transformContext`), not from its own memory; if writing
@@ -372,6 +382,16 @@ summaries, retained results, context usage, and `context_list` and `context_reca
 projection, so none of them sees an outdated result in full. The journal keeps the complete
 result: chat, VS Code, and the event API show it unchanged.
 
+A `context.masked` event replaces each named tool result of its actor by a single text part with
+the stored stub, keeping call ID, tool name, and `isError`; images go with it. The masked entry
+keeps its original next to the stub (`ContextLogEntry.original`), and a masking entry marks the
+step in the log. Every later projection, after a restart, in an actor fork that inherits the
+context, and in a run fork, shows the same stub at the same place, so the request prefix stays
+byte-equal between masking steps. Model requests, summaries, and context usage read the stub;
+`context_list`, `context_recall`, and `contextToolResults` read the original (`masked: true`).
+A masking also starts a new usage boundary: usage reported before it no longer measures the
+context, until the next response reports usage again.
+
 Only the latest checkpoint contributes a summary; older checkpoint entries inside a retained
 slice never reappear. Reasoning from the same model is replayed completely by default, in its
 original order, with signatures and redacted content. OpenRouter `reasoning_details` are assembled
@@ -396,8 +416,9 @@ not the journal. All reasoning within the running turn remains, also after steer
 hook notes. Its removed prefix usage is not reused for estimating the changed request.
 
 The identifier of a model context (`ToolScope.modelContext`, basis of the seen file state in
-`plugins.md`) is the run's `run.created` plus the actor's last compaction; it changes with every
-compaction. A run fork (`forkRun`) takes over the model contexts of its agents together with the
+`plugins.md`) is the run's `run.created` plus the actor's last compaction or masking; it changes
+with every compaction and every masking, so a file whose read result was masked is read in full
+again. A run fork (`forkRun`) takes over the model contexts of its agents together with the
 journal.
 
 ### Held context
@@ -510,7 +531,7 @@ Alias mappings apply, including `off` mapped to a reasoning level; a provider-sp
 the model's output limit as its reasoning allowance. The estimate includes tool results, newly
 presented inputs, system prompt and tools without usage, and transient hook notes for this request.
 It takes the larger of reported active usage plus additions and the estimated complete request.
-Retained usage from before the latest compaction does not measure the new context;
+Retained usage from before the latest compaction or masking does not measure the new context;
 until a new response reports usage, the runtime estimates the active summary and messages.
 The shared message estimator counts visible thinking, ordered reasoning metadata and opaque
 signatures, including signatures on tool calls. Native reported total usage is preferred over
@@ -606,11 +627,32 @@ exhausted budget fail the compaction without writing a checkpoint. The optional
 `ragents.compaction` plugin selects the working set and provides recovery tools; removing it
 leaves the runtime's ordinary summary and recent-message compaction intact.
 
+With `compaction.maskThreshold`, the runtime masks older tool results before it checks the
+compaction threshold, at the same points: before every model request and, without an idle
+threshold, after the final response. When the next request estimate exceeds the mask threshold,
+the candidates are this actor's tool results in the active history before the recent part,
+found by the same cut as compaction with `keepRecentTokens`, that are not yet masked and carry no
+`newestOnly` mark. If their bounded size cannot free an eighth of the estimate
+(`MASKING_MIN_GAIN_FRACTION`), nothing happens and no hook is asked; this keeps a context of large
+inputs or recent results from masking at every request. Otherwise the plugins' `beforeMasking`
+hooks return one stub text per result they mask (`plugins.md`). The runtime keeps only stubs
+smaller than their result, checks that the whole step still frees an eighth of the estimate, and
+records all of them as one `context.masked` event. Each step therefore invalidates the provider's
+prompt cache once and pays for itself within about eight requests. A hook naming an unknown or
+repeated result, or returning an empty text, discards the step with a diagnostic in the server
+log; the turn continues unmasked. Masked results stay masked: a later compaction summarizes the
+stubs, not the originals. A retained result is always the original, and `ragents.compaction`
+retains no masked result. Tool-call arguments are never masked.
+
 A model gets its own values through an alias of the profile (`MODEL_ALIASES`,
 [profiles.md](profiles.md)), on a client through the relay, which passes on the values of its
 server's aliases, or through the model definition of a provider registered at runtime
 (`ProviderConfigInput`). The three required values are positive integers. The optional
 `idleThreshold` must be a positive integer below `threshold`. Omitting it disables idle compaction.
+The optional `maskThreshold` must be a positive integer below `threshold` and above
+`keepRecentTokens`. Omitting it disables masking, and the context behaves exactly as before.
+A host refuses to start when any registered model sets it and no active plugin implements
+`beforeMasking`.
 Registration (`compactionProblem`) also requires `keepRecentTokens + summaryTokens` below `threshold`,
 `threshold + summaryTokens` below the context window, and `summaryTokens` at most the output
 limit. The threshold must also leave room for the largest reasoning/output reserve of the
@@ -627,7 +669,7 @@ check before the first step measures the existing context against the new model'
 
 ### Hooks and skills
 
-The runtime calls the plugins' hooks (`beforeModelCall`, `beforeCompaction`, `afterToolCall`, `plugins.md`) directly
+The runtime calls the plugins' hooks (`beforeModelCall`, `beforeCompaction`, `beforeMasking`, `afterToolCall`, `plugins.md`) directly
 (`AgentHook`, `drivers/agent-hooks.ts`). It attaches the notes of `beforeModelCall` only to the one
 request; they are not context. A `newestOnly` returned by `afterToolCall` is recorded with the
 result under the hook's identifier; if several hooks return one, the last one applies. What a
@@ -1567,7 +1609,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 18 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 19 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1610,7 +1652,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 18 and reads formats 7 to 18, all with internal event schema 3. Format
+The journal writes file format 19 and reads formats 7 to 19, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1624,11 +1666,12 @@ origins, server-stop interruption causes, and `turn.restart-recovered` (section 
 server restart), and format 16 `run.stopped` and `run.continued` (section Stopping and continuing a
 run). Format 17 adds instruction fingerprints on model inputs, steps and compaction checkpoints,
 and the reason for an instruction-change checkpoint (section Retries and compaction). Format 18
-adds `newestOnly` on `model.tool-result.presented` (section Projection). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
+adds `newestOnly` on `model.tool-result.presented` (section Projection), format 19 the event
+`context.masked` (section Retries and compaction). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
 the legacy restart-recovery outcome `paused` to `stopped`, without rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 18 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 19 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken
@@ -1778,3 +1821,6 @@ at the next tool call.
 8. A bare name of the main room is never shadowed in a room. In a run from before rooms whose main
    room already holds an actor with a run script's handle, an embedded start of that script is
    refused with `handle-exists`, because its setup actor would take the same bare name in its room.
+9. A masked tool result stays masked. If its actor later loses `context_recall`, through a
+   changed tool list or a profile without `ragents.compaction`, the model still sees the stub
+   and can no longer restore the original; the journal, the chat, and the event API keep it.

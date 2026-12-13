@@ -249,6 +249,7 @@ default `thinking` level, optional `thinkingLevels` mapping offered levels onto 
 and mandatory `compaction` values: `threshold`, `keepRecentTokens`, and `summaryTokens`.
 Set `compaction.idleThreshold` for earlier compaction between turns. Enable
 `compaction.onInstructionChange` to summarize earlier work when the agent's prompt or tools change.
+Set `compaction.maskThreshold` to have agents mask older tool results before any summary.
 A target must name a configured model or the configured relay. `AGENT_PROVIDER: "alias"` makes
 role model keys name these aliases, and the interface, chat, and journal show their names.
 

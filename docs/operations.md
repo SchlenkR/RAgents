@@ -253,6 +253,7 @@ default `thinking` level, optional `thinkingLevels` mapping offered levels onto 
 and mandatory `compaction` values: `threshold`, `keepRecentTokens`, and `summaryTokens`.
 Set `compaction.idleThreshold` for earlier compaction between turns. Enable
 `compaction.onInstructionChange` to summarize earlier work when the agent's prompt or tools change.
+Set `compaction.maskThreshold` to have agents mask older tool results before any summary.
 A target must name a configured model or the configured relay. `AGENT_PROVIDER: "alias"` makes
 role model keys name these aliases, and the interface, chat, and journal show their names.
 
@@ -1221,6 +1222,31 @@ summarizes earlier work before answering the next message with that prompt. This
 below both token thresholds. Changing the workspace directory or an MCP connection status
 alone does not trigger a summary. Changes to an MCP server's instructions or exposed tools do.
 The default is `false`. Older journal entries with no fingerprint do not by themselves trigger a summary.
+
+Set `maskThreshold` in the same `compaction` object to mask older tool results before a summary
+is due. Above that many tokens, the agent replaces the tool results outside its recent part with
+one-line references such as
+`Masked tool result result-7: read(file_path="src/app.ts", limit=400) returned 12408 characters. context_recall restores it by this reference.`
+The model restores one with `context_recall` when it needs it; the journal and the chat keep every
+result in full. A long tool loop of file reads and searches thus stays far below the compaction
+threshold, and its own work stays verbatim instead of being summarized.
+
+```typescript
+{ alias: "demo-masked", model: "local/example-model",
+  compaction: { threshold: 100_000, maskThreshold: 50_000, keepRecentTokens: 16_000, summaryTokens: 8_000 } },
+```
+
+Start with about half of `threshold`; the value must stay below `threshold` and above
+`keepRecentTokens`. Masking needs `ragents.compaction` in `host.PLUGINS`, otherwise the server
+refuses to start, and it applies only to agents that have `context_recall`; others behave as
+without the value. Pinned, recent, newest-only, and small results stay in full.
+
+Each masking changes the context once, so the provider's prompt cache misses for the next request.
+The agent masks only in batches that free at least an eighth of the request, which the cheaper
+requests after it repay within about eight model calls, and between batches every request reuses
+the cached prefix. A lower value saves more tokens per request but masks earlier and more often,
+including results the model may still want; a value close to `threshold` masks rarely and leaves
+most of the work to compaction. Omit `maskThreshold` to keep the context exactly as before.
 
 ## Data storage and logs
 

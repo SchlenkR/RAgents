@@ -15,7 +15,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
       "compileVirtualTypeScriptAsync", "contextToolResults", "defineRunFunction", "defineToolAvailability", "describeToolAvailability", "emptyUsage",
       "enqueueActorInput", "eventResultSchemaOf", "freeRoomName", "handleKey", "hasCapability", "holdsUsable", "implement", "implementChannel", "inheritedGrants", "instructionHistoryStart",
       "isRunId", "isThinkingLevel", "hasWorkstationOwner", "literalUnion", "observableEventTypes", "resolveExecution", "thinkingLevels", "pluginStateAt", "runCapabilityBindingHash",
-      "runCapabilityContractHash", "schemaComplaints", "scriptInputOf", "serviceToken",
+      "runCapabilityContractHash", "schemaComplaints", "scriptInputOf", "serializeToolCall", "serviceToken",
     ],
     "@ragents/engine/src/domain/events": ["eventTypeMap"],
     "@ragents/engine/src/http/contracts": ["handleKey", "openJson"],
