@@ -1,4 +1,4 @@
-import { isPendingActorInput, type ExecutableActor, type TurnUsage } from "../domain/model.ts";
+import { isPendingActorInput, type ExecutableActor, type RunView, type TurnUsage } from "../domain/model.ts";
 import { canCompactAfterTurn } from "../domain/model-context-boundary.ts";
 import { addressOf } from "../domain/actor-reference.ts";
 import {
@@ -11,6 +11,7 @@ import {
     type LiveEvent,
     type SteeredInput,
     type TurnAttachment,
+    type TurnRequest,
 } from "../drivers/types.ts";
 import type { JsonValue } from "../domain/json.ts";
 import type { JournalEvent } from "../domain/events.ts";
@@ -32,6 +33,13 @@ import { turnModelContext } from "./model-context.ts";
 import { FixedWorkspaces, type Workspaces } from "./workspaces.ts";
 
 type BasePrompt = string | { systemPrompt: string; instructionPrompt: string; suffix?: string };
+
+type PreparedTurn = {
+    request: Omit<TurnRequest<"script">, "driverKind" | "invoke">;
+    toolset: TurnToolset;
+    startView: RunView;
+    next: () => number;
+};
 
 export type TurnSchedulerOptions = {
     drivers: DriverRegistry;
@@ -288,6 +296,10 @@ export class TurnScheduler {
     isRunning(runId: string, actorId: string) {
         const active = this.#active.get(keyOf(runId, actorId));
         return active !== undefined && !active.compactingWhileIdle;
+    }
+
+    hasRunningTurn() {
+        return [...this.#active.values()].some((active) => !active.compactingWhileIdle);
     }
 
     /** Ends only the running turn of this actor; the actor stays active, and without a running turn nothing happens. */
@@ -804,7 +816,7 @@ export class TurnScheduler {
     /** A requested tool name that no host function resolves, not even as unavailable, stops a scheduled actor before its first turn. */
     #checkToolNames(runId: string, actorId: string) {
         if (!this.#acceptsTurns(runId)) return;
-        const actor = this.#spawnedActor(runId, actorId);
+        const actor = this.#equippedActor(runId, actorId);
 
         if (!actor || !isAutomated(actor.execution.driver.kind) || actor.toolNames === null || actor.toolNames.length === 0)
             return;
@@ -954,16 +966,14 @@ export class TurnScheduler {
 
         try {
             const actor = this.#actor(runId, actorId);
-            const spawned = this.#spawnedActor(runId, actorId);
+            const equipped = this.#equippedActor(runId, actorId);
             const driverRef = actor?.execution.driver;
 
-            if (!actor || !spawned || !driverRef || driverRef.kind === "manual")
+            if (!actor || !equipped || !driverRef || driverRef.kind === "manual")
                 throw new Error(`Actor ${actorId} lost its driver before turn ${turn.turnId}.`);
 
             const driver = driverRef.kind === "external" ? this.#requiredRuntime(driverRef.config.runtime) : this.#requiredDriver(driverRef.kind);
-            const selection = driverRef.kind === "agent"
-                ? { ...(this.#modelSelection ? this.#modelSelection(turn, actor) : driverRef.config) }
-                : null;
+            const selection = driverRef.kind === "agent" ? this.#selectionFor(turn, actor) : null;
 
             if (actor.kind === "agent"
                 && actor.toolNames?.length === 0
@@ -979,101 +989,23 @@ export class TurnScheduler {
                 controller.signal.throwIfAborted();
                 progress();
             }
-            const workspace = this.#workspaces.ensure(runId, actor.execution.workspacePath);
-            const plain = spawned.toolNames?.length === 0;
-            const toolset = await TurnToolset.create({
-                runtime: this.#runtime,
-                turn,
-                catalog: this.#catalog,
-                registry: driverRef.kind === "external" ? { resolve: async () => [] } : this.#registry,
-                workspace,
-                signal: controller.signal,
-                chapters: (toolNames) => this.#toolChapters(runId, actor, toolNames, toolset.functions),
-            });
-            const configuredWorkspace = this.#workspaceToolNaming?.agentToolNames(driverRef.kind);
-            const configuredWorkspaceNames = configuredWorkspace
-                ? [...configuredWorkspace.read, ...configuredWorkspace.write, ...configuredWorkspace.execute]
-                : [];
-            const deniedWorkspaceTools = spawned.toolNames?.filter(
-                (name) => configuredWorkspaceNames.includes(name) && !holdsUsable(spawned, "workspace.use"),
-            ) ?? [];
-
-            if (deniedWorkspaceTools.length > 0)
-                throw new Error(
-                    `Actor ${actor.id} requested workspace tools without workspace.use: ${deniedWorkspaceTools.join(", ")}.`,
-                );
-
-            const resolvedToolNames = new Set(toolset.functions.map((tool) => tool.name));
-            const unresolvedToolNames = actor.toolNames?.filter((name) => !resolvedToolNames.has(name)) ?? [];
-
-            if (driverRef.kind !== "agent" && unresolvedToolNames.length > 0)
-                throw new Error(`Actor ${actor.id} requested unknown tools: ${unresolvedToolNames.join(", ")}.`);
-
-            let emitted = 0;
-            const startView = this.#runtime.view(runId);
-            const request = {
-                runId,
-                agentId: actorId,
-                turnId: turn.turnId,
-                startedAt: turn.startedAt,
-                input: turn.input,
-                attachments: this.#attachmentsOf(runId, actorId, turn.input.artifactIds),
-                prompt: renderedPromptFor(startView, actorId, turn.input),
-                ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
-                workspace,
-                storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => this.#workspaces.storeAttachment(runId, name, content, reuseIdentical),
-                tools: driverRef.kind === "script" ? toolset.functions : toolset.tools,
-                allowedToolNames: actor.toolNames?.length === 0 ? [] : spawned.toolNames,
-                refreshTools: async () => {
-                    await toolset.refresh();
-                    return {
-                        tools: toolset.tools,
-                        functionNames: toolset.functions.map((tool) => tool.name),
-                        ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
-                    };
-                },
-                emit: (driverEvent: DriverEvent) => this.#append(turn, emitted++, driverEvent),
-                recordTool: (toolEvent: DriverToolEvent) => this.#appendTool(turn, emitted++, toolEvent),
-                progress,
-                publish: (liveEvent: LiveEvent) => {
-                    if (!("delta" in liveEvent) || liveEvent.delta.length > 0)
-                        progress();
-                    this.#live?.publish(runId, actorId, liveEvent);
-                },
-            };
+            const prepared = await this.#prepareTurn(turn, actor, equipped, driverRef.kind, controller.signal, progress);
             if (controller.signal.aborted || !this.#acceptsTurns(runId)) {
                 this.#interrupt(turn, cancellationReason(controller.signal));
                 return;
             }
             const result = driverRef.kind === "agent"
-                ? await this.#requiredDriver("agent").runTurn(
-                    {
-                        ...request,
-                        driverKind: "agent",
-                        selection: selection!,
-                        functionNames: toolset.functions.map((tool) => tool.name),
-                        orientation: [
-                            actor.kind === "agent" && toolset.functions.some((tool) => tool.name === "actor_list")
-                                ? actorRosterText(startView, actorId)
-                                : "",
-                            this.#inputOrientation(runId, turn.input),
-                        ].filter(Boolean).join("\n\n"),
-                        invoke: (toolCallId: string, name: string, input: JsonValue, modelContext?: string) => toolset.invoke(toolCallId, name, input, modelContext),
-                        claimSteering: () => this.#claimSteering(turn, controller.signal),
-                        ...turnModelContext(this.#runtime, turn, () => emitted++),
-                    },
-                    controller.signal,
-                )
+                ? await this.#requiredDriver("agent").runTurn(this.#agentRequest(turn, actor, selection!, prepared, controller.signal), controller.signal)
                 : driverRef.kind === "external"
                 ? await this.#requiredRuntime(driverRef.config.runtime).runTurn(
-                    { ...request, driverKind: "external", runtime: driverRef.config.runtime, instructions: actor.kind === "external" ? actor.prompt : "", tools: [] },
+                    { ...prepared.request, driverKind: "external", runtime: driverRef.config.runtime, instructions: actor.kind === "external" ? actor.prompt : "", tools: [] },
                     controller.signal,
                 )
                 : await this.#requiredDriver("script").runTurn(
                     {
-                        ...request,
+                        ...prepared.request,
                         driverKind: "script",
-                        invoke: (toolCallId: string, name: string, input: JsonValue) => toolset.invokeFunction(toolCallId, name, input),
+                        invoke: (toolCallId: string, name: string, input: JsonValue) => prepared.toolset.invokeFunction(toolCallId, name, input),
                     },
                     controller.signal,
                 );
@@ -1114,6 +1046,117 @@ export class TurnScheduler {
             if (timeout)
                 clearTimeout(timeout);
         }
+    }
+
+    async warmUp(turn: ClaimedTurn, signal: AbortSignal): Promise<TurnUsage> {
+        const actor = this.#actor(turn.runId, turn.actorId);
+        const equipped = this.#equippedActor(turn.runId, turn.actorId);
+        const driver = this.#requiredDriver("agent");
+
+        if (actor?.kind !== "agent" || !equipped || actor.execution.driver.kind !== "agent")
+            throw new Error(`Actor ${turn.actorId} is no model actor.`);
+
+        if (!driver.warmUp)
+            throw new Error("The agent driver cannot warm a prompt cache.");
+
+        const prepared = await this.#prepareTurn(turn, actor, equipped, "agent", signal, () => {});
+        return driver.warmUp(this.#agentRequest(turn, actor, this.#selectionFor(turn, actor), prepared, signal), signal);
+    }
+
+    #selectionFor(turn: ClaimedTurn, actor: ExecutableActor): ModelSelection {
+        if (actor.execution.driver.kind !== "agent")
+            throw new Error("Model choice requires a model actor");
+
+        return { ...(this.#modelSelection ? this.#modelSelection(turn, actor) : actor.execution.driver.config) };
+    }
+
+    async #prepareTurn(turn: ClaimedTurn, actor: ExecutableActor, equipped: ExecutableActor, driverKind: AutomatedDriverKind, signal: AbortSignal, progress: () => void): Promise<PreparedTurn> {
+        const { runId, actorId } = turn;
+        const workspace = this.#workspaces.ensure(runId, actor.execution.workspacePath);
+        const plain = equipped.toolNames?.length === 0;
+        const toolset = await TurnToolset.create({
+            runtime: this.#runtime,
+            turn,
+            catalog: this.#catalog,
+            registry: driverKind === "external" ? { resolve: async () => [] } : this.#registry,
+            workspace,
+            signal,
+            chapters: (toolNames) => this.#toolChapters(runId, actor, toolNames, toolset.functions),
+        });
+        const configuredWorkspace = this.#workspaceToolNaming?.agentToolNames(driverKind);
+        const configuredWorkspaceNames = configuredWorkspace
+            ? [...configuredWorkspace.read, ...configuredWorkspace.write, ...configuredWorkspace.execute]
+            : [];
+        const deniedWorkspaceTools = equipped.toolNames?.filter(
+            (name) => configuredWorkspaceNames.includes(name) && !holdsUsable(equipped, "workspace.use"),
+        ) ?? [];
+
+        if (deniedWorkspaceTools.length > 0)
+            throw new Error(
+                `Actor ${actor.id} requested workspace tools without workspace.use: ${deniedWorkspaceTools.join(", ")}.`,
+            );
+
+        const resolvedToolNames = new Set(toolset.functions.map((tool) => tool.name));
+        const unresolvedToolNames = actor.toolNames?.filter((name) => !resolvedToolNames.has(name)) ?? [];
+
+        if (driverKind !== "agent" && unresolvedToolNames.length > 0)
+            throw new Error(`Actor ${actor.id} requested unknown tools: ${unresolvedToolNames.join(", ")}.`);
+
+        let emitted = 0;
+        const next = () => emitted++;
+        const startView = this.#runtime.view(runId);
+        const request = {
+            runId,
+            agentId: actorId,
+            turnId: turn.turnId,
+            startedAt: turn.startedAt,
+            input: turn.input,
+            attachments: this.#attachmentsOf(runId, actorId, turn.input.artifactIds),
+            prompt: renderedPromptFor(startView, actorId, turn.input),
+            ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
+            workspace,
+            storeAttachment: (name: string, content: Uint8Array, reuseIdentical?: boolean) => this.#workspaces.storeAttachment(runId, name, content, reuseIdentical),
+            tools: driverKind === "script" ? toolset.functions : toolset.tools,
+            allowedToolNames: actor.toolNames?.length === 0 ? [] : equipped.toolNames,
+            refreshTools: async () => {
+                await toolset.refresh();
+                return {
+                    tools: toolset.tools,
+                    functionNames: toolset.functions.map((tool) => tool.name),
+                    ...await this.#systemPromptFor(runId, actor, toolset.functions, plain),
+                };
+            },
+            emit: (driverEvent: DriverEvent) => this.#append(turn, next(), driverEvent),
+            recordTool: (toolEvent: DriverToolEvent) => this.#appendTool(turn, next(), toolEvent),
+            progress,
+            publish: (liveEvent: LiveEvent) => {
+                if (!("delta" in liveEvent) || liveEvent.delta.length > 0)
+                    progress();
+                this.#live?.publish(runId, actorId, liveEvent);
+            },
+        };
+
+        return { request, toolset, startView, next };
+    }
+
+    #agentRequest(turn: ClaimedTurn, actor: ExecutableActor, selection: ModelSelection, prepared: PreparedTurn, signal: AbortSignal): TurnRequest<"agent"> {
+        const { request, toolset, startView, next } = prepared;
+
+        return {
+            ...request,
+            driverKind: "agent",
+            selection,
+            functionNames: toolset.functions.map((tool) => tool.name),
+            orientation: [
+                actor.kind === "agent" && toolset.functions.some((tool) => tool.name === "actor_list")
+                    ? actorRosterText(startView, turn.actorId)
+                    : "",
+                this.#inputOrientation(turn.runId, turn.input),
+            ].filter(Boolean).join("\n\n"),
+            invoke: (toolCallId: string, name: string, input: JsonValue, modelContext?: string) => toolset.invoke(toolCallId, name, input, modelContext),
+            claimSteering: () => this.#claimSteering(turn, signal),
+            ...turnModelContext(this.#runtime, turn, next),
+        };
     }
 
     #attachmentsOf(runId: string, actorId: string, artifactIds: readonly string[]): TurnAttachment[] {
@@ -1194,9 +1237,10 @@ export class TurnScheduler {
         return found && found.kind !== "human" ? found : null;
     }
 
-    #spawnedActor(runId: string, actorId: string): ExecutableActor | null {
-        const actor = this.#journal.stateOf(runId)?.actors.get(actorId);
-        return actor && actor.kind !== "human" ? actor : null;
+    #equippedActor(runId: string, actorId: string): ExecutableActor | null {
+        const spawned = this.#journal.stateOf(runId)?.actors.get(actorId);
+        if (!spawned || spawned.kind === "human") return null;
+        return spawned.kind === "agent" && spawned.definition !== undefined ? this.#actor(runId, actorId) : spawned;
     }
 
     #isRunning(turn: ClaimedTurn) {

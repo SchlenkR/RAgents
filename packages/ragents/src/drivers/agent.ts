@@ -75,6 +75,10 @@ export class AgentLoopDriver implements AgentDriver<"agent"> {
         return this.#runtimeManager.runTurn(request, signal);
     }
 
+    warmUp(request: TurnRequest<"agent">, signal: AbortSignal) {
+        return this.#runtimeManager.warmUp(request, signal);
+    }
+
     disposeAgent(runId: string, agentId: string) {
         return this.#runtimeManager.disposeAgent(runId, agentId);
     }

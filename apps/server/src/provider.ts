@@ -40,7 +40,7 @@ import { createEngine, SessionWorkspaces, type Engine } from "./ragents/engine.j
 import type { ProductProfileFactory } from "./ragents/host-services.js";
 import { profileAccessFor } from "./ragents/profile-access.js";
 import { actorProgramsToken } from "./plugin-support/actor-programs/service.js";
-import { productAgent, productRuntimeToken } from "./ragents/product-runtime.js";
+import { productRuntimeToken } from "./ragents/product-runtime.js";
 import { runOwnerOf, runOwnerOnly, runSharingOf } from "./ragents/run-owner.js";
 import { RunChatSession } from "./ragents/session.js";
 import { globalChatToken, globalRunPolicyOf, type ManagedRunStart, type RunManagement } from "./ragents/global-chat.js";
@@ -275,17 +275,7 @@ export class RunSessionProvider implements ChatSessionProvider {
       ...(globalPolicy ? { toolNames: globalPolicy.toolNames, globalAgent: { name: globalPolicy.agent ?? productRuntime.defaultAgent, label: globalPolicy.title } } : {}),
       ...(globalPolicy?.model ? { modelSelection: () => globalPolicy.model!.selection() } : {}),
       ...(globalPolicy?.inputContext ? { inputContext: globalPolicy.inputContext } : {}),
-      assertUsable: (runId) => {
-        this.ensureConversationUsable(runId);
-        if (!globalPolicy || !engine.journal.hasRun(runId)) return;
-        const primary = engine.runtime.select(runId, (state) => state.primaryActorId ? state.actors.get(state.primaryActorId) : undefined);
-        if (primary?.kind !== "agent" || !primary.definition) return;
-        const { tools } = productAgent(productRuntime, primary.definition);
-        const expected = globalPolicy.toolNames.filter((name) => tools === null || tools.includes(name));
-        if (primary.toolNames === null || [...primary.toolNames].sort().join("\n") !== expected.sort().join("\n")) {
-          throw new DomainError("global-tools-changed", "The tools of the top-level coordinator have changed. Reset its conversation to use the current tools.", 409);
-        }
-      },
+      assertUsable: (runId) => this.ensureConversationUsable(runId),
       prepare: (runId, _emitSystem, signal) => this.prepareRun(runId, signal),
       prepareWorkspace: (runId, emitSystem, signal) => this.prepareWorkspace(runId, emitSystem, signal),
       started: (runId, startEntry, signal) => this.startedRun(runId, startEntry, signal),

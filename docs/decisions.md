@@ -1,5 +1,50 @@
 # Decisions
 
+## 2026-12-14: The host can warm the prompt cache of declared agents at start
+
+Chapters `spec/core.md`, `spec/profiles.md`, and `operations.md`.
+
+On a local server with prefix caching, the first chat after a start computes the whole system
+prompt and all tool schemas before it answers, which takes long with large instructions. A model
+in `MODEL_PROVIDERS` can now set `warmPromptCache: true`; at start the host then sends, one agent
+after the other, the first request of a new chat for each declared agent on such a model, limited
+to one output token. The option sits on the model and not on the profile, because whether a prefix
+cache exists and what a warm-up costs belongs to the server that runs the model, and one profile
+mixes local and hosted models; an alias inherits it from its target. A copy of the prompt
+assembly would drift from the real request with every prompt or tool change, so the warm-up goes
+through the code of a real turn: the host claims the input of a new chat in a run of an in-memory
+journal, `TurnScheduler.warmUp` builds the request as a turn does, and the agent driver sends it
+like a turn's first request. Plugins read runs by id, for tool availability and per-run prompt
+text, so the host shows that run to its runtime with `Orchestration.showPreview` for the time of
+the request instead of creating a real run; nothing is journaled, listed, or announced. A real
+turn always comes first: one that runs or starts aborts the open request and skips the remaining
+agents. A test compares each warm-up request with the first real request of the same agent. What
+a new chat decides only when it starts stays outside the warmed prefix: the working directory
+description, a model chosen in the chat, and the user message; workers, the global coordinator,
+and providers that key their cache by session are not warmed. There is no in-process profile or
+plugin reload, so only the start warms.
+
+## 2026-12-14: Declared agents follow the current declaration's tools
+
+Chapters `spec/core.md`, `spec/profiles.md`, `operations.md`, and `usage.md`.
+
+An actor spawned from a declared agent stored the declaration's tool selection in
+`agent.spawned`, and the scheduler equipped each turn from that snapshot, while the system prompt
+was rendered from the current profile. After a profile change, existing runs therefore described
+the new tools and offered the old ones; for the global coordinator the host refused to send with
+`global-tools-changed` until a reset. Now an actor with a `definition` takes its tools from the
+current declaration in every turn, for the coordinator cut with the plugin's current selection.
+The projection does it (`RuntimeServices.resolveAgent`), so the run view, `actor_list`, the
+request, and the call check agree, and the journal stays as it is: old journals replay unchanged,
+and nothing is migrated. The snapshot counts as no explicit choice, because no path records a
+narrower selection next to a definition (`agent_spawn` with a definition requires `tools: null`,
+and the chat start copies the declaration); an engine caller that passes both is treated the same
+way. An explicit selection exists only for actors without a definition, and they keep it. Grants only narrow: a capability removed from the declaration is
+withheld, one added later is not granted to existing actors, because grants are rights the
+journal records and replay must not widen. This replaces the rule that the tool selection belongs
+to the journaled actor identity, and with it the `global-tools-changed` refusal; a conversation
+reset is no longer needed for new tools.
+
 ## 2026-12-13: Skills can belong to declared agents
 
 Chapters `spec/core.md` and `spec/plugins.md`.

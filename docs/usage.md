@@ -786,10 +786,9 @@ in the data directory. The coordinator does not appear in the normal run list an
 be deleted. The bundled profiles contain the plugin; an additional
 profile file must also list it in its plugin list.
 
-If the fixed tool selection of the global coordinator changes, an existing conversation reports
-`global-tools-changed` on the next send attempt. After the server restart, explicitly confirm
-`Reset conversation` once, so that the next message starts with the current tools and
-the new prompt instruction; an existing conversation is not adjusted automatically.
+If the fixed tool selection of the global coordinator changes, an existing conversation uses the
+current tools and prompt instruction from its next message after the server restart. Its earlier
+messages stay as they are; `Reset conversation` is only needed for a fresh start.
 
 Tools, management methods, journal access, and access of the global coordinator
 are in [core.md](spec/core.md) under "Global coordinator".

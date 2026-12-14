@@ -1,4 +1,5 @@
-import { isThinkingLevel, resolveExecution, type AgentActor, type CatalogModel, type ModelCatalog, type ModelSelection, type RunState } from "@ragents/engine";
+import { isDeepStrictEqual } from "node:util";
+import { firstHandCapabilities, isThinkingLevel, resolveExecution, type AgentActor, type AgentExecution, type CatalogModel, type ModelCatalog, type ModelSelection, type RunState } from "@ragents/engine";
 import { storedModel, storedThinking } from "./start-option-state.js";
 import type { ProductAgent } from "./product-runtime.js";
 
@@ -17,6 +18,38 @@ export const withAgentLimits = (actor: AgentActor, agent: Pick<ProductAgent, "to
   if (agent.tools === null && grants.length === actor.grants.length) return actor;
   return { ...actor, grants, toolNames: selectedAgentTools(actor.toolNames, agent.tools), ...(agent.tools === null ? {} : { exactTools: true }) };
 };
+
+const withDeclaredTools = (actor: AgentActor, agent: Pick<ProductAgent, "tools" | "capabilities">): AgentActor => {
+  const grants = actor.grants.filter((grant) => agent.capabilities.includes(grant.capability));
+  const exactTools = agent.tools === null ? undefined : true;
+  if (grants.length === actor.grants.length && isDeepStrictEqual(actor.toolNames, agent.tools) && actor.exactTools === exactTools) return actor;
+  const { exactTools: _exactTools, ...rest } = actor;
+  return { ...rest, grants, toolNames: agent.tools, ...(exactTools ? { exactTools } : {}) };
+};
+
+export const currentAgentEquipment = (
+  agents: readonly ProductAgent[],
+  defaultAgent: ProductAgent,
+  coordinatorTools: (runId: string) => readonly string[] | null,
+) => (state: RunState, actor: AgentActor): AgentActor => {
+  if (actor.definition === undefined)
+    return state.agent === null && actor.id === state.primaryActorId ? withAgentLimits(actor, defaultAgent) : actor;
+  const agent = agents.find((entry) => entry.name === actor.definition);
+  if (!agent) return actor;
+  const hostTools = isChatAgent(state, actor.id) ? coordinatorTools(state.id) : null;
+  return withDeclaredTools(actor, { ...agent, tools: selectedAgentTools(hostTools, agent.tools) });
+};
+
+export const chatAgentSpawnSettings = async (agent: ProductAgent, tools: readonly string[] | null, displayName: string, execution: AgentExecution) => ({
+  definition: agent.name,
+  handle: agent.name,
+  displayName,
+  prompt: await agent.prompt({ agent: agent.name, functions: tools ?? "all" }),
+  execution,
+  grants: agent.capabilities.map((capability) => ({ capability, scope: { kind: "run" as const }, delegable: !firstHandCapabilities.includes(capability) })),
+  toolNames: tools,
+  ...(tools === null ? {} : { exactTools: true }),
+});
 
 export interface ChatModelChoice {
   readonly model: string | undefined;

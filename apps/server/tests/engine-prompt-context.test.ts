@@ -7,6 +7,7 @@ import { Type } from "typebox";
 import {
   AgentLoopDriver,
   PluginHost,
+  capabilityNames,
   defineRunFunction,
   defineToolAvailability,
   type JsonValue,
@@ -49,6 +50,7 @@ test("coordinator prompts survive primary handover while dynamic guides remain e
   const plugins = new PluginHost({ product: { id: "ragents", title: "RAgents" }, dataDirectory: directory });
   plugins.provideHost(productRuntimeToken, {
     ...chatProduct("primary", { label: "Primary", runTitle: "Test" }),
+    agents: [{ name: "primary", label: "Primary", prompt: () => "", tools: ["build_demo", "allowed_probe", "agent_spawn", "typescript_api", "typescript_eval"], capabilities: capabilityNames }],
     roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker",
     contract: () => "", promptComposition: "test",
     systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),

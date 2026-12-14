@@ -232,8 +232,11 @@ model page or models API, then copy the values by hand. Set `contextWindow`, `ma
 `cost`. `thinkingLevelMap` maps supported levels to wire values; `null` removes a level. `xhigh`
 and `max` are available only when declared. Keep the usable context limit within the endpoints
 that the profile can reach. `cost` is USD per million tokens, for example
-`{ input: 1.4, cacheRead: 0.14, output: 4.4 }`; without it, cost is 0. Update `AGENT_MODELS` when it
-restricts the selection. Restart after changing the profile. The configuration contract and
+`{ input: 1.4, cacheRead: 0.14, output: 4.4 }`; without it, cost is 0. For a local server with a
+prompt prefix cache, `warmPromptCache: true` sends each declared agent's first chat request with
+one output token at start, so the first real chat reads its instructions and tool schemas from the
+cache; it is off by default and costs one prompt computation per agent at every start. Update
+`AGENT_MODELS` when it restricts the selection. Restart after changing the profile. The configuration contract and
 transport-specific options are in `docs/spec/profiles.md`.
 
 Provide each key in the shell or service environment named by its provider's `env(...)` reference.

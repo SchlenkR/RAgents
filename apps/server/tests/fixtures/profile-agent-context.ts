@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TestContext } from "node:test";
 import type { Engine } from "../../src/ragents/engine.ts";
+import { productRuntimeToken } from "../../src/ragents/product-runtime.ts";
 
-export const startProductProfile = async (t: TestContext, toolNames: readonly string[], { suffix, globalAgent }: { suffix?: string; globalAgent?: string } = {}) => {
+export const startProductProfile = async (t: TestContext, toolNames: readonly string[], { suffix, globalAgent, warmPromptCache }: { suffix?: string; globalAgent?: string; warmPromptCache?: boolean } = {}) => {
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-product-prompt-"));
   let shutdown: (() => Promise<void>) | undefined;
   t.after(async () => {
@@ -24,8 +25,8 @@ export const startProductProfile = async (t: TestContext, toolNames: readonly st
       MODEL_PROVIDERS: [{
         id: "example", baseUrl: "https://models.invalid/v1", apiKey: { kind: "environment", name: "TEST_PROFILE_MODEL_KEY" },
         models: [
-          { id: "assistant", contextWindow: 131_072, maxTokens: 16_384, reasoning: false, input: ["text"] },
-          { id: "reasoner", contextWindow: 131_072, maxTokens: 16_384, reasoning: true, input: ["text"] },
+          { id: "assistant", contextWindow: 131_072, maxTokens: 16_384, reasoning: false, input: ["text"], ...(warmPromptCache ? { warmPromptCache } : {}) },
+          { id: "reasoner", contextWindow: 131_072, maxTokens: 16_384, reasoning: true, input: ["text"], ...(warmPromptCache ? { warmPromptCache } : {}) },
         ],
       }],
     },
@@ -73,9 +74,11 @@ export const startProductProfile = async (t: TestContext, toolNames: readonly st
     await provider.init();
     return { provider, engine: (provider as unknown as { engine: Engine }).engine };
   };
-  const reopen = async () => {
+  const started = await start();
+  const reopen = async (assistantTools?: readonly string[]) => {
     await shutdown?.();
+    if (assistantTools) Object.assign(started.provider.plugins.service(productRuntimeToken).agents.find((agent) => agent.name === "assistant")!, { tools: assistantTools });
     return start();
   };
-  return { ...await start(), reopen };
+  return { ...started, reopen };
 };

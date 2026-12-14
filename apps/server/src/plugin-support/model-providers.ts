@@ -17,7 +17,7 @@ const PROVIDER_KEYS: readonly string[] = ["id", "sdk", "baseUrl", "apiKey", "com
 const COMPAT_KEYS: readonly string[] = ["thinkingFormat", "requiresReasoningContentOnAssistantMessages", "openRouterRouting"];
 const ROUTING_KEYS: readonly string[] = ["zdr"];
 const THINKING_FORMATS: readonly string[] = ["qwen-chat-template"];
-const MODEL_KEYS: readonly string[] = ["id", "contextWindow", "maxTokens", "reasoning", "input", "thinkingLevelMap", "cost", "reasoningReplay"];
+const MODEL_KEYS: readonly string[] = ["id", "contextWindow", "maxTokens", "reasoning", "input", "thinkingLevelMap", "cost", "reasoningReplay", "warmPromptCache"];
 const COST_KEYS: readonly string[] = ["input", "output", "cacheRead", "cacheWrite"];
 const INPUTS: readonly InputModality[] = ["text", "image", "video", "file", "audio"];
 
@@ -136,6 +136,7 @@ const modelOf = (value: unknown, index: number, provider: { id: string; sdk: Mod
   const thinkingLevelMap = thinkingLevelMapOf(entry.thinkingLevelMap, entry.reasoning, at);
   const replayProblem = reasoningReplayProblem(entry.reasoningReplay);
   if (replayProblem) throw new Error(`${at}.${replayProblem}`);
+  if (entry.warmPromptCache !== undefined && typeof entry.warmPromptCache !== "boolean") throw new Error(`${at}.warmPromptCache must be true or false`);
   return {
     id: entry.id,
     name: entry.id,
@@ -150,6 +151,7 @@ const modelOf = (value: unknown, index: number, provider: { id: string; sdk: Mod
     maxTokens,
     ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
     ...(entry.reasoningReplay === undefined ? {} : { reasoningReplay: entry.reasoningReplay as Model<Api>["reasoningReplay"] }),
+    ...(entry.warmPromptCache === true ? { warmPromptCache: true } : {}),
     ...(provider.compat ? { compat: provider.compat } : {}),
   };
 };

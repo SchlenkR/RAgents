@@ -14,6 +14,7 @@ import type {
     PluginStateScope,
     RunSharing,
     RunState,
+    RunView,
     TurnUsage,
 } from "../domain/model.ts";
 import { isShared, sameSharing } from "../domain/model.ts";
@@ -66,6 +67,7 @@ export class Orchestration {
     readonly #eventVisible: (event: JournalEvent) => boolean;
     readonly #suppressedSubscriptionRuns = new Set<string>();
     readonly #modelContexts: ModelContexts;
+    readonly #previews = new Map<string, Orchestration>();
 
     constructor(journal: Journal, services: RuntimeServices, artifactContents: ArtifactContents = new MemoryArtifactContents(), eventVisible: (event: JournalEvent) => boolean = () => true, restartPolicy: RestartPolicy = {}) {
         this.#journal = journal;
@@ -101,7 +103,17 @@ export class Orchestration {
     }
 
     hasRun(runId: string): boolean {
+        const preview = this.#previews.get(runId);
+        if (preview) return preview.hasRun(runId);
         return this.#journal.hasRun(runId) && this.#journal.failureOf(runId) === null;
+    }
+
+    showPreview(runId: string, preview: Orchestration): () => void {
+        if (this.#journal.hasRun(runId) || this.#previews.has(runId))
+            throw new Error(`Run ${runId} already exists.`);
+
+        this.#previews.set(runId, preview);
+        return () => this.#previews.delete(runId);
     }
 
     get actorProgramLifecycle() { return this.#services.actorPrograms; }
@@ -124,8 +136,8 @@ export class Orchestration {
         return this.#services.nativeTypeScriptExecutor?.stopRun(runId) ?? Promise.resolve();
     }
 
-    events(runId: string) {
-        return this.#journal.load(runId);
+    events(runId: string): JournalEvent[] {
+        return this.#previews.get(runId)?.events(runId) ?? this.#journal.load(runId);
     }
 
     publicEvents(runId: string) {
@@ -137,26 +149,29 @@ export class Orchestration {
     }
 
     state(runId: string): RunState {
+        const preview = this.#previews.get(runId);
+        if (preview) return preview.state(runId);
         this.#journal.assertRunAvailable(runId);
         const state = this.#journal.stateOf(runId);
 
         if (!state)
             throw new DomainError("run-not-found", `Run ${runId} does not exist.`, 404);
 
-        return this.#withPrimaryAgent(state);
+        return this.#withCurrentAgents(state);
     }
 
-    #withPrimaryAgent(state: RunState): RunState {
-        if (state.agent !== null || !state.primaryActorId || !this.#services.resolveUndeclaredPrimary) return state;
-        const primary = state.actors.get(state.primaryActorId);
-        if (primary?.kind !== "agent" || primary.definition !== undefined) return state;
-        const actor = this.#services.resolveUndeclaredPrimary(primary);
-        return actor === primary ? state : { ...state, actors: new Map(state.actors).set(actor.id, actor) };
+    #withCurrentAgents(state: RunState): RunState {
+        const resolve = this.#services.resolveAgent;
+        if (!resolve) return state;
+        const actors = [...state.actors.values()].map((actor) => actor.kind === "agent" ? resolve(state, actor) : actor);
+        return actors.every((actor) => state.actors.get(actor.id) === actor) ? state : { ...state, actors: new Map(actors.map((actor) => [actor.id, actor])) };
     }
 
     /** A value of the current state without cloning all of it; `read` must neither keep nor change the state. */
     select<Value>(runId: string, read: (state: RunState) => Value): Value {
-        const found = this.#journal.select(runId, (state) => ({ value: read(this.#withPrimaryAgent(state)) }));
+        const preview = this.#previews.get(runId);
+        if (preview) return preview.select(runId, read);
+        const found = this.#journal.select(runId, (state) => ({ value: read(this.#withCurrentAgents(state)) }));
 
         if (!found)
             throw new DomainError("run-not-found", `Run ${runId} does not exist.`, 404);
@@ -165,15 +180,17 @@ export class Orchestration {
     }
 
     /** The events of a run from the newest back, without copying the journal. */
-    recentEvents(runId: string) {
-        return this.#journal.recentEvents(runId);
+    recentEvents(runId: string): Generator<JournalEvent> {
+        return this.#previews.get(runId)?.recentEvents(runId) ?? this.#journal.recentEvents(runId);
     }
 
     view(runId: string) {
         return viewOf(this.state(runId));
     }
 
-    viewAt(runId: string, sequence: number) {
+    viewAt(runId: string, sequence: number): RunView {
+        const preview = this.#previews.get(runId);
+        if (preview) return preview.viewAt(runId, sequence);
         const state = this.state(runId);
 
         if (sequence >= state.revision)
@@ -184,7 +201,7 @@ export class Orchestration {
         if (!replayed)
             throw new DomainError("invalid-sequence", `Run ${runId} has no state at sequence ${sequence}.`, 400);
 
-        return viewOf(this.#withPrimaryAgent(replayed));
+        return viewOf(this.#withCurrentAgents(replayed));
     }
 
     assertActorTurn(runId: string, actorId: string, turnId: string) {

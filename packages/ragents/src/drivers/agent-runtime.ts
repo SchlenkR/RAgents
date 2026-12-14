@@ -307,6 +307,13 @@ class ManagedAgentRuntime {
         }
     }
 
+    warmUp(request: TurnRequest<"agent">, signal: AbortSignal): Promise<TurnUsage> {
+        if (this.#disposed || this.#disposePromise)
+            throw new Error(`agent runtime for ${request.agentId} is stopping or disposed.`);
+
+        return this.#track(this.#turnFor(request, signal).warmUp(), signal);
+    }
+
     #turnFor(request: TurnRequest<"agent">, signal: AbortSignal): AgentTurn {
         const { modelRuntime, options, context } = this.#setup;
         const { provider, model: modelId, thinking } = request.selection;
@@ -416,13 +423,7 @@ export class AgentRuntimeManager {
         if (this.#retiredRuns.has(request.runId) || this.#retiredAgents.has(key))
             throw new Error(`agent runtime ${request.runId}/${request.agentId} has been retired.`);
 
-        const context: AgentRuntimeContext = {
-            runId: request.runId,
-            agentId: request.agentId,
-            workspace: request.workspace,
-            allowedToolNames: request.allowedToolNames === null ? null : [...request.allowedToolNames],
-            ...(this.#options.audienceFor ? { audience: this.#options.audienceFor(request.runId, request.agentId) } : {}),
-        };
+        const context = this.#contextOf(request);
         let record = this.#runtimes.get(key);
 
         if (record && record.context.workspace !== context.workspace)
@@ -556,6 +557,29 @@ export class AgentRuntimeManager {
             pending.forEach((settlement) => waited.add(settlement));
             await Promise.allSettled(pending);
         }
+    }
+
+    async warmUp(request: TurnRequest<"agent">, signal: AbortSignal): Promise<TurnUsage> {
+        if (this.#stopped)
+            throw new Error("The agent runtime manager is shut down.");
+
+        const runtime = await this.#create(this.#contextOf(request), signal);
+
+        try {
+            return await runtime.warmUp(request, signal);
+        } finally {
+            await runtime.dispose();
+        }
+    }
+
+    #contextOf(request: TurnRequest<"agent">): AgentRuntimeContext {
+        return {
+            runId: request.runId,
+            agentId: request.agentId,
+            workspace: request.workspace,
+            allowedToolNames: request.allowedToolNames === null ? null : [...request.allowedToolNames],
+            ...(this.#options.audienceFor ? { audience: this.#options.audienceFor(request.runId, request.agentId) } : {}),
+        };
     }
 
     async #create(context: AgentRuntimeContext, signal: AbortSignal) {

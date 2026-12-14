@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Journal, Orchestration, StaticModelCatalog, type AgentActor, type CatalogModel } from "@ragents/engine";
+import { Journal, Orchestration, StaticModelCatalog, type CatalogModel } from "@ragents/engine";
 import { allGrants, executionFor, testServices } from "../../../packages/ragents/tests/support.ts";
-import { chatModelSelection, isChatAgent, withAgentLimits } from "../src/ragents/chat-agent.ts";
+import { chatModelSelection, currentAgentEquipment, isChatAgent } from "../src/ragents/chat-agent.ts";
 
 const fixture = () => {
   const services = testServices();
@@ -57,8 +57,8 @@ test("a stored chat model selection keeps its provider when the profile no longe
 });
 
 test("the default tool and capability limits follow only the undeclared primary actor", (t) => {
-  const services = { ...testServices(), resolveUndeclaredPrimary: (actor: AgentActor) =>
-    withAgentLimits(actor, { tools: ["read"], capabilities: ["workspace.use", "script.start"] }) };
+  const defaultAgent = { name: "assistant", tools: ["read"], capabilities: ["workspace.use", "script.start"] as const, prompt: () => "" };
+  const services = { ...testServices(), resolveAgent: currentAgentEquipment([defaultAgent], defaultAgent, () => null) };
   const journal = new Journal(":memory:", services);
   t.after(() => journal.close());
   const runtime = new Orchestration(journal, services);

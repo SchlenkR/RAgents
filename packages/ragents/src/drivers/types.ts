@@ -115,6 +115,8 @@ export interface AgentDriver<Kind extends AutomatedDriverKind = AutomatedDriverK
     readonly kind: Kind;
     readonly supportsPlainLlm?: boolean;
     runTurn(request: TurnRequest<Kind>, signal: AbortSignal): Promise<TurnResult>;
+    /** Sends the first model request of this turn with one output token and returns its usage; nothing is recorded. */
+    warmUp?(request: TurnRequest<Kind>, signal: AbortSignal): Promise<TurnUsage>;
     disposeAgent?(runId: string, agentId: string): Promise<void>;
     reviveAgent?(runId: string, agentId: string): void;
     haltRun?(runId: string): Promise<void>;

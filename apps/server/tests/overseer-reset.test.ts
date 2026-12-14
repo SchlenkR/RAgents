@@ -144,12 +144,7 @@ test("confirmed reset preserves global apps and recovers durably across server r
       assert.notEqual(turn?.status, "failed", JSON.stringify(turn));
       return turn?.status === "completed";
     });
-    const toolPolicy = provider.plugins.service(globalChatToken);
-    const currentTools = Object.getOwnPropertyDescriptor(toolPolicy, "toolNames")!;
-    Object.defineProperty(toolPolicy, "toolNames", { configurable: true, value: ["legacy-management-tool"] });
     assert.equal(await provider.get(G), global);
-    await assert.rejects(async () => global.send("Stale tool selection"), /tools.*Reset/);
-    Object.defineProperty(toolPolicy, "toolNames", currentTools);
     await assert.rejects(overseerCall(overseerContracts.reset, { confirm: false }), /Invalid input/);
     await assert.rejects(overseerCall(overseerContracts.reset, {}), /Invalid input/);
     assert.equal(provider.hasRun(G), true);

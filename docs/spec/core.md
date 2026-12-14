@@ -298,6 +298,16 @@ input, such as the interface location of a global message. Skills preloaded for 
 as a separate text part. Replay uses these stored inputs, including after a restart. When
 instructions and tools stay the same, this arrangement lets providers reuse the request prefix.
 
+A host can send a turn's first request ahead of time to warm such a prefix cache
+(`warmPromptCache` in [Profiles](profiles.md#model-providers)). `TurnScheduler.warmUp` builds the
+request for a claimed input exactly as a turn does and hands it to the agent driver's optional
+`warmUp`, which resolves model, thinking level, tools and system prompt like a turn on a runtime
+of its own and sends it with one output token, no retries, no hooks, and no tool calls; it records
+nothing and returns the usage. The host claims that input in a run of an in-memory journal and
+shows the run to its runtime with `Orchestration.showPreview`, so reads by run id, such as plugin
+availability checks and per-run prompt contributions, reach it until it is released; the run
+never appears in a run list and no subscriber sees its events.
+
 ### What goes into the journal
 
 Five events carry the context, each attributed to its actor and turn. An idle checkpoint belongs
@@ -1166,6 +1176,14 @@ each actor keeps its own instructions and tool selection through a primary chang
 without one, the default agent limits the undeclared primary model actor as described in
 [Profiles](profiles.md#model-tools-and-system-prompt).
 
+An actor spawned from a declared agent (`definition` in `agent.spawned`, from a chat start or
+`agent_spawn` with `agent:<name>`) takes its tool selection from the current declaration in every
+turn. The selection and grants recorded with `agent.spawned` are the state at spawn; the
+projection replaces the selection with the current one and keeps only grants whose capability
+the declaration still lists (`RuntimeServices.resolveAgent`). The run view and `actor_list` thus
+show what the next turn offers, a call of a removed tool fails as unknown, and old journals replay
+unchanged. An actor without a declaration keeps its recorded selection.
+
 ## Pending actions
 
 The core knows exactly one kind of pending input: the action. It holds `title`, an owner `owner`
@@ -1600,11 +1618,12 @@ with further permissions. The generated reference is stored as `rpc-reference.md
 `openrpc.json` in its own working directory, next to `run-functions.md`; the same API is available
 to external clients with the normal host access.
 
-The tool selection belongs to the journaled actor identity. An existing global run with a tool
-selection that differs from the current plugin is rejected on sending with `global-tools-changed`.
-An explicit conversation reset takes over the current selection and prompt instruction with the
-next conversation. Opening and resetting stay possible; an automatic journal migration does not
-take place.
+The coordinator's chat agent follows the plugin's current tool selection, cut with its
+declaration, in every turn, like any actor spawned from a declared agent
+([Profiles](profiles.md#model-tools-and-system-prompt)). After an update that changes the
+selection, an existing conversation offers the new tools with its next request; the journal keeps
+the selection recorded at spawn, and no migration takes place. An explicit conversation reset
+starts a new conversation and is no longer needed for new tools.
 
 <!-- guide:runtime -->
 ## Journal and projection

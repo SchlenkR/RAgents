@@ -263,6 +263,16 @@ for all. For example, delegating a task uses `agent.spawn` to create the worker 
 delegate. The host checks definition fields, tool and capability names, prompt files, model
 and thinking selections, and references to definitions at startup.
 
+A definition applies in every turn, not only at spawn. An actor spawned from it, as a chat agent
+or with `agent_spawn` and `agent:<name>`, offers the current `tools` of the definition in each
+request, so after a profile change and restart existing runs use the new selection and reject a
+call of a removed tool as unknown. The selection recorded at spawn counts as no choice of its own:
+no path records a narrower selection next to a definition, because `agent_spawn` with a definition
+requires `tools: null`. A narrower selection from the host, such as the global coordinator's, is
+cut with the current definition in the same way. Grants only narrow: a capability removed from
+`capabilities` is withheld from existing actors, one added later reaches only actors spawned
+afterwards, because grants are journaled rights.
+
 `CHAT_STEPS_MODE_PRIMARY` controls the initial detail level of the primary chat. The other
 agents use `CHAT_STEPS_MODE_AGENTS`.
 
@@ -418,6 +428,37 @@ model in USD per million tokens: `input` and `output`, optionally `cacheRead` an
 non-negative numbers. Without `cost` the model costs 0, and a cache rate left out counts those
 tokens at 0; nothing is estimated. Every response carries the input, output, cache read, cache
 write, and reasoning tokens the provider reports, and their cost at these rates (`calculateCost`).
+
+`warmPromptCache: true` on a model warms the server's prompt prefix cache at host start; it is
+off by default. After the scheduler starts, the host sends, one agent after the other, for each
+declared agent whose model (directly or through an alias) sets it the first request of a new chat
+with that agent, limited to one output token and without retries. The request is built by the
+code of a real turn (scheduler, prompt contributions, tool resolution, model selection, agent
+runtime) in a run that exists only in memory; nothing is journaled, no tool or hook runs, and the
+start never waits for it. A turn that runs or starts stops the warm-up: the open request is
+aborted and the remaining agents are skipped, so a real request always comes first. Each agent
+logs one line with duration and prompt tokens; a failure is a warning, and the next agent
+follows. There is no in-process reload of the profile or plugins; a changed profile takes effect
+and is warmed with the next start.
+
+```typescript
+models: [{ id: "example-model", contextWindow: 131_072, maxTokens: 16_384, reasoning: true,
+  input: ["text"], warmPromptCache: true }],
+```
+
+The option helps only a server that keeps a prefix cache across requests, such as a local server
+with prefix caching. It costs one prompt computation per agent at every start, the prompt tokens
+of a billed request on a hosted API whose cache expires after the provider's retention time, and
+on a server that loads models on demand it loads the model. It is set per model, not per profile,
+because the cache and its cost belong to the server that runs the model and a profile mixes local
+and hosted models. The warmed prefix matches the first real request of a new chat up to the first
+run-specific part: system prompt (including per-run contributions as a new run renders them),
+tool schemas in the same order and serialization, model, and thinking settings agree; the
+working directory description at the end of the system prompt of an agent with workspace tools, a
+model chosen in the chat, and the user message differ. A worker spawned with `agent_spawn` gets
+the worker contract instead of the chat contract, and the global coordinator's conversation its
+own prompt; they share the prefix only up to that point. A provider that keys its cache by
+session (`prompt_cache_key`) does not reach the warmed prefix.
 
 Per `sdk`, a request carries only what the package and the provider accept:
 
@@ -1046,7 +1087,7 @@ User permissions such as `runs.write` instead control access to application rout
 The `tools` value on spawn selects the actor's function API: `[]` for a plain LLM, a list of
 names for selected functions plus automatic TypeScript tools, or `null` for the dynamic full set.
 `exactTools: true` requires an explicit array and adds no TypeScript tools; names explicitly
-included remain eligible. A spawn from a named definition uses its own tool selection. Delegable engine capabilities are inherited as grants and can be reduced
+included remain eligible. A spawn from a named definition uses that definition's current tool selection in every turn. Delegable engine capabilities are inherited as grants and can be reduced
 with `withoutCapabilities`. Prompt instructions describe a role but grant no technical access.
 Actor programs also declare required functions under `capabilities`; this limits calls but does
 not supply missing grants. The [runtime guide](../homepage/guide-runtime.html#equipping-subagents)

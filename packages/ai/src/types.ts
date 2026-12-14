@@ -601,6 +601,8 @@ export interface Model<TApi extends Api> {
 	compaction?: ModelCompaction;
 	/** Replay all reasoning by default; current-turn is an explicit choice only for models that ignore earlier turns. */
 	reasoningReplay?: "all" | "current-turn";
+	/** The server keeps a prompt prefix cache; the host warms it at start with each declared agent's first request. */
+	warmPromptCache?: boolean;
 	headers?: Record<string, string>;
 	/** Compatibility overrides for OpenAI-compatible APIs. If not set, auto-detected from baseUrl. */
 	compat?: TApi extends "openai-completions"

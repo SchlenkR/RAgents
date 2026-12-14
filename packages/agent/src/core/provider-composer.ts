@@ -36,6 +36,7 @@ export interface ProviderConfigInput {
 		maxTokens: number;
 		compaction?: ModelCompaction;
 		reasoningReplay?: Model<Api>["reasoningReplay"];
+		warmPromptCache?: boolean;
 		compat?: Model<Api>["compat"];
 	}>;
 }

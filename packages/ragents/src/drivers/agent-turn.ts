@@ -224,6 +224,34 @@ export class AgentTurn {
         }
     }
 
+    async warmUp(): Promise<TurnUsage> {
+        const { request, signal, model, modelRuntime, thinkingLevel, settings } = this.#options;
+        const tools = this.#toolsOf(request);
+        this.#setSystemPrompt(request.systemPrompt, tools, request.instructionPrompt);
+
+        if (!(await this.#options.modelRuntime.checkAuth(model.provider)))
+            throw new Error(`No key is configured for the provider ${model.provider}; it comes from the configuration of the profile.`);
+
+        const prompt: UserMessage = { role: "user", content: [{ type: "text", text: inputText(request.orientation, request.prompt) }], timestamp: Date.now() };
+        const answer = await modelRuntime.streamSimple(model, { systemPrompt: this.#systemPrompt, messages: convertToLlm([prompt]), tools }, {
+            ...(thinkingLevel === "off" ? {} : { reasoning: thinkingLevel }),
+            sessionId: this.#sessionId,
+            timeoutMs: settings.providerRequest.timeoutMs,
+            maxRetries: 0,
+            maxTokens: 1,
+            signal,
+        }).result();
+
+        if (answer.stopReason === "error" || answer.stopReason === "aborted")
+            throw new Error(answer.errorMessage ?? `The warm-up request ended with ${answer.stopReason}.`);
+
+        return usageOf(answer.usage);
+    }
+
+    get #sessionId() {
+        return `${this.#request.runId}.${this.#request.agentId}`;
+    }
+
     /** Stops the loop, a waiting retry and a running compaction, and waits until the run has settled. */
     async abort(): Promise<void> {
         this.#retryAbort?.abort();
@@ -296,7 +324,7 @@ export class AgentTurn {
                     maxRetryDelayMs: options?.maxRetryDelayMs ?? settings.providerRequest.maxRetryDelayMs,
                 });
             },
-            sessionId: `${request.runId}.${request.agentId}`,
+            sessionId: this.#sessionId,
             transformContext: (_messages, signal) => this.#contextForModelCall(signal),
             afterToolCall: async ({ toolCall, result, isError }) => this.#afterToolCall(toolCall.id, toolCall.name, result.content, isError),
             prepareNextTurnWithContext: async (turn): Promise<AgentLoopTurnUpdate> => {

@@ -1245,8 +1245,9 @@ const testDriver: AgentDriver<"agent"> = {
       inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0,
     } };
   },
-};`, ["driver.kind", "driver.supportsPlainLlm", "driver.runTurn", "driver.disposeAgent", "driver.reviveAgent", "driver.haltRun", "driver.waitForRunSettlement", "driver.disposeRun", "driver.shutdown"], [
+};`, ["driver.kind", "driver.supportsPlainLlm", "driver.runTurn", "driver.warmUp", "driver.disposeAgent", "driver.reviveAgent", "driver.haltRun", "driver.waitForRunSettlement", "driver.disposeRun", "driver.shutdown"], [
     "kind determines the driver kind. supportsPlainLlm declares operation without RAgents tools. disposeAgent, reviveAgent, haltRun, waitForRunSettlement, disposeRun, and shutdown are optional for the matching lifecycle boundaries.",
+    "warmUp is optional: it sends the first model request of a turn with one output token and records nothing; the host uses it to warm a prompt prefix cache.",
     "request provides, among other things, the delivered input, prompt, model selection, tool list, invoke, and recordContext; a model step in the model context is also the visible answer. The return value contains failure and usage.",
     "The fixed engine kinds are agent, script and external. Plugins register named external runtimes through host.actorRuntimes; profiles alone do not add a driver kind.",
   ]),

@@ -236,8 +236,11 @@ model page or models API, then copy the values by hand. Set `contextWindow`, `ma
 `cost`. `thinkingLevelMap` maps supported levels to wire values; `null` removes a level. `xhigh`
 and `max` are available only when declared. Keep the usable context limit within the endpoints
 that the profile can reach. `cost` is USD per million tokens, for example
-`{ input: 1.4, cacheRead: 0.14, output: 4.4 }`; without it, cost is 0. Update `AGENT_MODELS` when it
-restricts the selection. Restart after changing the profile. The configuration contract and
+`{ input: 1.4, cacheRead: 0.14, output: 4.4 }`; without it, cost is 0. For a local server with a
+prompt prefix cache, `warmPromptCache: true` sends each declared agent's first chat request with
+one output token at start, so the first real chat reads its instructions and tool schemas from the
+cache; it is off by default and costs one prompt computation per agent at every start. Update
+`AGENT_MODELS` when it restricts the selection. Restart after changing the profile. The configuration contract and
 transport-specific options are in `docs/spec/profiles.md`.
 
 Provide each key in the shell or service environment named by its provider's `env(...)` reference.
@@ -1082,10 +1085,10 @@ permits unrestricted direct Node access. The permission checks still apply, and
 Missing prerequisites fail execution without an unprotected fallback. Protected apps require
 macOS or Linux with the prerequisites under [Server process sandbox](#server-process-sandbox).
 
-An upgrade that changes the global coordinator's fixed tool inventory triggers the existing
-`global-tools-changed` check on its next send. After restarting, confirm "Reset conversation"
-once to use the new authoring, global app, and trigger tools. This existing upgrade mechanism does
-not reset normal runs or apps.
+An upgrade that changes the global coordinator's fixed tool inventory takes effect with the next
+message after the restart: the coordinator then offers the new authoring, global app, and trigger
+tools, and a call of a removed tool is rejected as unknown. Neither its conversation nor normal
+runs or apps are reset.
 
 "Reset conversation" resets only the coordinator's model conversation. Its shared global run,
 journal, app rooms, state, logs, and triggers remain. The durable reset intent completes a

@@ -9,12 +9,10 @@ import {
   attachmentInputKind,
   DomainError,
   eventSubjectOf,
-  firstHandCapabilities,
   isThinkingLevel,
   notShared,
   PluginStateProjection,
   resolveExecution,
-  type CapabilityGrant,
   type JournalEvent,
   type JsonValue,
   type PublicStartEntry,
@@ -35,7 +33,7 @@ import type { StartOptionState } from "../plugin-support/start-options-contract.
 import type { Engine } from "./engine.js";
 import { productAgent, type ProductAgent, type ProductRuntimePolicy } from "./product-runtime.js";
 import { modelStartOptionId, startOptionScope, storedModel, storedStartOption, storedThinking } from "./start-option-state.js";
-import { chatModelSelection, isChatAgent, selectedAgentTools, storedModelChoice } from "./chat-agent.js";
+import { chatAgentSpawnSettings, chatModelSelection, isChatAgent, selectedAgentTools, storedModelChoice } from "./chat-agent.js";
 import { chatEventsOf, chatHistoryOf, type ChatProjectionScope } from "./chat-projection.js";
 import { ChatTextPositions } from "./chat-text-positions.js";
 import type { GlobalChatPolicy } from "./global-chat.js";
@@ -59,12 +57,6 @@ const liveTurn = (emitProgress: boolean): LiveTurn => ({
   toolResults: new Set(),
 });
 
-const agentGrants = (agent: ProductAgent): CapabilityGrant[] =>
-  agent.capabilities.map((capability) => ({
-    capability,
-    scope: { kind: "run" as const },
-    delegable: !firstHandCapabilities.includes(capability),
-  }));
 
 const primaryActorOf = (view: RunView) => view.primaryActorId
   ? view.actors.find((actor) => actor.id === view.primaryActorId && actor.kind !== "human")
@@ -968,19 +960,9 @@ export class RunChatSession implements ChatSessionLike {
     return selectedAgentTools(this.#toolNames, agent.tools);
   }
 
-  async #spawnSettings(choice: StartChoice) {
+  #spawnSettings(choice: StartChoice) {
     const agent = productAgent(this.#product, this.#agentName(choice.agent));
-    const tools = this.#toolsFor(agent);
-    return {
-      definition: agent.name,
-      handle: agent.name,
-      displayName: this.#globalAgent?.label ?? agent.label ?? agent.name,
-      prompt: await agent.prompt({ agent: agent.name, functions: tools ?? "all" }),
-      execution: this.#agentExecution(choice),
-      grants: agentGrants(agent),
-      toolNames: tools,
-      ...(tools === null ? {} : { exactTools: true }),
-    };
+    return chatAgentSpawnSettings(agent, this.#toolsFor(agent), this.#globalAgent?.label ?? agent.label ?? agent.name, this.#agentExecution(choice));
   }
 
   async #ensureChatActor(choice: StartChoice, signal?: AbortSignal): Promise<void> {

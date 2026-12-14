@@ -81,6 +81,8 @@ interface ProfileModelProviderBase {
     thinkingLevelMap?: Readonly<Partial<Record<ThinkingLevel, string | null>>>;
     /** USD per million tokens; without it the model costs 0, a left-out cache rate counts those tokens at 0. */
     cost?: Readonly<{ input: number; output: number; cacheRead?: number; cacheWrite?: number }>;
+    /** true: at start the host sends each declared agent's first request on this model with one output token, for servers with a prompt prefix cache. */
+    warmPromptCache?: boolean;
   }>[];
 }
 

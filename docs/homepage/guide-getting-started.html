@@ -911,8 +911,11 @@ model page or models API, then copy the values by hand. Set <code>contextWindow<
 <code>cost</code>. <code>thinkingLevelMap</code> maps supported levels to wire values; <code>null</code> removes a level. <code>xhigh</code>
 and <code>max</code> are available only when declared. Keep the usable context limit within the endpoints
 that the profile can reach. <code>cost</code> is USD per million tokens, for example
-<code>{ input: 1.4, cacheRead: 0.14, output: 4.4 }</code>; without it, cost is 0. Update <code>AGENT_MODELS</code> when it
-restricts the selection. Restart after changing the profile. The configuration contract and
+<code>{ input: 1.4, cacheRead: 0.14, output: 4.4 }</code>; without it, cost is 0. For a local server with a
+prompt prefix cache, <code>warmPromptCache: true</code> sends each declared agent&#39;s first chat request with
+one output token at start, so the first real chat reads its instructions and tool schemas from the
+cache; it is off by default and costs one prompt computation per agent at every start. Update
+<code>AGENT_MODELS</code> when it restricts the selection. Restart after changing the profile. The configuration contract and
 transport-specific options are in <code>docs/spec/profiles.md</code>.</p>
 <p>Provide each key in the shell or service environment named by its provider&#39;s <code>env(...)</code> reference.
 The included <code>core</code>, <code>showcase</code>, and <code>developer</code> profiles declare their own OpenRouter models and

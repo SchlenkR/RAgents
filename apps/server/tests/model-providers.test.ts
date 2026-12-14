@@ -58,6 +58,15 @@ test("per-model reasoning replay survives provider registration and the relay ca
   assert.throws(() => parseModelProviders([provider({ models: [{ ...exampleModel, reasoningReplay: "none" }] })], environment), /models\[0\]\.reasoningReplay must be "all" or "current-turn"/);
 });
 
+test("warmPromptCache marks a model and its aliases for the prompt cache warm-up", (t) => {
+  withProfile(t, [provider({ models: [{ ...exampleModel, warmPromptCache: true }] })]);
+  const models = runtimeOf();
+  assert.equal(models.getModel("local", "example-model")!.warmPromptCache, true);
+  assert.equal(models.getModel(ALIAS_PROVIDER, "local-model")!.warmPromptCache, true);
+  assert.equal(parseModelProviders([provider({ models: [{ ...exampleModel, warmPromptCache: false }] })], environment)[0]!.models[0]!.warmPromptCache, undefined);
+  assert.throws(() => parseModelProviders([provider({ models: [{ ...exampleModel, warmPromptCache: "yes" }] })], environment), /models\[0\]\.warmPromptCache must be true or false/);
+});
+
 test("MODEL_PROVIDERS accepts OpenAI-compatible servers only with an env key and complete model data", () => {
   const parse = (entry: unknown) => parseModelProviders([entry], environment);
   assert.throws(() => parseModelProviders("x", environment), /MODEL_PROVIDERS must be a list of providers/);

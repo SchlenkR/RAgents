@@ -14,6 +14,8 @@ import {
   type PluginHost,
   ToolRegistry,
   TurnScheduler,
+  FixedWorkspaces,
+  claimTurn,
   runtimeMethods,
   artifactContentRoute,
   type AccessContext,
@@ -24,7 +26,6 @@ import {
   resolveExecution,
   throwRejected,
   type AgentProfile,
-  type AgentActor,
   type CatalogModel,
   type ExecutableActor,
   type ModelCatalog,
@@ -36,6 +37,8 @@ import {
   type RunStopBoundary,
   type RunStopOperation,
   type RunView,
+  type TurnSchedulerOptions,
+  type TurnUsage,
   type StartOptionContributionRegistry,
   type Workspaces,
 } from "@ragents/engine";
@@ -54,7 +57,7 @@ import { selectedSystemPrompts } from "../plugin-support/system-prompts.js";
 import { productAgent, productRuntimeToken, type ActorRole, type ProductActor } from "./product-runtime.js";
 import { storedStartOption, storedSystemPrompt } from "./start-option-state.js";
 import { restartStartOptionId } from "../plugin-support/start-options-contract.js";
-import { chatModelSelection, isChatAgent, selectedAgentTools, storedModelChoice, withAgentLimits } from "./chat-agent.js";
+import { chatAgentSpawnSettings, chatModelSelection, currentAgentEquipment, isChatAgent, selectedAgentTools, storedModelChoice } from "./chat-agent.js";
 import { runtimeBridgeToken } from "./runtime-bridge.js";
 import type { SkillReader } from "./host-services.js";
 import { workspaceRuntimeToken, type SessionWorkspace } from "./workspace-runtime.js";
@@ -189,9 +192,11 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
   const productRuntime = options.plugins.service(productRuntimeToken);
   const defaultAgent = productAgent(productRuntime, productRuntime.defaultAgent);
   options.plugins.skills.assertAgentsDeclared(productRuntime.agents.map((agent) => agent.name));
+  const globalChat = options.plugins.optionalService(globalChatToken);
+  const coordinatorTools = globalChat?.toolNames ?? null;
   const services = {
     ...runtimeServices, nativeTypeScriptExecutor, ...(actorPrograms ? {actorPrograms} : {}),
-    resolveUndeclaredPrimary: (actor: AgentActor) => withAgentLimits(actor, defaultAgent),
+    resolveAgent: currentAgentEquipment(productRuntime.agents, defaultAgent, (runId) => globalChat?.isCoordinator(runId) ? coordinatorTools : null),
   };
   const journal = new Journal(layout.runsDir, services, {
     validateRecord: (record) => {
@@ -213,7 +218,6 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
       }
     },
   });
-  const globalChat = options.plugins.optionalService(globalChatToken);
   const roleFor = (runId: string, actor: ProductActor): ActorRole =>
     runtime.select(runId, (state) => productRuntime.roleFor(state, actor));
   const isChatActor = (runId: string, actorId: string) => runtime.select(runId, (state) => isChatAgent(state, actorId));
@@ -382,7 +386,7 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
       return [...shared, actor.kind === "agent" ? actor.prompt : "", ...contentsFor(runId, bound, texts, stable, context), ...contracts].filter(Boolean).join("\n\n");
     });
   };
-  const scheduler = new TurnScheduler(runtime, journal, {
+  const schedulerOptions: TurnSchedulerOptions = {
     drivers: { agent: agentRuntime, ...(script ? { script: script.driver } : {}) },
     actorRuntimes: options.plugins.actorRuntimes.all(),
     catalog,
@@ -410,7 +414,69 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     inputOrientation: (runId, input) => globalChat?.inputOrientation && globalChat.isCoordinator(runId)
       ? globalChat.inputOrientation(runtime, runId, input) : "",
     onError: (error) => console.error(`Turn failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`),
-  });
+  };
+  const scheduler = new TurnScheduler(runtime, journal, schedulerOptions);
+  const warmUpAgent = async (name: string, signal: AbortSignal): Promise<TurnUsage> => {
+    const agent = productAgent(productRuntime, name);
+    const previewJournal = new Journal(":memory:", services);
+    const preview = new Orchestration(previewJournal, services);
+    const runId = services.newId("run");
+    const release = runtime.showPreview(runId, preview);
+    try {
+      const startOptions = options.plugins.startOptions;
+      const run = preview.createRun({ commandId: "warm-up:run" }, {
+        runId, agent: name, title: productRuntime.runTitle, ownerHandle: productRuntime.ownerHandle, ownerDisplayName: productRuntime.ownerDisplayName,
+        initialPluginStates: startOptions.entries().map((entry) => ({
+          pluginId: entry.option.id, state: startOptions.defaultValue(entry.option.id, { runId, userId: null, agent: name, values: {} }),
+        })),
+      });
+      const execution = resolveExecution(catalog, { profile: name }, name, catalog.modelList);
+      const settings = await chatAgentSpawnSettings(agent, agent.tools, agent.label ?? agent.name, execution);
+      const spawned = preview.spawnAgent({ actorId: run.ownerId, commandId: "warm-up:spawn" }, runId, { ...settings, task: "Hello." });
+      const input = spawned.inputs.at(-1)!;
+      preview.selectPrimaryActor({ actorId: run.ownerId, commandId: "warm-up:primary" }, runId, input.actorId);
+      const turn = claimTurn(preview, runId, input.actorId, input.id, "warm-up:turn");
+      return await new TurnScheduler(preview, previewJournal, { ...schedulerOptions, workspaces: new FixedWorkspaces(layout.sessionDir(runId)) }).warmUp(turn, signal);
+    } finally {
+      release();
+      previewJournal.close();
+    }
+  };
+  const warmPromptCaches = async (signal: AbortSignal): Promise<void> => {
+    const modelRuntime = await options.modelRuntime;
+    const agents = productRuntime.agents.flatMap((agent) => {
+      const profile = catalog.profiles().find((entry) => entry.name === agent.name);
+      return profile?.driver === "agent" && modelRuntime?.getModel(profile.provider, profile.model)?.warmPromptCache ? [{ agent: agent.name, model: modelLabel(profile.provider, profile.model) }] : [];
+    });
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort);
+    const unsubscribe = journal.subscribe((events) => {
+      if (events.some((event) => event.type === "turn.started")) abort();
+    });
+    try {
+      for (const [index, { agent, model }] of agents.entries()) {
+        if (scheduler.hasRunningTurn()) abort();
+        const started = Date.now();
+        try {
+          controller.signal.throwIfAborted();
+          const usage = await warmUpAgent(agent, controller.signal);
+          console.log(`Prompt cache warm-up of ${agent} on ${model}: ${Date.now() - started} ms, ${usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens} prompt tokens`);
+        } catch (error) {
+          if (controller.signal.aborted) {
+            console.log(`Prompt cache warm-up stopped; skipped: ${agents.slice(index).map((entry) => entry.agent).join(", ")}`);
+            return;
+          }
+          console.warn(`Prompt cache warm-up of ${agent} on ${model} failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    } finally {
+      unsubscribe();
+      signal.removeEventListener("abort", abort);
+    }
+  };
+  const warmUpController = new AbortController();
+  let warmUp: Promise<void> = Promise.resolve();
   const stopExternal: RunStopBoundary = (runId) => {
     options.abortRunStart?.(runId);
     return scheduler.haltRun(runId, async (runtimeStopped, runtimeSettled) => {
@@ -503,8 +569,11 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     skillFolders,
     start: () => {
       scheduler.start();
+      warmUp = warmPromptCaches(warmUpController.signal).catch((error: unknown) => console.warn("Prompt cache warm-up failed:", error));
     },
     shutdown: async () => {
+      warmUpController.abort();
+      await warmUp;
       const results = await Promise.allSettled([
         scheduler.stop(),
         options.plugins.lifecycle.shutdown(),
