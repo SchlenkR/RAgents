@@ -37,7 +37,7 @@ const hostFor = (executor: WorkspaceExecutor, bashTimeoutSeconds?: number) => ne
 const bashOf = async (host: WorkspaceSandboxHost) => {
   const bash = (await host.workspaceTools().tools({ runId: "run-1" } as PluginContext)).find((tool) => tool.name === "bash");
   assert.ok(bash);
-  return { bash, run: (input: unknown) => bash.run({ signal: new AbortController().signal } as ToolScope, "call-1", input as never) };
+  return { bash, run: (input: unknown) => bash.run({ signal: new AbortController().signal, caller: { runId: "run-1", actorId: "agent-1", turnId: null } } as ToolScope, "call-1", input as never) };
 };
 
 const withBashTimeoutVariable = <T>(value: string | undefined, read: () => T): T => {

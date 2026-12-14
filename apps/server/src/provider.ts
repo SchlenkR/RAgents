@@ -121,6 +121,7 @@ export class RunSessionProvider implements ChatSessionProvider {
       sessionWorkspaceFor: (runId, signal) => this.sessionWorkspace(runId, () => {}, signal),
       sessions: () => this.sessionManagement(),
       modelRuntime: () => this.getModelRuntime(),
+      skillFolders: (reader) => this.requireEngine().skillFolders(reader),
       ...(apiBaseUrl === undefined ? {} : { apiBaseUrl }),
     });
   }

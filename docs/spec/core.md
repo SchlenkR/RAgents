@@ -671,7 +671,9 @@ check before the first step measures the existing context against the new model'
 
 The runtime calls the plugins' hooks (`beforeModelCall`, `beforeCompaction`, `beforeMasking`, `afterToolCall`, `plugins.md`) directly
 (`AgentHook`, `drivers/agent-hooks.ts`). It attaches the notes of `beforeModelCall` only to the one
-request; they are not context. A `newestOnly` returned by `afterToolCall` is recorded with the
+request; they are not context. `afterToolCall` sees every tool result, also the error of a call
+that never ran because the tool is unknown, its arguments are invalid, or the turn was cancelled;
+`args` is then undefined. A `newestOnly` returned by `afterToolCall` is recorded with the
 result under the hook's identifier; if several hooks return one, the last one applies. What a
 hook keeps with `call.keep` is stored in the journal as `plugin.state-replaced` with actor scope
 under the identifier of the contribution and comes back as `call.kept`, also after a restart.
@@ -755,11 +757,23 @@ the rendered input text with its text attachments, without the orientation. The 
 no skill bodies and may return `ABSTAIN`. Errors do not block the main turn but leave the normal
 skill catalog unchanged. Inputs taken over through steering are not classified.
 
-A skill name exists exactly once in the whole profile, also across audiences, because it determines
-the folder under which the model reaches the skill. If two plugins deliver a skill of the same
-name, the start aborts with both folders (`SkillContributionRegistry.assertUniqueNames`); if a
-runtime still gets two, its creation and thus the turn fails with both SKILL.md paths, instead of
-catalog and preloading silently taking the first. Catalog and preloading name a skill under
+Which skills an actor has is decided once, in `Engine.skillFolders`: an actor running as a
+declared agent gets the skills meant for every agent plus those whose contribution names that
+agent in `agents` (`plugins.md`, Skills and starting tasks); an actor without a declared agent,
+such as a fork, a script, or an external actor, gets only the skills meant for every agent, and
+the global coordinator none. The catalog, preloading, and the `@skills` alias of the file tools
+read this one answer, so an agent reaches exactly the skills its catalog lists. A call within a
+run without an acting actor, such as the display of a document for the user, reaches the skills
+meant for every agent (`SkillContributionRegistry.shared`).
+
+A skill name exists exactly once among the skills of one agent, also across audiences, because it
+determines the folder under which the model reaches the skill. Two agents that never share a skill
+may each have their own folder under the same name. If two contributions deliver a skill of the
+same name to one agent, the start aborts with both folders
+(`SkillContributionRegistry.assertUniqueNames`), and a contribution naming an agent that the
+product does not declare aborts it as well (`assertAgentsDeclared`); if a runtime still gets two,
+its creation and thus the turn fails with both SKILL.md paths, instead of catalog and preloading
+silently taking the first. Catalog and preloading name a skill under
 `Skill.location`, `@skills/<name>/SKILL.md`: the location where the model's tools reach it
 read-only in every binding (`plugins.md`, section Workspace, sandbox tools, and processes), never
 under the path on the server from which the host reads the body (`Skill.filePath`). Relative paths

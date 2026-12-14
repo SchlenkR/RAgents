@@ -170,6 +170,7 @@ export interface SettingsSkill {
   id: string;
   owner: string;
   audiences: readonly SettingsSkillAudience[];
+  agents?: readonly string[];
   paths: readonly string[];
 }
 
@@ -300,6 +301,7 @@ const isSettingsSkill = (value: unknown): value is SettingsSkill =>
   && typeof value.owner === "string"
   && Array.isArray(value.audiences)
   && value.audiences.every((audience) => audience === "chat" || audience === "agent")
+  && (value.agents === undefined || isStringArray(value.agents))
   && isStringArray(value.paths);
 
 const isSettingsSkillFile = (value: unknown): value is SettingsSkillFile =>

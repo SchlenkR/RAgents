@@ -96,7 +96,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
     "@ragents/host/ragents/global-chat": ["globalChatToken", "runManagementToken"],
     "@ragents/host/ragents/host-services": [
       "executorContributionsToken", "hostAddressToken", "runtimeProviderToken", "runOwnerAccessToken", "userAccessToken", "secretEnvNamesToken", "runGuardToken", "runWorkspaceProviderToken",
-      "runReadGuardToken", "workspaceGuardToken",
+      "runReadGuardToken", "skillFoldersToken", "workspaceGuardToken",
     ],
     "@ragents/host/ragents/product-agent": [],
     "@ragents/host/ragents/product-runtime": ["productAgent", "productRuntimeToken"],

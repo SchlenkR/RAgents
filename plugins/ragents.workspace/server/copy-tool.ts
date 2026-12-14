@@ -23,7 +23,7 @@ export const createCopyTool = (sandbox: Pick<SandboxServices, "execute">): RunFu
     available: alwaysAvailable,
     executionMode: "sequential",
     run: async ({ caller, signal }, toolCallId, input) => {
-      const call = { toolCallId, ...(signal ? { signal } : {}) };
+      const call = { toolCallId, caller: caller.actorId, ...(signal ? { signal } : {}) };
       const content = await sandbox.execute(caller.runId, BYTE_OPERATIONS.read, { path: input.source, recursive: true }, call) as FileBytes;
       await sandbox.execute(caller.runId, BYTE_OPERATIONS.write, { path: input.destination, content }, call);
       const count = content.kind === "file" ? 1 : content.files.length;

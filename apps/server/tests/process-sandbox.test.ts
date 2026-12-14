@@ -175,7 +175,7 @@ const coordinatorFixture = async (network: readonly string[] = PROCESS_SANDBOX_D
   const bash = async (command: string): Promise<string> => {
     const tool = tools.find((entry) => entry.name === "bash");
     assert.ok(tool);
-    return String(await tool.run({ signal: new AbortController().signal } as ToolScope, "test-bash", { command, timeout: 30_000 } as never));
+    return String(await tool.run({ signal: new AbortController().signal, caller: { runId: "coordinator", actorId: "coordinator", turnId: null } } as ToolScope, "test-bash", { command, timeout: 30_000 } as never));
   };
   const snippet = async (source: string, directory?: string, isolated = true): Promise<unknown> => {
     const request: NativeTypeScriptRequest = {

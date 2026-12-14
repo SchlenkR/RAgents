@@ -10,6 +10,7 @@ import {
     PluginHost,
     StartOptionContributionRegistry,
 } from "../src/plugin-host.ts";
+import type { SkillContribution } from "../src/plugin-types.ts";
 import { canonicalHash } from "../src/runtime/canonical-hash.ts";
 import { DomainError } from "../src/runtime/domain-error.ts";
 
@@ -652,4 +653,53 @@ test("a run condition takes prompts, skills and agent hooks of its plugin out of
     assert.deepEqual(host.agentRuntime.resolve(agent("own")).map((hook) => hook.id), ["test.open.hook", "test.gated.hook"]);
     assert.deepEqual(host.agentRuntime.resolve(agent("foreign")).map((hook) => hook.id), ["test.open.hook"]);
     assert.throws(() => host.prompts.runOverrides("broken"), /not determined/);
+});
+
+test("a skill limited to agents reaches only actors running as them, and each agent may have its own folder under one name", async () => {
+    const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/unused", storageModes: { sessionsRoot: 0o700, session: 0o700 } });
+    host.register({
+        manifest: { id: "test.notes" },
+        register: (registration) => registration.skills(
+            { id: "test.notes.common", paths: () => ["/skills/common/style"] },
+            { id: "test.notes.writer", agents: ["writer"], paths: () => ["/skills/writer/notes"] },
+            { id: "test.notes.reviewer", agents: ["reviewer"], paths: () => ["/skills/reviewer/notes"] },
+        ),
+    });
+    await host.initialize();
+    host.skills.assertAgentsDeclared(["writer", "reviewer"]);
+    const actor = (agent?: string) => ({ runId: "run", agentId: "actor", audience: "agent" as const, workspace: "/unused", ...(agent ? { agent } : {}) });
+
+    assert.deepEqual(await host.skills.resolve(actor("writer")), ["/skills/common/style", "/skills/writer/notes"]);
+    assert.deepEqual(await host.skills.resolve(actor("reviewer")), ["/skills/common/style", "/skills/reviewer/notes"]);
+    assert.deepEqual(await host.skills.resolve(actor()), ["/skills/common/style"]);
+    assert.deepEqual(await host.skills.shared("run"), ["/skills/common/style"]);
+    assert.deepEqual(await host.skills.global(), ["/skills/common/style", "/skills/writer/notes", "/skills/reviewer/notes"]);
+    assert.deepEqual((await host.skills.describe(actor("writer"))).map((entry) => [entry.id, entry.agents]), [
+        ["test.notes.common", undefined],
+        ["test.notes.writer", ["writer"]],
+    ]);
+    assert.throws(() => host.skills.assertAgentsDeclared(["writer"]),
+        /Skill contribution test\.notes\.reviewer of test\.notes names the undeclared agent reviewer; declared agents: writer/);
+});
+
+test("a skill limited to agents needs valid agent names, and one name stays unique within the skills of each agent", async () => {
+    const host = () => new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/unused", storageModes: { sessionsRoot: 0o700, session: 0o700 } });
+    const register = (target: PluginHost, ...skills: SkillContribution[]) =>
+        target.register({ manifest: { id: "test.notes" }, register: (registration) => registration.skills(...skills) });
+
+    assert.throws(() => register(host(), { id: "test.none", agents: [], paths: () => [] }), /test\.none names no valid agent/);
+    assert.throws(() => register(host(), { id: "test.blank", agents: [" "], paths: () => [] }), /test\.blank names no valid agent/);
+    assert.throws(() => register(host(), { id: "test.twice", agents: ["writer", "writer"], paths: () => [] }), /test\.twice names an agent more than once/);
+
+    const shadowed = host();
+    register(shadowed,
+        { id: "test.common", paths: () => ["/skills/common/notes"] },
+        { id: "test.writer", agents: ["writer"], paths: () => ["/skills/writer/notes"] });
+    await assert.rejects(shadowed.initialize(), /The skill name notes is used more than once for the agent writer: \/skills\/common\/notes, \/skills\/writer\/notes/);
+
+    const doubled = host();
+    register(doubled,
+        { id: "test.first", agents: ["writer", "reviewer"], paths: () => ["/skills/first/notes"] },
+        { id: "test.second", agents: ["reviewer"], paths: () => ["/skills/second/notes"] });
+    await assert.rejects(doubled.initialize(), /The skill name notes is used more than once for the agent reviewer/);
 });

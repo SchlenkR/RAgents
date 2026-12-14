@@ -72,7 +72,7 @@ export interface AfterToolCallContext {
 	assistantMessage: AssistantMessage;
 	/** The raw tool call block from `assistantMessage.content`. */
 	toolCall: AgentToolCall;
-	/** Validated tool arguments for the target tool schema. */
+	/** Validated tool arguments for the target tool schema; undefined when the call failed before validation or execution, such as an unknown tool. */
 	args: unknown;
 	/** The executed tool result before any `afterToolCall` overrides are applied. */
 	result: AgentToolResult<any>;

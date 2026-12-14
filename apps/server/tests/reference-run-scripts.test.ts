@@ -62,6 +62,7 @@ const referenceFixture = async (profileName = "core") => {
       ensureSession: () => {},
       ensureWorkspaceAccess: () => {},
       runtime: () => runtime,
+      skillFolders: () => Promise.resolve([]),
       sessionWorkspaceFor: () => Promise.resolve({
         cwd: workspaceDirectory,
         currentRoot: () => Promise.resolve(workspaceDirectory),

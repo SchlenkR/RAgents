@@ -16,6 +16,7 @@ import {
   runReadGuardToken,
   userAccessToken,
   secretEnvNamesToken,
+  skillFoldersToken,
   runGuardToken,
   runWorkspaceProviderToken,
   workspaceGuardToken,
@@ -75,6 +76,10 @@ export const composeProfile = (options: ProfileComposition, bridges: HostBridges
     if (!bridges.modelRuntime) throw new Error("The host provides no model runtime");
     return bridges.modelRuntime();
   }, alias));
+  host.provideHost(skillFoldersToken, (reader) => {
+    if (!bridges.skillFolders) throw new Error("The host provides no skill resolution");
+    return bridges.skillFolders(reader);
+  });
   host.provideHost(secretEnvNamesToken, () =>
     [...new Set([...HOST_SECRET_ENV_NAMES, ...host.config.secretKeys()])]);
   for (const id of options.pluginIds) {

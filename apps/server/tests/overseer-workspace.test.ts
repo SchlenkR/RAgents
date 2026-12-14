@@ -29,7 +29,7 @@ const isolated = async () => {
   const invoke = async (name: string, params: unknown) => {
     const tool = tools.find((entry) => entry.name === name);
     assert.ok(tool, name);
-    return tool.run({ signal: new AbortController().signal } as ToolScope, `test-${name}`, params as never);
+    return tool.run({ signal: new AbortController().signal, caller: { runId: "overseer", actorId: "coordinator", turnId: null } } as ToolScope, `test-${name}`, params as never);
   };
   return { directory, cwd, journals, workspace, host, tools, invoke, close: async () => { await host.shutdownAll(); await rm(directory, { recursive: true, force: true }); } };
 };

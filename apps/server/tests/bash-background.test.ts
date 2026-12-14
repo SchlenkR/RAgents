@@ -121,7 +121,7 @@ test("run_in_background needs task_output and task_stop for the calling actor an
     ["read", "parallel"], ["edit", "parallel"], ["write", "parallel"], ["bash", "sequential"], ["task_output", "parallel"], ["task_stop", "sequential"],
   ]);
   const bash = tools.find((tool) => tool.name === "bash")!;
-  const scope = { signal: undefined, availableFunctions: () => tools.filter((tool) => tool.name === "bash" || tool.name === "task_output") } as unknown as ToolScope;
+  const scope = { signal: undefined, caller: { runId: "run-1", actorId: "agent-1", turnId: null }, availableFunctions: () => tools.filter((tool) => tool.name === "bash" || tool.name === "task_output") } as unknown as ToolScope;
   await assert.rejects(bash.run(scope, "call-1", { command: "npm run dev", run_in_background: true } as never), (error: unknown) =>
     error instanceof DomainError && error.code === "background-tools-missing"
       && error.message.startsWith("run_in_background needs task_stop to read and stop the command, and this actor does not have it."));

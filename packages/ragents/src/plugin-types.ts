@@ -98,6 +98,8 @@ export interface PublicSkillContribution {
   id: string;
   owner: string;
   audiences: readonly AgentAudience[];
+  /** Present only for a contribution limited to these agents. */
+  agents?: readonly string[];
   paths: readonly string[];
 }
 
@@ -184,6 +186,8 @@ export interface RegisteredOperationDescriptor extends OperationDescriptor {
 export interface AgentContributionContext {
   runId: string;
   agentId: string;
+  /** The declared agent the actor runs as, the same name prompt contributions receive; missing for an actor without one. */
+  agent?: string;
   audience: AgentAudience;
   workspace: string;
 }
@@ -333,6 +337,8 @@ export type PublicStartEntry = StartEntryBase & { owner: string } & (
 export interface SkillContribution {
   id: string;
   audiences?: readonly AgentAudience[];
+  /** Only actors running as one of these declared agents get these skills; without it every actor does. */
+  agents?: readonly string[];
   paths: (
     context: AgentContributionContext | undefined,
   ) => readonly string[] | Promise<readonly string[]>;

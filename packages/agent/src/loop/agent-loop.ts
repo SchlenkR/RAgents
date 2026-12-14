@@ -416,24 +416,24 @@ async function executeToolCallsSequential(
 		});
 
 		const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
-		let finalized: FinalizedToolCallOutcome;
-		if (preparation.kind === "immediate") {
-			finalized = {
-				toolCall,
-				result: preparation.result,
-				isError: preparation.isError,
-			};
-		} else {
-			const executed = await executePreparedToolCall(preparation, signal, emit);
-			finalized = await finalizeExecutedToolCall(
-				currentContext,
-				assistantMessage,
-				preparation,
-				executed,
-				config,
-				signal,
-			);
-		}
+		const finalized =
+			preparation.kind === "immediate"
+				? await finalizeExecutedToolCall(
+						currentContext,
+						assistantMessage,
+						{ toolCall, args: undefined },
+						preparation,
+						config,
+						signal,
+					)
+				: await finalizeExecutedToolCall(
+						currentContext,
+						assistantMessage,
+						preparation,
+						await executePreparedToolCall(preparation, signal, emit),
+						config,
+						signal,
+					);
 
 		await emitToolExecutionEnd(finalized, emit);
 		const toolResultMessage = createToolResultMessage(finalized);
@@ -472,11 +472,14 @@ async function executeToolCallsParallel(
 
 		const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
 		if (preparation.kind === "immediate") {
-			const finalized = {
-				toolCall,
-				result: preparation.result,
-				isError: preparation.isError,
-			} satisfies FinalizedToolCallOutcome;
+			const finalized = await finalizeExecutedToolCall(
+				currentContext,
+				assistantMessage,
+				{ toolCall, args: undefined },
+				preparation,
+				config,
+				signal,
+			);
 			await emitToolExecutionEnd(finalized, emit);
 			finalizedCalls.push(finalized);
 			if (signal?.aborted) {
@@ -647,10 +650,11 @@ async function executePreparedToolCall(
 	}
 }
 
+/** Every tool result passes `afterToolCall`, also a call that failed before it ran. */
 async function finalizeExecutedToolCall(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
-	prepared: PreparedToolCall,
+	prepared: Pick<PreparedToolCall, "toolCall" | "args">,
 	executed: ExecutedToolCallOutcome,
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,

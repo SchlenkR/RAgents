@@ -665,7 +665,7 @@ test("missing, unknown and wrongly typed parameters are refused with parameters-
     [{ topic: "Launch", rounds: 9 }, /rounds must be <= 5, got 9/],
     [{ topic: "Launch", strict: "yes" }, /strict must be boolean, got "yes"/],
     [{ topic: "Launch", style: "quiet" }, /style got "quiet", allowed values: calm, loud/],
-    [{ topic: "Launch", mood: "angry" }, /mood must be equal to one of the allowed values, got "angry"/],
+    [{ topic: "Launch", mood: "angry" }, /mood got "angry", allowed values: happy, sad/],
     [{ topic: "Launch", model: 7 }, /model must be string, got 7/],
   ];
   for (const [parameters, complaint] of refusals) {

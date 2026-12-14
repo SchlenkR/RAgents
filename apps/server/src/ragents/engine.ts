@@ -56,6 +56,7 @@ import { storedStartOption, storedSystemPrompt } from "./start-option-state.js";
 import { restartStartOptionId } from "../plugin-support/start-options-contract.js";
 import { chatModelSelection, isChatAgent, selectedAgentTools, storedModelChoice, withAgentLimits } from "./chat-agent.js";
 import { runtimeBridgeToken } from "./runtime-bridge.js";
+import type { SkillReader } from "./host-services.js";
 import { workspaceRuntimeToken, type SessionWorkspace } from "./workspace-runtime.js";
 import { globalChatToken, globalRunPolicyOf } from "./global-chat.js";
 import { NodeTypeScriptExecutor } from "../plugin-support/native-typescript-executor.js";
@@ -155,6 +156,8 @@ export interface Engine {
   methods: readonly MethodContribution[];
   artifactRoute: HttpRouteContribution;
   stopRun: RunStopOperation;
+  /** The skill folders a reader reaches under `@skills`; for an agent the same as its skill overview. */
+  skillFolders: (reader?: SkillReader) => Promise<readonly string[]>;
   shutdown: () => Promise<void>;
 }
 
@@ -185,6 +188,7 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
   const actorPrograms = options.plugins.optionalService(actorProgramsToken);
   const productRuntime = options.plugins.service(productRuntimeToken);
   const defaultAgent = productAgent(productRuntime, productRuntime.defaultAgent);
+  options.plugins.skills.assertAgentsDeclared(productRuntime.agents.map((agent) => agent.name));
   const services = {
     ...runtimeServices, nativeTypeScriptExecutor, ...(actorPrograms ? {actorPrograms} : {}),
     resolveUndeclaredPrimary: (actor: AgentActor) => withAgentLimits(actor, defaultAgent),
@@ -213,12 +217,34 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
   const roleFor = (runId: string, actor: ProductActor): ActorRole =>
     runtime.select(runId, (state) => productRuntime.roleFor(state, actor));
   const isChatActor = (runId: string, actorId: string) => runtime.select(runId, (state) => isChatAgent(state, actorId));
-  const contributionContextFor = (context: AgentRuntimeContext): AgentContributionContext => ({
-    runId: context.runId,
-    agentId: context.agentId,
-    workspace: context.workspace,
-    audience: context.audience ?? "agent",
-  });
+  const agentOfActor = (runId: string, actorId: string): string | undefined => {
+    const actor = runtime.select(runId, (state) => state.actors.get(actorId));
+    if (!actor || actor.kind === "human") throw new Error(`The actor ${actorId} of run ${runId} is no executable actor`);
+    return agentFor(actor, isChatActor(runId, actorId))?.name;
+  };
+  const contributionContextFor = (context: AgentRuntimeContext): AgentContributionContext => {
+    const agent = agentOfActor(context.runId, context.agentId);
+    return {
+      runId: context.runId,
+      agentId: context.agentId,
+      ...(agent === undefined ? {} : { agent }),
+      workspace: context.workspace,
+      audience: context.audience ?? "agent",
+    };
+  };
+  const skillsOf = async (context: AgentContributionContext): Promise<readonly string[]> =>
+    globalChat?.isCoordinator(context.runId) ? [] : options.plugins.skills.resolve(context);
+  const skillFolders = async (reader?: SkillReader): Promise<readonly string[]> => {
+    if (reader === undefined) return options.plugins.skills.global();
+    if (reader.actorId === undefined) return globalChat?.isCoordinator(reader.runId) ? [] : options.plugins.skills.shared(reader.runId);
+    return skillsOf(contributionContextFor({
+      runId: reader.runId,
+      agentId: reader.actorId,
+      workspace: options.workspaces.ensure(reader.runId),
+      allowedToolNames: null,
+      audience: isChatActor(reader.runId, reader.actorId) ? "chat" : "agent",
+    }));
+  };
   const agentRuntime = new AgentLoopDriver({
     modelRuntime: options.modelRuntime,
     audienceFor: (runId, actorId) => isChatActor(runId, actorId) ? "chat" : "agent",
@@ -227,8 +253,7 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
       if (type === "error") console.error(log);
       else console.warn(log);
     },
-    resolveSkills: async (context) => globalChat?.isCoordinator(context.runId) ? []
-      : (await options.plugins.skills.resolve(contributionContextFor(context))).map(skillOfDirectory),
+    resolveSkills: async (context) => (await skillsOf(contributionContextFor(context))).map(skillOfDirectory),
     resolveHooks: (context) => options.plugins.agentRuntime.resolve(contributionContextFor(context)),
   });
   const configuredModels = await Promise.all(options.plugins.profiles.models().map(async (model) => {
@@ -475,6 +500,7 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     methods,
     artifactRoute,
     stopRun: runStopper.stop,
+    skillFolders,
     start: () => {
       scheduler.start();
     },

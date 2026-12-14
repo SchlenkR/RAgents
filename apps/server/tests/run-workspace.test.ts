@@ -62,7 +62,7 @@ const agentTool = async (runtime: RunWorkspaceRuntime, runId: string, name: stri
   const tools = await runtime.sandbox.workspaceTools().tools({ runId } as PluginContext);
   const tool = tools.find((entry) => entry.name === name);
   if (!tool) throw new Error(`The workspace tool ${name} is missing`);
-  return tool.run({ signal: undefined } as never, "call-1", input as never);
+  return tool.run({ signal: undefined, caller: { runId, actorId: "agent-1", turnId: null } } as never, "call-1", input as never);
 };
 
 const textOf = (result: unknown): string => (result as { content: { text: string }[] }).content.map((part) => part.text).join("\n");

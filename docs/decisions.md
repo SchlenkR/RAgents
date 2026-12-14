@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-13: Skills can belong to declared agents
+
+Chapters `spec/core.md` and `spec/plugins.md`.
+
+Agents with different roles need different knowledge, and one prompt text should read
+`@skills/<name>/...` without naming the agent. Every agent saw every skill of the profile, and
+the file tools reached them through a catalog of the whole profile, so a host that wanted one
+knowledge folder per agent had to patch the sandbox host. A skill contribution can now name
+declared agents in `agents`, and the engine answers in one place which folders an actor has: the
+skills for every agent plus those naming the agent it runs as. Catalog, preloading, and the
+`@skills` alias read that answer, so what an agent reaches is what its catalog lists. A name is
+unique per agent instead of per profile, so agents that share no skill may each keep a folder
+under the same name. The caller travels explicitly with each sandbox call and is stripped before
+any executor, so workstations learn nothing new; inside the server the sandbox host carries it
+into the run-keyed executor contexts, which stay as they are. A call without an acting actor,
+such as the document display for the user, reaches only the skills for every agent of plugins
+that apply in the run, which also ends the reach of run-conditioned skills into foreign runs. The
+contribution names agents rather than taking a function of the actor, so the settings show and
+the start checks which agent gets which skill. Along the way `afterToolCall` now also sees calls
+that failed before they ran, such as an unknown tool, as its contract always said.
+
 ## 2026-12-13: Older tool results can be masked before compaction
 
 Chapters `spec/core.md`, `spec/plugins.md`, `spec/profiles.md`, `operations.md`, `usage.md`, and

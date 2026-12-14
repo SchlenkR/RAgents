@@ -431,42 +431,86 @@ export class SkillContributionRegistry {
       if (audiences.some((audience) => audience !== "chat" && audience !== "agent")) {
         throw new Error(`Skill contribution ${skill.id} contains an invalid audience`);
       }
+      const agents = skill.agents;
+      if (agents !== undefined && (agents.length === 0 || agents.some((agent) => typeof agent !== "string" || !agent.trim()))) {
+        throw new Error(`Skill contribution ${skill.id} names no valid agent; omit agents for a skill of every agent`);
+      }
+      if (agents !== undefined && new Set(agents).size !== agents.length) {
+        throw new Error(`Skill contribution ${skill.id} names an agent more than once`);
+      }
     }
     this.#skills.register(owner, skills);
   }
 
+  /** Every skill folder of the profile, whichever agent it belongs to. */
   global(): Promise<readonly string[]> {
     return this.resolve(undefined);
   }
 
-  /** A skill name determines its skill across the whole profile, across audiences too; two folders with the same name fail at startup. */
+  /** Within the skills of one agent a name determines its folder, across audiences too; agents that never share a skill may each have their own folder under the same name. */
   async assertUniqueNames(): Promise<void> {
-    const paths = await this.global();
-    for (const name of new Set(paths.map(skillNameOf))) {
-      const named = paths.filter((entry) => skillNameOf(entry) === name);
-      if (named.length > 1) throw new Error(`The skill name ${name} is used more than once in the profile: ${named.join(", ")}`);
+    const entries = await this.describe(undefined);
+    const agents = [...new Set(entries.flatMap((entry) => entry.agents ?? []))];
+    for (const agent of [undefined, ...agents]) {
+      const paths = entries.filter((entry) => !entry.agents || (agent !== undefined && entry.agents.includes(agent))).flatMap((entry) => entry.paths);
+      for (const name of new Set(paths.map(skillNameOf))) {
+        const named = paths.filter((entry) => skillNameOf(entry) === name);
+        if (named.length > 1) {
+          throw new Error(`The skill name ${name} is used more than once ${agent === undefined ? "in the profile" : `for the agent ${agent}`}: ${named.join(", ")}`);
+        }
+      }
     }
   }
 
+  /** A contribution for named agents must name declared ones. */
+  assertAgentsDeclared(declared: readonly string[]): void {
+    for (const { owner, value } of this.#skills.entries()) {
+      const unknown = value.agents?.filter((agent) => !declared.includes(agent)) ?? [];
+      if (unknown.length > 0) {
+        throw new Error(`Skill contribution ${value.id} of ${owner} names the undeclared agent ${unknown.join(", ")}; declared agents: ${declared.join(", ")}`);
+      }
+    }
+  }
+
+  /** Without a context every folder of the profile; with one the skills of that agent, each name once. */
   async resolve(context: AgentContributionContext | undefined): Promise<readonly string[]> {
     const paths = (await this.describe(context)).flatMap((entry) => entry.paths);
     const unique = new Set(paths);
     if (unique.size !== paths.length) throw new Error("An agent skill path is registered more than once");
+    if (context) assertOneFolderPerName(paths, `the actor ${context.agentId} in run ${context.runId}`);
     return [...unique];
+  }
+
+  /** What a run reaches without an acting agent, such as the display for its user: the skills meant for every agent, from the plugins that apply in the run. */
+  async shared(runId: string): Promise<readonly string[]> {
+    const entries = this.#skills.entries().filter(({ owner, value }) => !value.agents && this.#conditions.applies(owner, runId));
+    const paths = (await Promise.all(entries.map(({ value }) => value.paths(undefined)))).flat();
+    if (new Set(paths).size !== paths.length) throw new Error("An agent skill path is registered more than once");
+    assertOneFolderPerName(paths, `run ${runId}`);
+    return paths;
   }
 
   async describe(context: AgentContributionContext | undefined): Promise<readonly PublicSkillContribution[]> {
     const allAudiences = ["chat", "agent"] as const satisfies readonly AgentAudience[];
-    const entries = this.#skills.entries().filter(({ value }) =>
-      !context || !value.audiences || value.audiences.includes(context.audience));
+    const entries = this.#skills.entries().filter(({ value }) => !context
+      || ((!value.audiences || value.audiences.includes(context.audience))
+        && (!value.agents || (context.agent !== undefined && value.agents.includes(context.agent)))));
     return Promise.all(entries.map(async ({ owner, value }) => ({
       id: value.id,
       owner,
       audiences: value.audiences ?? allAudiences,
+      ...(value.agents ? { agents: value.agents } : {}),
       paths: context && !this.#conditions.applies(owner, context.runId) ? [] : await value.paths(context),
     })));
   }
 }
+
+const assertOneFolderPerName = (paths: readonly string[], reader: string): void => {
+  for (const name of new Set(paths.map(skillNameOf))) {
+    const named = paths.filter((entry) => skillNameOf(entry) === name);
+    if (named.length > 1) throw new Error(`The skill name ${name} names more than one folder for ${reader}: ${named.join(", ")}`);
+  }
+};
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const GUIDE_ID = /^[a-z0-9][a-z0-9.-]*$/;

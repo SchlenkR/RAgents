@@ -12,6 +12,7 @@ import {
   userAccessToken,
   runGuardToken,
   runWorkspaceProviderToken,
+  skillFoldersToken,
   workspaceGuardToken,
 } from "@ragents/host/ragents/host-services.js";
 import { pluginAsset } from "@ragents/host/plugin-support/plugin-folder.js";
@@ -33,7 +34,7 @@ import { bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSet
 import { RunWorkspaceRuntime } from "./runtime.js";
 import { accessStartOption, accessDescription, accessNoteContribution, assertAccessBinding, securityPolicyFor } from "./security.js";
 
-const ragentsWorkspacePlugin = (skillPaths: () => Promise<readonly string[]>): RAgentsPlugin => ({
+const ragentsWorkspacePlugin: RAgentsPlugin = {
   manifest: { id: "ragents.workspace" },
   register: (host) => {
     const sessionWorkspaceFor = host.service(runWorkspaceProviderToken);
@@ -170,7 +171,7 @@ const ragentsWorkspacePlugin = (skillPaths: () => Promise<readonly string[]>): R
       storageRootFor: (runId) => path.join(host.storage.sessionsRoot, runId),
       sessionsDirectoryPattern: path.join(host.storage.sessionsRoot, "{runId}", "plugins", host.manifest.id),
       sessionWorkspaceFor,
-      skillPaths,
+      skillPaths: (reader) => host.service(skillFoldersToken)(reader),
       resolver: contribution,
       runState,
       administratorFor: (runId) => ownerAccess(runId).can("*"),
@@ -275,8 +276,8 @@ const ragentsWorkspacePlugin = (skillPaths: () => Promise<readonly string[]>): R
       },
     });
   },
-});
+};
 
 export const plugin: PluginModule = {
-  create: (host) => ragentsWorkspacePlugin(() => host.skills.global()),
+  create: () => ragentsWorkspacePlugin,
 };

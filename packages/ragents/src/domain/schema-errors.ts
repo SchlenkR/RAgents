@@ -35,8 +35,9 @@ export const schemaComplaints = (schema: unknown, input: unknown, root = "input"
 
     for (const [pointer, group] of byPath) {
         const path = pointer.split("/").slice(1).join(".") || root;
-        const allowed = group.flatMap((entry) =>
-            entry.keyword === "const" ? [String((entry.params as Record<string, unknown>).allowedValue)] : []);
+        const allowed = [...new Set(group.flatMap((entry) =>
+            entry.keyword === "const" ? [String((entry.params as Record<string, unknown>).allowedValue)]
+            : entry.keyword === "enum" ? stringsOf(entry.params, "allowedValues") : []))];
         const missing = group.flatMap((entry) => (entry.keyword === "required" ? stringsOf(entry.params, "requiredProperties") : []));
         const unknown = group.flatMap((entry) =>
             entry.keyword === "additionalProperties" ? stringsOf(entry.params, "additionalProperties") : []);

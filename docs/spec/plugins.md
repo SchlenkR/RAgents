@@ -238,7 +238,8 @@ in the profile is a startup error that names the build command.
 
 The server-side `PluginHost` has registries for:
 
-- agent hooks (`host.agentRuntime`, section Agent hooks), skill paths, and audiences
+- agent hooks (`host.agentRuntime`, section Agent hooks), skill paths, their audiences, and
+  optionally the declared agents they are limited to (section Skills and starting tasks)
 - templates (`host.startEntries`): everything a plugin puts on the Runs view, in ONE
   contract with `id`, `title`, `description`, `order`, optional `listed` (defaults to true),
   optional `guide` (ID of a web guide),
@@ -394,8 +395,8 @@ its optional agent hooks hook precisely into the agents' model calls.
 
 `host.agentRuntime(...contributions)` takes contributions with an ID and at least one of
 four hooks; one without a hook is a registration error. All first receive the agent
-(`AgentContributionContext`: run, agent, audience, working directory) and run for every
-agent, including the global coordinator:
+(`AgentContributionContext`: run, actor ID, the declared agent the actor runs as if any,
+audience, working directory) and run for every agent, including the global coordinator:
 
 - `beforeModelCall(agent, call)` before every model call of a turn. A returned text
   reaches the model as a hidden note after the conversation history, only for this call;
@@ -423,7 +424,8 @@ agent, including the global coordinator:
   hook also has `kept` and `keep`. A host refuses to start when a model sets `maskThreshold` and
   no active plugin implements this hook.
 - `afterToolCall(agent, outcome, call)` after every tool call, with its name and whether it
-  failed. A returned result made of text and image parts replaces what the model sees of
+  failed, also after a call that never ran because the tool is unknown, its arguments are
+  invalid, or the turn was cancelled. A returned result made of text and image parts replaces what the model sees of
   the call; `isError` marks it as an error. Optional `outcome.toolCallId` identifies the
   completed call, so a plugin can take its stored image result by run and call ID even
   when several calls run in parallel. `newestOnly: { kind, outdatedText }`, alone or next to
@@ -832,7 +834,10 @@ Its `actors/` collection is a server root with the alias `@actors`
 the alias and run at the server's executor for that, as does a bash with `@actors/...` as `cwd`,
 and only there is `RAGENTS_ACTORS_DIR` available (section Workspace, sandbox tools, and
 processes). The host reserves the alias `@skills` for the skill folders and `@attachments`
-for the run's attachment folder, both read-only. Attachments live under
+for the run's attachment folder, both read-only. `@skills` holds the skills of the calling actor
+(section Skills and starting tasks): each sandbox call carries its caller in
+`SandboxExecuteOptions.caller`, which never leaves the server; a call without one, such as the
+document display for the user, reaches the skills meant for every agent. Attachments live under
 `sessions/<runId>/attachments/`, regardless of the working folder's binding. File tools read
 them as `@attachments/<name>`; a bash with `cwd: "@attachments"` runs on the server, including
 for a workstation binding. Authorization and
@@ -4098,7 +4103,8 @@ footprint names the running time an input itself requires, for `bash` its time l
 as `durationMs` if the caller names none. `SandboxServices.execute` asks for the footprint
 at the server's executor, which carries the same modules as every workstation, before it
 sends anything: if the input names an alias, the operation runs at the server's executor in the context
-of the run there (`serverProcessContextFor`, below), otherwise at the binding's executor. If a
+of the run there (that of `serverProcessContextFor`, below, with the skills of the calling actor
+from `SandboxExecuteOptions.caller`), otherwise at the binding's executor. If a
 call of a run on a workstation addresses roots of both machines, such as `<id>_diagnostics` with
 `root: "@actors/app"` and `paths: ["src/a.ts"]`, it fails with `workspace-roots-mixed` (400) and
 the cause that one call reaches only one machine; for a run on the server all
@@ -4119,7 +4125,8 @@ plugin gets a local handle on the folder: on a workstation, `currentRoot()` of t
 returning a path that looks usable on the server. What really runs on
 the server, the native execution of `typescript_eval`, the actor programs, and every
 operation on a server root, receives with `SandboxServices.serverProcessContextFor(runId)`
-an explicitly named server context: on the server the same as the tools, on a
+an explicitly named server context: on the server the same as the tools except that `@skills`
+holds the skills meant for every agent, since no actor calls, on a
 workstation a separate folder of the run in the run storage (`plugins/ragents.workspace/server`)
 as the run's root, which is created on first need, never the workstation's path; the server's roots
 and a server process sandbox belong to it in both cases. A workstation run's full access and path grants apply
@@ -5531,9 +5538,24 @@ working. `start: true` also makes it selectable and requires a `title` and one n
 otherwise the body is used. Explicit contributions use `action: "skill"`, `skill`, `category`,
 and `prompt`, and the skill name must be registered.
 
-A skill's name is its folder name and unique in a profile, across audiences; two folders with one
-name stop the server at startup. The model reaches every skill folder read-only as
-`@skills/<name>/`, whichever machine the run works on: the skill overview and preloading name
+A contribution of `host.skills(...)` may name declared agents in `agents`; only actors running as
+one of them (`AgentActor.definition`) get these skills, while a contribution without `agents`
+reaches every agent. A fork, a script, or an external actor runs as no declared agent and gets
+only the skills meant for every agent, the global coordinator none. A name the product does not
+declare stops the server at startup. A plugin that keeps one knowledge folder per agent registers
+one contribution per agent:
+
+```ts
+for (const agent of ["writer", "reviewer"])
+  registration.skills({ id: `acme.notes.${agent}`, agents: [agent], paths: () => [join(root, agent, "notes")] });
+```
+
+A skill's name is its folder name and unique among the skills of one agent, across audiences; two
+folders with one name for the same agent stop the server at startup. Agents that never share a
+skill may each have their own folder under the same name, as above, so one prompt text with
+`@skills/notes/...` reads the folder of whichever agent runs it. The model reaches every skill
+folder of its actor read-only as `@skills/<name>/`, whichever machine the run works on, and no
+folder of another agent: the skill overview and preloading name
 `@skills/<name>/SKILL.md`, never the path on the server, and relative paths in a skill resolve in
 that folder. File tools read there, and `bash` runs there with `cwd: "@skills/<name>"`, on the
 server.
@@ -6318,6 +6340,13 @@ build tool, and host API), so the path exists in every installed `@schlenkr/rage
   not a check: the record turns every change of a listed contract or file red, compatible ones
   included, and covers only what the list names; the client half of the message layer
   (`apps/web/src/rpc/client.ts`) and behavior behind an unchanged contract are not part of it.
+- Agent-limited skills separate what an agent reaches through `@skills`, not what its processes can
+  read: without the process sandbox a `bash` on the server reads every folder the server account
+  can read, the skills of other agents included. TypeScript snippets, actor programs, and
+  language servers work without a calling actor and reach the skills meant for every agent. All
+  agents of a run share `@attachments`. A
+  skill template whose skill is limited to agents preloads only for an actor running as one of
+  them.
 - Read markers belong to a user, not to a person: without sign-in every access shares one read
   state, that of the configured anonymous user or otherwise of the null user, and an access token
   without users does too. Another host of the same user learns of a changed marker through the

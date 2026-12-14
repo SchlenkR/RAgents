@@ -29,6 +29,7 @@ import { awaitWithSignal, sharedPreparation } from "@ragents/host/plugin-support
 import { sandboxToolNaming } from "./workspace-tool-naming.js";
 import { WorkspaceSandboxHost, type ServerRootDescription } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import type { RunProcessSandboxes } from "@ragents/host/plugin-support/process-sandbox.js";
+import type { SkillReader } from "@ragents/host/ragents/host-services.js";
 import { FRESH_WORKSPACE_LABEL, isFreshFolder, type ExistingWorkspaceFolder, type WorkspaceBinding, type WorkspaceClientInfo } from "../contract.js";
 import {
   bindingOf,
@@ -48,7 +49,7 @@ export interface RunWorkspaceRuntimeOptions {
   storageRootFor: (runId: string) => string;
   sessionsDirectoryPattern: string;
   sessionWorkspaceFor: (runId: string) => Promise<SessionWorkspace>;
-  skillPaths: () => Promise<readonly string[]>;
+  skillPaths: (reader?: SkillReader) => Promise<readonly string[]>;
   resolver: () => WorkspaceResolver | undefined;
   /** null only if this server's journal has no run with the ID; a locked journal throws. */
   runState: (runId: string) => WorkspaceRunState | null;

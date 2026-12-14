@@ -42,7 +42,7 @@ import type { RunWorkspaceRuntime } from "../../../plugins/ragents.workspace/ser
 import { ServerProcessSandbox, type RunSandboxFolders } from "../src/plugin-support/process-sandbox.ts";
 import {
   executorContributionsToken, hostAddressToken, runGuardToken, runOwnerAccessToken,
-  runWorkspaceProviderToken, runtimeProviderToken, userAccessToken, workspaceGuardToken,
+  runWorkspaceProviderToken, runtimeProviderToken, skillFoldersToken, userAccessToken, workspaceGuardToken,
 } from "../src/ragents/host-services.ts";
 import { workspaceRuntimeToken } from "../src/ragents/workspace-runtime.ts";
 
@@ -402,6 +402,7 @@ const pluginFixture = async (t: TestContext, mode = "auto", mockSandbox = true) 
   host.provideHost(executorContributionsToken, []);
   host.provideHost(runGuardToken, (runId) => { orchestration.state(runId); });
   host.provideHost(workspaceGuardToken, () => undefined);
+  host.provideHost(skillFoldersToken, () => Promise.resolve([]));
   const previous = process.env.PROCESS_SANDBOX;
   process.env.PROCESS_SANDBOX = mode;
   try { host.register(workspacePlugin.create(host)); }

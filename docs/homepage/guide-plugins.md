@@ -362,9 +362,24 @@ working. `start: true` also makes it selectable and requires a `title` and one n
 otherwise the body is used. Explicit contributions use `action: "skill"`, `skill`, `category`,
 and `prompt`, and the skill name must be registered.
 
-A skill's name is its folder name and unique in a profile, across audiences; two folders with one
-name stop the server at startup. The model reaches every skill folder read-only as
-`@skills/<name>/`, whichever machine the run works on: the skill overview and preloading name
+A contribution of `host.skills(...)` may name declared agents in `agents`; only actors running as
+one of them (`AgentActor.definition`) get these skills, while a contribution without `agents`
+reaches every agent. A fork, a script, or an external actor runs as no declared agent and gets
+only the skills meant for every agent, the global coordinator none. A name the product does not
+declare stops the server at startup. A plugin that keeps one knowledge folder per agent registers
+one contribution per agent:
+
+```ts
+for (const agent of ["writer", "reviewer"])
+  registration.skills({ id: `acme.notes.${agent}`, agents: [agent], paths: () => [join(root, agent, "notes")] });
+```
+
+A skill's name is its folder name and unique among the skills of one agent, across audiences; two
+folders with one name for the same agent stop the server at startup. Agents that never share a
+skill may each have their own folder under the same name, as above, so one prompt text with
+`@skills/notes/...` reads the folder of whichever agent runs it. The model reaches every skill
+folder of its actor read-only as `@skills/<name>/`, whichever machine the run works on, and no
+folder of another agent: the skill overview and preloading name
 `@skills/<name>/SKILL.md`, never the path on the server, and relative paths in a skill resolve in
 that folder. File tools read there, and `bash` runs there with `cwd: "@skills/<name>"`, on the
 server.

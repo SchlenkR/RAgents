@@ -675,6 +675,7 @@ function SkillDetail({ onBack, skill }: { onBack: () => void; skill: SettingsSki
       </header>
       <SettingsSection title="Availability">
         <SettingsValue label="Audience" value={skill.audiences.map(skillAudienceLabel).join(", ")} />
+        <SettingsValue label="Agents" value={skill.agents?.join(", ") ?? "Every agent"} />
       </SettingsSection>
       <SettingsSection title="Registered paths">
         {skill.paths.map((path) => <SettingsValue copy key={path} label="Path" value={path} />)}

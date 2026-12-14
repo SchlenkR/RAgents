@@ -8,7 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import { PluginHost } from "@ragents/engine";
 import { COMMAND_OPERATIONS, type CommandResult, type ProcessSandbox, type WorkspaceProcessSnapshot } from "@ragents/workspace-executor";
-import { ServerProcessSandbox } from "../src/plugin-support/process-sandbox.ts";
+import { ServerProcessSandbox, type RunProcessSandboxes } from "../src/plugin-support/process-sandbox.ts";
 import { publishLoopbackPorts } from "../src/plugin-support/process-sandbox-ports.ts";
 import { sandboxServicesToken, WorkspaceSandboxHost } from "../src/plugin-support/workspace-sandbox-host.ts";
 
@@ -44,12 +44,13 @@ for (const port of ${JSON.stringify(ports)}) http.createServer((request, respons
 ${exitAfterMs === undefined ? "" : `setTimeout(() => process.exit(0), ${exitAfterMs});`}
 `;
 
-const fixture = async (isolated = false) => {
+const fixture = async (isolated = false, runSandboxes?: RunProcessSandboxes) => {
   const directory = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-port-contract-")));
-  const processSandbox = isolated ? new ServerProcessSandbox({
+  const serverSandbox = isolated ? new ServerProcessSandbox({
     network: [], serverAddress: undefined, dataDirectory: directory, disableSetting: 'SANDBOX: "off"',
   }) : undefined;
-  try { await processSandbox?.start(); }
+  const processSandbox = runSandboxes ?? serverSandbox;
+  try { await serverSandbox?.start(); }
   catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
   const storage = (runId: string): string => path.join(directory, runId);
   const host = new WorkspaceSandboxHost({
@@ -73,12 +74,12 @@ const fixture = async (isolated = false) => {
   pluginHost.register({ manifest: { id: "acme.workspace" }, register: (registration) => registration.provide(sandboxServicesToken, host) });
   const services = pluginHost.service(sandboxServicesToken);
   return {
-    host, directory, processSandbox,
+    host, directory, processSandbox: serverSandbox,
     run: (runId: string, ports: readonly number[], publishPorts: unknown = ports, signal?: AbortSignal, exitAfterMs?: number) =>
       services.execute(runId, COMMAND_OPERATIONS.run, {
         program: process.execPath, args: ["-e", listener(ports, exitAfterMs)], publishPorts, timeoutMs: 30000,
       }, { signal }) as Promise<CommandResult>,
-    close: async () => { await host.shutdownAll(); await processSandbox?.stop(); await rm(directory, { recursive: true, force: true }); },
+    close: async () => { await host.shutdownAll(); await serverSandbox?.stop(); await rm(directory, { recursive: true, force: true }); },
   };
 };
 
@@ -116,10 +117,8 @@ test("publication without a network namespace reaches loopback, stops with the r
 });
 
 test("publication cleanup runs when cancellation arrives after preparation", async () => {
-  const f = await fixture();
   const controller = new AbortController();
   let closed = false;
-  const context = await f.host.serverProcessContextFor(randomUUID());
   const sandbox: ProcessSandbox = {
     wrap: async (launch) => launch,
     publishPorts: async (launch) => {
@@ -127,12 +126,11 @@ test("publication cleanup runs when cancellation arrives after preparation", asy
       return { launch, close: async () => { closed = true; } };
     },
   };
-  const original = f.host.serverProcessContextFor.bind(f.host);
-  f.host.serverProcessContextFor = async () => ({ ...context, sandbox });
+  const f = await fixture(false, { forRun: () => sandbox });
   try {
     await assert.rejects(f.run(randomUUID(), [12000], [12000], controller.signal), /Cancelled during preparation/);
     assert.equal(closed, true);
-  } finally { f.host.serverProcessContextFor = original; await f.close(); }
+  } finally { await f.close(); }
 });
 
 test("macOS publication grants only named loopback bindings and starts no transport bridge", { skip: process.platform !== "darwin" }, async () => {

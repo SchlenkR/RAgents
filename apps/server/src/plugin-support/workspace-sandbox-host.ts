@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
@@ -52,6 +53,7 @@ import {
 } from "@ragents/workspace-executor";
 import { hostRoot } from "../host-version.js";
 import type { SandboxFolder, SessionWorkspace } from "../ragents/workspace-runtime.js";
+import type { SkillReader } from "../ragents/host-services.js";
 import { agentToolFrom, textOf, toolDescriptorFrom, type AgentToolDefinition, type ToolOutput } from "./agent-tool.js";
 import type { RunProcessSandboxes } from "./process-sandbox.js";
 import { SKILLS_ALIAS, skillRootAlias } from "./skills.js";
@@ -76,9 +78,14 @@ export interface ServerRootDescription {
   readonly environmentVariable?: string;
 }
 
+/** `caller` names the actor a tool call runs for; its skills are what the call reaches under `@skills`, without it those every agent of the run has. */
+export interface SandboxExecuteOptions extends WorkspaceExecuteOptions {
+  caller?: string;
+}
+
 /** The plugins' only access to a run's workspace: an operation runs at the executor of the machine that owns the addressed root. */
 export interface SandboxServices {
-  execute: (runId: string, operation: string, input: unknown, options?: WorkspaceExecuteOptions) => Promise<unknown>;
+  execute: (runId: string, operation: string, input: unknown, options?: SandboxExecuteOptions) => Promise<unknown>;
   /** The context for work that runs on the server (TypeScript platform, actor programs); never the folder of a workstation. */
   serverProcessContextFor: (runId: string) => Promise<WorkspaceProcessContext>;
   isolatedProcessContextFor: (runId: string, directories: readonly string[], readable: readonly string[]) => Promise<WorkspaceProcessContext>;
@@ -103,7 +110,8 @@ export interface WorkspaceSandboxHostOptions {
   contributions: readonly WorkspaceExecutorParts[];
   workspaceFor: (runId: string) => Promise<SessionWorkspace>;
   identFor: (runId: string) => Promise<SessionIdent | undefined>;
-  skillPaths: () => Promise<readonly string[]>;
+  /** The skill folders of a reader, without one every folder of the profile. */
+  skillPaths: (reader?: SkillReader) => Promise<readonly string[]>;
   homeFor: (runId: string) => Promise<SandboxHomeEnvironment>;
   storageRootFor?: (runId: string) => string;
   /** The executor of a run that does not work on the server; without an answer the server's executor executes. */
@@ -235,6 +243,8 @@ const existingRoots = async (roots: readonly ResolvedWorkspaceRoot[]): Promise<R
 /** The server's executor with the server's roots; an operation with an alias runs there, every other one at the executor of the run's binding. */
 export class WorkspaceSandboxHost implements SandboxServices {
   readonly #options: WorkspaceSandboxHostOptions;
+  /** The actor of the running call; the executors know only runs, so the call carries it to their context lookups. */
+  readonly #caller = new AsyncLocalStorage<string | undefined>();
   readonly #definitions: readonly AgentToolDefinition[];
   readonly #workspaceRoots: RegisteredWorkspaceRoot[] = [];
   #browserOrigins: (() => readonly string[]) | undefined;
@@ -260,14 +270,14 @@ export class WorkspaceSandboxHost implements SandboxServices {
     this.#options = options;
     this.#definitions = sandboxDefinitions(options.bashTimeoutSeconds);
     this.#local = new WorkspaceOperationExecutor({
-      contextFor: (runId) => this.serverProcessContextFor(runId),
+      contextFor: (runId) => this.#processContextFor(runId, this.#caller.getStore()),
       modules: workspaceExecutorModules({
         contributions: options.contributions,
         ...(options.serverAddress ? { serverAddress: options.serverAddress } : {}),
       }),
     });
     this.#serverRoots = new WorkspaceOperationExecutor({
-      contextFor: (runId) => this.#serverRootsContextFor(runId),
+      contextFor: (runId) => this.#serverRootsContextFor(runId, this.#caller.getStore()),
       modules: workspaceExecutorModules({ contributions: options.contributions }),
     });
   }
@@ -338,10 +348,14 @@ export class WorkspaceSandboxHost implements SandboxServices {
     return [...registered, ...skills, ...attachments];
   }
 
-  /** For a run with its own executor a folder of the run on the server, otherwise the same context as for its tools. */
-  async serverProcessContextFor(runId: string): Promise<WorkspaceProcessContext> {
-    if (!await this.#options.executorFor?.(runId)) return this.#contextFor(runId);
-    return this.#contextFor(runId, await this.#serverDirectory(runId, "does not work on the server"));
+  /** For a run with its own executor a folder of the run on the server, otherwise the same context as for its tools; work without a calling actor reaches the skills every agent of the run has. */
+  serverProcessContextFor(runId: string): Promise<WorkspaceProcessContext> {
+    return this.#processContextFor(runId, undefined);
+  }
+
+  async #processContextFor(runId: string, caller: string | undefined): Promise<WorkspaceProcessContext> {
+    if (!await this.#options.executorFor?.(runId)) return this.#contextFor(runId, caller);
+    return this.#contextFor(runId, caller, await this.#serverDirectory(runId, "does not work on the server"));
   }
 
   async isolatedProcessContextFor(runId: string, directories: readonly string[], readable: readonly string[]): Promise<WorkspaceProcessContext> {
@@ -373,12 +387,12 @@ export class WorkspaceSandboxHost implements SandboxServices {
   }
 
   async serverProcessContextForWorkspace(runId: string, workspace: SessionWorkspace): Promise<WorkspaceProcessContext> {
-    return this.#contextFor(runId, undefined, workspace);
+    return this.#contextFor(runId, undefined, undefined, workspace);
   }
 
   /** The server's roots of a run whose own root is gone, with the run's folder on the server in place of that root, as for a run on a workstation. */
-  async #serverRootsContextFor(runId: string): Promise<WorkspaceProcessContext> {
-    return this.#contextFor(runId, await this.#serverDirectory(runId, "has lost its root"));
+  async #serverRootsContextFor(runId: string, caller: string | undefined): Promise<WorkspaceProcessContext> {
+    return this.#contextFor(runId, caller, await this.#serverDirectory(runId, "has lost its root"));
   }
 
   #serverDirectory(runId: string, reason: string): Promise<string> {
@@ -388,7 +402,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
   }
 
   /** The context of this server's executor; without its own folder the workspace itself, which must then lie on the server. */
-  async #contextFor(runId: string, serverDirectory?: string, suppliedWorkspace?: SessionWorkspace): Promise<WorkspaceProcessContext> {
+  async #contextFor(runId: string, caller: string | undefined, serverDirectory?: string, suppliedWorkspace?: SessionWorkspace): Promise<WorkspaceProcessContext> {
     const workspace = suppliedWorkspace ?? await this.#options.workspaceFor(runId);
     const { ident, home: suppliedHome, readOnlyRoots: stableReadOnlyRoots, temporary } = suppliedWorkspace
       ? await this.#resolveStableParts(runId, workspace)
@@ -400,7 +414,8 @@ export class WorkspaceSandboxHost implements SandboxServices {
       ...(suppliedHome.nugetPackages ? { nugetPackages: await resolvedWorkspacePath(suppliedHome.nugetPackages) } : {}),
     };
     const additionalRoots = suppliedWorkspace ? [] : await this.#additionalRoots(runId, ident);
-    const readOnlyRoots = [...stableReadOnlyRoots, ...await this.#attachmentRoots(runId)];
+    const skillRoots = workspace.hostSandbox ? [] : await this.#skillRoots(runId, caller);
+    const readOnlyRoots = [...stableReadOnlyRoots, ...skillRoots, ...await this.#attachmentRoots(runId)];
     const grantPolicy = await this.#options.grantPolicyFor?.(runId);
     const fullAccess = serverDirectory === undefined && this.#options.fullAccessFor?.(runId) === true;
     const grants = serverDirectory === undefined && !fullAccess ? await validateWorkspaceGrants(this.#options.grantsFor?.(runId) ?? [], grantPolicy) : [];
@@ -471,6 +486,12 @@ export class WorkspaceSandboxHost implements SandboxServices {
     });
   }
 
+  /** The caller's skills as `@skills/<name>`, resolved per call because each actor may have its own. */
+  async #skillRoots(runId: string, caller: string | undefined): Promise<ResolvedWorkspaceRoot[]> {
+    const paths = await this.#options.skillPaths({ runId, ...(caller === undefined ? {} : { actorId: caller }) });
+    return existingRoots(paths.map((directory) => ({ directory, alias: skillRootAlias(path.basename(directory)) })));
+  }
+
   async #attachmentRoots(runId: string): Promise<ResolvedWorkspaceRoot[]> {
     const storageRoot = this.#options.storageRootFor?.(runId);
     if (storageRoot === undefined) return [];
@@ -492,7 +513,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
     return realpath(directory);
   }
 
-  /** Identity, home folder and read-only roots are fixed per run; only they are remembered. */
+  /** Identity, home folder and the host sandbox's read-only roots are fixed per run; only they are remembered. */
   #stableParts(runId: string, workspace: SessionWorkspace): Promise<StableRunParts> {
     const known = this.#stable.get(runId);
     if (known) return known;
@@ -515,16 +536,15 @@ export class WorkspaceSandboxHost implements SandboxServices {
         ...(temporary ? { temporary } : {}),
       };
     }
-    const [ident, home, skills] = await Promise.all([
+    const [ident, home] = await Promise.all([
       this.#options.identFor(runId),
       this.#options.homeFor(runId),
-      this.#options.skillPaths(),
     ]);
     const temporary = await this.#temporaryFor(runId, ident);
     return {
       ...(ident ? { ident } : {}),
       home,
-      readOnlyRoots: await existingRoots(skills.map((directory) => ({ directory, alias: skillRootAlias(path.basename(directory)) }))),
+      readOnlyRoots: [],
       ...(temporary ? { temporary } : {}),
     };
   }
@@ -560,13 +580,15 @@ export class WorkspaceSandboxHost implements SandboxServices {
   }
 
   /** The duration an input asks for itself applies when the caller names none; it only extends the wait for a remote executor. */
-  async execute(runId: string, operation: string, input: unknown, options: WorkspaceExecuteOptions = {}): Promise<unknown> {
-    try {
-      const { executor, timed } = await this.#placed(runId, operation, input, options);
-      return await executor.execute(runId, operation, input, timed);
-    } catch (error) {
-      throw withDomainCause(error);
-    }
+  execute(runId: string, operation: string, input: unknown, { caller, ...options }: SandboxExecuteOptions = {}): Promise<unknown> {
+    return this.#caller.run(caller, async () => {
+      try {
+        const { executor, timed } = await this.#placed(runId, operation, input, options);
+        return await executor.execute(runId, operation, input, timed);
+      } catch (error) {
+        throw withDomainCause(error);
+      }
+    });
   }
 
   /** The executor of the machine that owns the addressed root, and the options with the duration of the input. */
@@ -660,18 +682,21 @@ export class WorkspaceSandboxHost implements SandboxServices {
   /** A background command stays with the executor that started it, which keeps the calling actor as its starter; the server remembers the executor and observes the end for that actor. */
   async #bashCall(runId: string, definition: AgentToolDefinition, scope: ToolScope, toolCallId: string, input: object): Promise<string> {
     const params = Value.Default(definition.parameters, structuredClone(input)) as { run_in_background?: boolean };
+    const caller = scope.caller.actorId;
     const options = { toolCallId, ...(scope.signal ? { signal: scope.signal } : {}) };
-    if (params.run_in_background !== true) return textOf(await this.execute(runId, "bash", params, options) as ToolOutput);
+    if (params.run_in_background !== true) return textOf(await this.execute(runId, "bash", params, { ...options, caller }) as ToolOutput);
     const available = new Set(scope.availableFunctions().map((fn) => fn.name));
     const missing = taskToolNames.filter((name) => !available.has(name));
     if (missing.length > 0) throw backgroundToolsMissing(missing);
     try {
-      const started = { ...params, startedBy: scope.caller.actorId };
-      const { executor, timed } = await this.#placed(runId, "bash", started, options);
-      const result = await executor.execute(runId, "bash", started, timed) as ToolOutput & { details?: { backgroundTaskId?: unknown } };
+      const started = { ...params, startedBy: caller };
+      const { executor, result } = await this.#caller.run(caller, async () => {
+        const { executor, timed } = await this.#placed(runId, "bash", started, options);
+        return { executor, result: await executor.execute(runId, "bash", started, timed) as ToolOutput & { details?: { backgroundTaskId?: unknown } } };
+      });
       const id = result.details?.backgroundTaskId;
       if (typeof id !== "string") throw new Error("The executor reports no ID for the background command; server and workstation need the same executor version");
-      this.observeBackgroundTask(runId, id, executor, scope.runtime, scope.caller.actorId);
+      this.observeBackgroundTask(runId, id, executor, scope.runtime, caller);
       return textOf(result);
     } catch (error) {
       throw withDomainCause(error);
@@ -745,7 +770,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
 
   /** A direct call of the model passes the state it has seen of the file and remembers the new one; a call from TypeScript works without it. */
   async #fileToolCall(runId: string, name: string, scope: ToolScope, toolCallId: string, input: { file_path: string }): Promise<string> {
-    const options = { toolCallId, ...(scope.signal ? { signal: scope.signal } : {}) };
+    const options = { toolCallId, caller: scope.caller.actorId, ...(scope.signal ? { signal: scope.signal } : {}) };
     if (scope.modelContext === undefined) return textOf(await this.execute(runId, name, input, options) as ToolOutput);
     const known = this.#seen.get(runId) ?? new Map<string, SeenFile>();
     this.#seen.set(runId, known);

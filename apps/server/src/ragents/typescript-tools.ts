@@ -9,6 +9,7 @@ import {
     type RunCapabilityDescriptor,
     type RunFunction,
     type PluginHost,
+    type ToolCaller,
     type ToolContributor,
     type ToolScope,
 } from "@ragents/engine";
@@ -76,9 +77,9 @@ const sourceRequest = (requested: string): { path: string; alias?: string } => {
     return separator < 0 ? { alias: requested, path: "" } : { alias: requested.slice(0, separator), path: requested.slice(separator + 1) };
 };
 
-const sourceOf = async (options: TypeScriptToolOptions, runId: string, toolCallId: string, input: { code?: string; path?: string }): Promise<string> => {
+const sourceOf = async (options: TypeScriptToolOptions, caller: ToolCaller, toolCallId: string, input: { code?: string; path?: string }): Promise<string> => {
     if (input.code !== undefined) return input.code;
-    const text = await options.execute(runId, FILE_OPERATIONS.read, sourceRequest(input.path!), { toolCallId }) as FileText;
+    const text = await options.execute(caller.runId, FILE_OPERATIONS.read, sourceRequest(input.path!), { toolCallId, caller: caller.actorId }) as FileText;
     if (!text.previewable) throw new Error(`${input.path}: ${text.reason}`);
     return text.content;
 };
@@ -150,7 +151,7 @@ export const createTypeScriptToolContributor = (options: TypeScriptToolOptions):
                 scope.signal?.throwIfAborted();
                 const actor = scope.runtime.view(scope.caller.runId).actors.find((candidate) => candidate.id === scope.caller.actorId);
                 if (!actor || actor.kind === "human" || actor.lifecycle.kind === "stopped") throw new Error("The TypeScript snippet needs an active executable actor.");
-                const code = await sourceOf(options, scope.caller.runId, id, input);
+                const code = await sourceOf(options, scope.caller, id, input);
                 const processContext = await options.serverProcessContextFor(scope.caller.runId);
                 if (!scope.caller.turnId) throw new Error("The TypeScript snippet needs a running turn.");
                 scope.runtime.recordToolCallSource(scope.context(id, "source"), scope.caller.runId, actor.id, {

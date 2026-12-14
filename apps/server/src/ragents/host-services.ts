@@ -35,6 +35,15 @@ export const hostAddressToken: ServiceToken<() => string | undefined> = serviceT
 /** The executor contributions of this profile's bundles, built for the server; every executor of the server carries them, every workstation the same ones. */
 export const executorContributionsToken: ServiceToken<readonly PreparedExecutorContribution[]> = serviceToken("host.executor-contributions");
 
+/** Who reads skills: an actor of a run, or the run itself without an acting actor, such as the display for its user. */
+export interface SkillReader {
+  readonly runId: string;
+  readonly actorId?: string;
+}
+
+/** The skill folders under `@skills`: those of the actor, without one those every agent of the run has, without a reader every folder of the profile. */
+export const skillFoldersToken: ServiceToken<(reader?: SkillReader) => Promise<readonly string[]>> = serviceToken("host.skill-folders");
+
 export interface HostBridges {
   /** `deleting` lets a run pass that is being deleted, for the lookups its delete hooks still need. */
   ensureSession: (runId: string, options?: { deleting?: boolean }) => void;
@@ -45,6 +54,8 @@ export interface HostBridges {
   sessions?: () => RunManagement;
   /** The server's one model runtime with the profile's providers and aliases. */
   modelRuntime?: () => Promise<ModelRuntime>;
+  /** The engine's one skill resolution, the same for an agent's skill overview and its tools. */
+  skillFolders?: (reader?: SkillReader) => Promise<readonly string[]>;
   apiBaseUrl?: string;
 }
 

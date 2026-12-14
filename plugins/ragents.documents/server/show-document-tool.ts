@@ -44,7 +44,7 @@ export const createShowDocumentTool = (sandbox: Pick<SandboxServices, "execute">
     executionMode: "parallel",
     run: async ({ caller, signal }, toolCallId, input) => {
       const filePath = filePathOf(input);
-      if (filePath !== undefined) await sandbox.execute(caller.runId, FILE_OPERATIONS.text, { path: filePath }, { toolCallId, ...(signal ? { signal } : {}) });
+      if (filePath !== undefined) await sandbox.execute(caller.runId, FILE_OPERATIONS.text, { path: filePath }, { toolCallId, caller: caller.actorId, ...(signal ? { signal } : {}) });
       return "Shown to the user.";
     },
   });

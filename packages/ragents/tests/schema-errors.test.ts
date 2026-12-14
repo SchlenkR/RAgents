@@ -19,6 +19,17 @@ test("a wrong enum value is reported with path, received value and the allowed v
     assert.match(complaint, /allowed values: event\.subscribe, actor\.input/);
 });
 
+test("an enum keyword names its allowed values once", () => {
+    const modes = Type.Object({
+        mode: Type.Enum(["draft", "final"]),
+        level: Type.Union([Type.Literal("low"), Type.Literal("low"), Type.Enum(["low", "high"])]),
+    });
+    const complaint = schemaComplaints(modes, { mode: "done", level: "max" });
+
+    assert.match(complaint, /mode got "done", allowed values: draft, final/);
+    assert.match(complaint, /level got "max", allowed values: low, high(;|$)/);
+});
+
 test("missing and unknown fields are named", () => {
     const complaint = schemaComplaints(schema, { extra: 1 });
 

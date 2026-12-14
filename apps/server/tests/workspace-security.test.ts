@@ -33,6 +33,7 @@ import {
   runOwnerAccessToken,
   runWorkspaceProviderToken,
   runtimeProviderToken,
+  skillFoldersToken,
   userAccessToken,
   workspaceGuardToken,
 } from "../src/ragents/host-services.ts";
@@ -92,6 +93,7 @@ const fixture = async (t: TestContext, mode?: string) => {
   host.provideHost(executorContributionsToken, []);
   host.provideHost(runGuardToken, (runId) => { orchestration.state(runId); });
   host.provideHost(workspaceGuardToken, () => undefined);
+  host.provideHost(skillFoldersToken, () => Promise.resolve([]));
   withMode(mode, () => host.register(workspacePlugin.create(host)));
   host.seal();
   runtime = host.service(workspaceRuntimeToken) as RunWorkspaceRuntime;
