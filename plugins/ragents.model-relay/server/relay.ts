@@ -50,6 +50,7 @@ export const catalogEntryOf = (resolved: ResolvedAlias) => ({
     ...(resolved.offered.reasoningReplay === undefined ? {} : { reasoningReplay: resolved.offered.reasoningReplay }),
     ...(resolved.offered.compat ? { compat: resolved.offered.compat } : {}),
     ...(resolved.offered.sdk ? { sdk: resolved.offered.sdk } : {}),
+    ...(resolved.offered.warmPromptCache ? { warmPromptCache: true } : {}),
   },
 });
 

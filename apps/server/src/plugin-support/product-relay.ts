@@ -24,6 +24,7 @@ export interface RelayCatalogEntry {
     readonly reasoningReplay?: Model<Api>["reasoningReplay"];
     readonly compat?: Model<Api>["compat"];
     readonly sdk?: ModelSdk;
+    readonly warmPromptCache?: boolean;
   };
 }
 
@@ -42,7 +43,8 @@ const isEntry = (value: unknown): value is RelayCatalogEntry => {
     && !!catalog && typeof catalog === "object"
     && typeof catalog.reasoning === "boolean"
     && Array.isArray(catalog.input) && catalog.input.every((item) => typeof item === "string")
-    && Number.isInteger(catalog.contextWindow) && Number.isInteger(catalog.maxTokens);
+    && Number.isInteger(catalog.contextWindow) && Number.isInteger(catalog.maxTokens)
+    && (catalog.warmPromptCache === undefined || typeof catalog.warmPromptCache === "boolean");
 };
 
 export const relayBaseUrl = (url: string): string => {
@@ -69,6 +71,7 @@ const modelOf = (entry: RelayCatalogEntry, baseUrl: string): Model<"openai-compl
   ...(entry.catalog.reasoningReplay === undefined ? {} : { reasoningReplay: entry.catalog.reasoningReplay }),
   ...(entry.catalog.compat ? { compat: entry.catalog.compat as Model<"openai-completions">["compat"] } : {}),
   ...(entry.catalog.sdk ? { sdk: entry.catalog.sdk } : {}),
+  ...(entry.catalog.warmPromptCache === true ? { warmPromptCache: true } : {}),
 });
 
 /** Fetches the relay's alias catalog exactly once; without a reachable relay the start is an error with address and cause. */
@@ -128,6 +131,7 @@ export const createRelayCatalog = (connection: RelayConnection, fetchImpl: typeo
           ...(model.reasoningReplay === undefined ? {} : { reasoningReplay: model.reasoningReplay }),
           ...(model.compat ? { compat: model.compat } : {}),
           ...(model.sdk ? { sdk: model.sdk } : {}),
+          ...(model.warmPromptCache ? { warmPromptCache: true } : {}),
         })),
       },
     }),

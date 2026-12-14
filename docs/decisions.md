@@ -22,7 +22,7 @@ agents. A test compares each warm-up request with the first real request of the 
 a new chat decides only when it starts stays outside the warmed prefix: the working directory
 description, a model chosen in the chat, and the user message; workers, the global coordinator,
 and providers that key their cache by session are not warmed. There is no in-process profile or
-plugin reload, so only the start warms.
+plugin reload, so only the start warms. The relay catalog carries the value of an alias, so a host whose agents use relay aliases warms them the same way.
 
 ## 2026-12-14: Declared agents follow the current declaration's tools
 

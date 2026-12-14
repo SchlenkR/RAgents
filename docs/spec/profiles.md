@@ -431,7 +431,8 @@ write, and reasoning tokens the provider reports, and their cost at these rates 
 
 `warmPromptCache: true` on a model warms the server's prompt prefix cache at host start; it is
 off by default. After the scheduler starts, the host sends, one agent after the other, for each
-declared agent whose model (directly or through an alias) sets it the first request of a new chat
+declared agent whose model (directly, through an alias, or through a relay alias whose catalog
+entry carries `warmPromptCache: true`) sets it the first request of a new chat
 with that agent, limited to one output token and without retries. The request is built by the
 code of a real turn (scheduler, prompt contributions, tool resolution, model selection, agent
 runtime) in a run that exists only in memory; nothing is journaled, no tool or hook runs, and the

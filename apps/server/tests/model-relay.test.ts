@@ -279,3 +279,19 @@ test("a relay catalog naming an sdk this host does not know fails the client sta
   await assert.rejects(() => createRelayCatalog({ url: "http://relay.invalid", token: "t" }, served).load(),
     /offers a over the sdk "future-sdk", which this host does not know \(supported: mistral, openai-compatible\)/);
 });
+
+test("warmPromptCache of an alias travels through the relay catalog to the client's model", async () => {
+  const served = async () => new Response(JSON.stringify({ object: "list", data: [{
+    id: "a", object: "model", owned_by: "relay",
+    catalog: { reasoning: false, input: ["text"], contextWindow: 200_000, maxTokens: 32_000, compaction, warmPromptCache: true },
+  }] }), { headers: { "content-type": "application/json" } });
+  const catalog = createRelayCatalog({ url: "http://relay.invalid", token: "t" }, served);
+  assert.equal((await catalog.load())[0]!.warmPromptCache, true);
+  const registration = await catalog.registration();
+  const models = ModelRuntime.create();
+  models.registerProvider(registration.id, registration.config);
+  assert.equal(models.getModel(registration.id, "a")!.warmPromptCache, true);
+  const upstream: ModelUpstream = { id: "openrouter", baseUrl: "https://u.invalid/v1", apiKey: "k", models: [{ ...secretModel, warmPromptCache: true }] };
+  const entry = catalogEntryOf(resolveAliases(parseModelAliases([aliasEntry("w", "openrouter/vendor/secret-model-9")]), [upstream])[0]!);
+  assert.equal(entry.catalog.warmPromptCache, true);
+});
