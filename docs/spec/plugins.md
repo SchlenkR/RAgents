@@ -2755,12 +2755,14 @@ percentage width limit. Timestamps stay controllable through `showTimestamps`. T
 `TimestampSwitch` receives state and callback from the host and can be put into the toolbar with its own texts and
 a label that can be hidden when space is short.
 
-The card composer's control bar stays on one line in the browser and VS Code. Container
-queries use the card width to shorten long labels and switch pickers to icons. Accessible
-names and menu entries remain available. Contributions keep hints, reasons, and status
+The card composer's control bar stays on one line in the browser and VS Code, including
+during resizing. Container queries use the card width to shorten long labels and switch
+pickers to icons. Button dimensions change immediately. Accessible names and menu
+entries remain available. Contributions keep hints, reasons, and status
 text out of the row. The shared `@ragents/web/chat/ComposerNotice` shows a focusable
-icon with a tooltip for warnings and errors. Loading and saving use compact progress
-indicators. Pending attachment checks disable sending without adding a status line.
+icon with a warning or error tooltip on hover and keyboard focus. Loading and saving
+use compact progress indicators. Pending attachment checks disable sending without
+adding a status line.
 
 Every chat of the host and the plugins takes level of detail and timestamps from ONE building block,
 `@ragents/web/chat-view-settings`: `useChatViewSettings(runId, actorId, scope, display?)` returns

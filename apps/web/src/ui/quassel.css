@@ -80,6 +80,10 @@
         flex-shrink: 0;
     }
 
+    & button {
+        @apply transition-colors;
+    }
+
     /* Quassel announces attachment preparation in the left group. */
     & > div:first-child > span[role="status"]:not([data-slot]) {
         @apply sr-only;

@@ -153,7 +153,7 @@ test("preparation attachments check the selected model before sending", {
   assert.deepEqual(errors, []);
 });
 
-test("chat text stays bounded while user backgrounds fill their rows in narrow and ultrawide panels", {
+test("chat text stays bounded and user backgrounds fit their content in narrow and ultrawide panels", {
   skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 120_000,
 }, async (context) => {
   const directory = await mkdtemp(join(tmpdir(), "ragents-chat-width-"));
@@ -207,11 +207,14 @@ test("chat text stays bounded while user backgrounds fill their rows in narrow a
             return [...range.getClientRects()].map((box) => ({ x: box.x, width: box.width }));
           });
           const scrollerBox = scroller.getBoundingClientRect();
-          const users = [...scroller.querySelectorAll('[data-message="user"]')].map((row) => ({
-            row: rect(row), background: rect(row.querySelector('[data-chat="bubble-background"]')!),
-            content: rect(row.querySelector('[data-chat="bubble-content"]')!),
-            full: row.getAttribute("data-background-width") === "full",
-          }));
+          const users = [...scroller.querySelectorAll('[data-message="user"]')].map((row) => {
+            const content = row.querySelector('[data-chat="bubble-content"]')!;
+            return {
+              row: rect(row), content: rect(content), color: getComputedStyle(content).backgroundColor,
+              backgroundWidth: row.getAttribute("data-background-width"),
+              rowBackground: !!row.querySelector('[data-chat="bubble-background"]'),
+            };
+          });
           return { scroller: rect(scroller), column: rect(column), composer: rect(composer),
             viewport: { x: scrollerBox.x + scroller.clientLeft, width: scroller.clientWidth },
             composerContainer: rect(panel ?? scroller), users,
@@ -230,11 +233,11 @@ test("chat text stays bounded while user backgrounds fill their rows in narrow a
         }
         assert.ok(geometry.users.length > 0, `${mode}: a user message exercises the background geometry`);
         for (const user of geometry.users) {
-          assert.equal(user.full, true, `${mode}: user backgrounds default to the full row`);
-          near(user.background.x, user.row.x, "user background start");
-          near(user.background.y, user.row.y, "user background top");
-          near(user.background.width, user.row.width, "user background width");
-          near(user.background.height, user.row.height, "user background height");
+          assert.equal(user.backgroundWidth, "content", `${mode}: user backgrounds fit the bubble`);
+          assert.equal(user.rowBackground, false, `${mode}: no full-row background`);
+          assert.notEqual(user.color, "rgba(0, 0, 0, 0)", `${mode}: the bubble has a visible background`);
+          near(user.content.y, user.row.y, "user background top");
+          near(user.content.height, user.row.height, "user background height");
           near(user.content.x + user.content.width, user.row.x + user.row.width, "user content end alignment");
           const maxWidth = geometry.viewport.width > 620 ? user.row.width * 0.86 : user.row.width;
           assert.ok(user.content.width <= maxWidth + 1, `${mode}: user content keeps its width limit`);

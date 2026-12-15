@@ -44,7 +44,7 @@ function TooltipContent({
         anchor={anchor}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-[110]"
+        className="isolate z-[110] has-[>.pointer-events-none]:pointer-events-none"
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

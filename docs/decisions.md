@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-15: Resize composer controls immediately
+
+Chapter `spec/plugins.md`.
+
+Animating button widths left controls outside the composer while it switched to icons.
+Only colors transition now. The warning popup exposes its tooltip role on hover and focus,
+and non-interactive tooltips let clicks reach controls underneath.
+
 ## 2026-12-15: Keep chat controls on one line
 
 Chapters `spec/plugins.md`, `spec/profiles.md`, `usage.md`, and `operations.md`.

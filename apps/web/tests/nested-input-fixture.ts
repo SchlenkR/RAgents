@@ -50,7 +50,7 @@ export async function nestedInputFixture(serverUrl: string, chat = false): Promi
   const html = '<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>';
   const frame = frameHtml({ html, styles: "textarea,input{display:block;width:85%;margin:12px}iframe{border:1px solid}body{margin:0}", clientJavaScript: client } as Parameters<typeof frameHtml>[0], "fixture-nonce");
   return {
-    "/run-panel.html": '<!doctype html><html><head><style>html,body,#root{height:100%;margin:0}#root,#root>div{display:flex;flex-direction:column}#root>div{flex:1}#root>div>div:last-child{position:relative;flex:1}iframe{position:absolute;width:100%;height:100%;border:0}</style></head><body><div id="root"></div><script src="/root.js"></script></body></html>',
+    "/run-panel.html": '<!doctype html><html><head><style>html{--font-mono:monospace}html,body,#root{height:100%;margin:0}#root,#root>div{display:flex;flex-direction:column}#root>div{flex:1}#root>div>div:last-child{position:relative;flex:1}iframe{position:absolute;width:100%;height:100%;border:0}</style></head><body><div id="root"></div><script src="/root.js"></script></body></html>',
     "/root.js": top,
     "/first": frame,
     "/second": frame,

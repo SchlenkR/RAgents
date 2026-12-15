@@ -15,7 +15,7 @@ function QuasselButton({ title, ...props }: QuasselButtonProps) {
 }
 
 function QuasselToggle({ title, ...props }: QuasselToggleProps) {
-  return <Toggle aria-label={title} {...props} />;
+  return <Toggle {...props} aria-label={title ?? props["aria-label"]} />;
 }
 
 const components: QuasselComponents = { Button: QuasselButton, Toggle: QuasselToggle, Card, StopButton, Popover, PopoverContent: QuasselPopoverContent };

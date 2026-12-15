@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { unrestrictedAccess } from "../../../packages/ragents/src/access";
 import { AccessContext } from "../src/AccessContext";
+import { appPanelId, initialDockState } from "../src/run-panel/dock-state";
+import { dockStorageKey } from "../src/run-panel/dock-storage";
 import { createBrowserHost, RunPanelHostProvider } from "../src/run-panel/host";
 import type { SurfaceElementContext, SurfaceElementDefinition } from "../src/PluginRegistry";
 import "../src/ui/tailwind.css";
@@ -15,6 +17,9 @@ function MiniApp({ definition }: SurfaceElementContext) {
 const navigation = { activeTabId: "", openTab() {}, revealEntity: () => false, selectionFor: () => undefined };
 const host = createBrowserHost(window);
 const initial = [{ id: "notes", title: "Notes" }, { id: "counter", title: "Counter" }];
+const tabs = initialDockState(["chat", ...["notes", "counter", "new"].map(appPanelId)]);
+for (const run of ["first", "second"]) localStorage.setItem(dockStorageKey(location.origin, run), JSON.stringify(tabs));
+
 function Fixture() {
   const [run, setRun] = useState("first");
   const [apps, setApps] = useState<readonly SurfaceElementDefinition[]>(initial);

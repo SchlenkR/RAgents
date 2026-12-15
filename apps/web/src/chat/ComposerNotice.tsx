@@ -8,6 +8,6 @@ export function ComposerNotice({ message, error = false }: { message: string; er
       render={<span className="flex flex-none cursor-help items-center" role={error ? "alert" : "status"} tabIndex={0} />}>
       <CircleAlertIcon aria-hidden className="size-4" />
     </TooltipTrigger>
-    <TooltipContent>{message}</TooltipContent>
+    <TooltipContent role="tooltip">{message}</TooltipContent>
   </Tooltip>;
 }

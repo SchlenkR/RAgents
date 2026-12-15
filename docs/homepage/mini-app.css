@@ -3101,6 +3101,9 @@
   .has-\[\[data-slot\=data-grid-detail\]\:hover\]\:bg-transparent:has(:is([data-slot=data-grid-detail]:hover)) {
     background-color: transparent;
   }
+  .has-\[\>\.pointer-events-none\]\:pointer-events-none:has( > .pointer-events-none) {
+    pointer-events: none;
+  }
   .has-\[\>\[data-collapsed\]\]\:w-5\.5:has( > [data-collapsed]) {
     width: calc(var(--spacing) * 5.5);
   }
@@ -7466,6 +7469,11 @@
   scrollbar-width: none;
   & > div:first-child {
     flex-shrink: 0;
+  }
+  & button {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
   & > div:first-child > span[role="status"]:not([data-slot]) {
     position: absolute;

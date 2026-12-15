@@ -100,24 +100,22 @@ const fixture = window.processFixture = {
     jsonrpc: "2.0", method: "rpc.event", params: { subscription: "s" + fixture.channels.length, channel: "ragents.processes", message: { kind: "snapshot", snapshot: next } },
   }),
 };
-let connections = 0;
-window.fetch = async (url, options = {}) => {
-  const encoder = new TextEncoder();
-  if (url.endsWith("/rpc/stream")) {
-    const entry = { url, closed: false, push: () => {} };
-    fixture.streams.push(entry);
-    const body = new ReadableStream({
-      start(controller) {
-        entry.push = message => controller.enqueue(encoder.encode("data: " + JSON.stringify(message) + "\\n\\n"));
-        controller.enqueue(encoder.encode('event: hello\\ndata: {"connection":"c' + (++connections) + '"}\\n\\n'));
-        options.signal?.addEventListener("abort", () => {
-          entry.closed = true;
-          try { controller.close(); } catch { /* the stream is already closed */ }
-        });
-      },
+window.EventSource = class extends EventTarget {
+  closed = false;
+  constructor(url) {
+    super();
+    this.url = url;
+    fixture.streams.push(this);
+    const connection = "c" + fixture.streams.length;
+    queueMicrotask(() => {
+      this.dispatchEvent(new Event("open"));
+      this.dispatchEvent(new MessageEvent("hello", { data: JSON.stringify({ connection }) }));
     });
-    return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
   }
+  push(message) { this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) })); }
+  close() { this.closed = true; }
+};
+window.fetch = async (url, options = {}) => {
   const message = JSON.parse(options.body);
   const answer = result => new Response(JSON.stringify({ jsonrpc: "2.0", id: message.id ?? null, result }), { status: 200 });
   if (message.method === "rpc.subscribe") {

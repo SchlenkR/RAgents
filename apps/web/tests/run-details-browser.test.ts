@@ -125,7 +125,7 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
     await grants.getByText("Read only", { exact: true }).waitFor();
     await grants.getByText("Read and write", { exact: true }).waitFor();
     await detailRow(page, "Workspace").getByText("Files and commands use this project folder on the server.", { exact: true }).waitFor();
-    await detailRow(page, "System prompts").getByText("These instructions guide the coordinator and the agents it starts.", { exact: true }).waitFor();
+    await detailRow(page, "System prompts").getByText("These instructions guide the starting chat agent and the agents it starts.", { exact: true }).waitFor();
     const values = await page.evaluate(() => ({ branch: window.runDetailsFixture.branch, actor: window.runDetailsFixture.actorName, processes: window.runDetailsFixture.processNames }));
     const firstLabel = await sheet.locator('[data-slot="detail-row"]:visible').first().locator("dt").textContent();
     assert.equal(firstLabel, "Branch", "order is shared across metadata and header contributions");
