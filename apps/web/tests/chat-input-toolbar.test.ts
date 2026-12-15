@@ -3,6 +3,26 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatInputToolbar } from "@schlenkr/quassel";
+import { ModelControl } from "../src/product/ModelControl";
+
+test("model and reasoning warnings stay out of the composer text", () => {
+  const model = "a-model-with-a-long-name";
+  for (const error of [undefined, "The change failed. Choose an available model."]) {
+    const toolbarRight = createElement(ModelControl, {
+      option: {
+        id: "ragents.model", owner: "ragents.product", value: { model, thinking: "high" }, selectable: true, locked: false, chosen: true,
+        presentation: { kind: "model", provider: "provider", options: ["other"], thinkingOptions: ["low", "high"] },
+      },
+      disabled: false, error, machines: "all", setValue: async () => undefined,
+    });
+    const html = renderToStaticMarkup(createElement(ChatInputToolbar, { onSend: () => {}, toolbarRight }));
+    assert.match(html, /aria-label="Model" aria-description="provider\/a-model-with-a-long-name"/);
+    assert.match(html, /aria-label="Reasoning" aria-description="high"/);
+    assert.match(html, /role="alert"[^>]+data-slot="tooltip-trigger"/);
+    assert.ok(html.includes(error ?? "The selected model or reasoning level is unavailable."));
+    assert.doesNotMatch(html, /<p\b|\(unavailable\)|>The change failed|>The selected model/);
+  }
+});
 
 test("the default composer keeps its attachment actions and three-line input", () => {
   const html = renderToStaticMarkup(createElement(ChatInputToolbar, {

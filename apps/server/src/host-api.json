@@ -799,6 +799,9 @@
     "@ragents/web/chat/ChatContextUsage": [
       "ChatContextUsage"
     ],
+    "@ragents/web/chat/ComposerNotice": [
+      "ComposerNotice"
+    ],
     "@ragents/web/chat/StoppedRunNotice": [
       "StoppedRunNotice"
     ],

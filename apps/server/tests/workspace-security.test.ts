@@ -233,7 +233,7 @@ test("required isolated server access is visible and full access is refused even
   const option = f.host.startOptions.entry(WORKSPACE_ACCESS_OPTION_ID)!.option;
   assert.equal(await option.defaultValue(context), "isolated");
   assert.deepEqual(await option.describe("isolated", context), {
-    kind: "workspace-access", machine: "server", commandIsolation: "isolated", fullAccessDisabledReason: "The server requires isolated access (PROCESS_SANDBOX=on).",
+    kind: "workspace-access", machine: "server", commandIsolation: "isolated", fullAccessDisabledReason: "The server requires isolated access.",
   });
   const forbidden = (error: unknown) => error instanceof DomainError && error.code === "workspace-access-forbidden" && error.status === 403;
   assert.throws(() => f.host.startOptions.accept(WORKSPACE_ACCESS_OPTION_ID, "full", context), forbidden);

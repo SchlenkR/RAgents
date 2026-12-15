@@ -54,7 +54,7 @@ test("a stopped run counts the waiting inputs of its actors that are not stopped
   assert.equal(parsed?.actors.find((actor) => actor.id === "worker")?.held, true);
 });
 
-test("the stopped line names the waiting inputs only when there are any", () => {
+test("the stopped status names the waiting inputs only when there are any", () => {
   assert.equal(stoppedRunText(0), "Stopped");
   assert.equal(stoppedRunText(1), "Stopped - 1 input waiting");
   assert.equal(stoppedRunText(3), "Stopped - 3 inputs waiting");
@@ -76,17 +76,17 @@ test("stop addresses the whole run with a fresh command id and the default reaso
   assert.equal(new Set(calls.map(({ params }) => params.commandId)).size, 2);
 });
 
-test("a stopped run shows one status line without a continuation button, also with read access", () => {
-  const notice = (view: RunView, operable = true) => renderToStaticMarkup(createElement(RunAccessScope, { operable }, createElement(StoppedRunNotice, { runId: "run-a", view })));
+test("a stopped run shows a compact status without a continuation button, also with read access", () => {
+  const notice = (view: RunView, operable = true) => renderToStaticMarkup(createElement(RunAccessScope, { operable, stoppable: operable }, createElement(StoppedRunNotice, { runId: "run-a", view })));
   const stoppedView = viewOf({ runStoppedState: true, inputs: [input("a", "coordinator"), input("b", "worker"), input("c", "worker")] });
-  assert.match(notice(stoppedView), /role="status"[^>]*>Stopped - 3 inputs waiting</);
-  assert.match(notice(stoppedView, false), /role="status"[^>]*>Stopped - 3 inputs waiting</);
+  assert.match(notice(stoppedView), /aria-label="Stopped - 3 inputs waiting"/);
+  assert.match(notice(stoppedView, false), /aria-label="Stopped - 3 inputs waiting"/);
   assert.doesNotMatch(notice(stoppedView), /<button|<h\d/);
   assert.equal(notice(viewOf({})), "");
 });
 
-test("an actor chat stops only its own running turn; another actor's work offers no stop, and a stopped run shows the stopped line", () => {
-  const controls = (view: RunView, running: boolean, operable = true) => renderToStaticMarkup(createElement(RunAccessScope, { operable },
+test("an actor chat stops only its own running turn; another actor's work offers no stop, and a stopped run shows the stopped status", () => {
+  const controls = (view: RunView, running: boolean, operable = true) => renderToStaticMarkup(createElement(RunAccessScope, { operable, stoppable: operable },
     createElement(ActorChatControls, { actor: view.actors.find((actor) => actor.id === "worker")!, view, presentation: "panel", running })));
   assert.match(controls(viewOf({ worker: running }), true), /aria-label="Stop work"/);
   const other = controls(viewOf({ coordinator: running }), false);
@@ -96,7 +96,7 @@ test("an actor chat stops only its own running turn; another actor's work offers
   assert.doesNotMatch(controls(viewOf({ worker: running }), true, false), /aria-label="Stop work"/, "without runs.write no stop");
   const runStoppedState = controls(viewOf({ coordinator: running, runStoppedState: true, inputs: [input("a", "worker")] }), false);
   assert.doesNotMatch(runStoppedState, /aria-label="Stop work"/);
-  assert.match(runStoppedState, /role="status"[^>]*>Stopped - 1 input waiting</);
+  assert.match(runStoppedState, /data-input="controls".*aria-label="Stopped - 1 input waiting"/);
   assert.doesNotMatch(runStoppedState, /Resume/);
 });
 

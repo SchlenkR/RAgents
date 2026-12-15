@@ -66,6 +66,60 @@
     --qsl-color-scheme: dark;
 }
 
+/* Docked chats size their controls against the card, independently of the window. */
+[data-quassel][data-layout="card"] {
+    container: composer / inline-size;
+}
+
+[data-layout="card"] > [data-input="controls"] {
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    & > div:first-child {
+        flex-shrink: 0;
+    }
+
+    /* Quassel announces attachment preparation in the left group. */
+    & > div:first-child > span[role="status"]:not([data-slot]) {
+        @apply sr-only;
+    }
+}
+
+@container composer (width < 760px) {
+    [data-input="controls"], [data-input="controls"] > div {
+        gap: var(--spacing);
+    }
+
+    [data-composer-picker="access"], [data-composer-picker="reasoning"] {
+        width: var(--spacing-control-sm);
+        justify-content: center;
+        padding-inline: 0;
+
+        & > :first-child { display: block; }
+        & > :not(:first-child) { display: none; }
+    }
+}
+
+@container composer (width < 440px) {
+    [data-input="controls"] {
+        padding-inline: var(--spacing);
+        gap: 0;
+
+        & > div { gap: 0; }
+        & button { width: clamp(21px, 7.5cqi, 24px); }
+    }
+
+    [data-input="controls"] [data-composer-picker="model"] {
+        flex: none;
+        justify-content: center;
+        padding-inline: 0;
+
+        & > :first-child { display: block; }
+        & > :not(:first-child) { display: none; }
+    }
+}
+
 [data-quassel-transcript] {
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;

@@ -1786,7 +1786,7 @@ Instead, plugins fill typed slots for:
 - start options (`startOptions`: control component and badge per option ID;
   without a component, a selection menu from a presentation `{ kind: "choice", label, options }`).
   They appear in the preparation chat; `placement` chooses the area below the input (`page`,
-  default) or the input bar (`composer`); the model contribution uses the input bar.
+  default) or the input bar (`composer`). Model and access controls use the input bar.
   The input bar contributions additionally appear in the chat input of every run (`ChatSurface`
   in `PluginChat.tsx`, that is, web and run panel), as long as the server does not lock the option: in the
   empty run before the first message and, for a changeable option, also afterwards. Until the server
@@ -2754,6 +2754,14 @@ defaults apply to history and input together. Responses have no additional
 percentage width limit. Timestamps stay controllable through `showTimestamps`. The separate
 `TimestampSwitch` receives state and callback from the host and can be put into the toolbar with its own texts and
 a label that can be hidden when space is short.
+
+The card composer's control bar stays on one line in the browser and VS Code. Container
+queries use the card width to shorten long labels and switch pickers to icons. Accessible
+names and menu entries remain available. Contributions keep hints, reasons, and status
+text out of the row. The shared `@ragents/web/chat/ComposerNotice` shows a focusable
+icon with a tooltip for warnings and errors. Loading and saving use compact progress
+indicators. Pending attachment checks disable sending without adding a status line.
+
 Every chat of the host and the plugins takes level of detail and timestamps from ONE building block,
 `@ragents/web/chat-view-settings`: `useChatViewSettings(runId, actorId, scope, display?)` returns
 both values including setters for the message list, and `ChatViewSwitches` the two switches for the
@@ -2928,7 +2936,8 @@ that turn through `ragents.runs.interruptTurn` (`interruptActorTurn` from `@rage
 actor, its sub-agents, and the run stay active, and work of other actors offers no stop in this
 chat. The global coordinator uses the same `interruptActorTurn` helper for its own actor,
 whose identifier comes from the server's coordinator view. While `RunView.stopped` is set,
-`StoppedRunNotice` shows one line above the input, "Stopped", "Stopped - 1 input waiting", or
+`StoppedRunNotice` shows a status icon in the input bar. Its tooltip reads
+"Stopped", "Stopped - 1 input waiting", or
 "Stopped - 3 inputs waiting" (the waiting inputs of all actors that are not individually stopped).
 It offers no continuation button: the next human message continues the run. With text or
 attachments, the send action stays available.
@@ -4259,15 +4268,17 @@ away for the new folder on the server.
 
 The changeable option `ragents.workspace.access` stores `"isolated"` or `"full"`; its default is
 `"isolated"` for every owner, and the removed sandbox option's stored values are not read.
-Only the owner can change it. Full access makes the run `ownerOnly`. The composer control uses a
-shield, "Isolated" or "Full access", and the theme's warning color for full access; run details
-explain the selected level on the bound machine. `accept` checks ownership and the current
+Only the owner can change it. Full access makes the run `ownerOnly`. The composer omits
+the shield and the reason when isolated access is the only choice. A run already using
+full access keeps its warning-colored shield so the owner can return to isolated access.
+Run details explain the selected level on the bound machine. `accept` checks ownership and the current
 binding: a server workspace needs the owner's `*` and `PROCESS_SANDBOX` other than `"on"`,
 whereas a workstation workspace needs ownership regardless of server permissions. `describe`
 returns the reason when full access is unavailable and a command-isolation status derived from the
 bound workstation's reported platform: isolated on macOS and Linux, unsupported on Windows, or
-unknown while the platform is unavailable. The composer and details explicitly name unsupported
-or unknown command isolation; neither infers a workstation platform from the server. The host revalidates the stored choice when
+unknown while the platform is unavailable. A warning tooltip beside the shield and the run
+details explain unsupported or unknown command isolation. Neither infers a workstation
+platform from the server. The host revalidates the stored choice when
 starting, so a binding changed after the choice cannot bypass these checks.
 
 The workstation reports its persisted confirmations at sign-in. The server removes those of
@@ -5330,7 +5341,7 @@ headless npm workstation. A packaged extension loads its client without a checko
 bubblewrap needs; they exercise blocked reads, denied writes, read grants, and loopback access.
 
 Windows still applies the local file rule and secret-environment filter, while commands retain
-the account's filesystem permissions. Its prompt, composer, and details explicitly state that
+the account's filesystem permissions. Its prompt, composer warning tooltip, and details state that
 commands are not isolated on this machine. ACP adapter processes and permission-controlled ACP
 terminals retain the developer's full environment outside the workstation run sandbox; MCP servers
 follow the run's access level even when their definitions are passed to that external adapter.

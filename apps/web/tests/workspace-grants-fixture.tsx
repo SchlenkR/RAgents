@@ -28,7 +28,7 @@ window.workspaceGrantsFixture = {
   call: async (method, input) => {
     calls.push({ method, input });
     if (method === "ragents.workspace.accessRequest.availability") return { disabledReason: query.has("shared")
-      ? "Only the run's owner may answer access requests." : query.has("restricted") ? "The server requires isolated access (PROCESS_SANDBOX=on)." : null };
+      ? "Only the run's owner may answer access requests." : query.has("restricted") ? "The server requires isolated access." : null };
     if (method === "ragents.workspace.accessRequest.answer") {
       if (answerError) throw new Error(answerError);
       resolveAnswer?.((input as { decision: string }).decision);

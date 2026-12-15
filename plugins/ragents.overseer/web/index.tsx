@@ -1,6 +1,7 @@
 import { useAccess } from "@ragents/web/AccessContext";
 import { BotMessageSquareIcon, RotateCcwIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, HeaderDropdown, HeaderLabel, Spinner } from "@ragents/web/ui";
+import { ComposerNotice } from "@ragents/web/chat/ComposerNotice";
 import { RunModalContext } from "@ragents/web/ui/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatMessages, ChatInputToolbar, ChatPanel, type ChatInputHandle, type ChatEvent } from "@schlenkr/quassel";
@@ -20,8 +21,6 @@ import { overseerChatDisplayPolicy, overseerChatStorageKeyPrefix } from "./chat-
 const toolbarClass = "flex flex-none items-center gap-1";
 // Framed like an input field, also when the header collapses it to its icon.
 const triggerClass = "justify-start border-border-strong bg-background font-normal text-muted-foreground icon-only:border data-[working=true]:animate-working-pulse data-[working=true]:border-primary motion-reduce:data-[working=true]:animate-none";
-const noteClass = "text-base text-muted-foreground";
-const errorClass = "text-base text-destructive";
 const codeBlocks = { wrap: true } as const;
 
 /** Every user has their own coordinator; only the server knows its id. */
@@ -118,7 +117,8 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
       setResetting(false);
     }
   };
-  const connectionNote = activated && !chat.connected ? "No connection. Your draft is kept; sending is disabled." : undefined;
+  const connectionNote = activated && !chat.connected ? "No connection. Your draft is kept and sending is disabled." : undefined;
+  const notice = error ?? connectionNote;
   const problem = error ?? composerError ?? modelState.error ?? connectionNote;
   return <div className={toolbarClass} data-slot="overseer-toolbar">
     <HeaderDropdown id="overseer-dropdown" initialFocus={composerInput} keepMounted label="Global coordinator"
@@ -145,10 +145,8 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
           </Dialog>
         </RunModalContext.Provider>}
         <ChatPanel className="flex-1" composer={<div className="[--qsl-input-card-radius:var(--radius-lg)]">
-          {connectionNote && <p className={noteClass} role="status">{connectionNote}</p>}
-          {error && <p className={errorClass} role="alert">{error}</p>}
           <ChatInputToolbar {...input} handleRef={composer}
-            disabled={!writable || resetting || confirmReset} sendDisabled={!chat.connected || modelState.status === "saving" || resetting}
+            disabled={!writable || resetting || confirmReset} sendDisabled={input.sendDisabled || !chat.connected || modelState.status === "saving" || resetting}
             maxRows={4} rows={1} onErrorChange={setComposerError} onSend={(text, attachments) => chat.send(text, attachments, userLocation)}
             onStop={writable && chat.running ? () => { if (!resetPending.current) perform(async () => {
               const view = await rpc.call(runContracts.view, { runId });
@@ -157,7 +155,10 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
             }); } : undefined}
             running={chat.running}
             texts={{ placeholder: writable ? "Ask the global coordinator" : "Read access to the global coordinator" }}
-            toolbarLeft={<ChatViewSwitches className="max-md:[&>span]:hidden" settings={chatView} />}
+            toolbarLeft={<>
+              <ChatViewSwitches settings={chatView} />
+              {notice && <ComposerNotice error={!!error} message={notice} />}
+            </>}
             toolbarRight={<><ChatContextUsage runId={runId} revision={JSON.stringify([modelState.settings?.provider, modelState.settings?.model])} /><ModelSettings active={open} compact disabled={resetting} actions={
               <Button aria-label="Reset conversation" aria-busy={resetting} disabled={!writable || resetting || !chat.connected} onClick={() => setConfirmReset(true)} size="icon-sm" aria-description="Reset conversation ..." variant="ghost">
                 {resetting ? <Spinner /> : <RotateCcwIcon />}

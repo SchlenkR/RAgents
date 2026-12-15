@@ -31,13 +31,17 @@ Before starting, "After restart" defaults to "Continue": actors that were workin
 server stopped receive a continuation on its next start. Choose "Stay interrupted" to turn
 this off for the run. A profile can disable continuation for all its runs.
 
-Every run starts with "Isolated" in the composer, including an administrator's run. The shield
-control lets the owner choose "Full access" before or during the run. On the server this needs
-administrator access and a server that permits it; on a workstation the run's owner can choose it
-with any server permissions, and that machine confirms locally. An unavailable choice shows its
-reason. A shared user cannot change the level; a run with full access can only be operated by its
-owner. Run details explain what the selected level means on its machine and list approved paths
-under "Grants".
+The controls below the message stay on one line in the browser and VS Code. In narrow panels,
+the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
+focus it with Tab to read its message.
+
+Every run starts with "Isolated", including an administrator's run. When this is the only
+option, the chat input omits the shield. Otherwise the owner can use it to choose "Full access"
+before or during the run. On the server this needs administrator access and a server that
+permits it. On a workstation the run's owner can choose it with any server permissions, and
+that machine confirms locally. A shared user cannot change the level. Only the owner can
+operate a run with full access. Run details explain the selected level on its machine and list
+approved paths under "Grants".
 
 "Isolated" applies one read and write rule to file tools and commands on the run's machine.
 It permits reading outside blocked homes, temporary folders, and application data, plus the run's
@@ -45,8 +49,8 @@ allowed folders and approved paths. Writing stays within the run's writable fold
 Server commands use the server process sandbox and network policy. On macOS and Linux workstations,
 commands use the workstation OS sandbox, their own home and temporary folder, and an environment
 without secrets; network access includes loopback and the local network. On Windows the file tools
-apply the same rule and the environment filter remains, but commands have no OS sandbox. The composer
-and run details say "Commands are not isolated on this machine". Inspect process and device
+apply the same rule and the environment filter remains, but commands have no OS sandbox. The
+warning icon beside the shield and run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
 "Full access" permits every path available to that machine's account and unrestricted commands;
 a workstation also passes its inherited environment. The server keeps its safe environment
@@ -1433,8 +1437,8 @@ turn for the actor. Other actors' work shows in the working-agent count below th
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
-active actor remains available, but no turn starts on its own. One line above the input says
-"Stopped", or "Stopped - 3 inputs waiting" when inputs have arrived. Your next message
+active actor remains available, but no turn starts on its own. The status icon in the input bar
+shows "Stopped" or the number of waiting inputs on hover or focus. Your next message
 continues the run and reaches the primary actor together with everything that waited, your
 message last; other actors wait until directly addressed again.
 To stop a single actor for good, use "Stop" on its actor card. If a chat's actor has

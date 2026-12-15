@@ -1143,6 +1143,9 @@
   .cursor-grabbing {
     cursor: grabbing;
   }
+  .cursor-help {
+    cursor: help;
+  }
   .cursor-pointer {
     cursor: pointer;
   }
@@ -1968,9 +1971,6 @@
   }
   .pb-1 {
     padding-bottom: var(--spacing);
-  }
-  .pb-2 {
-    padding-bottom: calc(var(--spacing) * 2);
   }
   .pb-3 {
     padding-bottom: calc(var(--spacing) * 3);
@@ -3675,6 +3675,14 @@
     }
     .\@max-\[640px\]\/templates\:p-2 {
       padding: calc(var(--spacing) * 2);
+    }
+  }
+  @container composer (width < 440px) {
+    .\@max-\[440px\]\/composer\:flex-none {
+      flex: none;
+    }
+    .\@max-\[440px\]\/composer\:gap-0 {
+      gap: 0px;
     }
   }
   @container runs (width < 360px) {
@@ -7448,6 +7456,67 @@
 }
 :root[data-theme="dark"] {
   --qsl-color-scheme: dark;
+}
+[data-quassel][data-layout="card"] {
+  container: composer / inline-size;
+}
+[data-layout="card"] > [data-input="controls"] {
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  & > div:first-child {
+    flex-shrink: 0;
+  }
+  & > div:first-child > span[role="status"]:not([data-slot]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+}
+@container composer (width < 760px) {
+  [data-input="controls"], [data-input="controls"] > div {
+    gap: var(--spacing);
+  }
+  [data-composer-picker="access"], [data-composer-picker="reasoning"] {
+    width: var(--spacing-control-sm);
+    justify-content: center;
+    padding-inline: 0;
+    & > :first-child {
+      display: block;
+    }
+    & > :not(:first-child) {
+      display: none;
+    }
+  }
+}
+@container composer (width < 440px) {
+  [data-input="controls"] {
+    padding-inline: var(--spacing);
+    gap: 0;
+    & > div {
+      gap: 0;
+    }
+    & button {
+      width: clamp(21px, 7.5cqi, 24px);
+    }
+  }
+  [data-input="controls"] [data-composer-picker="model"] {
+    flex: none;
+    justify-content: center;
+    padding-inline: 0;
+    & > :first-child {
+      display: block;
+    }
+    & > :not(:first-child) {
+      display: none;
+    }
+  }
 }
 [data-quassel-transcript] {
   scrollbar-width: thin;

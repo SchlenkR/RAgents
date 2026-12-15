@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { thinkingLabel } from "../lib/labels";
+import { ComposerNotice } from "../chat/ComposerNotice";
 import { ModelPickers } from "./ModelPickers";
 import type { StartOptionControlContext } from "../PluginRegistry";
 
@@ -37,20 +38,16 @@ const modelValueFrom = (value: unknown, optionId: string): ModelValue => {
 
 const modelLabel = (provider: string, model: string) => provider ? `${provider}/${model}` : model;
 
-const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause);
-
-const errorClass = "text-sm text-destructive";
-
 export function ModelControl({ disabled, error, option, setValue }: StartOptionControlContext) {
   const parsed = useMemo(() => {
     try {
       return { presentation: modelPresentationFrom(option.presentation, option.id), value: modelValueFrom(option.value, option.id) };
-    } catch (cause) {
-      return { message: messageOf(cause) };
+    } catch {
+      return null;
     }
   }, [option]);
 
-  if ("message" in parsed) return <p className={errorClass} role="alert">{parsed.message}</p>;
+  if (!parsed) return <ComposerNotice error message="Model selection is unavailable." />;
   const { presentation, value } = parsed;
 
   const chooseModel = (model: string) => {
@@ -63,14 +60,13 @@ export function ModelControl({ disabled, error, option, setValue }: StartOptionC
 
   const offeredModels = presentation.options.map((model) => ({ value: model, label: modelLabel(presentation.provider, model) }));
   const unavailable = !presentation.options.includes(value.model) || (value.thinking !== undefined && !presentation.thinkingOptions.includes(value.thinking));
-  const modelOptions = [...(!presentation.options.includes(value.model) ? [{ value: value.model, label: `${modelLabel(presentation.provider, value.model)} (unavailable)` }] : []), ...offeredModels];
+  const modelOptions = [...(!presentation.options.includes(value.model) ? [{ value: value.model, label: modelLabel(presentation.provider, value.model) }] : []), ...offeredModels];
   const thinkingOptions = presentation.thinkingOptions.map((level) => ({ value: level, label: thinkingLabel(level) }));
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+    <>
       <ModelPickers appearance="composer" disabled={disabled} model={value.model} models={modelOptions} onModel={chooseModel}
         onReasoning={chooseThinking} reasoning={thinkingOptions} reasoningValue={value.thinking} />
-      {unavailable && <p className={`${errorClass} w-full`} role="alert">The selected model or reasoning level is no longer configured. Choose an offered model here. Role defaults can be changed in Settings, Models.</p>}
-      {error && <p className={`${errorClass} w-full`} role="alert">{error}</p>}
-    </div>
+      {error || unavailable ? <ComposerNotice error message={error || "The selected model or reasoning level is unavailable. Choose another model."} /> : null}
+    </>
   );
 }

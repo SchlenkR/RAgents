@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
-test("a chat's stop interrupts only its partner's running turn, the stopped line has no resume, and a stopped actor's chat offers the restart", {
+test("a chat's stop interrupts only its partner's running turn, the stopped status has no resume, and a stopped actor's chat offers the restart", {
   skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 120_000,
 }, async context => {
   await mkdir("/private/tmp/ragents-chat-stop", { recursive: true });
@@ -34,9 +34,8 @@ const runView=(run,coordinator,worker,stoppedRun=null,inputs=[])=>({id:run,prima
 function RunChat({name,view}) {
   const [error,setError]=React.useState();
   return <section aria-label={name}>
-    <StoppedRunNotice runId={view.id} view={view}/>
     {error&&<p role="alert">{error}</p>}
-    <ChatInputToolbar running onSend={()=>{}} onStop={view.actors.find((actor)=>actor.id===view.primaryActorId)?.lifecycle.kind==='running'?()=>void interruptActorTurn(view.id,view.primaryActorId).catch((cause)=>setError(cause.message)):undefined}/>
+    <ChatInputToolbar toolbarLeft={<StoppedRunNotice runId={view.id} view={view}/>} running onSend={()=>{}} onStop={view.actors.find((actor)=>actor.id===view.primaryActorId)?.lifecycle.kind==='running'?()=>void interruptActorTurn(view.id,view.primaryActorId).catch((cause)=>setError(cause.message)):undefined}/>
   </section>;
 }
 function Actor({run,id,lifecycle,others=[],presentation='surface'}) {
@@ -106,8 +105,8 @@ createRoot(document.getElementById('root')).render(<QuasselHost>
   assert.equal(await stop("run-chat-worker-busy").count(), 0, "another actor's turn offers no stop in the run chat");
   assert.equal(await stop("run-d/helper").count(), 0, "another actor's turn offers no stop in an actor chat");
   assert.equal(await stop("run-chat-stopped").count(), 0, "a stopped run has no running turn of its partner");
-  await chat("run-chat-stopped").getByRole("status").filter({ hasText: "Stopped - 1 input waiting" }).waitFor();
-  assert.equal(await chat("run-chat").getByRole("status").count(), 0, "no stopped line in a run that works");
+  await chat("run-chat-stopped").getByRole("status", { name: "Stopped - 1 input waiting" }).waitFor();
+  assert.equal(await chat("run-chat").getByRole("status").count(), 0, "no stopped status in a run that works");
   await chat("run-a/stopped").getByRole("status").filter({ hasText: "@stopped stopped: Stopped by mistake" }).waitFor();
   assert.equal(await chat("run-a/stopped").getByRole("textbox").count(), 0);
 

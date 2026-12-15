@@ -15,6 +15,7 @@ const option = (value: unknown, machine: "server" | "workstation", reason: strin
   presentation: { kind: "workspace-access", machine, commandIsolation: "isolated", fullAccessDisabledReason: reason },
   selectable: true,
   locked: false,
+  chosen: false,
 });
 
 test("workspace access lives in the composer and provides the run details badge", () => {
@@ -50,33 +51,44 @@ test("access details explain the actual file, environment and process boundaries
   }
 });
 
-test("the compact access control exposes why full access is disabled and keeps errors visible", () => {
-  const reason = "Full access on the server requires an administrator.";
-  const markup = renderToStaticMarkup(createElement(AccessControl, {
-    option: option("isolated", "server", reason), disabled: false, error: "The access change failed.", machines: "all", setValue: async () => undefined,
-  }));
+const renderControl = (state: StartOptionState, error?: string) => renderToStaticMarkup(createElement(AccessControl, {
+  option: state, disabled: false, error, machines: "all", setValue: async () => undefined,
+}));
+
+test("the composer omits forced isolation and access restrictions including reasons from older servers", () => {
+  for (const reason of [
+    "The server requires isolated access.",
+    "The server requires isolated access (PROCESS_SANDBOX=on).",
+    "Full access on the server requires administrator permissions.",
+    "Only the run's owner may change its access.",
+  ]) {
+    assert.equal(renderControl(option("isolated", "server", reason)), "");
+    const full = renderControl(option("full", "server", reason));
+    assert.match(full, /aria-label="Run access"/);
+    assert.doesNotMatch(full, /disabled=""|PROCESS_SANDBOX/);
+    assert.ok(!full.includes(reason));
+  }
+  assert.equal(renderControl({ ...option("isolated", "server"), selectable: false }), "");
+});
+
+test("available access choices stay compact on a failed change or invalid presentation", () => {
+  const markup = renderControl(option("isolated", "server"), "The access change failed.");
   assert.match(markup, /aria-label="Run access"/);
-  assert.match(markup, /aria-describedby=/);
-  assert.match(markup, /disabled=""/);
-  assert.ok(markup.includes(reason));
-  assert.match(markup, /role="alert">The access change failed\./);
-  assert.doesNotMatch(markup, /\stitle=/);
-  const invalid = renderToStaticMarkup(createElement(AccessControl, {
-    option: option(true, "server"), disabled: false, error: undefined, machines: "all", setValue: async () => undefined,
-  }));
-  assert.match(invalid, /role="alert">The workspace access level must be isolated or full\./);
+  assert.match(markup, /role="alert"[^>]+aria-label="The access change failed\."/);
+  assert.doesNotMatch(markup, />The access change failed|\stitle=/);
+  const invalid = renderControl(option(true, "server"));
+  assert.match(invalid, /aria-label="Run access is unavailable\."/);
   assert.doesNotMatch(invalid, /aria-label="Run access"/);
 });
 
-test("the composer names the Windows and disconnected command-isolation limits", () => {
+test("workstation command isolation limits use a tooltip with an accessible label", () => {
   for (const commandIsolation of ["unsupported", "unknown"] as const) {
-    const state = option("isolated", "workstation");
-    const markup = renderToStaticMarkup(createElement(AccessControl, {
-      option: { ...state, presentation: { kind: "workspace-access", machine: "workstation", commandIsolation, fullAccessDisabledReason: null } },
-      disabled: false, error: undefined, machines: "all", setValue: async () => undefined,
-    }));
-    assert.match(markup, commandIsolation === "unsupported" ? /Commands are not isolated on this machine/ : /unknown until the workstation reconnects/);
-    assert.match(markup, /aria-describedby=/);
-    assert.doesNotMatch(markup, /\stitle=/);
+    const markup = renderControl({
+      ...option("isolated", "workstation"),
+      presentation: { kind: "workspace-access", machine: "workstation", commandIsolation, fullAccessDisabledReason: null },
+    });
+    assert.match(markup, commandIsolation === "unsupported" ? /aria-label="Commands are not isolated on this machine/ : /aria-label="Command isolation is unknown until the workstation reconnects/);
+    assert.match(markup, /data-slot="tooltip-trigger"/);
+    assert.doesNotMatch(markup, />Command|\stitle=/);
   }
 });

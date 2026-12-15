@@ -236,10 +236,10 @@ test("answer availability and the method enforce current authorization again", a
   const f = await fixture(t);
   await f.request();
   assert.deepEqual(await dispatchMethod(f.methods, workspaceContracts.accessRequestAvailability.id, { runId: f.view.id }, accessFor()), { disabledReason: null });
-  f.disable("The server requires isolated access (PROCESS_SANDBOX=on).");
+  f.disable("The server requires isolated access.");
   assert.deepEqual(await dispatchMethod(f.methods, workspaceContracts.accessRequestAvailability.id, { runId: f.view.id }, accessFor()),
-    { disabledReason: "The server requires isolated access (PROCESS_SANDBOX=on)." });
-  await assert.rejects(f.answer("allow"), /PROCESS_SANDBOX=on/);
+    { disabledReason: "The server requires isolated access." });
+  await assert.rejects(f.answer("allow"), /The server requires isolated access/);
   assert.equal(f.action().status, "pending");
   assert.deepEqual(f.grants(), []);
 });
@@ -485,8 +485,8 @@ test("PROCESS_SANDBOX on forbids server grants even for the owner with all right
   const f = await pluginFixture(t, "on");
   const run = await f.createRun("forced");
   await run.request();
-  await assert.rejects(run.answer("allow"), /PROCESS_SANDBOX=on/);
-  assert.match(JSON.stringify(await run.availability()), /PROCESS_SANDBOX=on/);
+  await assert.rejects(run.answer("allow"), /The server requires isolated access/);
+  assert.match(JSON.stringify(await run.availability()), /The server requires isolated access/);
   assert.equal(run.action().status, "pending");
   assert.deepEqual(grantsOf(f.orchestration.state(run.runId)), []);
 });

@@ -69,7 +69,7 @@ test("shared and restricted viewers cannot answer, directories have no folder ch
     await buttons.first().waitFor();
     for (const button of await buttons.all()) assert.equal(await button.isDisabled(), true);
     if (parameter === "shared") await page.getByText("Only the run's owner may answer access requests.", { exact: true }).waitFor();
-    if (parameter === "restricted") await page.getByText("The server requires isolated access (PROCESS_SANDBOX=on).", { exact: true }).waitFor();
+    if (parameter === "restricted") await page.getByText("The server requires isolated access.", { exact: true }).waitFor();
     if (parameter === "offline") await page.getByText("Reconnect to answer this request.", { exact: true }).waitFor();
     assert.equal((await page.evaluate(() => window.workspaceGrantsFixture.calls)).some((call) => call.method === "ragents.workspace.accessRequest.answer"), false);
   }

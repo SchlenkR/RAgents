@@ -144,6 +144,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
     "@ragents/web/api": ["interruptActorTurn", "sendActorMessage", "stopRun"],
     "@ragents/web/chat-view-settings": ["ChatViewSwitches", "useChatViewSettings"],
     "@ragents/web/chat/ChatContextUsage": ["ChatContextUsage"],
+    "@ragents/web/chat/ComposerNotice": ["ComposerNotice"],
     "@ragents/web/chat/StoppedRunNotice": ["StoppedRunNotice"],
     "@ragents/web/chat/StoppedActorNotice": ["StoppedActorNotice"],
     "@ragents/web/chat/chat-target": ["programChatNotice"],

@@ -15,6 +15,7 @@ import * as webActorConversation from "@ragents/web/actor-conversation";
 import * as webApi from "@ragents/web/api";
 import * as webChatViewSettings from "@ragents/web/chat-view-settings";
 import * as webChatContextUsage from "@ragents/web/chat/ChatContextUsage";
+import * as webChatComposerNotice from "@ragents/web/chat/ComposerNotice";
 import * as webChatStoppedRunNotice from "@ragents/web/chat/StoppedRunNotice";
 import * as webChatStoppedActorNotice from "@ragents/web/chat/StoppedActorNotice";
 import * as webChatChatTarget from "@ragents/web/chat/chat-target";
@@ -64,6 +65,7 @@ export const hostModules: Readonly<Record<string, object>> = {
   "@ragents/web/api": webApi,
   "@ragents/web/chat-view-settings": webChatViewSettings,
   "@ragents/web/chat/ChatContextUsage": webChatContextUsage,
+  "@ragents/web/chat/ComposerNotice": webChatComposerNotice,
   "@ragents/web/chat/StoppedRunNotice": webChatStoppedRunNotice,
   "@ragents/web/chat/StoppedActorNotice": webChatStoppedActorNotice,
   "@ragents/web/chat/chat-target": webChatChatTarget,

@@ -492,13 +492,14 @@ function ChatSurface({
       className={cn(chatElementClass, options.chatElementClassName)}
       composer={
         primaryIsProgram(session.runView, session.session.id) ? <div className="flex min-w-0 flex-col gap-2">
-          <StoppedRunNotice runId={session.session.id} view={session.runView} />
           <p className="text-muted-foreground">{programChatNotice}</p>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">{options.toolbarLeft}<ChatViewSwitches settings={chatView} /></div>
+          <div className="flex min-w-0 items-center gap-2">
+            {options.toolbarLeft}<ChatViewSwitches settings={chatView} />
+            <StoppedRunNotice runId={session.session.id} view={session.runView} />
+          </div>
         </div>
         : partner.kind === "stopped" ? <div className="[--qsl-input-card-radius:var(--radius-lg)]"><StoppedActorNotice actor={partner.actor} runId={session.session.id} toolbar={<>{options.toolbarLeft}<ChatViewSwitches settings={chatView} /></>} /></div>
         : <div className="[--qsl-input-card-radius:var(--radius-lg)]">
-          <StoppedRunNotice runId={session.session.id} view={session.runView} />
           {sendError && <p className="text-base text-destructive" role="alert">{sendError}</p>}
           <StartOptionPresetErrors className="text-base text-destructive" />
           <ChatInputToolbar
@@ -507,7 +508,7 @@ function ChatSurface({
             onAutoFocusSettled={onAutoFocusSettled}
             disabled={!session.connected || !writable}
             suggestions={writable && session.connected ? session.suggestions : undefined}
-            sendDisabled={startOptions.applyingPresets || startOptions.presetErrors.length > 0}
+            sendDisabled={attachments.sendDisabled || startOptions.applyingPresets || startOptions.presetErrors.length > 0}
             maxRows={4}
             texts={writable ? undefined : { placeholder: readOnlyReason(session.session) }}
             onSend={(text, attachments) => {
@@ -521,6 +522,7 @@ function ChatSurface({
               <>
                 {options.toolbarLeft}
                 <ChatViewSwitches settings={chatView} />
+                <StoppedRunNotice runId={session.session.id} view={session.runView} />
               </>
             }
             toolbarRight={<><ChatContextUsage runId={session.session.id} revision={JSON.stringify(startOptions.options.map(({ id, value }) => [id, value]))} /><StartOptionControls disabled={!session.connected || !writable} placement="composer" registry={registry} /></>}

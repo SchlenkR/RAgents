@@ -99,7 +99,7 @@ export function RunPreparationChat({ initialPrompt, entry, registry, sessionRef 
 
   return <section aria-label="Discuss task" className={cn(composerPlacement, messages.length === 0 && emptyComposerPlacement)}>
     <ChatPanel composer={<div>
-      <ChatInputToolbar {...attachments} disabled={operation === "starting"} sendDisabled={busy}
+      <ChatInputToolbar {...attachments} disabled={operation === "starting"} sendDisabled={busy || attachments.sendDisabled}
         initialValue={initialPrompt} onDraftChange={setDraft} onAttachmentsChange={(active) => {
           setHasAttachments(active);
           attachments.onAttachmentsChange(active);

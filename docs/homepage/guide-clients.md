@@ -569,8 +569,8 @@ turn for the actor. Other actors' work shows in the working-agent count below th
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
-active actor remains available, but no turn starts on its own. One line above the input says
-"Stopped", or "Stopped - 3 inputs waiting" when inputs have arrived. Your next message
+active actor remains available, but no turn starts on its own. The status icon in the input bar
+shows "Stopped" or the number of waiting inputs on hover or focus. Your next message
 continues the run and reaches the primary actor together with everything that waited, your
 message last; other actors wait until directly addressed again.
 To stop a single actor for good, use "Stop" on its actor card. If a chat's actor has

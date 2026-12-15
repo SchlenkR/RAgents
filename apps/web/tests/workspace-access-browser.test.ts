@@ -17,7 +17,7 @@ async function fixturePage(context: test.TestContext) {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   await build({ entryPoints: [fileURLToPath(new URL("workspace-access-fixture.tsx", import.meta.url))], bundle: true,
     platform: "browser", format: "iife", jsx: "automatic", outfile: join(directory, "fixture.js"),
-    plugins: [tailwindPlugin([`${root}apps/web/src`, `${root}plugins/ragents.workspace/web`])], logLevel: "silent" });
+    plugins: [tailwindPlugin([`${root}apps/web/src`, `${root}plugins/ragents.workspace/web`, `${root}plugins/ragents.orchestration/web`])], logLevel: "silent" });
   await writeFile(join(directory, "index.html"), '<!doctype html><html><head><link rel="stylesheet" href="fixture.css"></head><body><div id="root"></div><script src="fixture.js"></script></body></html>');
   const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" });
   context.after(() => browser.close());
@@ -58,16 +58,16 @@ test("the access composer chooses both levels and full access uses the theme war
   assert.deepEqual(errors, []);
 });
 
-test("a disallowed access increase is disabled with its reason and a full run can return to isolated", browserOnly, async (context) => {
+test("forced isolation hides the picker and its reason while a full run can return to isolated", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
-  await page.goto(url + "?disabled");
   const control = page.getByRole("combobox", { name: "Run access" });
-  await control.waitFor();
-  assert.equal(await control.isDisabled(), true);
-  const reason = "Full access on the server requires an administrator.";
-  await page.getByText(reason, { exact: true }).waitFor();
-  assert.equal(await control.getAttribute("aria-describedby"), await page.getByText(reason, { exact: true }).getAttribute("id"));
-  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), []);
+  for (const restriction of ["forced", "disabled"]) {
+    await page.goto(url + "?" + restriction);
+    await page.getByRole("combobox", { name: "Model" }).waitFor();
+    assert.equal(await control.count(), 0);
+    assert.doesNotMatch(await page.locator('[data-input="controls"]').innerHTML(), /requires isolated access|requires administrator|PROCESS_SANDBOX/);
+    assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), []);
+  }
   await page.goto(url + "?disabled&full");
   await control.waitFor();
   assert.equal(await control.isDisabled(), false);
@@ -76,23 +76,52 @@ test("a disallowed access increase is disabled with its reason and a full run ca
   await page.getByRole("option", { name: "Isolated", exact: true }).click();
   await page.waitForFunction(() => window.workspaceAccessFixture.changes.length === 1);
   assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["isolated"]);
-  assert.equal(await control.isDisabled(), true);
+  await control.waitFor({ state: "detached" });
   await page.goto(url + "?locked");
   await control.waitFor();
   assert.equal(await control.isDisabled(), true);
 });
 
-test("Windows shows the command-isolation limit in the composer and details", browserOnly, async (context) => {
+test("workstation command isolation limits appear in a tooltip and in details", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
   await page.goto(url + "?workstation&windows");
   const control = page.getByRole("combobox", { name: "Run access" });
   await control.waitFor();
   assert.match(await control.textContent() ?? "", /Isolated/);
-  const notice = page.getByText("Commands are not isolated on this machine.", { exact: true });
-  await notice.waitFor();
-  assert.equal(await control.getAttribute("aria-describedby"), await notice.getAttribute("id"));
+  const notice = "Commands are not isolated on this machine.";
+  await page.getByRole("status", { name: notice }).hover();
+  await page.getByRole("tooltip").filter({ hasText: notice }).waitFor();
   await page.getByText("Reads follow the machine's blocked and allowed areas; writes stay in the run's writable folders and write grants. Secrets are removed from the environment. Commands are not isolated on this machine; the file rule applies to file tools only. Network access is unrestricted.", { exact: true }).waitFor();
   assert.equal(await page.locator("[title]").count(), 0);
   await page.goto(url + "?workstation&disconnected");
-  await page.getByText("Command isolation is unknown until the workstation reconnects.", { exact: true }).waitFor();
+  await page.getByRole("status", { name: /Command isolation is unknown/ }).focus();
+  await page.getByRole("tooltip").filter({ hasText: /until the workstation reconnects/ }).waitFor();
+});
+
+test("the full composer keeps its controls on one line at each panel width", browserOnly, async (context) => {
+  const { page, url } = await fixturePage(context);
+  await page.setViewportSize({ width: 1200, height: 700 });
+  const bar = page.locator('[data-input="controls"]');
+  const heights = new Set<number>();
+  for (const query of ["forced", "full", "workstation&windows&failure"]) {
+    await page.goto(url + "?" + query);
+    await bar.getByRole("button", { name: /subagent working/ }).waitFor();
+    assert.equal(await bar.getByRole("combobox").count(), query === "forced" ? 2 : 3);
+    for (const width of [350, 480, 600, 1100]) {
+      await page.locator("main").evaluate((element, width) => { element.style.width = width + "px"; }, width);
+      const layout = await bar.evaluate((el) => {
+        const row = el.getBoundingClientRect();
+        const controls = [...el.querySelectorAll("button, [data-slot=tooltip-trigger]")].map((control) => control.getBoundingClientRect());
+        return {
+          height: row.height, overflow: el.scrollWidth - el.clientWidth,
+          aligned: controls.every((box, index) => box.width > 0 && box.height > 0 && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 1
+            && box.left >= row.left && box.right <= row.right && (!index || box.left >= controls[index - 1].right - 1)),
+        };
+      });
+      heights.add(layout.height);
+      assert.equal(layout.overflow, 0, `${query} at ${width}px`);
+      assert.ok(layout.aligned, `${query} at ${width}px`);
+    }
+  }
+  assert.equal(heights.size, 1);
 });

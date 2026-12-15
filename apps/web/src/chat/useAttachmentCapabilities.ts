@@ -29,7 +29,8 @@ export function useAttachmentCapabilities(runId: string, actor = "primary", revi
   }, [active, actor, key, runId]);
   return {
     attachmentCapabilities: result?.key === key ? result.capabilities : undefined,
-    attachmentCapabilitiesError: result?.key === key ? result.error : active ? "Checking attachments ..." : undefined,
+    attachmentCapabilitiesError: result?.key === key ? result.error : undefined,
+    sendDisabled: active && result?.key !== key,
     onAttachmentsChange: setActive,
   };
 }

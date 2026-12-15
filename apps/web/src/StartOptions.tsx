@@ -6,7 +6,8 @@ import {
   type StartOptionState,
 } from "../../server/src/plugin-support/start-options-contract";
 import { ChoiceSelect } from "./ui";
-import type { PluginRegistry, SessionContext, StartOptionControlContext } from "./PluginRegistry";
+import { ComposerNotice } from "./chat/ComposerNotice";
+import type { PluginRegistry, SessionContext, StartOptionContribution, StartOptionControlContext } from "./PluginRegistry";
 import { modelDefaultsChangedEvent } from "./model-settings-events";
 import { useOfferedMachines, type OfferedMachines } from "./offered-machines";
 
@@ -234,7 +235,7 @@ export function StartOptionPresetErrors({ className }: { className: string }) {
   return <>{presetErrors.map((error, index) => <p className={className} key={index} role="alert">The run cannot start as prepared: {error}</p>)}</>;
 }
 
-const ChoiceControl = ({ disabled, error, option, setValue }: StartOptionControlContext) => {
+const ChoiceControl = ({ composer, disabled, error, option, setValue }: StartOptionControlContext & { composer?: boolean }) => {
   const parsed = useMemo(() => {
     try {
       const presentation = choicePresentationFrom(option.presentation, option.id);
@@ -247,22 +248,27 @@ const ChoiceControl = ({ disabled, error, option, setValue }: StartOptionControl
       return { message: messageOf(cause) };
     }
   }, [option]);
-  if ("message" in parsed) return <p className="text-sm text-destructive" role="alert">{parsed.message}</p>;
+  if ("message" in parsed) return composer ? <ComposerNotice error message="This choice is unavailable." />
+    : <p className="text-sm text-destructive" role="alert">{parsed.message}</p>;
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className={composer ? "flex min-w-0 items-center gap-1" : "flex flex-col items-start gap-2"}>
       <ChoiceSelect label={parsed.presentation.label} disabled={disabled} size="sm" options={parsed.presentation.options} value={parsed.value} onValueChange={(value) => { void setValue(value); }} />
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      {error && (composer ? <ComposerNotice error message={error} /> : <p className="text-sm text-destructive" role="alert">{error}</p>)}
     </div>
   );
 };
 
+const ComposerChoiceControl = (props: StartOptionControlContext) => <ChoiceControl {...props} composer />;
+const controlFor = (entry?: StartOptionContribution) => entry?.Control ?? (entry?.placement === "composer" ? ComposerChoiceControl : ChoiceControl);
+
 const unchangeable = async () => undefined;
 
 function FixedStartOption({ conflict, machines, option, registry }: { conflict: boolean; machines: OfferedMachines; option: StartOptionState; registry: PluginRegistry }) {
-  const Control = registry.startOptions.get(option.id)?.Control ?? ChoiceControl;
+  const entry = registry.startOptions.get(option.id);
+  const Control = controlFor(entry);
   return <span className="contents" data-start-option-fixed={option.id}>
     <Control disabled error={conflict ? "A different value is chosen; the template sets this one." : undefined} machines={machines} option={option} setValue={unchangeable} />
-    <span className="text-sm text-muted-foreground">Set by the template.</span>
+    {entry?.placement !== "composer" && <span className="text-sm text-muted-foreground">Set by the template.</span>}
   </span>;
 }
 
@@ -285,7 +291,7 @@ export function StartOptionControls({ disabled, registry, placement = "page", fi
       {placement === "page" && loadError && <p className="text-sm text-destructive" role="alert">{loadError}</p>}
       {shownStartOptions(here, fixed).map(({ option, fixed: isFixed }) => {
         if (isFixed) return <FixedStartOption conflict={conflicts.has(option.id)} key={option.id} machines={machines} option={option} registry={registry} />;
-        const Control = registry.startOptions.get(option.id)?.Control ?? ChoiceControl;
+        const Control = controlFor(registry.startOptions.get(option.id));
         return (
           <Control
             disabled={disabled || control.pending || !access.can("runs.write")}

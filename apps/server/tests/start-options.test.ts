@@ -351,7 +351,7 @@ test("every owner defaults to isolated and only an administrator may request ful
         const allowed = owner.id === "admin" && !force;
         assert.deepEqual(accessOptionOf(session, owner.id).presentation, {
           kind: "workspace-access", machine: "server", commandIsolation: "isolated",
-          fullAccessDisabledReason: force ? "The server requires isolated access (PROCESS_SANDBOX=on)."
+          fullAccessDisabledReason: force ? "The server requires isolated access."
             : allowed ? null : "Full access on the server requires administrator permissions.",
         });
         if (allowed) {

@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-15: Keep chat controls on one line
+
+Chapters `spec/plugins.md`, `spec/profiles.md`, `usage.md`, and `operations.md`.
+
+Access restrictions and model notices used to make narrow chat inputs taller. The shared
+composer hides the shield when isolation is the only choice, uses icons as space runs out,
+and puts status explanations in keyboard-accessible tooltips. Run details still explain
+the current access level. Access refusals use plain language.
+
 ## 2026-12-15: Let a profile hide thinking steps in every chat
 
 Chapters `spec/profiles.md`, `spec/plugins.md`, `spec/core.md`, and `usage.md`.

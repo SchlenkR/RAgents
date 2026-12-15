@@ -17,7 +17,7 @@ export const accessLevelOf = (state: WorkspaceRunState | null): "isolated" | "fu
 
 const fullAccessReason = (force: boolean, access: AccessContext, binding: WorkspaceBinding): string | null =>
   binding.machine !== "server" ? null
-    : force ? "The server requires isolated access (PROCESS_SANDBOX=on)."
+    : force ? "The server requires isolated access."
       : !access.can("*") ? "Full access on the server requires administrator permissions." : null;
 
 export const assertAccessBinding = (level: string, force: boolean, access: AccessContext, binding: WorkspaceBinding): void => {

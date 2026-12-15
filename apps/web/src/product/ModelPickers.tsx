@@ -1,3 +1,4 @@
+import { BoxIcon, BrainIcon } from "lucide-react";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "../ui";
 
 export interface PickerOption {
@@ -26,9 +27,12 @@ export function ModelPickers({ models, model, onModel, reasoning, reasoningValue
   const menuAlign = composer ? "end" : "start";
   // A composer sits at the bottom of its chat, so both menus open upwards there.
   const menuSide = composer ? "top" : "bottom";
-  return <div className={composer ? "flex min-w-0 flex-1 flex-wrap items-center gap-1" : "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(125px,180px)] gap-3 max-sm:grid-cols-[minmax(0,1fr)]"}>
+  return <div className={composer ? "flex min-w-0 flex-auto items-center gap-1 @max-[440px]/composer:flex-none @max-[440px]/composer:gap-0" : "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(125px,180px)] gap-3 max-sm:grid-cols-[minmax(0,1fr)]"}>
     <Select disabled={disabled} items={models} value={model} onValueChange={(next) => { if (next !== null) onModel(next); }}>
-      <SelectTrigger aria-label="Model" className={composer ? `${trigger} flex-1` : trigger} size={size}><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Model" aria-description={composer ? models.find((entry) => entry.value === model)?.label : undefined}
+        data-composer-picker={composer ? "model" : undefined} className={composer ? `${trigger} flex-auto shrink` : trigger} size={size}>
+        {composer && <BoxIcon aria-hidden className="hidden" />}<SelectValue />
+      </SelectTrigger>
       <SelectContent align={menuAlign} className={menu} side={menuSide}>
         {composer
           ? <SelectGroup><SelectLabel>Model</SelectLabel>{models.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup>
@@ -36,7 +40,10 @@ export function ModelPickers({ models, model, onModel, reasoning, reasoningValue
       </SelectContent>
     </Select>
     {reasoning.length > 0 && <Select disabled={disabled || reasoning.length < 2} items={reasoning} value={reasoningValue ?? ""} onValueChange={(next) => { if (next !== null) onReasoning(next); }}>
-      <SelectTrigger aria-label="Reasoning" className={trigger} size={size}><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Reasoning" aria-description={composer ? reasoningValue : undefined}
+        data-composer-picker={composer ? "reasoning" : undefined} className={trigger} size={size}>
+        {composer && <BrainIcon aria-hidden className="hidden" />}<SelectValue />
+      </SelectTrigger>
       <SelectContent align={menuAlign} className={menu} side={menuSide}>
         {composer
           ? <SelectGroup><SelectLabel>Reasoning</SelectLabel>{reasoning.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup>

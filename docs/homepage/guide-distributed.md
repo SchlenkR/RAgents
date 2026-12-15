@@ -402,13 +402,14 @@ inner sandbox is disabled at the initial launch because macOS does not support n
 there is no unrestricted retry. The profile and temporary data stay in the run's own folders.
 Server and Full-access browser launches retain their existing Chromium sandbox behavior.
 Windows has no OS sandbox: file tools apply the workstation rule and command environments keep
-only toolchain, locale, and terminal variables, while the composer, prompt, and details state "Commands are not isolated on
-this machine". Full access keeps the developer's home and inherited environment after local approval.
+only toolchain, locale, and terminal variables. The shield's warning tooltip, prompt, and run
+details explain this limit. Full access keeps the developer's home and inherited environment after local approval.
 Work executed on the server for a workstation run, such as a Bash in `@actors`, stays isolated
 even when that run has full access on its workstation.
 
 Every run defaults to "Isolated", including administrator runs, and isolated server execution
 uses its own NuGet cache. The owner can change the level in the composer during a run.
+The shield is hidden when isolation is the only choice.
 For a workspace on the server, "Full access" requires `*` and is forbidden by
 `PROCESS_SANDBOX: "on"`; `"auto"` and `"off"` permit an explicit choice. A workstation's owner
 can choose full access with any server permissions, subject to that workstation's local

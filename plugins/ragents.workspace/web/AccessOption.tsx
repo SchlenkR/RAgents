@@ -1,5 +1,5 @@
-import { useId } from "react";
 import { DetailRow, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ragents/web/ui";
+import { ComposerNotice } from "@ragents/web/chat/ComposerNotice";
 import type { StartOptionBadgeContext, StartOptionControlContext } from "@ragents/web/PluginRegistry";
 
 interface AccessPresentation {
@@ -40,19 +40,18 @@ function Shield() {
 }
 
 export function AccessControl({ option, disabled, error, setValue }: StartOptionControlContext) {
-  const reasonId = useId();
-  const isolationId = useId();
   const parsed = parse(option);
-  if ("message" in parsed) return <span className="text-sm text-destructive" role="alert">{parsed.message}</span>;
+  if ("message" in parsed) return <ComposerNotice error message="Run access is unavailable." />;
   const { level, presentation } = parsed;
-  const reason = presentation.fullAccessDisabledReason;
+  const canChooseFull = presentation.fullAccessDisabledReason === null;
+  if (level === "isolated" && (!canChooseFull || !option.selectable || option.locked)) return null;
   const isolation = level === "isolated" && presentation.machine === "workstation" && presentation.commandIsolation !== "isolated"
     ? presentation.commandIsolation === "unsupported" ? "Commands are not isolated on this machine." : "Command isolation is unknown until the workstation reconnects." : undefined;
-  const items = [{ value: "isolated", label: "Isolated" }, { value: "full", label: "Full access", disabled: reason !== null }];
-  return <div className="flex min-w-0 flex-col gap-1" data-access-level={level}>
-    <Select disabled={disabled || (level === "isolated" && reason !== null)} items={items} value={level}
-      onValueChange={(next) => { if (next === "isolated" || (next === "full" && reason === null)) void setValue(next); }}>
-      <SelectTrigger aria-describedby={[reason ? reasonId : undefined, isolation ? isolationId : undefined].filter(Boolean).join(" ") || undefined} aria-label="Run access" size="sm"
+  const items = [{ value: "isolated", label: "Isolated" }, { value: "full", label: "Full access", disabled: !canChooseFull }];
+  return <div className="flex flex-none items-center gap-1" data-access-level={level}>
+    <Select disabled={disabled} items={items} value={level}
+      onValueChange={(next) => { if (next === "isolated" || (next === "full" && canChooseFull)) void setValue(next); }}>
+      <SelectTrigger aria-label="Run access" aria-description={level === "full" ? "Full access" : "Isolated"} data-composer-picker="access" size="sm"
         className={`min-w-0 max-w-full border-transparent bg-transparent px-2 font-medium dark:bg-transparent ${level === "full" ? "text-warning hover:text-warning open:text-warning" : "text-muted-foreground"}`}>
         <Shield /><SelectValue />
       </SelectTrigger>
@@ -60,9 +59,8 @@ export function AccessControl({ option, disabled, error, setValue }: StartOption
         {items.map((item) => <SelectItem disabled={item.disabled} key={item.value} value={item.value}>{item.label}</SelectItem>)}
       </SelectContent>
     </Select>
-    {reason && <span className="max-w-64 text-sm text-muted-foreground" id={reasonId}>{reason}</span>}
-    {isolation && <span className="max-w-64 text-sm text-muted-foreground" id={isolationId}>{isolation}</span>}
-    {error && <span className="text-sm text-destructive" role="alert">{error}</span>}
+    {isolation && <ComposerNotice message={isolation} />}
+    {error && <ComposerNotice error message={error} />}
   </div>;
 }
 

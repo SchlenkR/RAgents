@@ -42,7 +42,6 @@ export function ActorChatControls({ actor, view, composerVisible = true, present
     <StoppedActorNotice actor={actor} runId={view.id} toolbar={<>{toolbarLeft}{switches}</>} />
   </div>;
   return <div className={presentation === "inspector" ? "mx-auto w-[calc(100%_-_16px)] max-w-[var(--chat-max-width)] flex-shrink-0 pt-3 pb-4" : undefined}>
-    <StoppedRunNotice runId={view.id} view={view} />
     <ChatInputToolbar
       {...attachments}
       {...input}
@@ -60,11 +59,10 @@ export function ActorChatControls({ actor, view, composerVisible = true, present
       toolbarLeft={<>
         {toolbarLeft}
         {switches}
-        {presentation === "inspector" && <span className="truncate text-sm text-muted-foreground">to @{actorAddress(actor)}</span>}
+        <StoppedRunNotice runId={view.id} view={view} />
       </>}
       toolbarRight={<><ChatContextUsage runId={view.id} actor={actor.id} revision={JSON.stringify(actor.execution?.driver.config)} />{toolbarRight}</>}
     />
     {stopError && <p className={noteClass} role="alert">{stopError}</p>}
-    {disabledReason && presentation === "inspector" && <p className={noteClass}>{disabledReason}</p>}
   </div>;
 }
