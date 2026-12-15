@@ -36,7 +36,7 @@ export const parseArguments = (args: readonly string[]): ReleaseOptions => {
 };
 
 export const run = (command: string, args: readonly string[]): string => {
-  const result = spawnSync(command, [...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const result = spawnSync(command, [...args], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} ${args[0]} failed: ${result.stderr.trim()}`);
   return result.stdout.trim();
