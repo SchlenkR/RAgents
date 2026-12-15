@@ -269,8 +269,10 @@ sit on their own surfaces. Chat, its input, and documents use the same host base
 typography: 14 pixels in the browser or the VS Code chat size, with body line height 1.5.
 User messages have compact backgrounds that fit their text, with uniform rounded corners.
 Markdown lists have more indentation and space between items, muted markers, and larger headings;
-second-level headings have a thin rule below them. Visible timestamps sit beside the first text line;
-when a chat places them above, they align to the message's side. Image attachments appear as compact
+second-level headings have a thin rule below them. Timestamps appear above messages on the same
+side as the text. The main chat and the actor chat in the run panel mark each day with a date
+in the browser or webview language. The actor inspector, preparation chat, global coordinator,
+and mini-app chats omit these dates. Image attachments appear as compact
 thumbnails that open in the image viewer. Opening a chat loads its history in one update;
 reconnecting keeps the visible history until loading finishes.
 Scrolling up keeps your reading position while new messages arrive; the jump-to-end button resumes

@@ -539,6 +539,7 @@ function ChatSurface({
         running={working}
         scrollerRef={options.chatScrollerRef}
         showTimestamps={chatView.showTimestamps}
+        timestampOptions={chatView.timestampOptions("regular")}
         stepsExpandable={chatView.stepsExpandable}
       />}
     </ChatPanel>

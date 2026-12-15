@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-12-15: Place timestamps above chat messages
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+Moving the time above each message leaves the whole line for text in narrow panels.
+The main chat and actor panel mark each day once. Compact views omit the extra date row.
+
 ## 2026-12-15: Give the run list more room in narrow panels
 
 Chapters `spec/plugins.md` and `usage.md`.

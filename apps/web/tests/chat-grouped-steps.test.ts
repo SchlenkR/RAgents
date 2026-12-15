@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessages, type Message } from "@schlenkr/quassel";
+import { chatTimestampOptions } from "../src/chat/QuasselHost";
 
 const render = (messages: Message[], running = false) => renderToStaticMarkup(createElement(ChatMessages, { messages, running, detailMode: "grouped" }));
 
@@ -24,6 +25,20 @@ test("grouped mode merges consecutive steps between answers into one collapsed l
   assert.doesNotMatch(html, /data-step="line"|Internal thinking text|File content|>read<|>bash<|>grep</);
   assert.doesNotMatch(html, /animate-fade-pulse/);
   assert.ok(html.includes("First answer") && html.includes("Second answer"));
+});
+
+test("timestamps above a group leave the steps visible and expandable", () => {
+  const messages = steps.map((step) => ({ ...step, at: "2026-09-22T14:05:00Z" }));
+  for (const layout of ["regular", "compact"] as const) {
+    const timestampOptions = chatTimestampOptions(layout);
+    assert.equal(timestampOptions.locale, navigator.language);
+    const html = renderToStaticMarkup(createElement(ChatMessages, {
+      messages, detailMode: "grouped", stepsExpandable: true, showTimestamps: true, timestampOptions,
+    }));
+    assert.equal((html.match(/data-timestamp-position="above"/g) ?? []).length, 1);
+    assert.equal(html.includes('data-chat="day-separator"'), layout === "regular");
+    assert.match(html, /<button aria-expanded="false"[^>]*>.*?3 steps/);
+  }
 });
 
 test("the running group names the current step and pulses", () => {

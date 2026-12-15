@@ -2778,14 +2778,12 @@ preferences:
   padding 1 pixel. Numeric spacing values are pixels. `ChatPanel` passes these values on to
   history and input together; `ChatMessages` also accepts them on its own. Typography comes
   only from the shared host base and quassel's fixed scale.
-- `timestampOptions` determines `time`, `date-time`, or `relative`, language, time zone, optional day
-  separators, and `position`: `aside` by default, or `above` the message. Timestamps use the small
-  text scale. Relative times update every 15 seconds. Day boundaries follow the configured time
-  zone, also split tool groups, and are independent of timestamp position. Above timestamps align
-  to the message's side, including right-aligned user messages. Missing or invalid
-  message data create neither separators nor invalid date displays. The default remains local
-  time in the format HH:MM. Aside timestamps align with the first text line, also for tool groups
-  and multi-line messages with different paddings.
+- The host sets `timestampOptions.position` to `above` and uses `navigator.language` for local
+  times and dates. Timestamps use the small text scale and align to the message's side.
+  The run chat and actor panel use day separators. The actor inspector, preparation chat,
+  global coordinator, and mini-app chats use the compact options without separators.
+  Separators follow local calendar days, also split tool groups at midnight, and remain when
+  timestamps are hidden. Missing or invalid dates produce neither a separator nor a time label.
 - `codeBlockOptions` controls wrapping, maximum height, and an optional copy button for
   Markdown code blocks. Inline code stays unchanged; copying takes the code content
   without controls. The default remains horizontal overflow without a copy button.

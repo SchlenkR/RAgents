@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps } from "@schlenkr/quassel";
+import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
 import type { RunUrlResolver } from "../PluginRegistry";
 import { useNoNativeTitles } from "../ui/native-title";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
@@ -22,6 +22,10 @@ const components: QuasselComponents = { Button: QuasselButton, Toggle: QuasselTo
 
 /** Long code lines wrap in every chat; a narrow chat would otherwise cut them off without a visible scrollbar. */
 export const chatCodeBlocks = { wrap: true } as const;
+
+export function chatTimestampOptions(layout: "regular" | "compact"): TimestampOptions {
+  return { position: "above", locale: navigator.language, showDaySeparators: layout === "regular" };
+}
 
 const allowRunLinks = (url: string): boolean => /^flow:(actor|input|turn|subscription|action|artifact)\/.+/.test(url);
 

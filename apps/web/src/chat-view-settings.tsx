@@ -1,5 +1,6 @@
 import { useChatSteps, type ChatStepScope } from "./PluginRegistry";
 import { DetailModeSwitch, TimestampSwitch, TranscriptModeSwitch, type DetailMode, type TranscriptMode } from "@schlenkr/quassel";
+import { chatTimestampOptions } from "./chat/QuasselHost";
 import { createLocalStorageSetting } from "./lib/local-storage-setting";
 
 const timestampSetting = createLocalStorageSetting({
@@ -32,6 +33,7 @@ export interface ChatViewSettings {
   readonly transcriptMode: TranscriptMode;
   readonly setTranscriptMode: (mode: TranscriptMode) => void;
   readonly showTimestamps: boolean;
+  readonly timestampOptions: typeof chatTimestampOptions;
   readonly setShowTimestamps: (showTimestamps: boolean) => void;
 }
 
@@ -48,6 +50,7 @@ export function useChatViewSettings(runId: string, actorId: string, scope: ChatS
     transcriptMode: transcriptSetting.useValue(transcriptKey) ?? defaultTranscript,
     setTranscriptMode: (mode) => transcriptSetting.save(transcriptKey, mode),
     showTimestamps: timestampSetting.useValue(timestampKey),
+    timestampOptions: chatTimestampOptions,
     setShowTimestamps: (showTimestamps) => timestampSetting.save(timestampKey, showTimestamps),
   };
 }

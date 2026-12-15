@@ -27,6 +27,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
 }) {
   const inspect = useAccess().can("runs.inspect");
   const chatView = useChatViewSettings(view.id, actor.id, "agents", display);
+  const compact = presentation === "inspector" && display !== "panel";
   const renderTool = useToolRenderer();
   const renderAction = useActionRenderer();
   const configuredMode = chatView.detailMode;
@@ -43,7 +44,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     {historyError && <p className="my-2 text-sm text-destructive" role="alert">{historyError}</p>}
     <ChatMessages
     className={className}
-    horizontalPadding={presentation === "inspector" && display !== "panel" ? 8 : undefined}
+    horizontalPadding={compact ? 8 : undefined}
     codeBlockOptions={codeBlocks}
     detailMode={detailMode}
     transcriptMode={chatView.transcriptMode}
@@ -55,6 +56,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     onLinkClick={openLink}
     running={running}
     showTimestamps={chatView.showTimestamps}
+    timestampOptions={chatView.timestampOptions(compact ? "compact" : "regular")}
     stepsExpandable={inspect && chatView.stepsExpandable}
     scrollerRef={scrollerRef}
     />

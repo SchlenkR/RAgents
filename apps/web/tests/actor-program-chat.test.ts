@@ -10,7 +10,7 @@ import { ActorChatControls } from "../../../plugins/ragents.orchestration/web/Ac
 import { webPlugin as askWebPlugin } from "../../../plugins/ragents.ask/web/index";
 import { AccessContext } from "../src/AccessContext";
 import { createAccessContext } from "../../../packages/ragents/src/access";
-import { Chat as AppChat } from "../../../apps/web/src/actor-programs/client-ui/index";
+import { Chat as AppChat, ChatMessages as AppChatMessages } from "../../../apps/web/src/actor-programs/client-ui/index";
 import type { ChatConnection } from "../../../apps/web/src/actor-programs/client-ui/contracts";
 import { ChatMessages, type Message, type PendingAction } from "@schlenkr/quassel";
 import { chatSnapshotOf, resolveChatActor } from "../../../plugins/ragents.actor-programs/web/chat-state";
@@ -205,6 +205,26 @@ test("actor history retains attachment-only inputs and run-scoped download metad
     url: "/chat/sample-run/attachments/document-1" }]);
 });
 
+
+test("actor chats show localized days in the panel and keep the inspector and mini-apps compact", () => {
+  const at = "2026-09-22T14:05:00Z";
+  const messages: Message[] = [{ key: "answer", role: "assistant", sender: worker.id, text: "Checked", at, closed: true }];
+  const renderActor = (display: string) => renderToStaticMarkup(createElement(ActorChat, {
+    actor: worker, view, presentation: "inspector", display, conversation: messages, onNavigate: () => {},
+  }));
+  const panel = renderActor("panel");
+  assert.match(panel, /data-timestamp-position="above"/);
+  assert.match(panel, /data-chat="day-separator"/);
+  assert.ok(panel.includes(new Intl.DateTimeFormat(navigator.language, { dateStyle: "long" }).format(new Date(at))));
+  for (const html of [
+    renderActor("inspector"),
+    renderToStaticMarkup(createElement(AppChat, { messages, showTimestamps: true })),
+    renderToStaticMarkup(createElement(AppChatMessages, { messages, showTimestamps: true })),
+  ]) {
+    assert.match(html, /data-timestamp-position="above"/);
+    assert.doesNotMatch(html, /data-chat="day-separator"/);
+  }
+});
 
 test("LLM panel chats retain the conversation and expose the shared permanent composer", () => {
   const html = renderToStaticMarkup(createElement(ActorRunPanelChat, { actor: worker, view, session: session(), navigation: {} as SessionNavigation, cardSections: [], onNavigate: () => {} }));
