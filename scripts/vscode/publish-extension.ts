@@ -73,6 +73,7 @@ export const runVsce: VsceRunner = (args, options) => {
     cwd: options.cwd,
     encoding: "utf8",
     env: options.token ? publishEnvironment(options.token) : process.env,
+    maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (result.error) throw new Error(`vsce ${args[0]} could not be started: ${result.error.message}`);
