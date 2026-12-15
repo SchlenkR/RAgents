@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuredBindAddress } from "./bind-address.js";
 import { configuredUsers } from "./config-file.js";
+import { loginSessionTtlMs } from "./login-session-store.js";
 import { parseAllowedOrigins } from "./request-origin.js";
 import { modelAliasEnvDescriptors } from "./plugin-support/model-aliases.js";
 import { modelProviderEnvDescriptors } from "./plugin-support/model-providers.js";
@@ -15,6 +16,7 @@ export const hostConfigDescriptors = [
   { key: "PORT", source: "environment" },
   { key: "BIND_ADDRESS", source: "environment" },
   { key: "ALLOWED_ORIGINS", source: "environment" },
+  { key: "LOGIN_SESSION_DAYS", source: "environment" },
   { key: "DATA_DIR", source: "environment" },
   { key: "RAGENTS_HOST_TARBALL", source: "environment" },
   { key: "TITLE_MODEL", source: "environment" },
@@ -45,6 +47,7 @@ export const config = Object.freeze({
   port: Number(env.value("PORT", "4710")),
   bindAddress: configuredBindAddress(undefined, process.env, configuredUsers() !== undefined),
   allowedOrigins: parseAllowedOrigins(env.list("ALLOWED_ORIGINS")),
+  loginSessionTtlMs: loginSessionTtlMs(env.optional("LOGIN_SESSION_DAYS")),
   dataDir: path.resolve(env.value("DATA_DIR", defaultDataDirectory(env.required("PRODUCT_PROFILE")))),
   hostTarball: env.value("RAGENTS_HOST_TARBALL", ""),
   webDistDir: hostWebDirectory(rootDir),

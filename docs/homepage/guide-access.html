@@ -746,6 +746,11 @@ export const users = [{
   rights: [&quot;runs.read&quot;, &quot;ragents.overseer.read&quot;],
 }] as const satisfies readonly ProfileUser[];
 </code></pre>
+<p>Password sign-ins survive server restarts. By default a session expires after 30 days
+without use. Set <code>LOGIN_SESSION_DAYS: 7</code> in the profile&#39;s <code>host</code> section for a week.
+Fractional days are allowed, for example <code>0.5</code> for twelve hours. Signing out ends the
+current session. Changing a user&#39;s password or removing the user ends all their sessions
+when the server restarts.</p>
 <p>A user can also have a personal token through <code>token: env(&quot;RAGENTS_TOKEN&quot;)</code>. It acts as a bearer
 token with the same identity and permissions as that user, but has no session expiry. It is
 intended for clients without a sign-in dialog. The server stores only its SHA-256 hash. Removing

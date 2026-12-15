@@ -215,6 +215,8 @@ const accessSessions = createAccessSessionManager({
   users: configuredUsers(),
   anonymousUser: configuredAnonymousUser(),
   cookieName: profileAccessCookieName(product.id, config.productProfile),
+  dataDir: config.dataDir,
+  sessionTtlMs: config.loginSessionTtlMs,
   allowedOrigins: config.allowedOrigins,
 });
 const globalAccess = globalRunPolicyOf(provider.plugins.optionalService(globalChatToken));

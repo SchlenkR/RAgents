@@ -805,6 +805,12 @@ export const users = [{
 }] as const satisfies readonly ProfileUser[];
 ```
 
+Password sign-ins survive server restarts. By default a session expires after 30 days
+without use. Set `LOGIN_SESSION_DAYS: 7` in the profile's `host` section for a week.
+Fractional days are allowed, for example `0.5` for twelve hours. Signing out ends the
+current session. Changing a user's password or removing the user ends all their sessions
+when the server restarts.
+
 A user can also have a personal token through `token: env("RAGENTS_TOKEN")`. It acts as a bearer
 token with the same identity and permissions as that user, but has no session expiry. It is
 intended for clients without a sign-in dialog. The server stores only its SHA-256 hash. Removing
@@ -841,10 +847,19 @@ mode and users with identifier, display name, and permissions. The developer ref
 names, host route mapping, and contracts from this code and contains checked examples for readers,
 operators, and a custom plugin.
 
-Sign-in uses user identifier and password. The server keeps an opaque sign-in session in memory
-for twelve hours; the profile-specific cookie is HttpOnly and SameSite=Lax. Signing out, expiry,
-and restart invalidate the session; associated open HTTP responses including event streams and
-running requests are aborted on sign-out or expiry. Agent runs already started are not stopped
+The sign-in form leaves the submitted user ID and password in place until the signed-in
+page replaces it so browser password managers can save and autofill the credentials.
+The profile-specific cookie is HttpOnly and SameSite=Lax. An authenticated access check
+or request to a protected path renews the session and refreshes the cookie when used.
+`host.LOGIN_SESSION_DAYS` sets the idle timeout in days, with a minimum of one second.
+Only a token's SHA-256 digest goes into the session file under
+`${DATA_DIR}/login-sessions/<cookie-name>.json` (mode `0600`). Each record binds the
+digest, user ID and times to the user's password with a signature derived using scrypt.
+On restart the server checks the signature, applies the shorter of the saved and current
+expiry limits and takes permissions from the current profile.
+
+Signing out or reaching the idle timeout closes open HTTP responses including event streams.
+Agent runs already started are not stopped
 automatically by this. When the session is lost, the browser returns to sign-in as soon as a
 request to a protected path (`/api`, `/rpc` including the event stream `/rpc/stream`, `/files`)
 responds with 401 (`observeAccessExpiry`). User changes take effect with the next server start.
@@ -1115,7 +1130,7 @@ use the set allowed for this actor.
 ## Open limits
 
 - Users are maintained in the profile file; there is neither OAuth nor user management or password
-  change in the interface. Sign-in sessions do not survive a server restart.
+  change in the interface.
 - User permissions apply to the entire profile, not per run or agent tool. A share widens only
   which runs a user sees and operates, never their permissions.
 - A share names user identifiers. A user removed from the profile keeps their entries in the

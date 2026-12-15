@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
@@ -20,9 +20,9 @@ initializeAppearance(window);
 createRoot(document.getElementById("root")).render(<AccessGate><p>Signed in</p></AccessGate>);
 `;
 
-test("sign-in preserves spacing between its heading, description, fields and button", {
-  skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 60_000,
-}, async (context) => {
+const browserOnly = { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 60_000 };
+
+async function signInPage(context: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "ragents-access-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -49,12 +49,40 @@ test("sign-in preserves spacing between its heading, description, fields and but
   page.setDefaultTimeout(10_000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  return { page, errors, origin: `http://127.0.0.1:${address.port}` };
+}
+
+test("sign-in submits autofilled credentials and removes the populated form on success", browserOnly, async (context) => {
+  const { page, errors, origin } = await signInPage(context);
+  await page.goto(origin);
+  const form = await page.locator("form").elementHandle();
+  assert.ok(form);
+  await form.evaluate((element) => {
+    element.querySelector<HTMLInputElement>('input#username[name="username"][autocomplete="username"]')!.value = "reader";
+    element.querySelector<HTMLInputElement>('input#password[type="password"][name="password"][autocomplete="current-password"]')!.value = "example-password";
+  });
+  const credentials = { id: "reader", password: "example-password" };
+  await page.route("**/api/access/login", async (route) => {
+    assert.equal(route.request().method(), "POST");
+    assert.deepEqual(route.request().postDataJSON(), credentials);
+    await route.fulfill({ json: { enabled: true, user: { id: "reader", label: "Reader", rights: [] } } });
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.getByText("Signed in", { exact: true }).waitFor();
+  assert.equal(await page.locator("form").count(), 0);
+  assert.deepEqual(await form.evaluate((element) => Object.fromEntries(new FormData(element as HTMLFormElement))),
+    { username: credentials.id, password: credentials.password });
+  assert.deepEqual(errors, []);
+});
+
+test("sign-in preserves spacing between its heading, description, fields and button", browserOnly, async (context) => {
+  const { page, errors, origin } = await signInPage(context);
   await page.addInitScript(() => localStorage.setItem("ragents.theme", new URLSearchParams(location.search).get("theme")!));
   const screenshots = join(tmpdir(), "ragents-browser-shots");
   await mkdir(screenshots, { recursive: true });
   for (const theme of ["light", "dark"]) for (const width of [1200, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`http://127.0.0.1:${address.port}/?theme=${theme}`);
+    await page.goto(`${origin}/?theme=${theme}`);
     await page.getByRole("heading", { name: "Sign in" }).waitFor();
     const shot = join(screenshots, `sign-in-${theme}-${width}.png`);
     await page.screenshot({ path: shot });

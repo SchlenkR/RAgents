@@ -9,6 +9,13 @@ import { announcement, isolatedDirectory, profileSource, stopChild } from "./for
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
+const startHost = (directory: string, profile: string) => spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], {
+  cwd: path.join(root, "apps/server"),
+  env: { ...process.env, PRODUCT_PROFILE: "security-check", PRODUCT_PROFILE_FILE: profile, DATA_DIR: path.join(directory, "data"),
+    ACME_MODEL_KEY: "not-a-real-key", RAGENTS_DEV: "1", ACCESS_TOKEN: undefined, BIND_ADDRESS: undefined, ALLOWED_ORIGINS: undefined, LOGIN_SESSION_DAYS: undefined, PLUGINS: undefined },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+
 const upgradeStatus = (baseUrl: string, origin: string | undefined): Promise<number | undefined> => new Promise((resolve, reject) => {
   const request = httpRequest(`${baseUrl}/api/plugins/acme.demo/socket`, {
     headers: { connection: "Upgrade", upgrade: "websocket", ...(origin === undefined ? {} : { origin }) },
@@ -26,11 +33,7 @@ for (const mode of ["open", "anonymous", "users"] as const) {
     const access = mode === "anonymous" ? 'export const anonymousUser = { id: "demo", rights: ["*"] };'
       : mode === "users" ? 'export const users = [{ id: "alice", password: "demo-password", rights: ["*"] }];' : "";
     writeFileSync(profile, `${source}\n${access}\n`);
-    const server = spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], {
-      cwd: path.join(root, "apps/server"),
-      env: { ...process.env, PRODUCT_PROFILE: "security-check", PRODUCT_PROFILE_FILE: profile, DATA_DIR: path.join(directory, "data"), ACME_MODEL_KEY: "not-a-real-key", RAGENTS_DEV: "1", ACCESS_TOKEN: undefined, BIND_ADDRESS: undefined, ALLOWED_ORIGINS: undefined, PLUGINS: undefined },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const server = startHost(directory, profile);
     try {
       const host = await announcement(server, []);
       const foreign = { origin: "https://foreign.example", "sec-fetch-site": "cross-site" };
@@ -72,3 +75,31 @@ for (const mode of ["open", "anonymous", "users"] as const) {
     }
   });
 }
+
+test("a profile's sign-in cookie works on the restarted host with the configured lifetime", { timeout: 120_000 }, async () => {
+  const directory = isolatedDirectory("ragents-login-");
+  const profile = path.join(directory, "ragents.config.security-check.ts");
+  const source = profileSource("security-check", ["ragents.orchestration", "ragents.workspace", "ragents.product"])
+    .replace("host: {", "host: { LOGIN_SESSION_DAYS: 7,");
+  writeFileSync(profile, `${source}\nexport const users = [{ id: "reader", password: "example-password", rights: ["runs.read"] }];\n`);
+  let server = startHost(directory, profile);
+  try {
+    const first = await announcement(server, []);
+    const login = await fetch(`${first.url}/api/access/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "reader", password: "example-password" }),
+    });
+    assert.equal(login.status, 200);
+    await login.text();
+    const cookie = login.headers.get("set-cookie")!;
+    assert.match(cookie, /Max-Age=604800/);
+    await stopChild(server);
+    server = startHost(directory, profile);
+    const second = await announcement(server, []);
+    const access = await fetch(`${second.url}/api/access`, { headers: { cookie: cookie.split(";")[0]! } });
+    assert.equal((await access.json() as { user: { id: string } }).user.id, "reader");
+    assert.equal(access.headers.get("set-cookie"), cookie);
+  } finally {
+    await stopChild(server);
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

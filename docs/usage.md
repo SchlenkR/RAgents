@@ -1486,7 +1486,8 @@ session. The session token is stored there as well and sent as a bearer token; i
 in their URL (the server accepts a bearer token or the `access` query parameter for GET requests).
 Images, links, and downloads of documents and of the chat never carry it: they load through
 short-lived grants that the panel renews while a run is open.
-After expiry or a server restart, that server asks for sign-in again without affecting others.
+The session survives server restarts and renews on use. By default, it expires after
+30 days of inactivity. A password change takes effect at the next server start.
 `RAgents: Sign out` revokes the session.
 
 ## Share runs

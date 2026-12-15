@@ -91,35 +91,38 @@ export function AccessGate({ children, Login: LoginComponent = Login }: PropsWit
 }
 
 function Login({ onLogin }: LoginProps) {
-  const [id, setId] = useState("");
-  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  return <main className={screenClasses}><form className={cardWidthClasses} onSubmit={(event) => {
+  return <main className={screenClasses}><form action="/api/access/login" method="post" className={cardWidthClasses} onSubmit={(event) => {
     event.preventDefault();
     if (pending) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
     setPending(true);
     setError(undefined);
-    void fetch("/api/access/login", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id.trim(), password }),
+    void fetch(form.action, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: String(fields.get("username")).trim(), password: fields.get("password") }),
     }).then(async (response) => {
       if (!response.ok) throw await errorFrom(response, "Sign-in failed.");
       const next = accessSnapshotFrom(await response.json());
       if (next.enabled && !next.user) throw new Error("The server did not confirm the sign-in.");
-      setPassword("");
+      // Signal the page change while password managers can still read the submitted form.
+      window.history.replaceState(window.history.state, "", window.location.href);
       onLogin(next);
     }).catch((cause: unknown) => {
-      setPassword("");
+      const password = form.elements.namedItem("password");
+      if (password instanceof HTMLInputElement) password.value = "";
       setError(cause instanceof Error ? cause.message : String(cause));
     }).finally(() => setPending(false));
   }}><Card className={cardClasses}>
     <span className="text-base font-semibold text-muted-foreground">RAgents</span>
     <h1 className="my-3 text-xl">Sign in</h1>
     <p className="mb-6 text-muted-foreground">Sign in with your user account for this workshop.</p>
-    <label className={fieldClasses}>User<Input autoComplete="username" autoFocus disabled={pending} name="username" onChange={(event) => setId(event.target.value)} required value={id} /></label>
-    <label className={fieldClasses}>Password<Input autoComplete="current-password" disabled={pending} name="password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} /></label>
+    <label className={fieldClasses} htmlFor="username">User<Input autoComplete="username" autoCapitalize="none" autoFocus id="username" name="username" required spellCheck={false} type="text" /></label>
+    <label className={fieldClasses} htmlFor="password">Password<Input autoComplete="current-password" id="password" name="password" required type="password" /></label>
     {error && <p className="mb-6 text-destructive" role="alert">{error}</p>}
-    <Button className="w-full" disabled={pending || !id.trim() || !password} type="submit">{pending ? "Signing in ..." : "Sign in"}</Button>
+    <Button className="w-full" disabled={pending} type="submit">{pending ? "Signing in ..." : "Sign in"}</Button>
   </Card></form></main>;
 }
 

@@ -24,6 +24,12 @@ export const users = [{
 }] as const satisfies readonly ProfileUser[];
 ```
 
+Password sign-ins survive server restarts. By default a session expires after 30 days
+without use. Set `LOGIN_SESSION_DAYS: 7` in the profile's `host` section for a week.
+Fractional days are allowed, for example `0.5` for twelve hours. Signing out ends the
+current session. Changing a user's password or removing the user ends all their sessions
+when the server restarts.
+
 A user can also have a personal token through `token: env("RAGENTS_TOKEN")`. It acts as a bearer
 token with the same identity and permissions as that user, but has no session expiry. It is
 intended for clients without a sign-in dialog. The server stores only its SHA-256 hash. Removing

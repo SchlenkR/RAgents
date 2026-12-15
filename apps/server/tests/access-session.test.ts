@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
 import { createAccessSessionManager, isSameOriginRequest } from "../src/access-session.ts";
+import { loginSessionTtlMs } from "../src/login-session-store.ts";
 import { writeJson } from "../src/plugin-support/http.ts";
 
 const users = [
@@ -68,7 +73,7 @@ test("two users get their own rights and random cookies without secrets", async 
     const reader = await login(manager);
     const admin = await login(manager, "admin");
     assert.notEqual(reader.cookie, admin.cookie);
-    assert.match(reader.res.headers.get("set-cookie")!, /Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200$/);
+    assert.match(reader.res.headers.get("set-cookie")!, /Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000$/);
     assert.equal(reader.res.headers.get("cache-control"), "no-store");
     assert.deepEqual(manager.snapshot(request("GET", undefined, { cookie: reader.cookie })).user?.rights, ["runs.read"]);
     assert.deepEqual(manager.snapshot(request("GET", undefined, { cookie: admin.cookie })).user?.rights, ["*"]);
@@ -114,22 +119,107 @@ test("signing out and signing in again revoke cookies and close open streams", a
   } finally { manager.close(); }
 });
 
-test("expiry and a server restart discard the session", async () => {
+test("the session lifetime defaults to 30 days and rejects invalid settings", () => {
+  assert.equal(loginSessionTtlMs(), 30 * 86_400_000);
+  assert.equal(loginSessionTtlMs("0.5"), 12 * 60 * 60 * 1000);
+  for (const value of ["", "0", "-1", "later", "Infinity", "1e30"]) assert.throws(() => loginSessionTtlMs(value), /LOGIN_SESSION_DAYS/);
+});
+
+test("protected requests and access checks renew the session until it goes idle", async () => {
   let now = 0;
-  const manager = createAccessSessionManager({ cookieName: "test_access", users, now: () => now, sessionTtlMs: 1000 });
-  const other = createAccessSessionManager({ cookieName: "test_access", users });
+  const manager = createAccessSessionManager({ cookieName: "test_access", users, now: () => now, sessionTtlMs: 10_000 });
   try {
     const { cookie } = await login(manager);
     const req = request("GET", undefined, { cookie });
+    now = 9_000;
     const stream = response();
     manager.track(req, stream.value);
-    now = 999;
-    assert.equal(manager.snapshot(req).user?.id, "reader");
-    assert.equal(other.snapshot(req).user, null);
-    now = 1000;
-    assert.equal(manager.snapshot(req).user, null);
+    assert.ok(stream.headers.get("set-cookie")!.startsWith(cookie + ";"));
+    assert.match(stream.headers.get("set-cookie")!, /Max-Age=10$/);
+    now = 18_000;
+    const refreshed = await call(manager, "/api/access", req);
+    assert.equal(refreshed.headers.get("set-cookie"), stream.headers.get("set-cookie"));
+    now = 27_999;
+    const bearer = request("GET", undefined, { authorization: `Bearer ${cookie.split("=")[1]}` });
+    const viaToken = await call(manager, "/api/access", bearer);
+    assert.equal(JSON.parse(viaToken.text).user.id, "reader");
+    assert.equal(viaToken.headers.has("set-cookie"), false);
+    now = 37_999;
+    const expired = await call(manager, "/api/access", req);
+    assert.equal(JSON.parse(expired.text).user, null);
+    assert.equal(expired.headers.has("set-cookie"), false);
     assert.equal(stream.ended, true);
-  } finally { manager.close(); other.close(); }
+  } finally { manager.close(); }
+});
+
+test("renewals survive restart, use current permissions and leave only hashed tokens in a private file", async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "login-"));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  let now = 0;
+  const options = { cookieName: "test_access", dataDir, users, now: () => now, sessionTtlMs: 10_000 };
+  const first = createAccessSessionManager(options);
+  const { cookie } = await login(first);
+  const token = cookie.split("=")[1]!;
+  const file = join(dataDir, "login-sessions", "test_access.json");
+  const contents = readFileSync(file, "utf8");
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.ok(contents.includes(createHash("sha256").update(token).digest("hex")));
+  for (const secret of [token, "reader-secret", "admin-secret", "runs.read"]) assert.equal(contents.includes(secret), false);
+  const req = request("GET", undefined, { cookie });
+  now = 8_000;
+  await call(first, "/api/access", req);
+  first.close();
+  now = 12_000;
+  const second = createAccessSessionManager({ ...options, users: [{ ...users[1], rights: [] }] });
+  assert.deepEqual(second.snapshot(req).user?.rights, []);
+  second.close();
+  now = 18_000;
+  const expired = createAccessSessionManager(options);
+  assert.equal(expired.snapshot(req).user, null);
+  expired.close();
+});
+
+test("restart discards signed-out sessions and sessions for removed users or changed passwords", async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "login-"));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const options = { cookieName: "test_access", dataDir, users };
+  const first = createAccessSessionManager(options);
+  const signedOut = await login(first);
+  const reader = await login(first);
+  const admin = await login(first, "admin");
+  await call(first, "/api/access/logout", request("POST", {}, { cookie: signedOut.cookie }));
+  first.close();
+  const second = createAccessSessionManager(options);
+  assert.equal(second.snapshot(request("GET", undefined, { cookie: signedOut.cookie })).user, null);
+  assert.equal(second.snapshot(request("GET", undefined, { cookie: reader.cookie })).user?.id, "reader");
+  second.close();
+  const changed = createAccessSessionManager({ ...options, users: [{ ...users[1], password: "changed" }] });
+  for (const { cookie } of [reader, admin]) assert.equal(changed.snapshot(request("GET", undefined, { cookie })).user, null);
+  changed.close();
+  const restored = createAccessSessionManager(options);
+  for (const { cookie } of [reader, admin]) assert.equal(restored.snapshot(request("GET", undefined, { cookie })).user, null);
+  restored.close();
+});
+
+test("a restart rejects edited session records and enforces a shorter idle timeout", async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "login-"));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const options = { cookieName: "test_access", dataDir, users, now: () => 0, sessionTtlMs: 10_000 };
+  const first = createAccessSessionManager(options);
+  const reader = await login(first);
+  const admin = await login(first, "admin");
+  first.close();
+  const file = join(dataDir, "login-sessions", "test_access.json");
+  const records = JSON.parse(readFileSync(file, "utf8"));
+  records.sessions[0].userId = "admin";
+  writeFileSync(file, JSON.stringify(records));
+  const second = createAccessSessionManager({ ...options, now: () => 5_000 });
+  assert.equal(second.snapshot(request("GET", undefined, { cookie: reader.cookie })).user, null);
+  assert.equal(second.snapshot(request("GET", undefined, { cookie: admin.cookie })).user?.id, "admin");
+  second.close();
+  const shorter = createAccessSessionManager({ ...options, now: () => 5_000, sessionTtlMs: 4_000 });
+  assert.equal(shorter.snapshot(request("GET", undefined, { cookie: admin.cookie })).user, null);
+  shorter.close();
 });
 
 test("the cookie is set as Secure for direct TLS connections", async () => {

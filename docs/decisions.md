@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-15: Keep password sign-ins across restarts
+
+Chapters `spec/profiles.md`, `operations.md` and `usage.md`.
+
+The browser reads credentials directly from the form, including autofilled values, and
+removes the populated form after a successful sign-in. Redeployments used to sign out
+every device. The host now saves hashed session tokens in the data folder and checks
+each session against the current profile on startup. The default 30-day idle timeout
+suits personal servers. Profiles can set a shorter interval with `host.LOGIN_SESSION_DAYS`.
+
 ## 2026-12-15: Resize composer controls immediately
 
 Chapter `spec/plugins.md`.

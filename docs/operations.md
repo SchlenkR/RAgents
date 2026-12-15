@@ -471,6 +471,12 @@ duration, sign-out, and tokens are in [profiles.md](spec/profiles.md) under "Sig
 in detail", the permissions under "Permissions in detail", ownership of runs and workspaces under
 "Run ownership" and "Ownership in detail".
 
+Keep the profile's data folder across deployments to preserve sign-ins. Sessions expire
+after 30 days without use by default. For a shorter timeout, set `LOGIN_SESSION_DAYS: 7`
+under `host` for one week. Restarting with a changed password signs that user out on all
+devices. To revoke every password session for a profile, stop the server and delete its
+file under `${DATA_DIR}/login-sessions/` before starting it again.
+
 Besides the password, a user can have a personal token (`token: env("...")`): a permanent bearer
 without expiry for clients without a sign-in dialog, such as `pnpm connect` and the model access
 of a local server through the relay. The permissions needed for this are `models.use` (relay) and
