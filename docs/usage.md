@@ -274,7 +274,8 @@ when a chat places them above, they align to the message's side. Image attachmen
 thumbnails that open in the image viewer. Opening a chat loads its history in one update;
 reconnecting keeps the visible history until loading finishes.
 Scrolling up keeps your reading position while new messages arrive; the jump-to-end button resumes
-following. Copy preserves original text and line breaks. Attachments,
+following. Copy preserves original text and line breaks. When no visible step separates
+consecutive parts of an answer, you can copy them together. Attachments,
 timestamps, and the detail-level selector use the same controls in both hosts. A button in the
 input toolbar of every chat switches between all replies and only the latest reply between two
 of your inputs (hiding the intermediate replies of a long turn; your inputs and the final answers

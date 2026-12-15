@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-12-15: Update quassel to 0.13.0
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+The host and both clients use the same release so that consecutive parts of an answer
+can be copied together while the chat keeps the text cursor of each part.
+
 ## 2026-12-14: The host can warm the prompt cache of declared agents at start
 
 Chapters `spec/core.md`, `spec/profiles.md`, and `operations.md`.

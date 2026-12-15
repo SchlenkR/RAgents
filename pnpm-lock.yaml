@@ -36,8 +36,8 @@ importers:
         specifier: workspace:*
         version: link:packages/workspace-executor
       '@schlenkr/quassel':
-        specifier: 0.10.0
-        version: 0.10.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.13.0
+        version: 0.13.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tailwindcss/node':
         specifier: ^4.3.3
         version: 4.3.3
@@ -139,8 +139,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workspace-executor
       '@schlenkr/quassel':
-        specifier: 0.10.0
-        version: 0.10.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.13.0
+        version: 0.13.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       handlebars:
         specifier: ^4.7.9
         version: 4.7.9
@@ -188,8 +188,8 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@schlenkr/quassel':
-        specifier: 0.10.0
-        version: 0.10.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.13.0
+        version: 0.13.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tanstack/react-table':
         specifier: ^8.21.3
         version: 8.21.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1135,8 +1135,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@schlenkr/quassel@0.10.0':
-    resolution: {integrity: sha512-pA7xxoqsoWIjl/jK54IrVAXBBmvEuyo5WM0L2r1KtdeMmBYNeEH60/hgGk4n//x6uDlpfda+EwR1jyXkOe1xQg==}
+  '@schlenkr/quassel@0.13.0':
+    resolution: {integrity: sha512-zwrFrLK//074xMPJcUzwB3fcdakiMWT7fxoEjA4SJqWez8Q9XRJhIuV+Z12KCRP0lx6HqE8WS2S6/PCB3ozUvA==}
     peerDependencies:
       react: ^18 || ^19
       react-dom: ^18 || ^19
@@ -3475,7 +3475,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.62.4':
     optional: true
 
-  '@schlenkr/quassel@0.10.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@schlenkr/quassel@0.13.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       class-variance-authority: 0.7.1

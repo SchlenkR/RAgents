@@ -2738,7 +2738,9 @@ around every plugin, and the mini-app building blocks around their chat, `ChatMe
 and `DocumentViewer`. The history is not a live region: quassel announces finished responses and new actions
 once through its shared region; the global coordinator switches that off with
 `announce={false}`.
-The host uses quassel's default assistant layout and card composer. Pill composition,
+The host uses quassel's default assistant layout and card composer. Consecutive assistant
+text parts with no visible step between them share one timestamp and one set of copy actions.
+Each part retains its own text cursor. Pill composition,
 multi-party rows, threads, reactions, and mentions remain optional library features for callers
 that supply their props; the host does not turn them on for existing chats. The six additional
 value exports are available under both `@schlenkr/quassel` and the deprecated `quassel` alias.
