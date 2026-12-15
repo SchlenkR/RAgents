@@ -2189,7 +2189,10 @@ or keyboard focus; the row of answers is lighter. On devices without hover it st
 It confirms success with a check mark and reports failed copying.
 Chat views show timestamps according to their chat's choice and use the chosen
 level of detail for agents, from hidden steps to fully visible details;
-the expand permission stays in effect. Without a product default, `grouped` applies (see below);
+the expand permission stays in effect. With [`CHAT_THINKING_VISIBLE: false`](profiles.md#model-tools-and-system-prompt),
+the server omits thinking steps from the chat stream and actor histories before these display
+choices apply. Only tool calls count as steps in this case.
+Without a product default, `grouped` applies (see below);
 `ChatMessages` without a value uses `current` ("current"). In `current`, while
 a chat is running, at most the last step appears as a shared quassel chip: "Thinking" or the running
 tool name, with expandable details given the corresponding permission. Custom tool renderers
@@ -2212,7 +2215,7 @@ Thinking and tool detail popovers cap their height at 70 percent of the dynamic 
 620 px, and the available space. Their body scrolls without moving the heading or close button;
 scroll chaining is contained within the popup. The click anchor stays inside the viewport
 when resizing an open popup; quassel provides this behavior from 0.4.6 on.
-Accesses without `runs.inspect` receive, when step display is enabled, only this
+Accesses without `runs.inspect` or `runs.trace` receive, when step display is enabled, only this
 current, non-expandable status. Disabled steps stay hidden.
 The default of all chats is `grouped`; a product can use it without expanding or switching.
 Both views use the same link navigation.

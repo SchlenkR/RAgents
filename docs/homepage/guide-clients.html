@@ -1340,7 +1340,7 @@ For a different profile, add <code>&quot;--profile&quot;, &quot;/path/to/ragents
 <code>RAGENTS_PROFILE</code> selects it through the environment. In a checkout, <code>pnpm ragents acp</code> is
 available; stdio clients must launch <code>pnpm --silent ragents acp</code> so pnpm&#39;s script banner does not
 enter the protocol stream. <code>--data-dir &lt;folder&gt;</code> or <code>DATA_DIR</code> selects a separate host data folder.</p>
-<p>The editor receives streamed replies, thinking, tool progress, file changes, and the agent&#39;s
+<p>The editor receives streamed replies, visible thinking, tool progress, file changes, and the agent&#39;s
 plan. Cancel interrupts the primary actor&#39;s current turn; the next prompt can continue the run.
 Supported editors can list runs for the project folder, load their history, and change the
 selected model. Questions appear as an editor form when the client supports form elicitation;
@@ -1387,7 +1387,7 @@ isolation is rejected. RAgents functions are not offered to their agents. To
 subscribe before work begins, omit <code>prompt</code>, subscribe to the actor&#39;s response events, then send
 its task with <code>actor_input</code>. Further messages wait for its next turn instead of steering a
 running prompt.</p>
-<p>Open the actor&#39;s chat to see streamed replies and thinking, tool progress, and plan lines. A
+<p>Open the actor&#39;s chat to see streamed replies, tool progress, plan lines, and any visible thinking. A
 permission request appears as a question with the adapter&#39;s offered choices and holds its turn
 until answered; dismissing it or interrupting the turn cancels the request. Turn interruption
 also cancels the adapter&#39;s prompt and keeps its partial reply visible. Stopping the actor or

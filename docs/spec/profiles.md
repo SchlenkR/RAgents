@@ -273,8 +273,15 @@ cut with the current definition in the same way. Grants only narrow: a capabilit
 `capabilities` is withheld from existing actors, one added later reaches only actors spawned
 afterwards, because grants are journaled rights.
 
-`CHAT_STEPS_MODE_PRIMARY` controls the initial detail level of the primary chat. The other
-agents use `CHAT_STEPS_MODE_AGENTS`.
+In `ragents.product`, `CHAT_STEPS_MODE_PRIMARY` controls the initial detail level of the primary
+chat. The other agents use `CHAT_STEPS_MODE_AGENTS`.
+
+`CHAT_THINKING_VISIBLE` defaults to `true`. Set `CHAT_THINKING_VISIBLE: false` in the same section
+to show only tool calls as steps. The server omits thinking events from `ragents.chat` during
+replay and live delivery and thinking messages from `ragents.chat.actorHistory` for every actor.
+This applies to run, global coordinator, and plugin chats at every detail level, including for
+administrators. Tool visibility, turn status, model settings, journal, and model context stay
+unchanged. The environment override accepts `0` or `1`.
 
 To offer follow-up replies, include `ragents.suggestions` in `host.PLUGINS` and include
 `suggest_replies` in the chat agent's tools or use the dynamic set. Its optional
@@ -685,7 +692,7 @@ Prompt text and resource links form the message text. Embedded text resources be
 blocks naming their URI, limited to 16,384 characters with a truncation note; aggregate prompt
 text over 65,536 characters is rejected. Images and embedded binary resources use the existing
 chat attachment validation and limits. The `ragents.chat` channel supplies the primary actor's
-text, reasoning, tool starts and results, and plugin events. The
+text, visible reasoning, tool starts and results, and plugin events. The
 adapter sends message and thought chunks, tool calls and updates with status, kind, file
 locations, edit/write diffs when their input text fits the 16,384-character limit, and result
 text bounded to that same limit with a truncation note. `ragents.todo` state becomes an
@@ -910,9 +917,10 @@ preparation chats, and start options additionally require `runs.create`. Without
 start only explicitly allowed run scripts. Importing a run archive requires administrator access
 (`*`); individually granted run permissions do not authorize imports. `runs.inspect` protects models,
 journals, source code, tools, and general technical views. Language-server views use their own plugin read permission.
-`runs.trace` separately reveals reasoning and function-call content in chat. Without it, those
-phases appear only as empty progress markers while arguments, source, results, and reasoning are
-removed on the server.
+`runs.trace` grants access to thinking and tool details in chat. Without either `runs.trace` or
+`runs.inspect`, the server sends only empty progress markers for these steps.
+With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
+entirely, even for administrators.
 
 Every run starts with "Isolated", including runs owned by administrators. Only the owner can
 change the composer control to "Full access". For a workspace on the server, this requires `*`
@@ -1049,12 +1057,12 @@ available, including the result query of running app actions. Language server vi
 Switching a solution in the tab additionally requires `runs.write` and `<pluginId>.write`, because
 it stops and starts language servers of the run.
 
-`runs.trace` reveals the reasoning and tool steps of the chat with their content without the rest
+`runs.trace` reveals the visible thinking and tool steps of the chat with their content without the rest
 of the technical insight and lets the user choose their level of detail. Without this permission
 (and without `runs.inspect`), the chat stream and actor history contain only empty status markers
 with start and completion information for reasoning and tool phases; the server removes names,
 arguments, source, results, and reasoning texts. This keeps the current working phase visible
-without revealing technical details.
+without revealing technical details. With `CHAT_THINKING_VISIBLE: false`, only tool markers remain.
 
 Settings and the global coordinator keep their own permissions. The changeable start option
 `ragents.workspace.access` stores `"isolated"` or `"full"`, with `"isolated"` as the default for

@@ -78,9 +78,10 @@ preparation chats, and start options additionally require `runs.create`. Without
 start only explicitly allowed run scripts. Importing a run archive requires administrator access
 (`*`); individually granted run permissions do not authorize imports. `runs.inspect` protects models,
 journals, source code, tools, and general technical views. Language-server views use their own plugin read permission.
-`runs.trace` separately reveals reasoning and function-call content in chat. Without it, those
-phases appear only as empty progress markers while arguments, source, results, and reasoning are
-removed on the server.
+`runs.trace` grants access to thinking and tool details in chat. Without either `runs.trace` or
+`runs.inspect`, the server sends only empty progress markers for these steps.
+With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
+entirely, even for administrators.
 
 Every run starts with "Isolated", including runs owned by administrators. Only the owner can
 change the composer control to "Full access". For a workspace on the server, this requires `*`

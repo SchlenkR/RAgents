@@ -5,7 +5,7 @@ import { createAccessContext, emptyUsage, PluginHost, unrestrictedAccess, type A
 import { coreContracts } from "../src/api/contracts.ts";
 import { coreMethods } from "../src/api/core-methods.ts";
 import { EXTENSION_API_VERSION } from "../src/extension-api.ts";
-import { accessibleActorConversations, accessibleChatEvent as projectedChatEvent, accessibleRunView as projectedRunView, chatEventProjection, hiddenRedactedTools } from "../src/access-projection.ts";
+import { accessibleActorConversations, accessibleChatEvent as projectedChatEvent, accessibleRunView as projectedRunView, chatEventProjection } from "../src/access-projection.ts";
 import { productStartOptions } from "../src/plugin-support/product-start-options.ts";
 import { actorProgramAccessProjections } from "../../../plugins/ragents.actor-programs/server/access-projections.ts";
 import { applyEvent, type ChatEvent, type Message } from "@schlenkr/quassel/events";
@@ -27,7 +27,8 @@ const profileHost = (): PluginHost => {
   return host;
 };
 
-const projections = profileHost().accessProjections;
+const plugins = profileHost();
+const projections = plugins.accessProjections;
 const accessibleRunView = (view: RunView, access: AccessContext): RunView => projectedRunView(view, access, projections);
 const accessibleChatEvent = (event: ChatEvent, access: AccessContext): ChatEvent | undefined => projectedChatEvent(event, access, projections);
 
@@ -213,7 +214,7 @@ test("surface projection keeps views and domain state without models, prompts or
     { key: "2", role: "assistant", sender: "builder", text: "hidden-setup-input" },
     { key: "3", role: "tool", text: "hidden-tool" },
     { key: "4", role: "assistant", sender: "helper", text: "Ready" },
-  ] } }, operator);
+  ] } }, operator, plugins);
   assert.deepEqual(history.actors.helper.map((message) => message.text), ["Hello", "", "Ready"]);
 });
 
@@ -253,12 +254,12 @@ test("restricted actor history keeps only status fields for tool and thinking ma
     { key: "2", role: "tool", sender: "helper", text: "hidden-label", tool: { id: "done", name: "hidden-name", arguments: "hidden-input", result: "hidden-result" } },
     { key: "3", role: "tool", sender: "helper", text: "hidden-label", tool: { id: "active", name: "hidden-name", arguments: "hidden-input" } },
   ] as Message[] } };
-  const visible = accessibleActorConversations(history, operator);
+  const visible = accessibleActorConversations(history, operator, plugins);
   assert.equal(JSON.stringify(visible).includes("hidden-"), false);
   assert.equal(visible.actors.helper[0].closed, true);
   assert.equal(visible.actors.helper[1].tool?.result, "");
   assert.equal(visible.actors.helper[2].tool?.result, undefined);
-  assert.equal(accessibleActorConversations(history, unrestrictedAccess), history);
+  assert.equal(accessibleActorConversations(history, unrestrictedAccess, plugins), history);
 });
 
 test("restricted chats omit marked tool calls and matching results before redacting names", () => {
@@ -276,9 +277,9 @@ test("restricted chats omit marked tool calls and matching results before redact
   ]);
   assert.deepEqual(events.map(chatEventProjection(unrestrictedAccess, host)), events);
   const history = { revision: 1, actors: { primary: events.reduce<Message[]>(applyEvent, []) } };
-  const visible = accessibleActorConversations(history, operator, hiddenRedactedTools(host, operator));
+  const visible = accessibleActorConversations(history, operator, host);
   assert.deepEqual(visible.actors.primary.map((message) => message.tool?.id), ["ordinary"]);
-  assert.equal(accessibleActorConversations(history, unrestrictedAccess), history);
+  assert.equal(accessibleActorConversations(history, unrestrictedAccess, host), history);
 });
 
 test("runs.trace shows thinking and tool steps with content, but still hides technical startup errors", () => {
@@ -296,7 +297,7 @@ test("runs.trace shows thinking and tool steps with content, but still hides tec
     { key: "2", role: "tool", sender: "helper", text: "visible-label", tool: { id: "done", name: "visible-name", arguments: "visible-input", result: "visible-result" } },
     { key: "3", role: "system", sender: "helper", text: "hidden-system" },
   ] as Message[] } };
-  const visible = accessibleActorConversations(history, tracer);
+  const visible = accessibleActorConversations(history, tracer, plugins);
   assert.deepEqual(visible.actors.helper, history.actors.helper.slice(0, 2));
 });
 

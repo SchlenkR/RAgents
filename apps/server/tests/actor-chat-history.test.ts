@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import test from "node:test";
-import { AccessProjectionRegistry, createAccessContext, DomainError, eventSubjectOf, Journal, LiveBus, Orchestration } from "@ragents/engine";
+import { createAccessContext, DomainError, eventSubjectOf, Journal, LiveBus, Orchestration, PluginHost } from "@ragents/engine";
 import { project, viewOf } from "../../../packages/ragents/src/domain/projection.ts";
 import { executionFor, manualExecution, allGrants, testServices, textStep, thinkingStep } from "../../../packages/ragents/tests/support.ts";
 import type { ChatSessionLike } from "../src/chat-handler.ts";
 import { attachmentContentPath, coreContracts } from "../src/api/contracts.ts";
-import { coreMethods } from "../src/api/core-methods.ts";
+import { coreChannels, coreMethods } from "../src/api/core-methods.ts";
 import { coreSources, methodContext } from "./rpc-fixture.ts";
-import { actorChatHistoryOf } from "../src/ragents/actor-chat-history.ts";
+import { chatDisplayEnvDescriptors, chatDisplayPolicyFromEnvironment } from "../src/plugin-support/chat-display-policy.ts";
+import { declaredEnvironment } from "../src/plugin-support/plugin-config.ts";
+import { actorChatHistoryOf, type ActorConversations } from "../src/ragents/actor-chat-history.ts";
 import { chatHistoryOf } from "../src/ragents/chat-projection.ts";
-import { applyEvent, type Message } from "@schlenkr/quassel/events";
+import { applyEvent, type ChatEvent, type Message } from "@schlenkr/quassel/events";
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
 import { unavailableActorPrograms } from "./actor-programs-fixture.ts";
@@ -61,12 +64,75 @@ function fixture() {
         && event.type === "turn.interrupted" && view.turns.find((turn) => turn.id === event.payload.turnId)?.actorId === actorId),
     }).reduce(applyEvent, [] as Message[]);
   };
-  const session = (runId = id) => new RunChatSession({
-    engine: { journal, runtime, live: new LiveBus(), scheduler: { isRunning: () => false } } as unknown as Engine,
+  const session = (runId = id, live = new LiveBus()) => new RunChatSession({
+    engine: { journal, runtime, live, scheduler: { isRunning: () => false } } as unknown as Engine,
     id: runId, product: chatProduct("coordinator", { runTitle: "History", ownerHandle: "human", ownerDisplayName: "Human" }),
     assertUsable: () => {}, prepare: async () => {}, prepareWorkspace: async () => {}, started: async () => {}, scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
   return { journal, runtime, id, ownerId, context, coordinator, reviewer, script, input, start, tool, complete, finish, history, primaryHistory, session };
+}
+
+const chatHost = (thinkingVisible?: string) => {
+  const plugins = new PluginHost({
+    product: { id: "test", title: "Test" }, dataDirectory: tmpdir(), storageModes: { sessionsRoot: 0o700, session: 0o700 },
+  });
+  const chatSteps = chatDisplayPolicyFromEnvironment({
+    ...declaredEnvironment(chatDisplayEnvDescriptors),
+    optional: (key) => key === "CHAT_THINKING_VISIBLE" ? thinkingVisible : undefined,
+  }, { selectable: true });
+  return plugins.register({ manifest: { id: "test.product" }, register: (host) => host.clientConfig({ chatSteps }) });
+};
+
+for (const setting of [undefined, "1", "0"]) {
+  test(`CHAT_THINKING_VISIBLE=${setting ?? "default"} applies to history, replay and live events even for administrators`, async (t) => {
+    const f = fixture();
+    const live = new LiveBus();
+    const session = f.session(f.id, live);
+    t.after(() => { session.dispose(); f.journal.close(); });
+    const sources = coreSources({ get: async () => session }, { plugins: chatHost(setting) });
+    const channel = coreChannels(sources).find((entry) => entry.contract.id === coreContracts.channels.chat.id)!;
+    const history = coreMethods(sources).find((entry) => entry.contract.id === coreContracts.chat.actorHistory.id)!;
+    const actor = f.coordinator.id;
+
+    for (const id of [actor, f.reviewer.id]) {
+      const turnId = f.start(id, "Read notes");
+      f.runtime.completeModelStep(f.context(id, turnId), f.id, id, { turnId, step: thinkingStep("Saved reasoning") });
+      f.tool(id, turnId, "notes.txt");
+      f.complete(id, turnId, "Notes");
+      f.runtime.completeModelStep(f.context(id, turnId), f.id, id, { turnId, step: textStep("Done") });
+      f.finish(id, turnId);
+    }
+    session.attach();
+
+    const streams: ChatEvent[][] = [];
+    const thinking = setting === "0" ? [] : ["thinking"];
+    const replay = ["reset", "user", ...thinking, "tool", "tool-result", "text", "turn-done", "status", "replay-end"];
+    for (const rights of [["*"], ["runs.read", "runs.inspect"], ["runs.read", "runs.trace"], ["runs.read"]]) {
+      const access = createAccessContext({ enabled: true, user: { id: "reader", label: "Reader", rights } });
+      const details = access.can("runs.inspect") || access.can("runs.trace");
+      const context = methodContext(access);
+      const saved = await history.execute({ runId: f.id }, context) as ActorConversations;
+      for (const id of [actor, f.reviewer.id]) {
+        assert.deepEqual(saved.actors[id].map((message) => message.role), ["user", ...thinking, "tool", "assistant"]);
+        assert.equal(saved.actors[id].find((message) => message.tool)?.tool?.name, details ? "read" : "");
+        if (setting !== "0") assert.equal(saved.actors[id].find((message) => message.role === "thinking")?.text, details ? "Saved reasoning" : "");
+      }
+      const events: ChatEvent[] = [];
+      t.after(await channel.open({ runId: f.id }, (event) => events.push(event as ChatEvent), context));
+      assert.deepEqual(events.map((event) => event.kind), replay);
+      streams.push(events);
+    }
+
+    const turnId = f.start(actor, "Continue");
+    live.publish(f.id, actor, { kind: "turn-started", turnId });
+    live.publish(f.id, actor, { kind: "thinking", delta: "Live reasoning" });
+    live.publish(f.id, actor, { kind: "tool", id: "read", name: "read", arguments: "{}" });
+    for (const events of streams) {
+      assert.deepEqual(events.slice(replay.length).map((event) => event.kind), ["user", "status", ...thinking, "tool"]);
+    }
+    assert.ok(f.runtime.events(f.id).some((event) => event.type === "model.reasoning.completed"));
+    assert.match(JSON.stringify(f.runtime.modelContext(f.id, actor).messages), /Saved reasoning/);
+  });
 }
 
 test("actor histories survive a primary switch mid-tool, parallel actors, reused call ids and fresh replay", () => {
@@ -208,10 +274,11 @@ test("background prompts stay out of primary and actor chats while normal messag
     const replay = viewOf(project(events)!);
     assert.deepEqual(actorChatHistoryOf(replay, events), f.history());
 
+    const plugins = chatHost();
     for (const rights of [["runs.read"], ["runs.read", "runs.inspect"]]) {
       const access = createAccessContext({ enabled: true, user: { id: "user", label: "User", rights } });
-      assert.deepEqual(accessibleActorConversations(f.history(), access).actors[actor].map((message) => message.text), expected);
-      const inputs = accessibleRunView(replay, access, new AccessProjectionRegistry()).inputs;
+      assert.deepEqual(accessibleActorConversations(f.history(), access, plugins).actors[actor].map((message) => message.text), expected);
+      const inputs = accessibleRunView(replay, access, plugins.accessProjections).inputs;
       assert.equal(inputs[0].content, "How is the implementation going?");
       assert.equal(inputs.find((input) => input.id === queued.id)?.content, access.can("runs.inspect") ? "Internal review task" : "");
     }

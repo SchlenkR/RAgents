@@ -504,9 +504,10 @@ gets its model request in the same turn; a later one starts the next turn, whose
 the tool results in the model context. Only a native tool call ends a turn this way; a function
 called from `typescript_eval` does not.
 
-Streaming stays transient: text, thinking, and tool deltas go without delay through the live bus
-(`TurnRequest.publish`) to web, VS Code, and CLI; the journal gets no deltas, exactly one command
-per model step at its end. Whoever connects in the middle of a step gets the state so far from the
+Text, thinking, and tool deltas go through the live bus (`TurnRequest.publish`) to the server's
+chat session. The [profile](profiles.md#model-tools-and-system-prompt) can hide thinking from all
+chat clients. The journal gets no deltas, exactly one command per model step at its end.
+Whoever connects in the middle of a step gets the state so far from the
 buffer of the server's chat session. A cancellation writes the text visible up to then once as
 `model.output.interrupted` (section Stop procedure, cleanup, and deletion); the aborted step is not
 context.

@@ -676,7 +676,7 @@ For a different profile, add `"--profile", "/path/to/ragents.config.custom.ts"` 
 available; stdio clients must launch `pnpm --silent ragents acp` so pnpm's script banner does not
 enter the protocol stream. `--data-dir <folder>` or `DATA_DIR` selects a separate host data folder.
 
-The editor receives streamed replies, thinking, tool progress, file changes, and the agent's
+The editor receives streamed replies, visible thinking, tool progress, file changes, and the agent's
 plan. Cancel interrupts the primary actor's current turn; the next prompt can continue the run.
 Supported editors can list runs for the project folder, load their history, and change the
 selected model. Questions appear as an editor form when the client supports form elicitation;
@@ -732,7 +732,7 @@ subscribe before work begins, omit `prompt`, subscribe to the actor's response e
 its task with `actor_input`. Further messages wait for its next turn instead of steering a
 running prompt.
 
-Open the actor's chat to see streamed replies and thinking, tool progress, and plan lines. A
+Open the actor's chat to see streamed replies, tool progress, plan lines, and any visible thinking. A
 permission request appears as a question with the adapter's offered choices and holds its turn
 until answered; dismissing it or interrupting the turn cancels the request. Turn interruption
 also cancels the adapter's prompt and keeps its partial reply visible. Stopping the actor or

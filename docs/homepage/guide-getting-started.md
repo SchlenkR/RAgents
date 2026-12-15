@@ -575,6 +575,11 @@ chat, or drag it onto the docking guides to open a separate chat for that actor.
 
 When step details are enabled, click a thinking or tool step to open its popup. Long traces
 scroll inside it; the heading and close button stay visible within the available screen space.
+By default, chats can show both kinds of steps. To show only tool calls as steps, set
+`CHAT_THINKING_VISIBLE: false` in the profile's `ragents.product` section and restart the server.
+This applies to live chat and history for everyone, including administrators, in runs, the
+global coordinator, and plugin chats. The model keeps its thinking level and the journal keeps
+the recorded thinking.
 
 A mini-app can also start on its own: ask the agent for a timer, a daily or weekday time, or a
 reaction to file changes in a server folder, and it declares these triggers and the folders or

@@ -7,6 +7,7 @@ export type { ChatDetailMode, ChatStepScope };
 export interface ChatDisplayPolicy {
   readonly modes: Readonly<Record<ChatStepScope, ChatDetailMode>>;
   readonly stepsVisible: boolean;
+  readonly thinkingVisible: boolean;
   readonly stepsExpandable: boolean;
   readonly selectable: boolean;
 }
@@ -15,6 +16,7 @@ export const chatDisplayEnvDescriptors = [
   { key: "CHAT_STEPS_MODE_PRIMARY", source: "environment" },
   { key: "CHAT_STEPS_MODE_AGENTS", source: "environment" },
   { key: "CHAT_STEPS_VISIBLE", source: "environment" },
+  { key: "CHAT_THINKING_VISIBLE", source: "environment" },
   { key: "CHAT_STEPS_EXPANDABLE", source: "environment" },
   { key: "CHAT_STEPS_SELECTABLE", source: "environment" },
 ] as const;
@@ -50,6 +52,7 @@ export const chatDisplayPolicyFromEnvironment = (
       agents: mode(env, "CHAT_STEPS_MODE_AGENTS", "grouped"),
     }),
     stepsVisible: flag(env, "CHAT_STEPS_VISIBLE", true),
+    thinkingVisible: flag(env, "CHAT_THINKING_VISIBLE", true),
     stepsExpandable: flag(env, "CHAT_STEPS_EXPANDABLE", defaults.stepsExpandable ?? true),
     selectable: flag(env, "CHAT_STEPS_SELECTABLE", defaults.selectable),
   });

@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-15: Let a profile hide thinking steps in every chat
+
+Chapters `spec/profiles.md`, `spec/plugins.md`, `spec/core.md`, and `usage.md`.
+
+Some profiles need tool progress without a thinking step. The server applies
+`CHAT_THINKING_VISIBLE` to chat delivery and actor history so all clients and access levels
+see the same choice. This leaves journal replay and the model's context intact.
+
 ## 2026-12-15: Place timestamps above chat messages
 
 Chapters `spec/plugins.md` and `usage.md`.

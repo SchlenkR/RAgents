@@ -49,20 +49,27 @@ export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, pro
   return event;
 };
 
-export const hiddenRedactedTools = (plugins: PluginHost, access: AccessContext): ReadonlySet<string> | undefined => {
-  if (access.can("runs.inspect") || access.can("runs.trace")) return undefined;
-  const names = plugins.publicProfile(access).plugins.flatMap(({ config }) =>
+const chatVisibility = (plugins: PluginHost, access: AccessContext) => {
+  const { plugins: entries } = plugins.publicProfile(access);
+  const hideThinking = entries.some(({ config }) => {
+    const steps = config?.chatSteps;
+    return typeof steps === "object" && steps !== null && "thinkingVisible" in steps && steps.thinkingVisible === false;
+  });
+  const inspect = access.can("runs.inspect");
+  const trace = access.can("runs.trace");
+  const names = inspect || trace ? [] : entries.flatMap(({ config }) =>
     Array.isArray(config?.hiddenToolNames) ? config.hiddenToolNames.filter((name): name is string => typeof name === "string") : []);
-  return names.length ? new Set(names) : undefined;
+  return { inspect, trace, hideThinking, hiddenTools: names.length ? new Set(names) : undefined };
 };
 
 export const chatEventProjection = (access: AccessContext, plugins: PluginHost) => {
-  const hidden = hiddenRedactedTools(plugins, access);
+  const { hideThinking, hiddenTools } = chatVisibility(plugins, access);
   const calls = new Set<string>();
   return (event: ChatEvent) => {
-    if (hidden) {
+    if (hideThinking && event.kind === "thinking") return undefined;
+    if (hiddenTools) {
       if (event.kind === "reset" || event.kind === "turn-done") calls.clear();
-      if (event.kind === "tool" && hidden.has(event.name)) {
+      if (event.kind === "tool" && hiddenTools.has(event.name)) {
         calls.add(event.id);
         return undefined;
       }
@@ -72,8 +79,10 @@ export const chatEventProjection = (access: AccessContext, plugins: PluginHost) 
   };
 };
 
-const visibleMessage = (message: Message, actorId: string, trace: boolean, hidden?: ReadonlySet<string>): Message[] => {
-  if (message.tool && hidden?.has(message.tool.name)) return [];
+const visibleMessage = (message: Message, actorId: string, { inspect, trace, hideThinking, hiddenTools }: ReturnType<typeof chatVisibility>): Message[] => {
+  if (hideThinking && message.role === "thinking") return [];
+  if (inspect) return [message];
+  if (message.tool && hiddenTools?.has(message.tool.name)) return [];
   if (message.role === "system" || message.role === "assistant" && message.sender !== actorId) return [];
   if (trace && (message.role === "thinking" || message.role === "tool")) return [message];
   if (message.role === "thinking") return [{ key: message.key, role: "thinking", sender: message.sender, text: "", closed: message.closed, at: message.at }];
@@ -88,8 +97,11 @@ const visibleMessage = (message: Message, actorId: string, trace: boolean, hidde
   return [message];
 };
 
-export const accessibleActorConversations = (history: ActorConversations, access: AccessContext, hidden?: ReadonlySet<string>): ActorConversations =>
-  access.can("runs.inspect") ? history : {
+export const accessibleActorConversations = (history: ActorConversations, access: AccessContext, plugins: PluginHost): ActorConversations => {
+  const visibility = chatVisibility(plugins, access);
+  if (visibility.inspect && !visibility.hideThinking) return history;
+  return {
     revision: history.revision,
-    actors: Object.fromEntries(Object.entries(history.actors).map(([id, messages]) => [id, messages.flatMap((message) => visibleMessage(message, id, access.can("runs.trace"), hidden))])),
+    actors: Object.fromEntries(Object.entries(history.actors).map(([id, messages]) => [id, messages.flatMap((message) => visibleMessage(message, id, visibility))])),
   };
+};
