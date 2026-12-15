@@ -33,7 +33,7 @@ function TopicGuide({ onCancel, onComplete }: EntryGuideContext) {
   </div>;
 }
 
-const startEntries = [
+const startEntries = query.has("chatOnly") ? [] : [
   { id: "demo.board", owner: "demo", action: "skill" as const, skill: "board", category: "Mini-apps", title: "Collection board",
     description: "A list helper with its own function, mini-app and shared state.", prompt: "Build a board for groceries." },
   { id: "demo.decision", owner: "demo", action: "skill" as const, skill: "decision", category: "Discuss", title: "Clarify decision",

@@ -3800,15 +3800,16 @@ scroller (`main[data-page]`) is the containing block, so visually hidden labels 
 document and moving focus scrolls only the page.
 
 **Runs** is one fixed view. Its New run section uses the existing `StartTiles`; the complete list
-uses `RunsPage`, `RunList`, and `RunLine`. From 960 pixels of panel width, templates stand beside
+uses `RunsPage`, `RunList`, and `RunLine`. From 1200 pixels of panel content width, templates stand beside
 the list; below that they stack. It has no arranging or per-user layout state. Header
 navigation always exposes it first as `page=runs`, including when a plugin page is the home.
 
 **New run** is absent when the selected server allows no new runs. Its first tile is the default template from
 `ConnectionView.defaultEntry` with the marker "Default" in the title row, or the entry "New chat"
 (plus icon, `newRun` without `entryId`). Then follow the selected server's other templates, the
-default not a second time; the title row has no count. Each compact, flat card shows only its title
-and two lines of description, with an always-visible action icon at the top right of the title
+default not a second time; the title row has no count. When New chat is the only choice, it shows
+just the title and action. Otherwise cards show up to two lines of description below the title.
+Each card has an always-visible action icon at the top right of the title
 row: plus for "New chat", play for a direct start, and sliders for a template with a guide
 ("Set up", `ConnectionEntry.guided` from the template's `guide`). Hover and keyboard focus
 emphasize the action. The whole card is one button, with accessible name "New chat",
@@ -3817,8 +3818,8 @@ the action position. There is no category row or bottom action bar, and no skill
 shape or color badge. Category metadata stays intact. Cards use the shared typography;
 the grid is `repeat(auto-fill, minmax(240px, 1fr))`, with cards capped at 320 pixels.
 `StartTiles` measures its own container (`@container/templates`): below 240 pixels it uses one shrinking
-column, without horizontal overflow, and below 448 pixels the cards become compact full-width rows
-with smaller padding and one line of description.
+column. Below 640 pixels the cards fill their cells with smaller padding and at most one line of
+description. A single card spans all columns.
 There is no search here, and `ListDetail` does not fit, because it measures itself by its own
 width and would become a list with a detail page at 420 pixels (decisions of 09/19 and
 09/21/2026). The tiles are the building block `StartTiles`; the run script list of an open run

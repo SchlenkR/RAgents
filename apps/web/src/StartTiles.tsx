@@ -7,7 +7,7 @@ import { focusRing } from "./ui/interaction";
 
 const NEW_CHAT = { title: "New chat", description: "Empty run; the task takes shape in the chat." };
 
-const tileClass = `group/tile flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-card @max-md/templates:gap-0.5 @max-md/templates:p-2 ${focusRing}`
+const tileClass = `group/tile flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-card @max-[640px]/templates:gap-0.5 @max-[640px]/templates:p-2 ${focusRing}`
   + " enabled:hover:border-border-strong enabled:hover:bg-[color-mix(in_srgb,var(--card),var(--foreground)_6%)] disabled:not-aria-busy:opacity-60"
   + " aria-busy:border-border-strong aria-busy:bg-[color-mix(in_srgb,var(--card),var(--foreground)_6%)]";
 
@@ -26,7 +26,7 @@ export function StartTile({ title, description, action, standard, disabled, star
   fill?: boolean;
   onClick: () => void;
 }) {
-  return <li className={fill ? "w-full min-w-0" : "w-full max-w-[320px] min-w-0 @max-md/templates:max-w-none"}>
+  return <li className={fill ? "w-full min-w-0" : "w-full max-w-[320px] min-w-0 only:col-span-full @max-[640px]/templates:max-w-none"}>
     <button aria-busy={starting || undefined} aria-label={action === "chat" ? "New chat" : `${action === "setup" ? "Set up" : "Start"} ${title}`}
       className={tileClass} disabled={disabled || starting} data-tile={title} onClick={onClick} type="button">
       <span className="flex min-w-0 items-start gap-2">
@@ -41,7 +41,7 @@ export function StartTile({ title, description, action, standard, disabled, star
                 : <PlayIcon aria-hidden className="size-3.5" />}
         </span>
       </span>
-      {description !== undefined && <span className="line-clamp-2 type-body text-muted-foreground @max-md/templates:line-clamp-1" data-slot="start-description">{description}</span>}
+      {description !== undefined && <span className="line-clamp-2 type-body text-muted-foreground @max-[640px]/templates:line-clamp-1" data-slot="start-description">{description}</span>}
     </button>
   </li>;
 }

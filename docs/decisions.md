@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-15: Give the run list more room in narrow panels
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+Runs stacks New run above the list below 1200 pixels of content width. The template grid
+uses compact cards below 640 pixels. A lone New chat needs just one row so the search field
+stays close to the top of the VS Code sidebar.
+
 ## 2026-12-15: Update quassel to 0.13.0
 
 Chapters `spec/plugins.md` and `usage.md`.

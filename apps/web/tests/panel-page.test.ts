@@ -62,6 +62,9 @@ test("New starts with the marked default template, otherwise with New chat", () 
   assert.doesNotMatch(chat, />No template</);
   assert.match(chat, />New chat</);
   assert.match(chat, />Empty run; the task takes shape in the chat\.</);
+  const chatOnly = render(page({ connections: [connection({ entries: [] })] }));
+  assert.match(chatOnly, /data-tile="New chat"/);
+  assert.doesNotMatch(chatOnly, /data-slot="start-description"/);
   assert.doesNotMatch(chat, />Default</);
   const standard = render(page({ connections: [connection({ defaultEntry: "ragents.reference.circle" })] }));
   assert.match(standard, /<ul aria-label="Templates"[^>]*><li[^>]*><button[^>]*data-tile="Discussion circle"/, "the default template comes first");

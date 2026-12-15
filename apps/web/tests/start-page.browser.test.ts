@@ -388,8 +388,47 @@ for (const host of ["browser", "vscode"] as const) {
   }
 }
 
+test("Runs switches columns at 1200 pixels of panel content in a wide viewport", browserOnly, async () => {
+  await withPage("view=web", 1600, async (page) => {
+    await openStart(page);
+    await runsList(page);
+    const panel = page.locator('main[data-page="runs"] > div').first();
+    for (const width of [1199, 1200]) {
+      const { create, runs } = await panel.evaluate((element, width) => {
+        element.style.width = `${width}px`;
+        return {
+          create: element.querySelector('section[aria-label="New run"]')!.getBoundingClientRect().toJSON(),
+          runs: element.querySelector('section[aria-label="Run list"]')!.getBoundingClientRect().toJSON(),
+        };
+      }, width);
+      if (width === 1199) assert.ok(runs.top >= create.bottom);
+      else assert.ok(runs.left >= create.right);
+    }
+  });
+});
+
+test("New chat alone fills one compact row in the VS Code sidebar", browserOnly, async () => {
+  await withPage("view=panel&host=vscode&chatOnly=1", 350, async (page) => {
+    await openStart(page);
+    const templates = page.getByRole("list", { name: "Templates", exact: true });
+    const chat = templates.getByRole("button", { name: "New chat", exact: true });
+    await chat.waitFor();
+    assert.equal(await templates.getByRole("button").count(), 1);
+    assert.equal(await chat.locator('[data-slot="start-description"]').count(), 0);
+    for (const width of [350, 480, 600]) {
+      await page.setViewportSize({ width, height: 820 });
+      const row = await chat.boundingBox();
+      const list = await templates.boundingBox();
+      const runs = await page.getByRole("region", { name: "Run list", exact: true }).boundingBox();
+      assert.ok(row && list && runs);
+      assert.ok(Math.abs(row.width - list.width) < 1 && row.height < 48, JSON.stringify(row));
+      assert.ok(runs.y >= row.y + row.height && runs.y - row.y - row.height < 16, JSON.stringify(runs));
+    }
+  });
+});
+
 for (const view of ["web", "start"] as const) {
-  for (const width of [220, 400, 900, 1600, 2600, 6000]) {
+  for (const width of [220, 400, 600, 900, 1100, 1600, 2600, 6000]) {
     test(`fixed home stays bounded and stacks at ${width}px (${view})`, browserOnly, async () => {
       await withPage(`view=${view}`, width, async (page) => {
         await openStart(page);
@@ -406,6 +445,7 @@ for (const view of ["web", "start"] as const) {
             runs: { left: runs.left, top: runs.top, width: runs.width },
             searchWidth: search.width, gridWidth: grid.getBoundingClientRect().width,
             tileWidths: [...grid.children].map((tile) => tile.getBoundingClientRect().width),
+            descriptionLines: getComputedStyle(grid.querySelector('[data-slot="start-description"]')!).webkitLineClamp,
             overflow: main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth,
           };
         });
@@ -413,8 +453,9 @@ for (const view of ["web", "start"] as const) {
         assert.ok(Math.abs(metrics.left - metrics.hostLeft - (metrics.hostWidth - metrics.width) / 2) < 2);
         assert.equal(metrics.overflow, false, JSON.stringify(metrics));
         assert.ok(metrics.tileWidths.every((tile) => tile <= metrics.gridWidth + 1));
+        assert.equal(metrics.descriptionLines, metrics.gridWidth < 640 ? "1" : "2");
         assert.ok(metrics.searchWidth > 0 && metrics.searchWidth <= metrics.runs.width);
-        if (metrics.width < 960) {
+        if (metrics.width < 1200) {
           assert.ok(metrics.runs.top >= metrics.create.bottom, "the run list follows New run on narrow screens");
           assert.ok(Math.abs(metrics.runs.left - metrics.create.left) < 1);
         } else {

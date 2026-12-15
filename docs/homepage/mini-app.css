@@ -1332,11 +1332,17 @@
   .gap-x-4 {
     column-gap: calc(var(--spacing) * 4);
   }
+  .gap-x-6 {
+    column-gap: calc(var(--spacing) * 6);
+  }
   .gap-y-0\.5 {
     row-gap: calc(var(--spacing) * 0.5);
   }
   .gap-y-2 {
     row-gap: calc(var(--spacing) * 2);
+  }
+  .gap-y-3 {
+    row-gap: calc(var(--spacing) * 3);
   }
   :where(.divide-y > :not(:last-child)) {
     --tw-divide-y-reverse: 0;
@@ -2769,6 +2775,9 @@
     content: var(--tw-content);
     display: none;
   }
+  .only\:col-span-full:only-child {
+    grid-column: 1 / -1;
+  }
   .open\:bg-\[color-mix\(in_srgb\,var\(--secondary\)\,var\(--foreground\)_8\%\)\]:is([open], :popover-open, :open, [data-popup-open], [aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="true"]) {
     background-color: var(--secondary);
     @supports (color: color-mix(in lab, red, red)) {
@@ -3651,6 +3660,23 @@
       display: none;
     }
   }
+  @container templates (width < 640px) {
+    .\@max-\[640px\]\/templates\:line-clamp-1 {
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+    }
+    .\@max-\[640px\]\/templates\:max-w-none {
+      max-width: none;
+    }
+    .\@max-\[640px\]\/templates\:gap-0\.5 {
+      gap: calc(var(--spacing) * 0.5);
+    }
+    .\@max-\[640px\]\/templates\:p-2 {
+      padding: calc(var(--spacing) * 2);
+    }
+  }
   @container runs (width < 360px) {
     .\@max-\[360px\]\/runs\:hidden {
       display: none;
@@ -3659,23 +3685,6 @@
   @container runs (width < 280px) {
     .\@max-\[280px\]\/runs\:hidden {
       display: none;
-    }
-  }
-  @container templates (width < 28rem) {
-    .\@max-md\/templates\:line-clamp-1 {
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 1;
-    }
-    .\@max-md\/templates\:max-w-none {
-      max-width: none;
-    }
-    .\@max-md\/templates\:gap-0\.5 {
-      gap: calc(var(--spacing) * 0.5);
-    }
-    .\@max-md\/templates\:p-2 {
-      padding: calc(var(--spacing) * 2);
     }
   }
   @container templates (width >= 240px) {
@@ -3703,8 +3712,8 @@
       left: 40%;
     }
   }
-  @container panel (width >= 960px) {
-    .\@min-\[960px\]\/panel\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,2fr\)\] {
+  @container panel (width >= 1200px) {
+    .\@min-\[1200px\]\/panel\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,2fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,2fr);
     }
   }

@@ -76,10 +76,10 @@ export function RunsPage({ state, send }: PanelPageProps) {
     <h1 className="type-title">Runs</h1>
     {state.problem && <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{state.problem}</p>}
     {state.notice && <p className="type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{state.notice}</p>}
-    <div className={`grid min-w-0 grid-cols-1 items-start gap-6 ${connection.canCreate ? "@min-[960px]/panel:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
-      {connection.canCreate && <section aria-label="New run" className="grid min-w-0 gap-3">
+    <div className={`grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-3 ${connection.canCreate ? "@min-[1200px]/panel:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
+      {connection.canCreate && <section aria-label="New run" className="grid min-w-0 gap-2">
         <h2 className="type-label">New run</h2>
-        <StartTiles defaultEntry={connection.defaultEntry} disabled={starting !== undefined} entries={connection.entries} label="Templates"
+        <StartTiles defaultEntry={connection.defaultEntry} descriptions={connection.entries.length > 0} disabled={starting !== undefined} entries={connection.entries} label="Templates"
           onNewChat={connection.canCreateFree === false ? undefined : () => startRun()} onStart={startRun} starting={starting} />
       </section>}
       <section aria-label="Run list" className="min-w-0">

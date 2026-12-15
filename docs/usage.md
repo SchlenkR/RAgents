@@ -1344,12 +1344,13 @@ A run hidden behind a view keeps its input, layout, scroll position, and frames.
 mount only while open; a page that fails shows its cause and Retry while navigation stays usable.
 
 **Runs** combines **New run** and the full run list in a fixed view, without an edit mode. From
-960 pixels of panel width they stand side by side; narrower panels stack them. New run is absent
+1200 pixels of panel content width they stand side by side. Narrower panels stack them. New run is absent
 when the selected server permits no new runs. Its first entry is the default template, marked
 "Default", or "New chat". Remaining templates follow without duplicating the default. Each flat
-card has a title, two description lines, and an always-visible action icon: plus for "New chat",
-play for a direct start, sliders for "Set up". The entire card performs that action. Cards adapt
-to their own width and become compact full-width rows in a narrow panel. Skill and script templates
+card has a title, up to two description lines, and an always-visible action icon: plus for "New chat",
+play for a direct start, sliders for "Set up". The entire card performs that action. In a narrow
+panel, descriptions take one line. When "New chat" is the only choice, it takes a single row
+without a description. Skill and script templates
 share the same appearance. No dialog contains template tiles.
 
 Clicking a template starts the run on its server and opens the run panel. Until the run opens,
