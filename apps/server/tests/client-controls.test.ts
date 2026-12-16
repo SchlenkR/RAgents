@@ -261,7 +261,7 @@ test("normal control modules render with the shared React and preserve native ch
     define: { "process.env.NODE_ENV": '"production"' },
   }).outputFiles[0].text;
   const module = { exports: {} };
-  const scope = vm.createContext({ require: webRequire, module, exports: module.exports, __ragentsAppContext: bridge, console });
+  const scope = vm.createContext({ require: webRequire, module, exports: module.exports, __ragentsAppContext: bridge, navigator, console });
   vm.runInContext(bundle, scope);
   const { UI } = module.exports as { UI: Record<string, unknown> };
   const React = webRequire("react");

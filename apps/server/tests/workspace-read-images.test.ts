@@ -27,7 +27,7 @@ const fixture = async () => {
   const contribution = sandbox.readImageContribution();
   const complete = (actorId: string, toolCallId: string, modelReadsImages: boolean) => contribution.afterToolCall!(
     { runId: "run-1", agentId: actorId, audience: "agent", workspace: directory },
-    { toolName: "read", toolCallId, isError: false }, { signal: undefined, modelReadsImages },
+    { args: {}, content: [], toolName: "read", toolCallId, isError: false }, { signal: undefined, modelReadsImages },
   );
   return { directory, sandbox, read, scope, complete, close: async () => {
     await sandbox.shutdownAll();

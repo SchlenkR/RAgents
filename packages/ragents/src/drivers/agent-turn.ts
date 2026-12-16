@@ -326,7 +326,7 @@ export class AgentTurn {
             },
             sessionId: this.#sessionId,
             transformContext: (_messages, signal) => this.#contextForModelCall(signal),
-            afterToolCall: async ({ toolCall, result, isError }) => this.#afterToolCall(toolCall.id, toolCall.name, result.content, isError),
+            afterToolCall: async ({ toolCall, args, result, isError }) => this.#afterToolCall(toolCall.id, toolCall.name, args, result.content, isError),
             prepareNextTurnWithContext: async (turn): Promise<AgentLoopTurnUpdate> => {
                 await this.#refreshTools(agent.state.tools);
                 return { context: { ...turn.context, systemPrompt: this.#systemPrompt, tools: agent.state.tools.slice() } };
@@ -524,7 +524,7 @@ export class AgentTurn {
         return boundedToolResult(content, this.#options.model.contextWindow, `Full text: @attachments/${await file}. Read in parts; use shell byte ranges with cwd: "@attachments" for long lines.`);
     }
 
-    async #afterToolCall(toolCallId: string, toolName: string, original: (TextContent | ImageContent)[], isError: boolean) {
+    async #afterToolCall(toolCallId: string, toolName: string, args: unknown, original: (TextContent | ImageContent)[], isError: boolean) {
         let content = original;
         let error = isError;
         let replaced = false;
@@ -535,7 +535,7 @@ export class AgentTurn {
 
             try {
                 const replacement = await this.#options.track(hook.afterToolCall(
-                    { toolCallId, toolName, isError: error },
+                    { toolCallId, toolName, args, content, isError: error },
                     { signal: this.#agent?.signal, modelReadsImages: this.#options.model.input.includes("image") },
                 ));
 

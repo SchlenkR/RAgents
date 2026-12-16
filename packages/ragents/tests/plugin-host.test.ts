@@ -586,10 +586,10 @@ test("agent hooks reach the driver bound to their agent: they keep data, add not
     const call = (modelReadsImages: boolean) => ({ signal: undefined, modelReadsImages, kept: 3, keep: (value: unknown) => { kept.push(value); } });
     assert.equal(await loud.beforeModelCall!(call(true)), "Note");
     assert.deepEqual(kept, [{ count: 4 }]);
-    assert.deepEqual(await loud.afterToolCall!({ toolName: "shot", isError: false }, { signal: undefined, modelReadsImages: true }), {
+    assert.deepEqual(await loud.afterToolCall!({ args: {}, content: [], toolName: "shot", isError: false }, { signal: undefined, modelReadsImages: true }), {
         content: [{ type: "image", data: "AA==", mimeType: "image/png" }], isError: false,
     });
-    assert.equal(await loud.afterToolCall!({ toolName: "read", isError: false }, { signal: undefined, modelReadsImages: true }), undefined);
+    assert.equal(await loud.afterToolCall!({ args: {}, content: [], toolName: "read", isError: false }, { signal: undefined, modelReadsImages: true }), undefined);
     assert.equal(await hookOf("quiet").beforeModelCall!(call(false)), undefined);
     assert.deepEqual(seen, [{ agent: "loud", kept: 3, images: true }, { agent: "quiet", kept: 3, images: false }]);
 });

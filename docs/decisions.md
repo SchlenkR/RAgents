@@ -1,5 +1,35 @@
 # Decisions
 
+## 2026-12-16: Keep changing project memory outside instruction-change checkpoints
+
+Chapters `spec/plugins.md` and `spec/core.md`.
+
+Other tools can update shared memory during a conversation. Summarizing the history on each
+edit would discard useful detail even when the agent's instructions stay the same. Recording
+where instructions end in each actor's turn snapshot lets the host fingerprint that portion
+and deliver the full prompt from one read.
+
+Queries often put terms in a different order than the note. Matching all terms across fields
+keeps such notes discoverable. Imports use the resolved heading for identity so alternate
+spellings share a section. Trying literal names first preserves punctuation in real file names
+and headings.
+
+## 2026-12-16: Share project instructions and memory through an opt-in executor plugin
+
+Chapters `spec/plugins.md`, `spec/profiles.md`, `spec/core.md` and `spec/overview.md`.
+
+Reading personal files and ancestor directories crosses the ordinary workspace boundary. A
+profile must choose that access explicitly. Running discovery and exclusive inbox creation in
+one executor contribution keeps paths and home directories local to the folder's machine.
+Human review stays possible because new notes never replace existing material.
+
+The synchronous run override cannot await a workstation. Initial prompt rendering now receives
+the live model turn, so the plugin can await one journaled snapshot per actor turn and include
+it in instruction change detection. Tool refreshes reuse that snapshot. Separate reports omit
+the text. Host API 24 also requires validated arguments and current result parts on tool outcomes.
+Appending on-access guidance preserves previous hooks' results and makes the guidance part of
+ordinary replay. The latest completed compaction identifies when a file can be delivered again.
+
 ## 2026-12-16: Resolve the anonymous user's own id to its permissions
 
 Chapter `spec/profiles.md`.

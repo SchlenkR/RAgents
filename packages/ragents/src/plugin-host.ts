@@ -386,6 +386,7 @@ export class PromptContributionRegistry {
   }): Promise<readonly PublicPromptContribution[]> {
     const functions = context.functions;
     const entries = [...this.#prompts.entries()]
+      .filter(({ owner }) => !context.turn || this.#conditions.applies(owner, context.turn.runId))
       .filter(({ value }) => !selection || (value.delivery ?? "initial") === selection.delivery
         && (!selection.excludeSuffix || !value.suffix)
         && (selection.toolNames === undefined || (value.requiresTools?.some((name) => selection.toolNames!.includes(name)) ?? false)))

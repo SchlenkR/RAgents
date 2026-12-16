@@ -347,7 +347,9 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
   const basePromptFor = async (runId: string, actor: ExecutableActor, toolNames: readonly string[]) => {
     const chatAgent = isChatActor(runId, actor.id);
     const agent = agentFor(actor, chatAgent);
-    const context = { functions: toolNames, agent: agent?.name };
+    const turn = actor.kind === "agent" && actor.lifecycle.kind === "running" && journal.hasRun(runId)
+      ? { runId, actorId: actor.id, turnId: actor.lifecycle.turnId } : undefined;
+    const context = { functions: toolNames, agent: agent?.name, turn };
     const role = roleFor(runId, actor);
     const global = chatAgent && globalChat?.isCoordinator(runId) ? globalChat : undefined;
     const contracts = agent?.suffix ? [] : global ? [outputContractFor("primary")] : [productRuntime.contract(role), outputContractFor(role)];

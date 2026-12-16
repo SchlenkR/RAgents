@@ -24,6 +24,8 @@ import {
 import { executor as fsharpExecutor } from "../../../plugins/ragents.lsp-fsharp/executor.ts";
 import { executor as roslynExecutor, ROSLYN_SERVER_FILE, ROSLYN_SERVER_VARIABLE } from "../../../plugins/ragents.lsp-roslyn/executor.ts";
 import { executor as typescriptExecutor } from "../../../plugins/ragents.lsp-typescript/executor.ts";
+import { id as contextId, operation as contextOperation, type Delivery } from "../../../plugins/ragents.project-context/contract.ts";
+import { settingsFrom } from "../../../plugins/ragents.project-context/server/config.ts";
 import { hostRoot } from "../src/host-version.ts";
 import { loadPlugins } from "../src/profile/plugin-discovery.ts";
 import { workspaceProvisionPlugins } from "../src/profile/provisioning.ts";
@@ -61,7 +63,38 @@ test("the language servers come from their plugins: the server loads the contrib
 
 test("a workstation provisions exactly the built-in plugins with an executor contribution and the bundles they need to load", () => {
   assert.deepEqual(workspaceProvisionPlugins().map((plugin) => plugin.id).sort(),
-    ["ragents.acp", "ragents.ask", "ragents.browser", "ragents.documents", "ragents.mcp", "ragents.workspace", ...LANGUAGE_SERVER_PLUGINS].sort());
+    ["ragents.acp", "ragents.ask", "ragents.browser", "ragents.documents", "ragents.mcp", contextId, "ragents.workspace", ...LANGUAGE_SERVER_PLUGINS].sort());
+});
+
+test("the workstation loads the copied project context executor without host packages", async (t) => {
+  const temp = await realpath(await mkdtemp(path.join(tmpdir(), "project-context-executor-")));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = path.join(temp, "project");
+  const user = path.join(temp, "user");
+  await mkdir(path.join(root, ".claude/rules"), { recursive: true });
+  await mkdir(user);
+  await writeFile(path.join(user, "CLAUDE.md"), "From this workstation");
+  await writeFile(path.join(root, ".claude/rules/code.md"), '---\npaths: "*.ts"\n---\nUse local types');
+  await writeFile(path.join(root, "example.ts"), "export {};");
+  const target = path.join(temp, "executor.mjs");
+  await copyFile(path.join(hostRoot(), "bundles", contextId, EXECUTOR_CONTRIBUTION_FILE), target);
+  const loaded = await loadExecutorContribution(contextId, target);
+  const executor = new WorkspaceOperationExecutor({
+    contextFor: async (runId) => workspaceProcessContext({ runId, cwd: root, root, home: { home: temp }, logDirectory: temp, hostRoot: undefined }),
+    modules: loaded.contribution(executorMachine(temp)).modules,
+  });
+  const settings = { ...settingsFrom(), userDirectory: user };
+  const send = (request: unknown) => executor.execute("example", contextOperation, { request, settings });
+  try {
+    const initial = await send({ kind: "start" }) as Delivery;
+    assert.match(initial.text, /From this workstation/);
+    const access = await send({ kind: "access", files: [{ path: "example.ts" }], seen: initial.loaded }) as Delivery;
+    assert.match(access.text, /Use local types/);
+    await send({ kind: "store", actor: "alice", modified: "2026-01-01T00:00:00.000Z",
+      note: { name: "Choice", type: "feedback", description: "For review", body: "Prefer short answers." } });
+    assert.deepEqual(await send({ kind: "read", name: "Choice" }),
+      { description: "For review", body: "Prefer short answers.\n", inbox: true, type: "feedback" });
+  } finally { await executor.shutdown(); }
 });
 
 test("the copied MCP executor bundle connects without packages in the workstation folder", async (t) => {

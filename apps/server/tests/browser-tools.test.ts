@@ -89,7 +89,7 @@ test("the native image display resolves the run on the server and rejects models
   const contribution = createBrowserImageContribution(browser);
   const agent = { runId: "this-run", agentId: "actor", audience: "agent" as const, workspace: "/unused" };
   const handler = (outcome: { toolName: string; isError: boolean }, modelReadsImages: boolean) =>
-    contribution.afterToolCall!(agent, outcome, { signal: undefined, modelReadsImages });
+    contribution.afterToolCall!(agent, { ...outcome, args: {}, content: [] }, { signal: undefined, modelReadsImages });
   const outcome = { toolName: "browser_view_screenshot", isError: false };
   const rejected = await handler(outcome, false);
   assert.equal(rejected?.isError, true);

@@ -424,8 +424,10 @@ audience, working directory) and run for every agent, including the global coord
   hook also has `kept` and `keep`. A host refuses to start when a model sets `maskThreshold` and
   no active plugin implements this hook.
 - `afterToolCall(agent, outcome, call)` after every tool call, with its name and whether it
-  failed, also after a call that never ran because the tool is unknown, its arguments are
-  invalid, or the turn was cancelled. A returned result made of text and image parts replaces what the model sees of
+  failed. `outcome.args` carries validated arguments and `outcome.content` the current result parts,
+  including changes by earlier hooks. Return `{ content: [...outcome.content, extraPart] }` to append
+  a part. The hook runs also after a call that never ran because the tool is unknown, its arguments are
+  invalid, or the turn was cancelled. For a call rejected before execution, `args` is undefined. A returned result made of text and image parts replaces what the model sees of
   the call; `isError` marks it as an error. Optional `outcome.toolCallId` identifies the
   completed call, so a plugin can take its stored image result by run and call ID even
   when several calls run in parallel. `newestOnly: { kind, outdatedText }`, alone or next to
@@ -436,7 +438,7 @@ audience, working directory) and run for every agent, including the global coord
 
 All see `call.signal` of the running call and `call.modelReadsImages`. Before-model,
 before-compaction, and before-masking calls also name the actual native `toolNames` and the retention budget.
-The users are context retention, the
+The users are project context, context retention, the
 project check of the actor programs (a note on new or fixed errors, state in
 `call.kept`), image reads, and the browser's image display (replaces the result of
 `browser_view_screenshot` with the capture). A contribution registers no tools; those come through `host.functions`.
@@ -566,6 +568,12 @@ An initial contribution with `suffix: true` belongs to the general closing secti
 agent's [suffix template](profiles.md#model-tools-and-system-prompt) replaces these
 contributions together with the host's generated closing text.
 
+During initial prompt assembly for a live built-in model actor, asynchronous `render` receives
+`context.turn` with `runId`, `actorId` and `turnId`. This includes tool refreshes. The host checks
+run conditions before rendering. Catalogs, warm-up previews and on-demand render calls omit
+`turn`. The synchronous `renderForRun` can still replace the rendered text for the prompt and
+its instruction fingerprint separately.
+
 A prompt never names a function its reader does not have. The system prompt of every model
 request renders the initial contributions, and a chapter request its chapters, for the functions
 of the reading actor:
@@ -600,7 +608,8 @@ The host passes the same reader context as the third argument of
 `renderForRun(runId, instructionsOnly, context)`. For instruction-change detection it passes
 `true` for `instructionsOnly` to request the lasting instructions. A contribution can return those instructions or `undefined` to use its
 regular `render` text. The built-in workspace and MCP chapters use this parameter to exclude
-live status from the comparison. The agent still receives the live text on every request.
+live status from the comparison. Project context uses it to exclude auto memory. The agent
+still receives the full text on every request.
 Mini-apps deliver their complete guide separately through `actor_program_controls` with `topic: "guide"`.
 
 `ragents.orchestration` registers the functions for actor coordination, journal events, artifacts,
@@ -1266,9 +1275,9 @@ module at startup through `hostNames`.
    module.
 5. Entries and names without users are removed with a version jump in the cleanup that owns them.
 
-**Version contract.** `HOST_API_VERSION` is 22, requiring contract access scopes as well as
-profile-owned model definitions and completion services. Plugins built for earlier host APIs
-must rebuild; an older host must reject a scoped bundle rather than ignore its scope.
+**Version contract.** `HOST_API_VERSION` is 24. Tool outcomes carry `args` and `content`,
+and initial model prompts can use the current turn. Rebuild bundles made for earlier APIs.
+The host also requires contract access scopes, profile-owned model definitions and completion services.
 `providerCatalog` replaces the built-in
 catalog helper, and `completionModelToken` replaces the standalone OpenRouter completion helper;
 the model upstream service is removed. It increases with every incompatible change of a
@@ -6316,7 +6325,168 @@ build tool, and host API), so the path exists in every installed `@schlenkr/rage
 `apps/server/tests/brave-search.test.ts` (fake `fetch`, profile composition) and, only with
 `BRAVE_API_KEY` set, `brave-search-live.test.ts` check the contract.
 
+## Project context
+
+`ragents.project-context` is a built-in bundle. Enable it explicitly after `ragents.workspace`.
+The executor on the folder's machine reads the files, expands `~` using that account's home
+and runs the memory operations. This applies equally to the server, a VS Code workstation and
+a CLI workstation. A disconnected workstation cannot be replaced by a server folder.
+
+**Access.** Choosing this plugin authorizes reads of parent instructions, personal files,
+approved imports and project memory even with isolated run access. The model and the run journal
+receive the loaded text. Use trusted folders, profiles, workstations and run participants.
+The normal file tools keep their original access restrictions. A source header does not grant
+access to a file. Only the memory inbox function provides an additional write path.
+
+### Project context settings
+
+Each optional key in the `ragents.project-context` section has the prefix `PROJECT_CONTEXT_`.
+The table omits that prefix. Use booleans, positive integers, strings and arrays of strings in
+the profile. Directories are absolute or begin with `~/`. Invalid settings fail startup by key.
+
+| Key after the prefix | Default | Meaning |
+| --- | --- | --- |
+| `USER_DIRECTORY` | `~/.claude` | User instructions, rules and default memory location. Empty or null disables these. |
+| `INSTRUCTIONS` | `true` | Discover instruction files. |
+| `INSTRUCTION_FILES` | `["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]` | Ordered relative paths per directory. The first is also the user file. |
+| `AGENTS_FILES` | `["AGENTS.md", ".claude/AGENTS.md"]` | Ordered alternative files. |
+| `MODE` | `claude-md-or-agents-md` | Alternative file selection below. |
+| `RULES` | `true` | Discover user and project rules. |
+| `ON_ACCESS` | `true` | Deliver nested files and matching path rules on tool calls. |
+| `IMPORT_ROOTS` | `[]` | Additional allowed directories for project imports and links. |
+| `MEMORY_READ` | `true` | Load the index and pinned notes and offer memory queries. |
+| `MEMORY_WRITE` | `true` | Offer inbox creation. |
+| `MEMORY_ROOT` | `<user directory>/projects` | Root for project directories. |
+| `MEMORY_DIRECTORY` | `null` | Fixed memory folder, bypassing project lookup. |
+| `INBOX` | `ragents-inbox` | One folder name inside memory. |
+| `INDEX_LINES` | `200` | Maximum index lines. |
+| `INDEX_BYTES` | `25000` | Maximum UTF-8 bytes of the index. |
+| `PINNED` | `4` | Maximum pinned notes, zero disables them. |
+| `FILE_CHARS` | `40000` | Warning threshold at start and per-file cut on access. |
+| `START_CHARS` | `100000` | Total startup character budget. |
+
+Without a user directory, an explicit memory root or fixed directory can still provide project
+memory. Without any memory location there are no memory functions.
+
+### Instructions and rules
+
+On the first prompt of each turn, built-in model actors equipped with file or memory tools
+receive the following sources. The same selection applies to workers. The global coordinator's
+run has no project context or memory tools. External runtimes manage their own prompts.
+
+1. User instructions and unconditional rules under `<user directory>/rules`.
+2. Each directory from the highest ancestor below the filesystem root down to the bound folder.
+   At each level concatenate the instruction files in configured order, then any selected
+   alternatives, then unconditional rules under `.claude/rules`. Nothing overrides earlier text.
+3. The memory index and selected pinned notes.
+
+In `claude-md-or-agents-md` any primary instruction file in the project chain disables
+alternatives throughout the chain. User instructions and rules do not count.
+`claude-md-and-agents-md` includes both sets in each directory. `claude-md` omits alternatives.
+Imports and symlinks to the same real file do not duplicate it. Headers identify role and source
+relative to the bound folder, then home with `~/`, otherwise by absolute path. Block HTML comments
+outside fenced code disappear.
+
+Use `@path` anywhere outside code spans and fenced blocks. Paths resolve from the importing file,
+or use an absolute path or `~/`. Escape spaces as in `@Design\ Notes.md`. Quoted paths, email addresses and
+references without a regular file stay literal. Imports expand in place with a source header,
+through four hops. Cycles end at the repeated file. Project imports and symlink targets must
+resolve inside the bound folder, user directory or configured import roots. User instructions
+and user rules can import from anywhere, including transitively.
+
+For a section, use `@docs/structure.md#Repository Root` or `@docs/structure.md#src/` on its own
+line. The title then runs to the end of the line, including punctuation. Inline, it ends at
+unescaped whitespace. The first exact heading wins, then the first containing the title,
+case-insensitively. Include its Markdown heading and all subsections up to the next heading
+at its level or above. Fenced headings do not count. A blocked reference or missing section
+produces a visible note and a report entry.
+
+Try each file name and inline section title in full first. If it fails to match, retry after
+removing any trailing sequence of `.,;:!?)` and keep that punctuation after the expansion.
+For example, `See @README.md.` imports `README.md` when there is no file named `README.md.`.
+Sections are identified by real file and resolved heading. If `#Naming` and `#Naming Rules`
+both select the heading `Naming Rules`, the section loads once and its header and report use
+`#Naming Rules`. A later whole-file import still loads the entire file.
+
+Rule discovery visits Markdown files recursively in sorted order. YAML frontmatter is removed.
+Missing or unreadable YAML means no path condition. A `paths` list or comma-separated string
+uses `**`, `*`, `?`, bracket expressions and brace expansion. Patterns are relative to the parent
+of the rule's `.claude` folder, or the bound folder for user rules. A slashless pattern such as
+`*.ts` matches at any depth. A leading slash anchors it to that base. A rule has a shared limit
+of 1000 brace expansions and 4 MiB of expanded patterns.
+
+After a successful file access the plugin walks from the bound folder down to the file's
+directory. It adds nested instructions and unconditional rules plus applicable path rules
+from every relevant level. In fallback mode a nested directory can use alternatives if neither
+the startup chain nor that directory has primary instructions. The plugin recognizes
+`read`, `write` and `edit` by `file_path`, both sides of `copy`, explicit language server
+diagnostic paths and file roots, and simple single-file `cat`, `head`, `tail` and `sed -n`
+commands including `cwd`. For `typescript_eval` it checks the snippet path and journaled file
+function calls. Server aliases and files outside the bound folder do not trigger discovery.
+
+### Delivery and reports
+
+Initial prompt rendering stores a separate turn snapshot for each actor under
+`ragents.project-context.prompt`. Every normal model request in that turn receives the full
+snapshot, including the memory index and pinned notes. The next turn rereads the tree.
+For `compaction.onInstructionChange`, `renderForRun` reads only the instruction files, startup
+rules and their imports from the same snapshot. Changes to auto memory or its truncation
+notices alone never trigger an instruction-change checkpoint.
+
+If the executor fails during preload, the turn fails before model dispatch. The actor's chat
+shows the cause as a system message. The failed load writes no snapshot or report. The next
+input retries discovery.
+
+A large start file produces a warning. Whole files fit in order until the budget runs out.
+Omission notices with paths and directions to use file tools are additional to the budget.
+On access, each file is cut separately
+with a notice naming the source. Appended tool result parts stay in ordinary conversation
+history. Actor state tracks delivered sources by real file and section since the latest completed
+compaction. A new compaction permits delivery again.
+
+Run-scoped plugin state under `ragents.project-context` reports the initial load and changes,
+including edits to auto memory. Parallel actors keep their own snapshots. The journal records
+their reports in load completion order, skipping consecutive identical startup reports.
+Actor-scoped reports record on-access loads. They contain file paths, roles, character counts,
+total delivered characters including headers and notices, and any warnings, omissions, blocked
+imports and missing sections. A digest detects edits of equal length. The server logs the total
+once per report. Replay reads the journal without consulting current files.
+
+### Shared auto memory
+
+Look under `<memory root>/<project>/memory`. Replace every non-ASCII-alphanumeric character of
+the absolute project path with `-`. Try the main Git tree first (using `.git`, `gitdir:` and
+`commondir`), then the Git top level, then the bound folder. The first existing directory wins.
+For a first write use the main tree or the bound folder. Read `MEMORY.md` until the first index
+limit, with a notice when cut. Then include full Markdown notes with `metadata.pinned: true`,
+newest first by `metadata.modified` or file modification time.
+
+- `memory_read` finds a note by frontmatter name or file name, with or without `.md`, and returns
+  a page of up to 8000 body characters with a short description, type and inbox marker.
+- `memory_search` splits the query on whitespace. Each term must occur as a case-insensitive
+  substring of the name, description or body. Terms can occur in different fields, in any
+  order and with other words between them. The preview shows the earliest body match of any
+  term, or the description if none occurs in the body. An empty query lists recent notes.
+  An optional type filter applies to both searches and listings.
+- `memory_links` follows `[[name]]` links in both directions. Search and links return ten
+  previews per page. For all three queries pass `next` as `offset` to continue.
+- `memory_store` takes a name, description, type (`user`, `feedback`, `project`, `reference`)
+  and Markdown body. The host adds `node_type: memory`, `modified` in UTC, `source: ragents`,
+  `runId` and `actor` alongside `type` in `metadata`. Each call exclusively creates a
+  timestamped, slugged Markdown file in the inbox, retrying collisions with a numeric suffix.
+  Existing files and the index stay untouched. Review and promotion are manual.
+
+Memory lookup uses the discovered files inside the selected directory. A link escaping that
+directory is refused. Extra metadata is allowed. Disabling writes removes the function and
+its prompt guidance.
+
 ## Open limits
+
+- Project context observes successful calls that identify files. Shell pipelines, multiple
+  operands, implicit language server file sets, program-internal file I/O and external actors'
+  private tools have no reliable file list. On-access guidance follows the triggering tool and
+  shares normal tool result limits, masking and compaction. Memory stays on the folder's machine.
+  Separate projects whose absolute paths encode to the same directory share that memory.
 
 - Global apps provide no high availability; their triggers and permissions have the limits of
   actor programs ([Actor programs](actor-programs.md#open-limits)). Enabled process protection
