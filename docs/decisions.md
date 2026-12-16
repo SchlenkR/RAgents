@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-16: Resolve the anonymous user's own id to its permissions
+
+Chapter `spec/profiles.md`.
+
+In a profile with `anonymousUser`, a request carries the anonymous user and its runs are owned by
+that user's id. The profile's access lookup knew that id only as a signed-in user and returned
+an access without permissions, so `ragents run <folder>` was refused with "Only administrators
+may bind an existing folder on the server." even with `*`. The id of the anonymous user now
+resolves to the anonymous access, with `enabled` still false; other stored owners remain
+restricted.
+
 ## 2026-12-15: Resize composer controls immediately
 
 Chapter `spec/plugins.md`.

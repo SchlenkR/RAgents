@@ -940,6 +940,8 @@ role with `*` has `runs.read.all` automatically. `run.created` carries, besides 
 participant, its `owner.userId`; the server state of the run carries it as `ownerUserId`; the run
 view for clients does not name it. A run from the time before this rule also has no owner; a run
 without an owner falls to no operator.
+With `anonymousUser`, the owner is the anonymous user itself; its stored identifier resolves to the
+anonymous user's permissions, so `*` makes it the administrator of its runs.
 
 This is enforced solely on the server, not in the interface, for the contributions of the plugins
 just as for those of the host: the message layer checks every input with `runId` and every address

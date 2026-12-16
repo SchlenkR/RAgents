@@ -35,7 +35,7 @@ const probe = (declarations: string) => {
         sessionWorkspaceFor: async () => { throw new Error("No workspace expected"); },
       });
       const describe = (access) => ({ user: access.user?.id ?? null, administrator: access.can("*"), read: access.can("runs.read") });
-      const rows = ["administrator", "employee", "unknown", null].map((userId, index) => {
+      const rows = ["administrator", "employee", "unknown", null, "anonymous"].map((userId, index) => {
         const runId = "run-" + index;
         runtime.createRun({ commandId: "create:" + runId }, { runId, title: "Fixture", ownerHandle: "owner", ownerDisplayName: "Owner", ...(userId === null ? {} : { ownerUserId: userId }) });
         return { userId, direct: describe(profileAccessFor(userId)), userService: describe(host.service(userAccessToken)(userId)), ownerService: describe(host.service(runOwnerAccessToken)(runId)) };
@@ -63,7 +63,7 @@ const probe = (declarations: string) => {
       assert.deepEqual(row.userService, row.direct);
       assert.deepEqual(row.ownerService, row.direct);
     }
-    assert.deepEqual(output.guarded, ["run-0", "run-1", "run-2", "run-3", "missing"]);
+    assert.deepEqual(output.guarded, ["run-0", "run-1", "run-2", "run-3", "run-4", "missing"]);
     assert.equal(output.missingDenied, true);
     return output.rows.map(({ userId, direct }) => ({ userId, ...direct }));
   } finally {
@@ -81,6 +81,7 @@ test("profile and owner access grant administrator status only to the configured
     { userId: "employee", user: "employee", administrator: false, read: true },
     { userId: "unknown", user: null, administrator: false, read: false },
     { userId: null, user: null, administrator: false, read: false },
+    { userId: "anonymous", user: null, administrator: false, read: false },
   ]);
 });
 
@@ -88,6 +89,7 @@ test("an open local profile keeps anonymous administrator access while unknown s
   assert.deepEqual(probe(""), [
     ...["administrator", "employee", "unknown"].map((userId) => ({ userId, user: null, administrator: false, read: false })),
     { userId: null, user: null, administrator: true, read: true },
+    { userId: "anonymous", user: null, administrator: false, read: false },
   ]);
 });
 
@@ -96,6 +98,8 @@ test("anonymous profile rights remain restricted unless the profile explicitly g
     const rows = probe(`export const anonymousUser = ${JSON.stringify({ id: "anonymous", rights })};`);
     assert.deepEqual(rows.slice(0, 3), ["administrator", "employee", "unknown"]
       .map((userId) => ({ userId, user: null, administrator: false, read: false })));
-    assert.deepEqual(rows[3], { userId: null, user: "anonymous", administrator: rights.includes("*"), read: true });
+    const anonymous = { user: "anonymous", administrator: rights.includes("*"), read: true };
+    assert.deepEqual(rows[3], { userId: null, ...anonymous });
+    assert.deepEqual(rows[4], { userId: "anonymous", ...anonymous });
   }
 });
