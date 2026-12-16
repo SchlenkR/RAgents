@@ -3,11 +3,11 @@ import { configuredAnonymousUser, configuredUsers } from "../config-file.js";
 
 export const profileAccessFor = (userId: string | null): AccessContext => {
   const users = configuredUsers();
-  const user = userId === null
-    ? users ? null : configuredAnonymousUser() ?? null
-    : users?.find((entry) => entry.id === userId) ?? null;
+  const anonymousUser = configuredAnonymousUser();
+  const anonymous = users === undefined && (userId === null || userId === anonymousUser?.id);
+  const user = anonymous ? anonymousUser : users?.find((entry) => entry.id === userId);
   return createAccessContext({
-    enabled: userId !== null || users !== undefined,
+    enabled: !anonymous,
     user: user ? {
       id: user.id,
       label: user.label,
