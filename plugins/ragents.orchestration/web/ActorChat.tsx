@@ -44,7 +44,6 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     {historyError && <p className="my-2 text-sm text-destructive" role="alert">{historyError}</p>}
     <ChatMessages
     className={className}
-    horizontalPadding={compact ? 8 : undefined}
     codeBlockOptions={codeBlocks}
     detailMode={detailMode}
     transcriptMode={chatView.transcriptMode}
@@ -56,6 +55,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     onLinkClick={openLink}
     running={running}
     showTimestamps={chatView.showTimestamps}
+    renderSystemIcon={chatView.renderSystemIcon}
     timestampOptions={chatView.timestampOptions(compact ? "compact" : "regular")}
     stepsExpandable={inspect && chatView.stepsExpandable}
     scrollerRef={scrollerRef}

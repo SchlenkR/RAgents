@@ -146,7 +146,7 @@ export type EventPayloads = {
     "turn.interrupted": {
         turnId: TurnId;
         reason: string;
-        cause?: "server-stop";
+        cause?: "server-stop" | "error";
     };
     "turn.restart-recovered": {
         turnId: TurnId;
@@ -221,6 +221,7 @@ export type EventPayloads = {
     };
     "runtime.output.recorded": {
         turnId: TurnId;
+        isError?: boolean;
         text: string;
     };
     "tool.call.started": {
@@ -254,6 +255,7 @@ export type EventPayloads = {
     };
     "actor.stopped": {
         actorId: ActorId;
+        cause?: "error";
         reason: string;
     };
     "actor.restarted": {

@@ -90,17 +90,18 @@ export const steerInputs =
 const appendText = (
     type: "model.output.completed" | "model.reasoning.completed" | "model.output.interrupted" | "runtime.output.recorded",
     actorId: string,
-    input: { turnId: string; text: string },
+    input: { turnId: string; text: string; isError?: boolean },
 ): Decision => (state, context) => {
     runningTurn(state, context, actorId, input.turnId);
 
-    return [event(context, { type, payload: { turnId: input.turnId, text: clean(input.text, "text") } })];
+    const failure = type === "runtime.output.recorded" && input.isError ? { isError: true } : {};
+    return [event(context, { type, payload: { turnId: input.turnId, text: clean(input.text, "text"), ...failure } })];
 };
 
 export const appendInterruptedModelOutput = (actorId: string, input: { turnId: string; text: string }): Decision =>
     appendText("model.output.interrupted", actorId, input);
 
-export const appendRuntimeOutput = (actorId: string, input: { turnId: string; text: string }): Decision =>
+export const appendRuntimeOutput = (actorId: string, input: { turnId: string; text: string; isError?: boolean }): Decision =>
     appendText("runtime.output.recorded", actorId, input);
 
 export const appendExternalOutput = (actorId: string, input: { turnId: string; text: string; reasoning: boolean }): Decision =>
@@ -269,7 +270,7 @@ export const finishTurn =
     };
 
 export const interruptTurn =
-    (actorId: string, input: { turnId: string; reason: string; cause?: "server-stop" }): Decision =>
+    (actorId: string, input: { turnId: string; reason: string; cause?: "server-stop" | "error" }): Decision =>
     (state, context) => {
         const caller = actorById(state, context.actorId);
         const target = executableActorOf(state, actorId);

@@ -206,7 +206,7 @@ test("actor history retains attachment-only inputs and run-scoped download metad
 });
 
 
-test("actor chats show localized days in the panel and keep the inspector and mini-apps compact", () => {
+test("actor chats show localized days in the panel, inspector and mini-apps", () => {
   const at = "2026-09-22T14:05:00Z";
   const messages: Message[] = [{ key: "answer", role: "assistant", sender: worker.id, text: "Checked", at, closed: true }];
   const renderActor = (display: string) => renderToStaticMarkup(createElement(ActorChat, {
@@ -222,7 +222,7 @@ test("actor chats show localized days in the panel and keep the inspector and mi
     renderToStaticMarkup(createElement(AppChatMessages, { messages, showTimestamps: true })),
   ]) {
     assert.match(html, /data-timestamp-position="above"/);
-    assert.doesNotMatch(html, /data-chat="day-separator"/);
+    assert.match(html, /data-chat="day-separator"/);
   }
 });
 

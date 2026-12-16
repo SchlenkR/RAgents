@@ -25,6 +25,12 @@ const themeReceiver = `
     if (looks !== undefined && (typeof looks !== "object" || looks === null)) throw new Error("The host looks must be an object.");
     const checked = ["codeStyle", "corners", "density"].filter((name) => looks?.[name] !== undefined);
     for (const name of checked) if (typeof looks[name] !== "string" || !hostLookPattern.test(looks[name])) throw new Error("The host look " + name + " must be a short lowercase id.");
+    const timestampOptions = { timestampAlign: ["left", "right"], timestampGap: ["0", "2", "4", "8"], timestampIndent: ["0", "4", "8", "12"] };
+    for (const [name, values] of Object.entries(timestampOptions)) {
+      if (looks?.[name] === undefined) continue;
+      if (!values.includes(looks[name])) throw new Error("Invalid host look " + name + ".");
+      checked.push(name);
+    }
     if (typography !== undefined) {
       if (typeof typography.size !== "string" || !/^\\d+(\\.\\d+)?px$/.test(typography.size) || parseFloat(typography.size) <= 0
         || typeof typography.family !== "string" || !typography.family.trim() || typeof typography.mono !== "string" || !typography.mono.trim()) throw new Error("The host typography must contain a positive pixel size and font families.");

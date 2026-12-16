@@ -45,6 +45,8 @@ export interface PendingAction {
 export interface Message {
   key: string;
   role: Role;
+  /** System messages without a tone are neutral. */
+  tone?: "neutral" | "warning" | "error";
   /** Sender identity for the display, independent of role and bubble label. */
   sender?: string;
   text: string;

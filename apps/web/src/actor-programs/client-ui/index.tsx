@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore, type ComponentProps } from "react";
 import { cn } from "../../ui";
 import { ChatPanel, ChatMessages as QuasselChatMessages, ChatInputToolbar, Markdown as QuasselMarkdown } from "@schlenkr/quassel";
-import { QuasselHost, chatCodeBlocks, chatTimestampOptions } from "../../chat/QuasselHost";
+import { QuasselHost, chatCodeBlocks, useChatTimestampOptions } from "../../chat/QuasselHost";
 import type { ActorChatProps, ChatAttachmentInput, ChatConnection, ChatInputProps, ChatProps, ControlledChatProps } from "./contracts";
 
 export * from "../../ui";
@@ -25,7 +25,8 @@ const emptyMessages: never[] = [];
 const chatDisplay = "flex h-full min-h-0 w-full min-w-0 flex-col text-foreground";
 
 function ChatMessages(props: ComponentProps<typeof QuasselChatMessages>) {
-  return <QuasselHost><QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={chatTimestampOptions("compact")} {...props} /></QuasselHost>;
+  const timestampOptions = useChatTimestampOptions();
+  return <QuasselHost><QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...props} /></QuasselHost>;
 }
 
 function Markdown(props: ComponentProps<typeof QuasselMarkdown>) {
@@ -41,8 +42,9 @@ function ChatInput({ onSend, placeholder, ...props }: ChatInputProps) {
 
 function ChatView({ title, showInput = true, onSend, placeholder, suggestions, rows = 2, maxRows = 6,
   className, error, disabled, attachmentCapabilities, attachmentCapabilitiesError, ...messages }: ControlledChatProps & { error?: string; disabled?: boolean }) {
+  const timestampOptions = useChatTimestampOptions();
   return (
-    <section aria-label={title ?? "Chat"} className={cn(chatDisplay, "[&_[data-chat=composer]]:px-3 [&_[data-chat=composer]]:pb-3", className)} data-slot="chat">
+    <section aria-label={title ?? "Chat"} className={cn(chatDisplay, className)} data-slot="chat">
       {title && <h2 className="px-4 pt-3 pb-1 text-base font-semibold">{title}</h2>}
       {error && <p className="px-4 py-3 text-base text-destructive" role="alert">{error}</p>}
       <QuasselHost><ChatPanel className="flex-1" composer={showInput && onSend ? <ChatInput
@@ -56,7 +58,7 @@ function ChatView({ title, showInput = true, onSend, placeholder, suggestions, r
         running={messages.running}
         suggestions={suggestions}
       /> : undefined}>
-        <QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={chatTimestampOptions("compact")} {...messages} />
+        <QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...messages} />
       </ChatPanel></QuasselHost>
     </section>
   );

@@ -71,6 +71,9 @@ const looksAttributes = (looks: PanelState["looks"]): string => !looks ? "" : [
   ["code-style", looks.codeStyle],
   ["corners", looks.corners],
   ["density", looks.density],
+  ["timestamp-align", looks.timestampAlign],
+  ["timestamp-gap", looks.timestampGap],
+  ["timestamp-indent", looks.timestampIndent],
 ].flatMap(([name, value]) => value === undefined ? [] : [` data-${name}="${escapeHtml(value)}"`]).join("");
 
 export const serverOrigin = (serverUrl: string): string => new URL(serverUrl).origin;

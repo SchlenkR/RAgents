@@ -68,7 +68,7 @@ export type TurnSchedulerOptions = {
 export type TurnInterruption = {
     context: CommandContext;
     reason: string;
-    cause?: "server-stop";
+    cause?: "server-stop" | "error";
 };
 
 
@@ -991,7 +991,7 @@ export class TurnScheduler {
             }
             const prepared = await this.#prepareTurn(turn, actor, equipped, driverRef.kind, controller.signal, progress);
             if (controller.signal.aborted || !this.#acceptsTurns(runId)) {
-                this.#interrupt(turn, cancellationReason(controller.signal));
+                this.#interrupt(turn, cancellationReason(controller.signal), controller.signal.reason instanceof TurnTimeoutError);
                 return;
             }
             const result = driverRef.kind === "agent"
@@ -1014,7 +1014,7 @@ export class TurnScheduler {
                 return;
 
             if (controller.signal.aborted || !this.#acceptsTurns(runId)) {
-                this.#interrupt(turn, cancellationReason(controller.signal));
+                this.#interrupt(turn, cancellationReason(controller.signal), controller.signal.reason instanceof TurnTimeoutError);
 
                 return;
             }
@@ -1036,7 +1036,7 @@ export class TurnScheduler {
 
             if (this.#isRunning(turn)) {
                 if (controller.signal.aborted || !this.#acceptsTurns(runId))
-                    this.#interrupt(turn, message);
+                    this.#interrupt(turn, message, !controller.signal.aborted || controller.signal.reason instanceof TurnTimeoutError);
                 else
                     this.#fail(turn, message, usage);
             }
@@ -1266,7 +1266,7 @@ export class TurnScheduler {
         else if (driverEvent.kind === "assistant-interrupted")
             this.#runtime.appendInterruptedModelOutput(context, turn.runId, turn.actorId, payload);
         else
-            this.#runtime.appendRuntimeOutput(context, turn.runId, turn.actorId, payload);
+            this.#runtime.appendRuntimeOutput(context, turn.runId, turn.actorId, driverEvent.isError ? { ...payload, isError: true } : payload);
     }
 
     #appendTool(turn: ClaimedTurn, index: number, event: DriverToolEvent) {
@@ -1337,7 +1337,7 @@ export class TurnScheduler {
             return;
 
         try {
-            this.#append(turn, Number.MAX_SAFE_INTEGER, { kind: "runtime", text: message });
+            this.#append(turn, Number.MAX_SAFE_INTEGER, { kind: "runtime", text: message, isError: true });
             this.#runtime.finishTurn(
                 {
                     actorId: turn.actorId,
@@ -1360,7 +1360,7 @@ export class TurnScheduler {
         }
     }
 
-    #interrupt(turn: ClaimedTurn, reason: string) {
+    #interrupt(turn: ClaimedTurn, reason: string, isError: boolean) {
         if (!this.#isRunning(turn))
             return;
 
@@ -1375,6 +1375,7 @@ export class TurnScheduler {
                     correlationId: turn.turnId,
                 },
                 reason,
+                ...(isError ? { cause: "error" } : {}),
             };
 
         try {

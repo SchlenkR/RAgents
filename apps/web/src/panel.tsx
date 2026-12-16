@@ -29,8 +29,7 @@ function App() {
     return () => window.removeEventListener("message", listener);
   }, []);
   useEffect(() => theme.setPreference(state.theme), [state.theme]);
-  const { palette, codeStyle, corners, density } = state.looks ?? {};
-  useEffect(() => applyAppearance({ palette, codeStyle, corners, density }), [palette, codeStyle, corners, density]);
+  useEffect(() => { if (state.looks) applyAppearance(state.looks); }, [state.looks]);
   const send = (action: PanelAction) => vscode.postMessage({ type: "ragents.panel", ...action });
   return <PanelPage send={send} state={state} />;
 }

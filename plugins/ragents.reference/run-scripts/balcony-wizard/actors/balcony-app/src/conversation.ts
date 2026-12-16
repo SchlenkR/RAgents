@@ -33,7 +33,7 @@ export function deriveConversation(snapshot: ChatSnapshot | undefined): Conversa
     } else if (started && message.role === "assistant" && message.text.trim()) {
       response = { text: message.text, closed: message.closed === true };
       problem = undefined;
-    } else if (started && message.role === "system" && message.text.trim()) {
+    } else if (started && message.role === "system" && message.tone === "error" && message.text.trim()) {
       problem = message.text;
     }
   }

@@ -529,7 +529,7 @@ export class Orchestration {
         return this.#run(context, runId, "model.output.interrupt", { actorId, ...input }, turns.appendInterruptedModelOutput(actorId, input));
     }
 
-    appendRuntimeOutput(context: CommandContext, runId: string, actorId: string, input: { turnId: string; text: string }) {
+    appendRuntimeOutput(context: CommandContext, runId: string, actorId: string, input: { turnId: string; text: string; isError?: boolean }) {
         return this.#run(context, runId, "runtime.output.record", { actorId, ...input }, turns.appendRuntimeOutput(actorId, input));
     }
 
@@ -697,7 +697,7 @@ export class Orchestration {
         context: CommandContext,
         runId: string,
         actorId: string,
-        input: { turnId: string; reason: string; cause?: "server-stop" },
+        input: { turnId: string; reason: string; cause?: "server-stop" | "error" },
     ) {
         return this.#run(context, runId, "turn.interrupt", { actorId, ...input }, turns.interruptTurn(actorId, input));
     }
@@ -775,8 +775,8 @@ export class Orchestration {
         return this.#run(context, runId, "actor.restart", { actorId, reason }, actors.restartActor(actorId, reason));
     }
 
-    stopActor(context: CommandContext, runId: string, actorId: string, reason: string) {
-        return this.#run(context, runId, "actor.stop", { actorId, reason }, actors.stopActor(actorId, reason));
+    stopActor(context: CommandContext, runId: string, actorId: string, reason: string, cause?: "error") {
+        return this.#run(context, runId, "actor.stop", { actorId, reason, ...(cause ? { cause } : {}) }, actors.stopActor(actorId, reason, cause));
     }
 
     stopActors(context: CommandContext, runId: string, actorIds: readonly string[], reason: string) {

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { cn } from "../../ui";
 import { ChatMessages, type Message } from "@schlenkr/quassel";
-import { QuasselHost, chatCodeBlocks, chatTimestampOptions } from "../../chat/QuasselHost";
+import { QuasselHost, chatCodeBlocks, useChatTimestampOptions } from "../../chat/QuasselHost";
 import type { MessageListProps } from "./message-list-contracts";
 
 const hues = [212, 158, 28, 283, 350, 190, 95, 320, 55, 245];
@@ -12,6 +12,7 @@ const senderColor = (sender: string): string => {
 };
 
 export function MessageList({ messages, label = "Messages", className, ...props }: MessageListProps) {
+  const timestampOptions = useChatTimestampOptions();
   const rendered = useMemo(() => messages.map((message): Message => ({
     key: message.key,
     role: "assistant",
@@ -24,7 +25,7 @@ export function MessageList({ messages, label = "Messages", className, ...props 
   })), [messages]);
   return (
     <section aria-label={label} className={cn("flex h-full min-h-0 w-full min-w-0 flex-col text-foreground", className)} data-slot="message-list">
-      <QuasselHost><ChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={chatTimestampOptions("compact")} {...props} detailMode="off" messages={rendered} /></QuasselHost>
+      <QuasselHost><ChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...props} detailMode="off" messages={rendered} /></QuasselHost>
     </section>
   );
 }

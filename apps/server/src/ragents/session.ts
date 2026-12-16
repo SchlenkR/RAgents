@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { parseChatAttachments, type ChatAttachment, type ChatAttachmentInput, type ChatEvent, type ChatStartupStatus } from "@schlenkr/quassel/events";
+import { parseChatAttachments, type ChatAttachment, type ChatAttachmentInput, type ChatStartupStatus } from "@schlenkr/quassel/events";
+import type { RunChatEvent as ChatEvent } from "../chat-context.js";
 import { estimateContextUsage } from "@ragents/agent";
 import { attachmentContentPath, type ChatContextUsage } from "../api/contracts.js";
 import type { ChatSessionLike, ChatUser, RunScriptListing, ScriptStartRequest, StartedScript } from "../chat-handler.js";
@@ -458,7 +459,7 @@ export class RunChatSession implements ChatSessionLike {
     this.#assertUsable(this.id);
     const operation = work();
     const tracked = operation.then(() => undefined, (error: unknown) => {
-      if (reportError && !this.#disposed) this.#emit({ kind: "system", text: `Error: ${messageOf(error)}` });
+      if (reportError && !this.#disposed) this.#emit({ kind: "system", tone: "error", text: `Error: ${messageOf(error)}` });
     });
     this.#pendingSends.add(tracked);
     void tracked.then(

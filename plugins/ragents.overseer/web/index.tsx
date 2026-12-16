@@ -168,6 +168,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
             detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
             emptyState={<p className="m-auto max-w-[480px] p-8 type-body text-muted-foreground max-md:p-4">Ask about your runs or give a task. The global coordinator oversees the runs on this server and knows which view you have open.</p>}
             messages={messages} running={chat.running} showTimestamps={chatView.showTimestamps}
+            renderSystemIcon={chatView.renderSystemIcon}
             timestampOptions={chatView.timestampOptions("compact")} stepsExpandable={chatView.stepsExpandable}
           />
         </ChatPanel>

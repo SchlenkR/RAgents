@@ -78,7 +78,7 @@ export class AcpDriver implements AgentDriver<"external"> {
           const runtime = this.#options.runtime();
           const actor = runtime.view(blocked.runId).actors.find((actor) => actor.id === blocked.actorId);
           if (actor?.kind !== "human" && actor?.lifecycle.kind === "idle")
-            runtime.stopActor({ actorId: runtime.view(blocked.runId).ownerId, commandId: `acp-block:${randomUUID()}` }, blocked.runId, blocked.actorId, blocked.reason);
+            runtime.stopActor({ actorId: runtime.view(blocked.runId).ownerId, commandId: `acp-block:${randomUUID()}` }, blocked.runId, blocked.actorId, blocked.reason, "error");
         });
       }
     });

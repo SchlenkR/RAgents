@@ -13,6 +13,9 @@ export interface RunPanelLooks {
   codeStyle?: string;
   corners?: string;
   density?: string;
+  timestampAlign?: string;
+  timestampGap?: string;
+  timestampIndent?: string;
 }
 
 export interface RunPanelPageQuery extends RunPanelLooks {
@@ -114,7 +117,7 @@ export type HostRunPanelMessage =
   | { type: "newRun"; startOptions?: Record<string, unknown>; entryId?: string }
   | { type: "theme"; theme: RunPanelTheme }
   /** The settings of the host; theme is the editor's current scheme that "auto" follows. */
-  | ({ type: "appearance"; scheme: RunPanelScheme; theme: RunPanelTheme } & Required<RunPanelLooks>);
+  | ({ type: "appearance"; scheme: RunPanelScheme; theme: RunPanelTheme } & RunPanelLooks & Required<Pick<RunPanelLooks, "palette" | "codeStyle" | "corners" | "density">>);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -125,7 +128,8 @@ export const isRunPanelTheme = (value: unknown): value is RunPanelTheme => value
 export const isRunPanelScheme = (value: unknown): value is RunPanelScheme => value === "auto" || isRunPanelTheme(value);
 
 const isLooks = (value: Record<string, unknown>, required: boolean): boolean =>
-  (["palette", "codeStyle", "corners", "density"] as const).every((key) => value[key] === undefined ? !required : isText(value[key]));
+  (["timestampAlign", "timestampGap", "timestampIndent"] as const).every((key) => value[key] === undefined || isText(value[key]))
+  && (["palette", "codeStyle", "corners", "density"] as const).every((key) => value[key] === undefined ? !required : isText(value[key]));
 
 export const isRunPanelHostMessage = (value: unknown): value is RunPanelHostMessage => {
   if (!isObject(value)) return false;

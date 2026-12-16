@@ -1,5 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
+import { appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceValues } from "../appearance-options";
 import type { RunUrlResolver } from "../PluginRegistry";
 import { useNoNativeTitles } from "../ui/native-title";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
@@ -23,8 +24,34 @@ const components: QuasselComponents = { Button: QuasselButton, Toggle: QuasselTo
 /** Long code lines wrap in every chat; a narrow chat would otherwise cut them off without a visible scrollbar. */
 export const chatCodeBlocks = { wrap: true } as const;
 
-export function chatTimestampOptions(layout: "regular" | "compact"): TimestampOptions {
-  return { position: "above", locale: navigator.language, showDaySeparators: layout === "regular" };
+const timestampKeys = ["timestampAlign", "timestampGap", "timestampIndent"] as const;
+type TimestampLooks = Pick<AppearanceValues, typeof timestampKeys[number]>;
+
+export function chatTimestampOptions(_layout: "regular" | "compact", looks: TimestampLooks = defaultAppearance): TimestampOptions {
+  return {
+    position: "above", locale: navigator.language, showDaySeparators: true,
+    align: looks.timestampAlign === "left" ? "start" : "end",
+    gap: Number(looks.timestampGap), indent: Number(looks.timestampIndent),
+  };
+}
+
+// The host and sandboxed mini-apps share the same root attributes, but only the host has a settings store.
+export function useChatTimestampOptions() {
+  const [looks, setLooks] = useState<TimestampLooks>(defaultAppearance);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const read = <Id extends typeof timestampKeys[number]>(id: Id) => {
+      const value = root.getAttribute(`data-${appearanceChoices[id].attribute}`) ?? defaultAppearance[id];
+      if (!isAppearanceValue(id, value)) throw new Error(`Invalid ${id}: ${value}`);
+      return value;
+    };
+    const update = () => setLooks({ timestampAlign: read("timestampAlign"), timestampGap: read("timestampGap"), timestampIndent: read("timestampIndent") });
+    const observer = new MutationObserver(update);
+    observer.observe(root, { attributeFilter: timestampKeys.map((id) => `data-${appearanceChoices[id].attribute}`) });
+    update();
+    return () => observer.disconnect();
+  }, []);
+  return useMemo(() => (layout: "regular" | "compact") => chatTimestampOptions(layout, looks), [looks]);
 }
 
 const allowRunLinks = (url: string): boolean => /^flow:(actor|input|turn|subscription|action|artifact)\/.+/.test(url);

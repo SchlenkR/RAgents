@@ -35,6 +35,22 @@ export const appearanceChoices = {
   codeStyle: { storageKey: "ragents.codeStyle", attribute: "code-style", setting: "codeStyle", label: "Inline code", options: codeStyleOptions, fallback: "tint" },
   corners: { storageKey: "ragents.corners", attribute: "corners", setting: "corners", label: "Corners", options: cornerOptions, fallback: "round" },
   density: { storageKey: "ragents.density", attribute: "density", setting: "density", label: "Table spacing", options: densityOptions, fallback: "comfortable" },
+  timestampAlign: { storageKey: "ragents.timestampAlign", attribute: "timestamp-align", setting: "timestampAlign", label: "Timestamp side", fallback: "right", options: [
+    { value: "left", label: "Left", description: "Show timestamps on the left." },
+    { value: "right", label: "Right", description: "Show timestamps on the right." },
+  ] },
+  timestampGap: { storageKey: "ragents.timestampGap", attribute: "timestamp-gap", setting: "timestampGap", label: "Timestamp gap", fallback: "4", options: [
+    { value: "0", label: "0 px", description: "Leave 0 px below the timestamp." },
+    { value: "2", label: "2 px", description: "Leave 2 px below the timestamp." },
+    { value: "4", label: "4 px", description: "Leave 4 px below the timestamp." },
+    { value: "8", label: "8 px", description: "Leave 8 px below the timestamp." },
+  ] },
+  timestampIndent: { storageKey: "ragents.timestampIndent", attribute: "timestamp-indent", setting: "timestampIndent", label: "Timestamp indent", fallback: "0", options: [
+    { value: "0", label: "0 px", description: "Inset the timestamp by 0 px." },
+    { value: "4", label: "4 px", description: "Inset the timestamp by 4 px." },
+    { value: "8", label: "8 px", description: "Inset the timestamp by 8 px." },
+    { value: "12", label: "12 px", description: "Inset the timestamp by 12 px." },
+  ] },
 } as const;
 
 export type AppearanceChoiceId = keyof typeof appearanceChoices;
@@ -48,6 +64,9 @@ export const defaultAppearance: AppearanceValues = {
   codeStyle: appearanceChoices.codeStyle.fallback,
   corners: appearanceChoices.corners.fallback,
   density: appearanceChoices.density.fallback,
+  timestampAlign: appearanceChoices.timestampAlign.fallback,
+  timestampGap: appearanceChoices.timestampGap.fallback,
+  timestampIndent: appearanceChoices.timestampIndent.fallback,
 };
 
 export type PaletteId = AppearanceValue<"palette">;

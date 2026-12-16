@@ -20,6 +20,7 @@ export async function buildHomepageSamples(repoRoot: string): Promise<Map<string
         || ["view.tsx", "state.ts", "workflow.ts"].some(name => relative === `${sampleSource}/${name}`)
         || relative.startsWith("apps/web/src/actor-programs/client-ui/")
         || relative === "apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+        || relative === "apps/web/src/appearance-options.ts"
         || relative.startsWith("apps/web/src/chat/") || relative.startsWith("apps/web/src/ui/")
         || relative === "apps/web/src/lib/local-storage-setting.ts"
         || ["apps/web/src/SourceCode.tsx", "apps/web/src/DiffCode.tsx", "apps/web/src/highlighting.ts", "apps/web/src/highlighting.css", "apps/web/src/diff-view.css", "apps/web/src/Toolbar.tsx"].includes(relative)

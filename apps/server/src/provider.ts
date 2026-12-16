@@ -437,10 +437,10 @@ export class RunSessionProvider implements ChatSessionProvider {
         if (access) assertRunRights(access, runId, "stop", this.runAccess());
         return this.openSession(runId).stop();
       },
-      interruptTurn: async (runId, actorId, reason) => {
+      interruptTurn: async (runId, actorId, reason, cause) => {
         const engine = this.requireEngine();
         await engine.scheduler.interruptTurn(runId, actorId, {
-          context: { actorId: engine.runtime.state(runId).ownerId, commandId: `managed-interrupt:${randomUUID()}` }, reason,
+          context: { actorId: engine.runtime.state(runId).ownerId, commandId: `managed-interrupt:${randomUUID()}` }, reason, cause,
         });
         if (engine.scheduler.isRunning(runId, actorId)) throw new DomainError("turn-cleanup-pending", "The interrupted turn is still cleaning up.", 409);
       },

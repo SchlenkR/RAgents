@@ -1,3 +1,12 @@
+import type { ChatEvent, Message } from "@schlenkr/quassel/events";
+
+interface SystemMarker {
+  systemKind?: "stopped" | "continued" | "trigger";
+}
+
+export type RunChatEvent = ChatEvent & SystemMarker;
+export type RunChatMessage = Message & SystemMarker;
+
 export interface ChatUserLocation {
   page: "home" | "overview" | "run";
   runId: string | null;

@@ -21,9 +21,9 @@ test("grouped mode merges consecutive steps between answers into one collapsed l
     { key: "solo", role: "tool", text: "grep", tool: { id: "grep", name: "grep", arguments: "{}", result: "Match" } },
     { key: "answer2", role: "assistant", text: "Second answer", closed: true },
   ]);
-  assert.deepEqual([...html.matchAll(/<button aria-expanded="false"[^>]*>.*?<span[^>]*>([^<]*)</g)].map((match) => match[1]), ["3 steps", "1 step"]);
+  assert.deepEqual([...html.matchAll(/<button aria-expanded="false"[^>]*>.*?>([0-9]+ steps?)</g)].map((match) => match[1]), ["3 steps", "1 step"]);
   assert.doesNotMatch(html, /data-step="line"|Internal thinking text|File content|>read<|>bash<|>grep</);
-  assert.doesNotMatch(html, /animate-fade-pulse/);
+  assert.doesNotMatch(html, /qsl:text-wave/);
   assert.ok(html.includes("First answer") && html.includes("Second answer"));
 });
 
@@ -36,15 +36,17 @@ test("timestamps above a group leave the steps visible and expandable", () => {
       messages, detailMode: "grouped", stepsExpandable: true, showTimestamps: true, timestampOptions,
     }));
     assert.equal((html.match(/data-timestamp-position="above"/g) ?? []).length, 1);
-    assert.equal(html.includes('data-chat="day-separator"'), layout === "regular");
+    assert.equal(html.includes('data-chat="day-separator"'), true);
     assert.match(html, /<button aria-expanded="false"[^>]*>.*?3 steps/);
   }
 });
 
-test("the running group names the current step and pulses", () => {
+test("the running group names the current step with a single wave", () => {
   const running = render([...steps, { key: "open", role: "tool", text: "write", tool: { id: "write", name: "write", arguments: "{}" } }], true);
-  assert.match(running, /animate-fade-pulse[^>]*>.*?4 steps<span[^>]*>write running \.\.\.<\/span>/);
+  assert.match(running.replace(/<[^>]+>/g, ""), /4 steps, write \.\.\./);
+  assert.equal(running.match(/qsl:text-wave/g)?.length, 1);
+  assert.doesNotMatch(running, /data-chat="working"/);
   const thinking = render([...steps, { key: "thought", role: "thinking", text: "New thought", closed: false }], true);
-  assert.match(thinking, /4 steps<span[^>]*>Thinking running \.\.\.<\/span>/);
-  assert.doesNotMatch(render(steps, true), /animate-fade-pulse|running \.\.\./);
+  assert.match(thinking.replace(/<[^>]+>/g, ""), /4 steps, Thinking \.\.\./);
+  assert.match(render(steps, true), /data-chat="working" role="status"/);
 });

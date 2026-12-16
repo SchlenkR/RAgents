@@ -92,8 +92,8 @@ test("invalid values, blocked storage and a failed save are reported with a caus
 });
 
 test("corners, inline code and table spacing are choices with their own attribute, key and default", () => {
-  assert.deepEqual(appearanceChoiceIds, ["palette", "codeStyle", "corners", "density"]);
-  assert.deepEqual(defaultAppearance, { palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable" });
+  assert.deepEqual(appearanceChoiceIds, ["palette", "codeStyle", "corners", "density", "timestampAlign", "timestampGap", "timestampIndent"]);
+  assert.deepEqual(defaultAppearance, { palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable", timestampAlign: "right", timestampGap: "4", timestampIndent: "0" });
   const fixture = browserFixture("density");
   const store = createChoiceStore(fixture.browser, "density");
   assert.equal(fixture.dataset.density, "comfortable");
@@ -108,11 +108,23 @@ test("corners, inline code and table spacing are choices with their own attribut
   store.dispose();
 });
 
+test("timestamp choices validate storage and follow live changes from other tabs", () => {
+  for (const [id, value, invalid] of [["timestampAlign", "left", "start"], ["timestampGap", "0", "12"], ["timestampIndent", "12", "2"]] as const) {
+    const fixture = browserFixture(id);
+    const store = createChoiceStore(fixture.browser, id);
+    assert.equal(fixture.applied(), defaultAppearance[id]);
+    fixture.otherTab(value);
+    assert.equal(fixture.applied(), value);
+    assert.throws(() => parseAppearanceValue(id, invalid), /Invalid timestamp/);
+    store.dispose();
+  }
+});
+
 test("a host applies several choices at once and an unknown value is a hard error", () => {
   const fixture = browserFixture();
   const appearance = initializeAppearance(fixture.browser);
   applyAppearance({ palette: "midnight", corners: "tight", density: "spacious", codeStyle: "outlined" });
-  assert.deepEqual(fixture.dataset, { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
+  assert.deepEqual(fixture.dataset, { ...defaultAppearance, palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
   applyAppearance({ palette: undefined });
   assert.equal(fixture.dataset.palette, "midnight");
   assert.throws(() => applyAppearance({ corners: "square" }), /Unknown corners "square". Allowed are round, tight/);

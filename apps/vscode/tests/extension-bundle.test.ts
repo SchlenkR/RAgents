@@ -29,7 +29,7 @@ before(() => {
 
 /** The .vsix brings no node_modules; the stub is everything the bundle finds when loading and activating. */
 const VSCODE_STUB = `const noop = () => undefined;
-const settings = { "ragents.connections": [], "ragents.theme": "auto", "ragents.zoom": 100, "ragents.palette": "schichtwerk", "ragents.codeStyle": "tint", "ragents.corners": "round", "ragents.density": "comfortable" };
+const settings = { "ragents.connections": [], "ragents.theme": "auto", "ragents.zoom": 100, "ragents.palette": "schichtwerk", "ragents.codeStyle": "tint", "ragents.corners": "round", "ragents.density": "comfortable", "ragents.timestampAlign": "right", "ragents.timestampGap": "4", "ragents.timestampIndent": "0" };
 const configurationWrites = [];
 const providers = new Map();
 const commandHandlers = new Map();
@@ -420,7 +420,7 @@ const check = async () => {
     for (const app of appPanels) app.posted.length = 0;
     await action();
     await waitFor(() => api.panel().looks.density === density);
-    const appearance = { type: "appearance", scheme: "auto", theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density };
+    const appearance = { type: "appearance", scheme: "auto", theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density, timestampAlign: "right", timestampGap: "4", timestampIndent: "0" };
     assert.deepEqual(posted.filter((message) => message.type === "appearance"), [appearance]);
     for (const app of appPanels) assert.deepEqual(app.posted.filter((message) => message.type === "appearance"), [appearance]);
     assert.equal(view.webview.html, panelHtmlBeforeSpacing, "spacing updates preserve the run panel document");
@@ -535,7 +535,7 @@ const check = async () => {
   assert.deepEqual([configured("codeStyle"), configured("density")], ["tint", "comfortable"], "only the changed looks reach the settings");
   assert.equal(view.webview.html, secondFrame, "a change made in the panel does not reload its frame");
   assert.deepEqual(posted.filter((message) => message.type === "appearance").at(-1),
-    { type: "appearance", scheme: "dark", theme: "dark", palette: "midnight", codeStyle: "tint", corners: "tight", density: "comfortable" });
+    { type: "appearance", scheme: "dark", theme: "dark", palette: "midnight", codeStyle: "tint", corners: "tight", density: "comfortable", timestampAlign: "right", timestampGap: "4", timestampIndent: "0" });
   assert.ok(posted.some((message) => message.type === "theme" && message.theme === "dark"), "servers that only know the theme message still follow");
   posted.length = 0;
   receive({ type: "appearanceChanged", palette: "midnight", scheme: "dark" });

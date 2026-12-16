@@ -44,6 +44,9 @@ export function parseRunPanelLocation(search: string): RunPanelLocation {
       codeStyle: text(query.get("codeStyle")),
       corners: text(query.get("corners")),
       density: text(query.get("density")),
+      timestampAlign: text(query.get("timestampAlign")),
+      timestampGap: text(query.get("timestampGap")),
+      timestampIndent: text(query.get("timestampIndent")),
     },
     access: text(query.get(ACCESS_TOKEN_QUERY)),
   };

@@ -40,7 +40,7 @@ export const journalChatEventsOf = (
     case "model.reasoning.completed":
       return [{ kind: "thinking", delta: event.payload.text, at }];
     case "runtime.output.recorded":
-      return [{ kind: "system", text: event.payload.text, at }];
+      return [{ kind: "system", text: event.payload.text, at, ...(event.payload.isError ? { tone: "error" } : {}) }];
     case "tool.call.started":
       return [{ kind: "tool", id: toolId(event.payload.turnId, event.payload.toolCallId), name: event.payload.name,
         arguments: JSON.stringify(event.payload.input), at }];
@@ -57,13 +57,13 @@ export const journalChatEventsOf = (
     case "turn.interrupted":
       return [
         ...closedBy(event.payload.turnId, event.payload.reason, interrupted, toolId),
-        { kind: "system", text: event.payload.reason, at },
+        { kind: "system", text: event.payload.reason, at, ...(event.payload.cause === "error" ? { tone: "error" } : {}) },
         { kind: "turn-done" },
       ];
     case "turn.restart-recovered":
-      return [{ kind: "system", text: event.payload.reason, at }];
+      return [{ kind: "system", text: event.payload.reason, at, ...(event.payload.outcome === "unavailable" ? { tone: "error" } : {}) }];
     case "actor.stopped":
-      return [{ kind: "system", text: event.payload.reason, at }];
+      return [{ kind: "system", text: event.payload.reason, at, ...(event.payload.cause === "error" ? { tone: "error" } : {}) }];
     case "context.compacted":
       if (event.payload.reason === "instructions-changed")
         return [{ kind: "system", text: "Model context compacted because the instructions changed. Earlier messages have been summarized under the current instructions.", at }];

@@ -11,7 +11,7 @@ interface Draft {
 }
 
 const stack = "flex min-w-0 flex-col gap-2";
-const questionClasses = "min-w-0 text-base wrap-anywhere [--spacing:4px]";
+const questionClasses = "min-w-0 qsl:text-body wrap-anywhere [--spacing:4px]";
 const optionClasses = "flex cursor-pointer items-start gap-2 rounded-[4px] border border-border-strong px-[calc(var(--spacing)*3-1px)] py-[calc(var(--spacing)*2-1px)] data-[selected=false]:hover:bg-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:-outline-offset-2 data-selected:border-ring data-selected:bg-selected data-selected:text-selected-foreground";
 
 const answerOf = (draft: Draft): QuestionAnswer | undefined =>
@@ -48,17 +48,17 @@ export function QuestionCard({
   const [drafts, setDrafts] = useState<readonly Draft[]>(() => questions.map(() => ({ selected: [], text: "" })));
 
   if (record) {
-    return <div className={`${questionClasses} flex flex-col gap-4`}>
+    return <div data-quassel="" className={`${questionClasses} flex flex-col gap-4`}>
       {questions.map((question, index) => (
         <div aria-label={question.header} className="flex flex-col gap-1" key={index} role="group">
           <QuestionHead asker={index === 0 ? asker : undefined} question={question} quiet />
           {"answers" in record
             ? <div className="flex items-start gap-2 whitespace-pre-wrap text-foreground" data-question="answered">
-                <CheckIcon aria-hidden className="mt-0.5 size-4 flex-none text-success" />
+                <CheckIcon aria-label="Answered" className="h-[1lh] flex-none text-success" role="img" size={12} />
                 {answerText(record.answers[index]!)}
               </div>
             : <div className="flex items-start gap-2 text-muted-foreground" data-question="closed">
-                <XIcon aria-hidden className="mt-0.5 size-4 flex-none" />
+                <XIcon aria-label="Closed" className="h-[1lh] flex-none" role="img" size={12} />
                 {record.closed}
               </div>}
         </div>
@@ -75,7 +75,7 @@ export function QuestionCard({
   const update = (index: number, draft: Draft) =>
     setDrafts((previous) => previous.map((entry, at) => at === index ? draft : entry));
 
-  return <div className={`${questionClasses} ${stack}`}>
+  return <div data-quassel="" className={`${questionClasses} ${stack}`}>
     {!onAnswer && <span className="text-muted-foreground">View only</span>}
     {questions.map((question, index) => {
       const draft = drafts[index]!;

@@ -42,6 +42,7 @@ export async function buildHomepageMiniApp(repoRoot: string): Promise<Map<string
       || ["client.tsx", "server.ts", "contract.ts"].some((name) => relative === `${listSource}/${name}`)
       || relative.startsWith("apps/web/src/actor-programs/client-ui/")
       || relative === "apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+      || relative === "apps/web/src/appearance-options.ts"
       || relative.startsWith("apps/web/src/chat/")
       || relative.startsWith("apps/web/src/ui/")
       || relative === "apps/web/src/lib/local-storage-setting.ts"
@@ -60,6 +61,8 @@ export async function buildHomepageMiniApp(repoRoot: string): Promise<Map<string
     platform: "browser",
     format: "iife",
     target: "es2022",
+    // Keep whitespace in multiline strings escaped in the generated file.
+    supported: { "template-literal": false },
     jsx: "automatic",
     minify: true,
     legalComments: "eof",

@@ -9,7 +9,7 @@
     "ragents.runs.revoke": "147a52bf24d23f38439265e751a953f66ed03f412167f6be2986fdcaca1ce8b2",
     "ragents.runs": "01725d466922dd53dc1a36392f4206e741571caae0c851e6eb495417339b6668",
     "ragents.run": "229556caa73a6d99292ee8849d99df89d56cd7ed644095c1d97bac17291f97b0",
-    "ragents.runs.events": "8cf817fdfa8be66357ea8ad79fb9851fdeb381582ccddfae8fe9637d2772b976",
+    "ragents.runs.events": "31f28bab53856f871064ab694688029228345bd6cdd6aae00e651ed649390e8e",
     "ragents.profile.describe": "7001d8acbd71ad00f563179c5d8261c4a53e167642fb77c35b74e26df56c9963",
     "ragents.processes.tunnel": "ab163e605f58bb485705df86a9bf63cf652834ce470cb0ee24b19bc1593ef80d",
     "ragents.workspace.clients.contributions": "2022e1412eee224d7767c5544dd0151eab9737e3fceafaf60feccca38f338c67",
@@ -18,10 +18,10 @@
     "ragents.workspace.client.execute": "9d6bb2561536d2fcae7db2cbb500154c073eeb1e524e3b94c39723c06c548f0e"
   },
   "files": {
-    "apps/web/src/run-panel/host-contract.ts": "c89649a1bedae8b500fc7c9bf258162294effa306b4fa9aff3ee512503a813f6",
+    "apps/web/src/run-panel/host-contract.ts": "56686c2b8efdf8c83931258b88c962764e5c6c641b29554dd88136a36f3360d0",
     "packages/ragents/src/rpc/protocol.ts": "82bbcb8181a2f90708dc607922fef4a9d472cd82d6dede09324df778773699a6",
     "apps/server/src/rpc/http-transport.ts": "bb49490ba9e731f13ce8ce57cc3f83fde8f9cae371dda140c859129d480c8544",
-    "apps/server/src/access-session.ts": "d50e88b7471197848e8d2ccf3fe29da5405d29777e1a99483baa215957276488",
+    "apps/server/src/access-session.ts": "2b0eabe506d84b50929951c7ffd83a11b018707745139bbb9925bbf2c913fedf",
     "apps/server/src/request-origin.ts": "ec9d608248c07cde2cf1e656f13b4f605ee295e1638c0fb3e1b07b3910883556",
     "packages/ragents/src/access.ts": "59fd8368e099e4318b1ed303bffefd2fe7c26d0cfc420a4ad9ac84f9bce4d3dd",
     "apps/server/src/host-package.ts": "079886247234519e193ef41b0cd7a76ef76ce9db33896b76447a24e936169034",

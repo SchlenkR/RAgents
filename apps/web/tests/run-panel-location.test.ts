@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { pageIn, parseRunPanelLocation, withPage } from "../src/run-panel/run-panel-location.ts";
 
-const noLooks = { palette: undefined, codeStyle: undefined, corners: undefined, density: undefined };
+const noLooks = { palette: undefined, codeStyle: undefined, corners: undefined, density: undefined, timestampAlign: undefined, timestampGap: undefined, timestampIndent: undefined };
 
 test("the run panel reads run, host, connection, theme and token from its address and defaults to the browser run panel", () => {
   assert.deepEqual(parseRunPanelLocation(""), { layout: "panel", runId: undefined, pageId: undefined, host: "browser", connection: undefined, theme: undefined, scheme: undefined, looks: noLooks, access: undefined });
@@ -13,10 +13,10 @@ test("the run panel reads run, host, connection, theme and token from its addres
 });
 
 test("the run panel reads the scheme setting and the looks a host keeps in settings", () => {
-  const location = parseRunPanelLocation("?host=vscode&theme=light&scheme=auto&palette=midnight&codeStyle=outlined&corners=tight&density=spacious");
+  const location = parseRunPanelLocation("?host=vscode&theme=light&scheme=auto&palette=midnight&codeStyle=outlined&corners=tight&density=spacious&timestampAlign=left&timestampGap=0&timestampIndent=8");
   assert.equal(location.scheme, "auto");
   assert.equal(location.theme, "light");
-  assert.deepEqual(location.looks, { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
+  assert.deepEqual(location.looks, { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious", timestampAlign: "left", timestampGap: "0", timestampIndent: "8" });
 });
 
 test("unknown layouts, hosts and themes and an app page without element are hard errors", () => {

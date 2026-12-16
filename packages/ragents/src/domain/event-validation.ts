@@ -550,7 +550,7 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
             const payload = exactObject(value, path, ["turnId", "reason"], ["cause"]);
             stringOf(payload.turnId, `${path}.turnId`);
             stringOf(payload.reason, `${path}.reason`);
-            if (payload.cause !== undefined && payload.cause !== "server-stop") fail(`${path}.cause`, "must be server-stop");
+            if (payload.cause !== undefined && payload.cause !== "server-stop" && payload.cause !== "error") fail(`${path}.cause`, "must be server-stop or error");
             return;
         }
 
@@ -684,7 +684,8 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
         case "model.output.interrupted":
         case "model.reasoning.completed":
         case "runtime.output.recorded": {
-            const payload = exactObject(value, path, ["turnId", "text"]);
+            const payload = exactObject(value, path, ["turnId", "text"], type === "runtime.output.recorded" ? ["isError"] : []);
+            if (payload.isError !== undefined) booleanOf(payload.isError, `${path}.isError`);
             stringOf(payload.turnId, `${path}.turnId`);
             stringOf(payload.text, `${path}.text`);
             return;
@@ -736,7 +737,8 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
         }
 
         case "actor.stopped": {
-            const payload = exactObject(value, path, ["actorId", "reason"]);
+            const payload = exactObject(value, path, ["actorId", "reason"], ["cause"]);
+            if (payload.cause !== undefined && payload.cause !== "error") fail(`${path}.cause`, "must be error");
             actorIdOf(payload.actorId, `${path}.actorId`);
             stringOf(payload.reason, `${path}.reason`);
             return;

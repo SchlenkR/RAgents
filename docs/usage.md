@@ -273,16 +273,18 @@ Its "Status" toolbar filter lets you select several state segments together, wit
 executions beside each state; "Clear" or no selected state means all states. Search narrows
 actor, code, or result.
 
-Chat responses stream as Markdown in a comfortable reading size and line height: bold text is clearly
-heavier, headings step down in size, inline code is a tinted chip, and code blocks, tables, and quotes
-sit on their own surfaces. Chat, its input, and documents use the same host base and Markdown
-typography: 14 pixels in the browser or the VS Code chat size, with body line height 1.5.
-User messages have compact backgrounds that fit their text, with uniform rounded corners.
-Markdown lists have more indentation and space between items, muted markers, and larger headings;
-second-level headings have a thin rule below them. Timestamps appear above messages on the same
-side as the text. The main chat and the actor chat in the run panel mark each day with a date
-in the browser or webview language. The actor inspector, preparation chat, global coordinator,
-and mini-app chats omit these dates. Image attachments appear as compact
+Chat responses stream as Markdown. Headings use size and color, tables have compact rows,
+and a neutral edge marks quotations. User messages have rounded backgrounds that fit their text.
+The active step shows a wave on its label. While the chat waits without visible activity,
+a status line appears instead. A grouped row names the running step beside the step count.
+Symbols distinguish notices such as a stop, continuation or automatic turn. Errors carry
+an error symbol and color.
+
+A local date separates days in all chats, including the inspector and mini-apps. With timestamps
+on, the time appears above the first entry of a turn, after a pause of at least five minutes
+and at a change of day. Hover over an entry or move keyboard focus into it to see its time.
+The time switch applies to this chat. Settings under Appearance control placement across chats.
+Image attachments appear as compact
 thumbnails that open in the image viewer. Opening a chat loads its history in one update;
 reconnecting keeps the visible history until loading finishes.
 Scrolling up keeps your reading position while new messages arrive; the jump-to-end button resumes
@@ -644,8 +646,8 @@ system's color scheme setting, also on later changes. "Shape and spacing" adds t
 corners of controls and panels (Round or Tight), how code inside a sentence is drawn (Tint or
 Outlined), and "Table spacing", the padding of rows in tables and data grids, including mini-apps
 (Compact, Comfortable, or Spacious; default Comfortable).
-The same choices are one click away in the header: the palette button before "Settings" opens a small
-panel with all of them, so you can try a look while a run stays in view.
+The palette button in the header also offers these choices while a run stays in view.
+
 All choices immediately affect the interface, chat, and shared actor view controls, without reloading chats
 or apps. They are stored in the browser for the same server address and synchronized with
 other open tabs. Changing them requires settings write permissions. Every palette keeps body text
@@ -657,14 +659,28 @@ Actor views use the same shadcn/ui controls as the host, with the colors from th
 They follow the same palette and light/dark choice; there is no separate selection for them.
 
 <!-- guide:clients -->
+### Chat timestamps
+
+In Settings, open "Appearance" and find "Shape and spacing". The following choices apply
+immediately to open chats and mini-apps. Each chat keeps its own visibility switch.
+
+| Control | Choices | Default | VS Code setting |
+| --- | --- | --- | --- |
+| Timestamp side | Left or Right | Right | `ragents.timestampAlign` |
+| Timestamp gap | 0, 2, 4 or 8 px below the time | 4 px | `ragents.timestampGap` |
+| Timestamp indent | 0, 4, 8 or 12 px from the chosen edge | 0 px | `ragents.timestampIndent` |
+
+The time appears above the first entry of a turn, after five minutes of inactivity and
+at the start of a new day. Hover or keyboard focus reveals the time of individual entries.
+
 ### Text size and zoom
 
 The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
 monospace text follows the editor font family. Changes to those VS Code settings take effect
-in open views. RAgents keeps its selected palette. Messages, questions and their options,
-actions, inputs, menus, and dialogs share the base size with line height 1.5. Labels, badges,
-timestamps, and other metadata use 85 percent of the base. Markdown has the same typography
-in answers, documents, file previews, and mini-apps.
+in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
+input share the base size with line height 1.4. Other menus and dialogs use the base with
+line height 1.5. Labels and metadata outside the chat can use 85 percent of the base.
+Markdown has the same typography in answers, documents, file previews and mini-apps.
 
 In the browser, "Zoom" under "Appearance" makes the whole interface smaller or larger: 80, 90,
 100, 110, 120, 130, or 150 percent, with 100 as the default. Text, controls, spacing, menus, and
@@ -1430,7 +1446,7 @@ run" in the run-panel header, Run details footer, and run menu, "Stop work" besi
 chat input, and the stop controls for run processes.
 
 "Stop work" interrupts only the running turn of the actor you chat with. It appears while that
-actor has a turn; the working animation in the chat follows the same signal. The text already
+actor has a turn. Chat activity follows the same signal. The text already
 written stays, and workers this actor started keep working. Their next report can start a new
 turn for the actor. Other actors' work shows in the working-agent count below the input.
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
@@ -1532,6 +1548,10 @@ available to you."
    in every open panel and mini-app tab. Switching in the panel (the palette button in the header or
    Settings, Appearance) writes the matching user setting, so the choice is kept across restarts and
    workspaces; `auto` follows the VS Code color theme, which is also what "System" means there.
+- `ragents.timestampAlign` (`left` or `right`, default `right`), `ragents.timestampGap`
+  (`0`, `2`, `4` or `8`, default `4`) and `ragents.timestampIndent` (`0`, `4`, `8` or `12`,
+  default `0`) control the side, gap below and inset of the chat time in all open views.
+  Distances are in pixels.
 - `ragents.zoom` (50 to 200 percent, default 100) scales the entire interface including
    mini-apps immediately, without reloading pages. VS Code's window zoom stays unchanged.
 - `ragents.hostEnvironment` lists the names of the environment variables that a locally started

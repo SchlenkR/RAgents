@@ -3,6 +3,8 @@ import test from "node:test";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessages, type Message } from "@schlenkr/quassel";
+import { chatTimestampOptions } from "../src/chat/QuasselHost";
+import { applyEvents, renderSystemIcon } from "../src/chat/system-lines";
 
 const messages: Message[] = [
   { key: "question", role: "user", text: "My question", sender: "owner", at: "2026-09-22T14:05:00Z" },
@@ -13,6 +15,33 @@ const render = (options: Partial<ComponentProps<typeof ChatMessages>> = {}) =>
   renderToStaticMarkup(createElement(ChatMessages, { messages, ...options }));
 const timestamps = (html: string) => [...html.matchAll(/<time\b[^>]*>(.*?)<\/time>/g)].map((match) => match[1]);
 const buttons = (html: string, label: string) => [...html.matchAll(/<button\b[^>]*>/g)].filter((match) => match[0].includes(`aria-label="${label}"`));
+
+test("timestamp choices apply to both layouts and keep the default turn policy", () => {
+  for (const layout of ["regular", "compact"] as const) {
+    const defaults = chatTimestampOptions(layout);
+    assert.deepEqual(defaults, { position: "above", locale: navigator.language, showDaySeparators: true, align: "end", gap: 4, indent: 0 });
+    const timestampOptions = chatTimestampOptions(layout, { timestampAlign: "left", timestampGap: "2", timestampIndent: "12" });
+    const html = render({ showTimestamps: true, timestampOptions });
+    assert.match(html, /--qsl-timestamp-indent:12px/);
+    assert.match(html, /--qsl-timestamp-gap:2px/);
+    assert.equal(html.match(/data-timestamp-align="start"/g)?.length, 2);
+    assert.equal(html.match(/data-timestamp="visible"/g)?.length, 1);
+    assert.equal(html.match(/data-timestamp="reveal"/g)?.length, 1);
+  }
+});
+
+test("system symbols and errors follow event fields even for identical text", () => {
+  const events = applyEvents([], [
+    { kind: "system", text: "Notice", systemKind: "stopped" },
+    { kind: "system", text: "Notice", systemKind: "continued" },
+    { kind: "system", text: "Notice", systemKind: "trigger" },
+    { kind: "system", text: "Notice", tone: "error" },
+    { kind: "system", text: "Notice" },
+  ]);
+  const html = render({ messages: events, renderSystemIcon });
+  assert.match(html, /lucide-square.*lucide-play.*lucide-zap/);
+  assert.deepEqual([...html.matchAll(/data-tone="([^"]+)"/g)].map((match) => match[1]), ["neutral", "neutral", "neutral", "error", "neutral"]);
+});
 
 test("default chat appearance keeps timestamps hidden and copies user messages and answers, answers also with formatting", () => {
   const html = render();
@@ -43,7 +72,7 @@ test("timestamp formatting respects the requested locale and time zone", () => {
 
 test("relative timestamps use the configured language", (context) => {
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2026-09-22T14:10:00Z") });
-  const html = render({ showTimestamps: true, timestampOptions: { format: "relative", locale: "de-DE", timeZone: "UTC" } });
+  const html = render({ showTimestamps: true, timestampOptions: { show: "all", format: "relative", locale: "de-DE", timeZone: "UTC" } });
   assert.deepEqual(timestamps(html), ["vor 5 Minuten", "vor 4 Minuten"]);
 });
 

@@ -73,11 +73,14 @@ test("run panel urls skip undefined parameters and support the app layout", () =
 
 test("both framed layouts carry table spacing while old URLs leave the saved value alone", () => {
   for (const layout of ["panel", "app"] as const) {
-    const query = { layout, host: "vscode" as const, run: "run-a", ...(layout === "app" ? { element: "board--main" } : {}) };
+    const query = { layout, host: "vscode" as const, run: "run-a", timestampAlign: "left", timestampGap: "0", timestampIndent: "8", ...(layout === "app" ? { element: "board--main" } : {}) };
     for (const density of ["compact", "comfortable", "spacious", undefined] as const) {
       const html = frameHtml({ serverUrl: "http://localhost:4710/", query: { ...query, density }, nonce: "spacing", title: "Board" });
       const url = new URL(html.match(/<iframe[^>]+src="([^"]+)"/)![1]!.replaceAll("&amp;", "&"));
       assert.equal(url.searchParams.get("density"), density ?? null);
+      assert.equal(url.searchParams.get("timestampAlign"), "left");
+      assert.equal(url.searchParams.get("timestampGap"), "0");
+      assert.equal(url.searchParams.get("timestampIndent"), "8");
       assert.equal(url.searchParams.get("layout"), layout);
       assert.equal(url.searchParams.get("run"), "run-a");
       assert.equal(url.searchParams.has("element"), layout === "app");
@@ -109,7 +112,7 @@ test("a server Start frame relays page and new-run actions only to its selected 
     const appearance = { type: "appearance", scheme: "auto", theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "compact" };
     for (const listener of listeners) listener({ origin: browser.origin, data: appearance });
     assert.deepEqual(outgoing.at(-1), { message: appearance, target: origin });
-    const changed = { type: "appearanceChanged", density: "spacious" };
+    const changed = { type: "appearanceChanged", density: "spacious", timestampAlign: "left", timestampGap: "2", timestampIndent: "12" };
     for (const listener of listeners) {
       listener({ source: frame.contentWindow, origin: origins.find((candidate) => candidate !== origin), data: changed });
       listener({ source: frame.contentWindow, origin, data: changed });
@@ -156,12 +159,14 @@ test("the panel and the host exchange the scheme and looks in checked messages",
 });
 
 test("looks settings are parsed strictly, default when unset, and match the contributed settings", () => {
-  const settings = { palette: "black", codeStyle: "outlined", corners: "tight", density: "spacious" };
+  const settings = { palette: "black", codeStyle: "outlined", corners: "tight", density: "spacious", timestampAlign: "left", timestampGap: "2", timestampIndent: "12" };
   assert.deepEqual(parseLooks((setting) => settings[setting as keyof typeof settings]), settings);
   assert.deepEqual(parseLooks((_, fallback) => fallback), defaultAppearance);
   assert.throws(() => parseLooks((setting) => setting === "corners" ? "square" : defaultAppearance[setting as keyof typeof defaultAppearance]), /ragents\.corners must be round, or tight, not "square"/);
   assert.throws(() => parseLookSetting("palette", undefined), /ragents\.palette must be schichtwerk, graphite, midnight, or black, not undefined/);
   const properties = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes.configuration.properties;
+  for (const [id, invalid] of [["timestampAlign", "bottom"], ["timestampGap", 4], ["timestampIndent", "2"]] as const)
+    assert.throws(() => parseLooks((setting, fallback) => setting === id ? invalid : fallback), new RegExp(id));
   for (const id of appearanceChoiceIds) {
     const schema = properties[`ragents.${appearanceChoices[id].setting}`];
     assert.deepEqual(schema.enum, appearanceChoices[id].options.map((option) => option.value), `ragents.${appearanceChoices[id].setting} offers the options of the panel`);
@@ -189,8 +194,8 @@ test("connection management loads the built web page from the extension and embe
   };
   const html = panelHtml({ nonce: "n0nce", title: "RAgents", state, scriptUri: "https://file+.vscode-resource/dist/webview/panel.js", styleUri: "https://file+.vscode-resource/dist/webview/panel.css", cspSource: "https://file+.vscode-resource" });
   assert.match(html, /<html lang="en" data-host="vscode" data-theme="dark">/);
-  assert.match(panelHtml({ nonce: "n0nce", title: "RAgents", state: { ...state, looks: { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" } }, scriptUri: "s", styleUri: "c", cspSource: "x" }),
-    /<html lang="en" data-host="vscode" data-theme="dark" data-palette="midnight" data-code-style="outlined" data-corners="tight" data-density="spacious">/);
+  assert.match(panelHtml({ nonce: "n0nce", title: "RAgents", state: { ...state, looks: { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious", timestampAlign: "left", timestampGap: "2", timestampIndent: "12" } }, scriptUri: "s", styleUri: "c", cspSource: "x" }),
+    /<html lang="en" data-host="vscode" data-theme="dark" data-palette="midnight" data-code-style="outlined" data-corners="tight" data-density="spacious" data-timestamp-align="left" data-timestamp-gap="2" data-timestamp-indent="12">/);
   assert.match(html, /script-src 'nonce-n0nce'/);
   assert.match(html, /style-src https:\/\/file\+\.vscode-resource/);
   assert.match(html, /<link rel="stylesheet" href="https:\/\/file\+\.vscode-resource\/dist\/webview\/panel\.css">/);

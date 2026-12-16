@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-16: Use Quassel 0.14.0 for the shared transcript
+
+Chapters `spec/plugins.md`, `spec/actor-programs.md` and `spec/core.md`.
+
+Quassel owns spacing, typography, day separators and the single activity signal in the
+transcript. Host tokens keep chats consistent with the surrounding theme and editor.
+Timestamp side, gap and indent are appearance choices shared across chats and mini-apps.
+The defaults are right, 4 pixels below and 0 pixels from the edge. Visibility stays per chat.
+
+Only the producer knows whether a stop was intentional or a failure. The journal records
+failed interruptions and runtime errors so replay and live output agree even after redaction.
+Older readers reject the new fields, so new records use format 20. Older unmarked output
+remains neutral. Run stops, continuations and triggers carry their own symbol identifiers.
+
 ## 2026-12-16: Keep runs and questions readable in narrow panels
 
 Chapters `spec/plugins.md` and `spec/profiles.md`.

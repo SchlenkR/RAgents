@@ -35,7 +35,10 @@ test("the settings of the host reach the panel through its address without repor
   const page = fixture("?host=vscode&theme=light&scheme=auto&palette=midnight&codeStyle=outlined&corners=tight&density=spacious");
   assert.equal(page.theme.getSnapshot().preference, "system");
   assert.equal(page.theme.getSnapshot().appearance, "light");
-  assert.deepEqual(page.dataset, { theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
+  assert.deepEqual(page.dataset, { theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious", timestampAlign: "right", timestampGap: "4", timestampIndent: "0" });
+  page.command({ type: "appearance", theme: "light", scheme: "auto", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious",
+    timestampAlign: "left", timestampGap: "0", timestampIndent: "8" });
+  assert.deepEqual([page.dataset.timestampAlign, page.dataset.timestampGap, page.dataset.timestampIndent], ["left", "0", "8"]);
   assert.deepEqual(page.sent, []);
   page.dispose();
 });

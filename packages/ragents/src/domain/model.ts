@@ -136,7 +136,7 @@ export type Turn = {
     startedAt: string;
     finishedAt: string | null;
     reason: string | null;
-    interruptionCause?: "server-stop";
+    interruptionCause?: "server-stop" | "error";
     usage: TurnUsage;
     outputs: readonly TurnOutput[];
     toolCalls: readonly TurnToolCall[];

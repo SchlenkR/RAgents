@@ -637,10 +637,12 @@ explicitly edited and activated.
 
 Status colors and diff markers keep using the host's semantic tokens. On the first connection and
 on later theme, palette, or look changes, the host bridge sets the resolved appearance, the palette, and the looks (`theme`, `palette`, and
-`looks` with `codeStyle`, `corners`, and `density`, the shared Compact, Comfortable, or Spacious table spacing, in the ready and theme
+`looks` with `codeStyle`, `corners`, `density`, `timestampAlign`, `timestampGap` and `timestampIndent` in the ready and theme
 messages; a message without `palette` or `looks` leaves them unchanged) on the root element of the frame document, whose body takes the
 surface of the window. Neither the frame nor the actor state is reloaded for this; local inputs are
-preserved. An optional stylesheet of a mini-app's own stays loaded after the shared CSS. Hard-coded
+preserved. `UI.Chat`, `UI.ChatMessages` and `UI.MessageList` follow the host's timestamp placement
+and local day separators. System messages may carry `tone` (neutral by default, warning or error).
+An optional stylesheet of a mini-app's own stays loaded after the shared CSS. Hard-coded
 app colors are not recolored automatically.
 
 Forms use declared fields and controlled values, validate inputs, and wait for asynchronous send

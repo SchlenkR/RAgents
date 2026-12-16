@@ -8,6 +8,9 @@ import { build } from "esbuild";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 
+const defaultTimes = { timestampAlign: "right", timestampGap: "4", timestampIndent: "0" };
+const selectedTimes = { timestampAlign: "left", timestampGap: "2", timestampIndent: "12" };
+
 async function fixtureBrowser(context: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "ragents-appearance-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
@@ -34,7 +37,7 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
   const pressed = (name: string, scope: Page | Locator = page) => scope.getByRole("button", { name, exact: true }).first().getAttribute("aria-pressed");
 
   await page.getByRole("radio", { name: /Schichtwerk/ }).first().waitFor();
-  assert.deepEqual(await documentData(), { theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable" });
+  assert.deepEqual(await documentData(), { ...defaultTimes, theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable" });
   const comfortable = (await page.locator("#cell").boundingBox())!.height;
   assert.match(await style("#inline code", "box-shadow"), /^rgba\(0, 0, 0, 0\) 0px 0px 0px 1px inset$/, "tinted inline code has no edge");
 
@@ -42,8 +45,9 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
   await page.getByRole("button", { name: "Tight", exact: true }).first().click();
   await page.getByRole("button", { name: "Outlined", exact: true }).first().click();
   await page.getByRole("button", { name: "Spacious", exact: true }).first().click();
+  for (const name of ["Left", "2 px", "12 px"]) await page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: "Light", exact: true }).first().click();
-  assert.deepEqual(await documentData(), { theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
+  assert.deepEqual(await documentData(), { ...selectedTimes, theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--radius")), "0.375rem");
   assert.doesNotMatch(await style("#inline code", "box-shadow"), /^rgba\(0, 0, 0, 0\)/, "outlined inline code draws an edge");
   assert.ok((await page.locator("#cell").boundingBox())!.height > comfortable, "spacious rows are taller");
@@ -51,7 +55,7 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
 
   await page.reload();
   await page.getByRole("radio", { name: /Midnight/ }).first().waitFor();
-  assert.deepEqual(await documentData(), { theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" }, "the browser keeps the choices");
+  assert.deepEqual(await documentData(), { ...selectedTimes, theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" }, "the browser keeps the choices");
 
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
   const quick = page.getByRole("dialog", { name: "Appearance" });
@@ -59,7 +63,7 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
   await quick.getByRole("radio", { name: "Black" }).click();
   await quick.getByRole("button", { name: "Round", exact: true }).click();
   await quick.getByRole("button", { name: "Dark", exact: true }).click();
-  assert.deepEqual(await documentData(), { theme: "dark", palette: "black", codeStyle: "outlined", corners: "round", density: "spacious" }, "the header switch changes the same stores");
+  assert.deepEqual(await documentData(), { ...selectedTimes, theme: "dark", palette: "black", codeStyle: "outlined", corners: "round", density: "spacious" }, "the header switch changes the same stores");
   assert.equal(await pressed("Round", quick), "true");
   assert.equal(await pressed("Round"), "true", "Settings follows the header switch");
   assert.deepEqual(errors, []);
@@ -78,7 +82,7 @@ test("in a VS Code webview the panel takes the settings from its host, follows i
   const data = () => panel.locator("html").evaluate((element) => ({ ...element.dataset }));
   const received = () => page.evaluate(() => (window as unknown as { received: unknown[] }).received);
   await panel.getByRole("radio", { name: /Midnight/ }).first().waitFor();
-  assert.deepEqual(await data(), { theme: "light", palette: "midnight", codeStyle: "tint", corners: "tight", density: "comfortable" }, "the address of the frame sets the look before the first paint");
+  assert.deepEqual(await data(), { ...defaultTimes, theme: "light", palette: "midnight", codeStyle: "tint", corners: "tight", density: "comfortable" }, "the address of the frame sets the look before the first paint");
   assert.equal(await panel.getByRole("button", { name: "System", exact: true }).first().getAttribute("aria-pressed"), "true", "auto is System in the panel");
   assert.deepEqual(await received(), [], "what the host sets is not reported back");
 
@@ -97,7 +101,7 @@ test("in a VS Code webview the panel takes the settings from its host, follows i
   await page.evaluate(() => (document.getElementById("panel") as HTMLIFrameElement).contentWindow!.postMessage(
     { type: "appearance", scheme: "auto", theme: "dark", palette: "graphite", codeStyle: "outlined", corners: "round", density: "comfortable" }, "*"));
   await panel.locator("html[data-palette=graphite]").waitFor({ state: "attached" });
-  assert.deepEqual(await data(), { theme: "dark", palette: "graphite", codeStyle: "outlined", corners: "round", density: "comfortable" });
+  assert.deepEqual(await data(), { ...defaultTimes, theme: "dark", palette: "graphite", codeStyle: "outlined", corners: "round", density: "comfortable" });
   assert.equal(await quick.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "the panel shows the setting, not the resolved scheme");
   await page.waitForTimeout(150);
   assert.equal((await received()).length, 3, "following the host sends nothing back");

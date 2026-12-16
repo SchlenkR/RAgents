@@ -77,8 +77,8 @@ export const triggerFixture = async (t: TestContext, options: TriggerFixtureOpti
   const contributed = () => [...helpers.tools({} as never) as RunFunction[], ...options.tools?.() ?? []];
   const triggers: Parameters<typeof runtimeFor>[8] = {
     prepareRun: async () => undefined,
-    interrupt: async (runId, actorId, reason) => {
-      await scheduler.interruptTurn(runId, actorId, { context: { actorId: setup.runtime.state(runId).ownerId, commandId: `interrupt:${randomUUID()}` }, reason });
+    interrupt: async (runId, actorId, reason, cause) => {
+      await scheduler.interruptTurn(runId, actorId, { context: { actorId: setup.runtime.state(runId).ownerId, commandId: `interrupt:${randomUUID()}` }, reason, cause });
       if (scheduler.isRunning(runId, actorId)) throw new Error("The interrupted turn is still cleaning up.");
     },
     ...options.watch ? { watch: options.watch } : {},

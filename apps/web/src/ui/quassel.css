@@ -7,14 +7,11 @@
     --qsl-font: --theme(--font-sans);
     --qsl-mono: --theme(--font-mono);
     --qsl-font-size: var(--text-base);
-    --qsl-bubble-padding-x: var(--chat-bubble-padding-x);
-    --qsl-bubble-padding-y: var(--chat-bubble-padding-y);
     --qsl-inline-code-background: var(--inline-code);
     --qsl-inline-code-foreground: var(--code-foreground);
     --qsl-inline-code-edge: var(--inline-code-edge);
     --qsl-code-background: var(--code);
     --qsl-code-border: var(--code-border);
-    --qsl-blockquote-background: color-mix(in srgb, var(--selected) 40%, transparent);
     --qsl-radius: var(--radius);
     --qsl-background: var(--background);
     --qsl-foreground: var(--foreground);
@@ -91,10 +88,6 @@
 }
 
 @container composer (width < 760px) {
-    [data-input="controls"], [data-input="controls"] > div {
-        gap: var(--spacing);
-    }
-
     [data-composer-picker="access"], [data-composer-picker="reasoning"] {
         width: var(--spacing-control-sm);
         justify-content: center;
@@ -106,14 +99,6 @@
 }
 
 @container composer (width < 440px) {
-    [data-input="controls"] {
-        padding-inline: var(--spacing);
-        gap: 0;
-
-        & > div { gap: 0; }
-        & button { width: clamp(21px, 7.5cqi, 24px); }
-    }
-
     [data-input="controls"] [data-composer-picker="model"] {
         flex: none;
         justify-content: center;
@@ -139,11 +124,6 @@
 [data-quassel-popover] pre {
   border: 1px solid var(--code-border);
   background: var(--code);
-}
-
-/* Step icons at the full muted text strength, and the shared hover fill on step rows. */
-[data-quassel] [data-step] svg {
-  opacity: 1;
 }
 
 [data-quassel] :is(button[data-step], [data-step] > button):is(:hover, :focus-visible) {

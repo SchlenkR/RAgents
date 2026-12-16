@@ -60,7 +60,7 @@ export type DriverEvent =
     | { kind: "assistant-completed"; text: string }
     | { kind: "reasoning-completed"; text: string }
     | { kind: "assistant-interrupted"; text: string }
-    | { kind: "runtime"; text: string };
+    | { kind: "runtime"; text: string; isError?: boolean };
 
 /** What a driver writes into the model context of its agent, in the order the model sees it. */
 export type ModelContextRecord =

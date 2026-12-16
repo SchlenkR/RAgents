@@ -147,14 +147,28 @@ If saved widths are damaged or saving fails, an error and "Reset column widths" 
 visible. If the browser blocks storage access, the list still shows its initial widths;
 "Retry column widths" enables resizing after access returns.
 
+### Chat timestamps
+
+In Settings, open "Appearance" and find "Shape and spacing". The following choices apply
+immediately to open chats and mini-apps. Each chat keeps its own visibility switch.
+
+| Control | Choices | Default | VS Code setting |
+| --- | --- | --- | --- |
+| Timestamp side | Left or Right | Right | `ragents.timestampAlign` |
+| Timestamp gap | 0, 2, 4 or 8 px below the time | 4 px | `ragents.timestampGap` |
+| Timestamp indent | 0, 4, 8 or 12 px from the chosen edge | 0 px | `ragents.timestampIndent` |
+
+The time appears above the first entry of a turn, after five minutes of inactivity and
+at the start of a new day. Hover or keyboard focus reveals the time of individual entries.
+
 ### Text size and zoom
 
 The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
 monospace text follows the editor font family. Changes to those VS Code settings take effect
-in open views. RAgents keeps its selected palette. Messages, questions and their options,
-actions, inputs, menus, and dialogs share the base size with line height 1.5. Labels, badges,
-timestamps, and other metadata use 85 percent of the base. Markdown has the same typography
-in answers, documents, file previews, and mini-apps.
+in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
+input share the base size with line height 1.4. Other menus and dialogs use the base with
+line height 1.5. Labels and metadata outside the chat can use 85 percent of the base.
+Markdown has the same typography in answers, documents, file previews and mini-apps.
 
 In the browser, "Zoom" under "Appearance" makes the whole interface smaller or larger: 80, 90,
 100, 110, 120, 130, or 150 percent, with 100 as the default. Text, controls, spacing, menus, and
@@ -562,7 +576,7 @@ run" in the run-panel header, Run details footer, and run menu, "Stop work" besi
 chat input, and the stop controls for run processes.
 
 "Stop work" interrupts only the running turn of the actor you chat with. It appears while that
-actor has a turn; the working animation in the chat follows the same signal. The text already
+actor has a turn. Chat activity follows the same signal. The text already
 written stays, and workers this actor started keep working. Their next report can start a new
 turn for the actor. Other actors' work shows in the working-agent count below the input.
 Every turn that no message of yours started carries a line about its trigger in the chat, such as

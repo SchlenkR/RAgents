@@ -72,6 +72,20 @@ function fixture() {
   return { journal, runtime, id, ownerId, context, coordinator, reviewer, script, input, start, tool, complete, finish, history, primaryHistory, session };
 }
 
+test("run and actor history classify system lines by recorded cause, including older unmarked output", (t) => {
+  const f = fixture();
+  t.after(() => f.journal.close());
+  const actor = f.coordinator.id;
+  const turnId = f.start(actor, "Work");
+  const output = { turnId, text: "Error: example" };
+  f.runtime.appendRuntimeOutput(f.context(actor, turnId), f.id, actor, output);
+  f.runtime.appendRuntimeOutput(f.context(actor, turnId), f.id, actor, { ...output, isError: true });
+  f.runtime.interruptTurn(f.context(actor, turnId), f.id, actor, { turnId, reason: "Timeout", cause: "error" });
+  f.runtime.stopActor(f.context(), f.id, actor, "External session lost", "error");
+  for (const messages of [f.primaryHistory(actor), f.history().actors[actor]])
+    assert.deepEqual(messages.filter((message) => message.role === "system").map((message) => message.tone), [undefined, "error", "error", "error"]);
+});
+
 const chatHost = (thinkingVisible?: string) => {
   const plugins = new PluginHost({
     product: { id: "test", title: "Test" }, dataDirectory: tmpdir(), storageModes: { sessionsRoot: 0o700, session: 0o700 },

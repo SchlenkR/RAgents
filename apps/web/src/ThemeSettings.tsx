@@ -16,6 +16,9 @@ const choiceRows = [
   { id: "corners", description: "Corner radius of controls, cards and panels." },
   { id: "codeStyle", description: "Code inside a sentence, on a tinted background or as an outlined chip." },
   { id: "density", description: "Padding of the rows in tables and lists." },
+  { id: "timestampAlign", description: "Side of the conversation for chat timestamps." },
+  { id: "timestampGap", description: "Space below the timestamp in pixels." },
+  { id: "timestampIndent", description: "Distance from the selected edge in pixels." },
 ] as const;
 
 export function ThemeSettings() {
@@ -24,7 +27,8 @@ export function ThemeSettings() {
   const { preference, appearance, error } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const writable = access.can("settings.write");
   const host = useRunPanelHost();
-  const shapeErrors = [useChoice("codeStyle").error, useChoice("corners").error, useChoice("density").error].filter((message) => message !== null);
+  const shapeErrors = [useChoice("codeStyle").error, useChoice("corners").error, useChoice("density").error,
+    useChoice("timestampAlign").error, useChoice("timestampGap").error, useChoice("timestampIndent").error].filter((message) => message !== null);
   return <div className={settingsPageClass}>
     <header>
       <h2 className={settingsPageTitleClass}>Appearance</h2>
@@ -54,7 +58,7 @@ export function ThemeSettings() {
     </section>
     <p className={noteClasses} role="status">
       {preference === "system" ? `Follows ${host.kind === "vscode" ? "VS Code" : "the system setting"}, which is currently ${appearance}.` : `The ${appearance} scheme is active.`}
-      {" "}Changes apply immediately and are saved {host.kind === "vscode" ? "in the VS Code settings ragents.theme, ragents.palette, ragents.codeStyle, ragents.corners and ragents.density" : "in this browser"}.
+      {" "}Changes apply immediately and are saved {host.kind === "vscode" ? "in the RAgents settings in VS Code" : "in this browser"}.
     </p>
     {!writable && <p className={noteClasses}>With your permissions, the appearance is read-only.</p>}
     {[error, ...shapeErrors].map((message) => message && <p className="text-base text-destructive" key={message} role="alert">{message}</p>)}

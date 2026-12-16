@@ -1,5 +1,6 @@
-import type { ChatAttachment, ChatEvent, ChatTextCursor } from "@schlenkr/quassel/events";
+import type { ChatAttachment, ChatTextCursor } from "@schlenkr/quassel/events";
 import { PluginStateProjection, type ActorInput, type JournalEvent, type Turn } from "@ragents/engine";
+import type { RunChatEvent as ChatEvent } from "../chat-context.js";
 import { ChatTextPositions } from "./chat-text-positions.js";
 import { actionEventOf, actionResolvedEventOf, journalChatEventsOf, type InterruptedToolCalls } from "./journal-chat-events.js";
 
@@ -75,20 +76,20 @@ export const chatEventsOf = (event: JournalEvent, scope: ChatProjectionScope, cu
   if (event.type === "turn.interrupted" || event.type === "turn.restart-recovered")
     return scope.turnOf(event.payload.turnId).actorId === scope.primaryActorId ? journalChatEventsOf(event, cursor, interruptedIn(scope)) : [];
 
-  if (event.type === "run.stopped") return [{ kind: "system", text: `Run stopped${byUser(event.payload.userId)}`, at }];
+  if (event.type === "run.stopped") return [{ kind: "system", systemKind: "stopped", text: `Run stopped${byUser(event.payload.userId)}`, at }];
 
-  if (event.type === "run.continued") return [{ kind: "system", text: `Run continued${byUser(event.payload.userId)}`, at }];
+  if (event.type === "run.continued") return [{ kind: "system", systemKind: "continued", text: `Run continued${byUser(event.payload.userId)}`, at }];
 
   if (event.type === "runtime.output.recorded" && event.actorId !== scope.primaryActorId) {
     const handle = scope.scriptActorHandle?.(event.actorId);
-    return handle ? [{ kind: "system", text: `@${handle}: ${event.payload.text}`, at }] : [];
+    return handle ? [{ kind: "system", text: `@${handle}: ${event.payload.text}`, at, ...(event.payload.isError ? { tone: "error" } : {}) }] : [];
   }
 
   if (event.actorId !== scope.primaryActorId) return [];
 
   if (event.type === "turn.started") {
     const trigger = triggerOf(event.payload.inputId, scope);
-    return trigger ? [{ kind: "system", text: `New turn, triggered by ${trigger}`, at }] : [];
+    return trigger ? [{ kind: "system", systemKind: "trigger", text: `New turn, triggered by ${trigger}`, at }] : [];
   }
 
   if (event.type === "plugin.state-replaced" || event.type === "plugin.state-patched") return [{

@@ -195,6 +195,7 @@ test("a deadline kills a stuck Node process without committing its state or over
   await new Promise((resolve) => setTimeout(resolve, 200));
   f.advance(31000);
   await f.settled("check", "timeout");
+  assert.equal(f.setup.runtime.events(f.runId).find((event) => event.type === "turn.interrupted")?.payload.cause, "error");
   assert.deepEqual(f.state("check"), {});
   assert.ok((await f.status("check")).log.some((line) => line.text === "Before timeout"));
   await f.activate("check", programFiles(count));

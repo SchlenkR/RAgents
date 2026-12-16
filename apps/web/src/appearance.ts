@@ -105,6 +105,9 @@ export function initializeAppearance(browser: Window) {
     codeStyle: createChoiceStore(browser, "codeStyle"),
     corners: createChoiceStore(browser, "corners"),
     density: createChoiceStore(browser, "density"),
+    timestampAlign: createChoiceStore(browser, "timestampAlign"),
+    timestampGap: createChoiceStore(browser, "timestampGap"),
+    timestampIndent: createChoiceStore(browser, "timestampIndent"),
   } satisfies ChoiceStores;
   activeStores = stores;
   return { ...stores, dispose: disposeAppearance };
@@ -133,7 +136,11 @@ export function useLooks() {
   const codeStyle = useChoice("codeStyle").value;
   const corners = useChoice("corners").value;
   const density = useChoice("density").value;
-  return useMemo(() => ({ codeStyle, corners, density }), [codeStyle, corners, density]);
+  const timestampAlign = useChoice("timestampAlign").value;
+  const timestampGap = useChoice("timestampGap").value;
+  const timestampIndent = useChoice("timestampIndent").value;
+  return useMemo(() => ({ codeStyle, corners, density, timestampAlign, timestampGap, timestampIndent }),
+    [codeStyle, corners, density, timestampAlign, timestampGap, timestampIndent]);
 }
 
 function setChoice<Id extends AppearanceChoiceId>(id: Id, value: string) {

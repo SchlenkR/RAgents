@@ -5,7 +5,7 @@ import { answerInput, createSender, deriveConversation, retryMarker, startMarker
 
 const user = (key: string, text: string): Message => ({ key, role: "user", text });
 const assistant = (key: string, text: string, closed = true): Message => ({ key, role: "assistant", text, closed });
-const failure = (text = "The model is unreachable."): Message => ({ key: "failure", role: "system", text, closed: true });
+const failure = (text = "The model is unreachable."): Message => ({ key: "failure", role: "system", tone: "error", text, closed: true });
 const snapshot = (messages: Message[], running = false): ChatSnapshot => ({ messages, running });
 const initial = [user("start", startMarker), assistant("question-1", "How big is your balcony?")];
 const transcript = (answers: number): Message[] => [...initial, ...Array.from({ length: answers }, (_, index) => [
@@ -35,6 +35,11 @@ test("shows exactly five questions and evaluates only after the fifth answer", (
   assert.equal(deriveConversation(snapshot(messages, true)).phase, "evaluating");
   assert.equal(deriveConversation(snapshot(messages)).phase, "complete");
   assert.equal(deriveConversation(snapshot(messages)).text, "Plant lavender.");
+});
+
+test("unmarked notices do not turn a question into an error", () => {
+  const notice: Message = { key: "notice", role: "system", text: "The model is unreachable.", closed: true };
+  assert.equal(deriveConversation(snapshot([...initial, notice])).phase, "question");
 });
 
 test("restores question, error, and result from the transcript after a reload", () => {

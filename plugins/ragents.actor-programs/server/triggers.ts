@@ -145,7 +145,7 @@ export interface ProgramTriggerOptions {
   readonly programsOf: (view: RunView) => readonly ActorProgramDefinition[];
   /** Makes the run's workspace known before its first trigger input, as opening the run would. */
   readonly prepareRun: (runId: string) => Promise<void>;
-  readonly interrupt: (runId: string, actorId: string, reason: string) => Promise<void>;
+  readonly interrupt: (runId: string, actorId: string, reason: string, cause: "error") => Promise<void>;
   /** Whether an isolated program runs under the operating system's process protection. */
   readonly sandboxFor: (runId: string, program: ActorProgramDefinition) => Promise<boolean>;
   readonly watch?: typeof watchDirectory;
@@ -305,7 +305,7 @@ export class ProgramTriggers {
     if (!turn) return;
     if (turn.status === "running") {
       if (this.#now() < Date.parse(turn.startedAt) + timeoutOf(program)) return;
-      await this.#options.interrupt(runId, program.actorId, DEADLINE_REASON);
+      await this.#options.interrupt(runId, program.actorId, DEADLINE_REASON, "error");
     }
     const finished = turn.status === "running" ? turnFor(runtime, this.#view(runId), accepted.commandId)! : turn;
     if (finished.status === "running") return;

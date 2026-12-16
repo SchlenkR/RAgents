@@ -49,7 +49,7 @@ const actorProgramsPlugin = (pluginHost: PluginHost): RAgentsPlugin => ({
             },
             triggers: {
                 prepareRun: async (runId) => { await host.service(runWorkspaceProviderToken)(runId); },
-                interrupt: (runId, actorId, reason) => host.service(runManagementToken)().interruptTurn(runId, actorId, reason),
+                interrupt: (runId, actorId, reason, cause) => host.service(runManagementToken)().interruptTurn(runId, actorId, reason, cause),
             },
         });
         host.provide(actorProgramsToken, runtime);

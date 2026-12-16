@@ -16,7 +16,7 @@ test("MessageList shows named senders, Markdown and attachments without input", 
   assert.match(html, /Notes.txt/);
   assert.match(html, /<time/);
   assert.match(html, /data-timestamp-position="above"/);
-  assert.doesNotMatch(html, /data-chat="day-separator"/);
+  assert.match(html, /data-chat="day-separator"/);
   assert.doesNotMatch(html, /<textarea|<input|<form/);
   assert.ok(html.indexOf("Analysis") < html.indexOf("Review"));
 });

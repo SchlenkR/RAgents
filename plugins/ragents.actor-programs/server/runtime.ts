@@ -770,7 +770,7 @@ export class ActorProgramRuntime implements ActorProgramsService, ActorProgramEx
             });
         }
         catch (error) {
-            request.emit({ kind: "runtime", text: `The result of start ${finish.start} did not reach @${addressOf(starter)}: ${errorText(error)}` });
+            request.emit({ kind: "runtime", isError: true, text: `The result of start ${finish.start} did not reach @${addressOf(starter)}: ${errorText(error)}` });
         }
     }
     isScriptActor(runId: string, actorId: string): boolean {

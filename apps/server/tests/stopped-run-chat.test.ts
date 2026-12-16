@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { Journal, LiveBus, Orchestration, TurnScheduler } from "@ragents/engine";
 import { allGrants, catalog, executionFor, FakeDriver, noUsage, postTo, registryOf, testServices } from "../../../packages/ragents/tests/support.ts";
-import type { ChatEvent } from "@schlenkr/quassel/events";
+import type { RunChatEvent } from "../src/chat-context.ts";
 import type { Engine } from "../src/ragents/engine.ts";
 import { RunChatSession } from "../src/ragents/session.ts";
 import { chatProduct } from "./fixtures/chat-product.ts";
@@ -37,9 +37,9 @@ const chatSession = (engine: Engine, runId: string) => {
     assertUsable: () => undefined, prepare: async () => undefined, prepareWorkspace: async () => undefined, started: async () => undefined,
     scriptEntryFor: () => undefined, startEntryFor: () => undefined, actorPrograms: unavailableActorPrograms,
   });
-  const events: ChatEvent[] = [];
+  const events: RunChatEvent[] = [];
   session.subscribe((event) => events.push(event));
-  const systemLines = () => events.flatMap((event) => event.kind === "system" ? [{ text: event.text, at: event.at }] : []);
+  const systemLines = () => events.flatMap((event) => event.kind === "system" ? [event] : []);
   return { session, systemLines };
 };
 
@@ -118,6 +118,7 @@ test("the chat names who stopped and continued the run, live and in the replayed
     runtime.stopRun({ actorId: view.ownerId, commandId: "stop-anonymous" }, view.id, { reason: "Stopped" });
     runtime.enqueueInput({ actorId: view.ownerId, commandId: "continue-anonymous" }, view.id, { actorId: primary.id, content: "Continue again.", origin: "human" });
 
+    assert.deepEqual(live.systemLines().map((line) => line.systemKind), ["stopped", undefined, "continued", "stopped", "continued"]);
     assert.deepEqual(live.systemLines().map((line) => line.text), ["Run stopped by alice", "Stopped in the chat", "Run continued by alice", "Run stopped", "Run continued"]);
     const replayed = chatSession(engine, view.id);
     try {

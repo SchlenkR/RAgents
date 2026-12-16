@@ -38,10 +38,11 @@ export function ActorChatControls({ actor, view, composerVisible = true, present
   const switches = <ChatViewSwitches settings={chatView} />;
   if (!composerVisible || actor.kind === "human") return <div className={controlsClass}>{toolbarLeft}{switches}</div>;
   if (actor.kind === "script") return <div className={controlsClass}><p className={noteClass}>{programChatNotice}</p>{toolbarLeft}{switches}</div>;
-  if (actor.lifecycle?.kind === "stopped") return <div className={presentation === "inspector" ? "mx-auto w-[calc(100%_-_16px)] max-w-[var(--chat-max-width)] flex-shrink-0 pt-3 pb-4" : undefined}>
+  const placement = presentation === "inspector" ? "qsl:chat-inset mx-auto w-[calc(100%_-_2_*_var(--qsl-chat-inset))] max-w-[var(--chat-max-width)] flex-shrink-0 pt-3 pb-4" : undefined;
+  if (actor.lifecycle?.kind === "stopped") return <div className={placement}>
     <StoppedActorNotice actor={actor} runId={view.id} toolbar={<>{toolbarLeft}{switches}</>} />
   </div>;
-  return <div className={presentation === "inspector" ? "mx-auto w-[calc(100%_-_16px)] max-w-[var(--chat-max-width)] flex-shrink-0 pt-3 pb-4" : undefined}>
+  return <div className={placement}>
     <ChatInputToolbar
       {...attachments}
       {...input}

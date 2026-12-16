@@ -507,7 +507,7 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
   ];
 
   return (
-    <div className={inspectorClass}>
+    <div className={`${inspectorClass} @container/chat`}>
       {error && <p className={errorClass}>{error}</p>}
       <SectionTabs sections={inspect ? sections : []} toolbar={<>
         <BackButton canGoBack={props.canGoBack} onBack={props.onBack} />

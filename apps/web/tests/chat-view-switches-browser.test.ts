@@ -36,7 +36,7 @@ const allLabel = "Show intermediate replies";
 const latestLabel = "Show latest reply between inputs";
 
 /** The switch sits in the chat input and affects only that chat's message list. */
-const expectSwitch = async (chat: Locator, layout: "regular" | "compact") => {
+const expectSwitch = async (chat: Locator) => {
   await chat.getByRole("button", { name: /^Show (intermediate replies|latest reply between inputs)$/ }).first().waitFor();
   await chat.getByRole("button", { name: hideLabel, exact: true }).waitFor();
   const timestamp = chat.locator("time").first();
@@ -44,17 +44,23 @@ const expectSwitch = async (chat: Locator, layout: "regular" | "compact") => {
   const timestampStyle = await timestamp.evaluate((element) => ({
     fontSize: parseFloat(getComputedStyle(element).fontSize),
     position: element.parentElement?.getAttribute("data-timestamp-position"),
+    align: element.parentElement?.getAttribute("data-timestamp-align"),
+    gap: getComputedStyle(element.parentElement!).rowGap,
+    indent: getComputedStyle(element).marginInlineEnd,
     above: element.getBoundingClientRect().bottom <= element.nextElementSibling!.getBoundingClientRect().top,
   }));
-  assert.ok(Math.abs(timestampStyle.fontSize - 14 * 0.85) < 0.04, "Every chat uses the host's fixed small size.");
+  assert.ok(Math.abs(timestampStyle.fontSize - 14) < 0.04, "Every chat uses the host's base size.");
   assert.equal(timestampStyle.position, "above");
+  assert.equal(timestampStyle.align, "end");
+  assert.equal(timestampStyle.gap, "4px");
+  assert.equal(timestampStyle.indent, "0px");
   assert.ok(timestampStyle.above);
   const days = chat.locator('[data-chat="day-separator"]');
-  assert.equal(await days.count(), layout === "regular" ? 1 : 0);
+  assert.equal(await days.count(), 1);
   await chat.getByRole("button", { name: hideLabel, exact: true }).click();
   await chat.getByRole("button", { name: showLabel, exact: true }).waitFor();
   assert.equal(await chat.locator("time").count(), 0);
-  assert.equal(await days.count(), layout === "regular" ? 1 : 0);
+  assert.equal(await days.count(), 1);
   await chat.getByRole("button", { name: showLabel, exact: true }).click();
   await timestamp.waitFor();
 };
@@ -90,18 +96,18 @@ test("every chat shows the timestamp switch and it toggles only its own message 
   await chat({ kind: "turn-done" });
   await chat({ kind: "replay-end", conversationId: null });
   const main = panel.locator("section[aria-label=Chat] [data-chat=panel]:visible");
-  await expectSwitch(main, "regular");
+  await expectSwitch(main);
   if (screenshots) await panel.screenshot({ path: `${screenshots}/main-chat.png` });
   await panel.locator("button[aria-label^=\"Addressee: @coordinator\"]:visible").click();
   await panel.getByRole("dialog", { name: "Addressee" }).getByText("@reviewer").click();
   await panel.getByPlaceholder("Message to @reviewer ...").waitFor();
-  await expectSwitch(main, "regular");
+  await expectSwitch(main);
   if (screenshots) await panel.screenshot({ path: `${screenshots}/actor-chat-run-panel.png` });
 
   const parts = await openPage(`${url}?mode=parts`, errors);
   context.after(() => parts.close());
   const region = (name: string) => parts.getByRole("region", { name, exact: true });
-  for (const name of ["actor-chat", "stopped", "program", "human", "hidden-composer"]) await expectSwitch(region(name), "compact");
+  for (const name of ["actor-chat", "stopped", "program", "human", "hidden-composer"]) await expectSwitch(region(name));
   await region("actor-chat").getByRole("button", { name: hideLabel, exact: true }).click();
   await region("actor-readonly").getByRole("button", { name: showLabel, exact: true }).waitFor();
   assert.equal(await region("stopped").locator("time").count(), 2, "another actor keeps its own choice");
@@ -111,7 +117,7 @@ test("every chat shows the timestamp switch and it toggles only its own message 
   const preparation = region("preparation");
   await preparation.getByRole("button", { name: "Discuss task", exact: true }).click();
   await preparation.getByText("Good, the task is clear.").waitFor();
-  await expectSwitch(preparation, "compact");
+  await expectSwitch(preparation);
 
   await parts.getByRole("button", { name: "Global coordinator", exact: true }).click();
   const overseer = parts.getByRole("region", { name: "Global coordinator", exact: true });
@@ -120,7 +126,7 @@ test("every chat shows the timestamp switch and it toggles only its own message 
     window.chatViewFixture.chat("global", { kind: "user", text: "Which runs are running?", at: "2026-09-25T09:10:00.000Z" });
     window.chatViewFixture.chat("global", { kind: "replay-end", conversationId: null });
   });
-  await expectSwitch(overseer, "compact");
+  await expectSwitch(overseer);
   await overseer.getByRole("button", { name: allLabel, exact: true }).waitFor();
   assert.equal(await overseer.getByRole("button", { name: allLabel, exact: true }).getAttribute("aria-pressed"), "true", "the global coordinator starts in the latest-reply mode");
   await overseer.getByRole("button", { name: allLabel, exact: true }).click();
@@ -219,7 +225,7 @@ test("chat text stays bounded and user backgrounds fit their content in narrow a
             viewport: { x: scrollerBox.x + scroller.clientLeft, width: scroller.clientWidth },
             composerContainer: rect(panel ?? scroller), users,
             dock: panel ? rect(panel.querySelector('[data-chat="actions"]')!.parentElement!) : null,
-            padding: parseFloat(getComputedStyle(scroller).getPropertyValue("--qsl-chat-horizontal-padding")) || 24, lines };
+            padding: parseFloat(getComputedStyle(column).getPropertyValue("--qsl-chat-inset")), lines };
         });
         const near = (actual: number, expected: number, label: string) => assert.ok(Math.abs(actual - expected) < 2, `${mode} at ${width}: ${label}: ${actual} vs ${expected}`);
         near(geometry.scroller.width, width, "full-width scroller");

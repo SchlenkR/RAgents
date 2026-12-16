@@ -283,17 +283,18 @@ export const restartActor =
             : [restarted];
     };
 
-const stopEventsOf = (state: RunState, context: CommandContext, targets: readonly ExecutableActor[], reason: string) => {
+const stopEventsOf = (state: RunState, context: CommandContext, targets: readonly ExecutableActor[], reason: string, cause?: "error") => {
+    const failure = cause ? { cause } : {};
     const cleanReason = clean(reason, "reason");
 
     return targets.flatMap((target): UncommittedEvent[] => [
         ...(target.lifecycle.kind === "running"
             ? [event(context, {
                   type: "turn.interrupted" as const,
-                  payload: { turnId: target.lifecycle.turnId, reason: cleanReason },
+                  payload: { turnId: target.lifecycle.turnId, reason: cleanReason, ...failure },
               })]
             : []),
-        event(context, { type: "actor.stopped", payload: { actorId: target.id, reason: cleanReason } }),
+        event(context, { type: "actor.stopped", payload: { actorId: target.id, reason: cleanReason, ...failure } }),
         ...[...state.subscriptions.values()]
             .filter((subscription) => subscription.subscriberId === target.id && subscription.status === "active")
             .map((subscription) => event(context, {
@@ -328,11 +329,11 @@ const stoppableActorOf = (state: RunState, caller: Actor, actorId: string) => {
 
 /** Stops the actor and all of its active descendants together, in the name of the caller. */
 export const stopActor =
-    (actorId: string, reason: string): Decision =>
+    (actorId: string, reason: string, cause?: "error"): Decision =>
     (state, context) => {
         const target = stoppableActorOf(state, commandActorOf(state, context), actorId);
 
-        return stopEventsOf(state, context, [target, ...descendantsOf({ actors: state.actors.values() }, target.id)], reason);
+        return stopEventsOf(state, context, [target, ...descendantsOf({ actors: state.actors.values() }, target.id)], reason, cause);
     };
 
 /** Stops exactly these actors together; the caller names every one of them. */

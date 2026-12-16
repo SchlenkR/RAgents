@@ -327,6 +327,53 @@
           ],
           "default": "comfortable",
           "description": "Padding of table rows and lists. Switching it in the panel saves it here."
+        },
+        "ragents.timestampAlign": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "enumDescriptions": [
+            "Show timestamps on the left.",
+            "Show timestamps on the right."
+          ],
+          "default": "right",
+          "description": "Side of the conversation for chat timestamps."
+        },
+        "ragents.timestampGap": {
+          "type": "string",
+          "enum": [
+            "0",
+            "2",
+            "4",
+            "8"
+          ],
+          "enumDescriptions": [
+            "Leave 0 px below the timestamp.",
+            "Leave 2 px below the timestamp.",
+            "Leave 4 px below the timestamp.",
+            "Leave 8 px below the timestamp."
+          ],
+          "default": "4",
+          "description": "Space below the timestamp in pixels."
+        },
+        "ragents.timestampIndent": {
+          "type": "string",
+          "enum": [
+            "0",
+            "4",
+            "8",
+            "12"
+          ],
+          "enumDescriptions": [
+            "Inset the timestamp by 0 px.",
+            "Inset the timestamp by 4 px.",
+            "Inset the timestamp by 8 px.",
+            "Inset the timestamp by 12 px."
+          ],
+          "default": "0",
+          "description": "Distance from the selected edge in pixels."
         }
       }
     }

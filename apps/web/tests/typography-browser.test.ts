@@ -42,7 +42,7 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
   const chat = scope.getByRole("region", { name: "Chat", exact: true });
   const documentView = scope.getByRole("article", { name: "Document", exact: true });
   const files = scope.getByRole("region", { name: "File preview", exact: true });
-  const body = [
+  const transcript = [
     chat.getByText("Please review the changes.", { exact: true }),
     chat.getByText("A shared document uses readable paragraphs, a list and code.", { exact: true }),
     chat.getByText("Review the current changes.", { exact: true }),
@@ -51,15 +51,15 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
     chat.getByText("Review after the next update", { exact: true }),
     chat.getByText("Approve the review", { exact: true }),
     chat.getByRole("textbox", { name: "Write a message ...", exact: true }),
+    chat.locator("[data-step]").filter({ hasText: "Inspect files" }).last(),
+    chat.locator("time").first(), chat.getByText("New turn", { exact: true }),
     documentView.getByText("A shared document uses readable paragraphs, a list and code.", { exact: true }),
     files.getByText("A shared document uses readable paragraphs, a list and code.", { exact: true }),
   ];
   const small = [
-    chat.locator("[data-step]").filter({ hasText: "Inspect files" }).last(),
-    chat.locator("time").first(), chat.getByText("New turn", { exact: true }),
     scope.locator("header [data-slot=badge]").filter({ hasText: /^Ready$/ }),
   ];
-  for (const [factor, lineHeight, elements] of [[1, 1.5, body], [0.85, 1.4, small]] as const) {
+  for (const [factor, lineHeight, elements] of [[1, 1.4, transcript], [0.85, 1.4, small]] as const) {
     for (const element of elements) {
       const actual = await typography(element);
       const label = await element.innerText();
@@ -73,7 +73,7 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
   near(title.lineHeight, base * 1.5, "Run title, line height");
   assert.equal(title.fontFamily, family);
   for (const section of [chat, documentView, files]) {
-    for (const [level, factor, lineHeight] of [[1, 1.6, 1.25], [2, 1.3, 1.3], [3, 1.1, 1.35], [4, 1, 1.4]] as const) {
+    for (const [level, factor, lineHeight] of [[1, 1.65, 1.35], [2, 1.35, 1.35], [3, 1.15, 1.35], [4, 1, 1.35]] as const) {
       const actual = await typography(section.getByRole("heading", { level }));
       near(actual.fontSize, base * factor, `H${level}, font`);
       near(actual.lineHeight, base * factor * lineHeight, `H${level}, line height`);
@@ -82,29 +82,29 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
     const rhythm = await section.getByRole("heading", { level: 2 }).evaluate((heading) => {
       const node = heading.closest("[data-quassel-markdown]")!;
       const list = node.querySelector("ul")!;
-      const item = list.querySelector("li")!;
+      const item = list.querySelector("li + li")!;
       const headingStyle = getComputedStyle(heading);
       const marker = getComputedStyle(item, "::marker");
       const probe = document.createElement("span");
       node.append(probe);
-      probe.style.color = "var(--border-soft)";
-      const border = getComputedStyle(probe).color;
+      probe.style.color = "var(--primary)";
+      const accent = getComputedStyle(probe).color;
       probe.style.color = "var(--muted-foreground)";
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      return { headingMargin: parseFloat(headingStyle.marginTop), ruleWidth: parseFloat(headingStyle.borderBottomWidth), ruleColor: headingStyle.borderBottomColor,
-        indent: parseFloat(getComputedStyle(list).paddingLeft), itemMargin: parseFloat(getComputedStyle(item).marginTop), marker: marker.color, border, muted };
+      return { headingMargin: parseFloat(headingStyle.marginTop), ruleWidth: parseFloat(headingStyle.borderBottomWidth), color: headingStyle.color,
+        indent: parseFloat(getComputedStyle(list).paddingLeft), itemMargin: parseFloat(getComputedStyle(item).marginTop), marker: marker.color, accent, muted };
     });
-    near(rhythm.headingMargin, base * 1.3 * 2, "H2, space above");
-    near(rhythm.ruleWidth, 1, "H2, rule width");
-    assert.equal(rhythm.ruleColor, rhythm.border);
+    near(rhythm.headingMargin, base * 22 / 13, "H2, space above");
+    near(rhythm.ruleWidth, 0, "H2, rule width");
+    assert.equal(rhythm.color, rhythm.accent);
     near(rhythm.indent, base * 1.75, "List indentation");
-    near(rhythm.itemMargin, base * 0.4, "List item spacing");
+    near(rhythm.itemMargin, base * 4 / 13, "List item spacing");
     assert.equal(rhythm.marker, rhythm.muted);
     for (const code of [section.locator("p code"), section.locator("pre code")]) {
       const actual = await typography(code);
       near(actual.fontSize, base * 0.9, "Code, font");
-      near(actual.lineHeight, base * 0.9 * 1.5, "Code, line height");
+      near(actual.lineHeight, base * 0.9 * 1.4, "Code, line height");
       assert.equal(actual.fontFamily, mono, "Code, monospace family");
     }
   }

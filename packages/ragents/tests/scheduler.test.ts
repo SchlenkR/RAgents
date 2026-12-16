@@ -208,11 +208,9 @@ test("tools empty fails closed for a driver with intrinsic tools", async () => {
 
         assert.equal(calls, 0);
         assert.equal(setup.runtime.view(setup.view.id).turns[0]?.status, "failed");
-        assert.match(
-            setup.runtime.events(setup.view.id)
-                .find((event) => event.type === "runtime.output.recorded")?.payload.text ?? "",
-            /cannot guarantee a plain LLM/,
-        );
+        const failure = setup.runtime.events(setup.view.id).find((event) => event.type === "runtime.output.recorded");
+        assert.match(failure?.payload.text ?? "", /cannot guarantee a plain LLM/);
+        assert.equal(failure?.payload.isError, true);
     } finally {
         await scheduler.stop();
         setup.journal.close();

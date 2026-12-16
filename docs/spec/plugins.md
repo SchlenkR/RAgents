@@ -1694,7 +1694,7 @@ in `apps/web/src/ui/theme.css`; mini-app controls share these tokens.
 
 Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `schichtwerk`, `graphite`,
 `midnight`, or `black`; default `schichtwerk`), a color scheme (light, dark, or according to the system setting), and
-three looks: corners (`ragents.corners`: `round` or `tight`, the radius token 0.5 or 0.375 rem), inline code
+controls for corners (`ragents.corners`: `round` or `tight`, the radius token 0.5 or 0.375 rem), inline code
 (`ragents.codeStyle`: `tint`, a tinted background, or `outlined`, a chip with an outline) and table spacing
 (`ragents.density`: `compact`, `comfortable`, or `spacious`, the padding tokens of table and grid cells). Without a stored choice,
 the interface starts dark with the defaults above. Each choice is an attribute on the root element next to
@@ -1704,7 +1704,11 @@ names are defined once, import-free, in `apps/web/src/appearance-options.ts`; `a
 choice (`createChoiceStore`), stored and synchronized like the color scheme. The choices apply immediately to
 all runs and open tabs of the same server address in this browser; they are not a profile value
 and are not stored on the server. Changing them requires settings write rights.
-The same controls (`AppearanceControls.tsx`) sit in Settings, Appearance, and in a quick switch: the palette
+Timestamp placement uses the same stores and segmented controls in Settings. The keys
+`ragents.timestampAlign` (left or right, default right), `ragents.timestampGap` (0, 2, 4 or 8,
+default 4) and `ragents.timestampIndent` (0, 4, 8 or 12, default 0) hold strings. They set
+`data-timestamp-align`, `data-timestamp-gap` and `data-timestamp-indent` on the document root.
+The palette and shape controls (`AppearanceControls.tsx`) sit in Settings, Appearance, and in a quick switch: the palette
 button in the header, before Settings, opens a pop-out with the palette, color scheme, corners, inline code,
 and table spacing, so the look changes without leaving the run.
 The interface applies the stored appearance before the first React render. Only with the
@@ -1720,8 +1724,8 @@ both kinds of table keep equal rows in every spacing. Page queries, panel state,
 like the other looks, without reloading views or drafts.
 In VS Code, the extension keeps the choices as the settings `ragents.theme` (`auto` follows the color theme of
 VS Code, which then also sets "System" in the panel), `ragents.palette`, `ragents.corners`,
-`ragents.codeStyle`, and `ragents.density`; the browser storage inside the panel is only a cache. The address
-of a frame carries the resolved scheme (`theme`), the setting (`scheme`), and the four looks, so the first paint
+`ragents.codeStyle`, `ragents.density` and the three timestamp keys above. The browser storage inside the panel is only a cache. The address
+of a frame carries the resolved scheme (`theme`), the setting (`scheme`), and the appearance choices, so the first paint
 is right; later changes of a setting or of the editor's color theme reach every webview (the sidebar panel, the
 navigation page, mini-app tabs) as an `appearance` message without reloading, together with the older `theme`
 message for servers that only know that one (the panel ignores it once it has received the settings). A change
@@ -2210,15 +2214,15 @@ are not used in this mode. Without the expand permission, only "Thinking" or
 Earlier steps stay hidden. If a tool runs longer than three seconds, its step shows the elapsed time after it (quassel `toolElapsedThreshold`), so that a slow step does not look like a hanging one.
 A following message, the tool result, or the end of the turn removes the display; normal
 messages and questions stay visible. Own inputs sent afterwards behind the
-running step do not remove the chip. The shared working animation additionally stays
-visible as long as the agent is running. The host's run chat shows it only while its primary
-actor executes a turn and the connection is up; the placeholder of its input and the stop button
-follow the same signal (see below). Work of other actors shows in the working-agent count. Actor inspectors show the running state
+running step do not remove the chip. Quassel shows activity on the visible step or streaming answer.
+When the active content is hidden or the actor is waiting, a status line carries the signal.
+The host leaves `working` unset. The primary actor must have a running turn and a live
+connection. Its input placeholder and stop button follow the same state. Work of other actors shows in the working-agent count. Actor inspectors show the running state
 of the respective actor. The previous levels of detail stay selectable; stored choices and
 explicit product defaults take precedence. The level of detail `grouped` ("grouped") combines all
 consecutive thinking and tool steps between two other messages into one
-collapsed row "N steps"; while the last step is running, the row names it and
-pulses. Expanded, the steps are below it as single-line rows as in `compact`, each
+collapsed row "N steps"; while the last step is running, the row names it with a
+text wave. Expanded, the steps are below it as single-line rows as in `compact`, each
 openable individually through a popover given the expand permission. The collapse state lives only in the view.
 Thinking and tool detail popovers cap their height at 70 percent of the dynamic viewport,
 620 px, and the available space. Their body scrolls without moving the heading or close button;
@@ -2241,11 +2245,8 @@ The run panel places it through `ChatPanel`; the inspector uses `ChatInputToolba
 actor accepts input. TypeScript actors are operated through functions or mini-apps, not chat.
 Each conversation keeps its own scrolling position and follows new messages at the end.
 
-The history shows the working display of `ChatMessages` from `WorkingScenes` and the
-existing running state, without further data channels. Even without new stream events it stays
-visible during a running turn and disappears as soon as the agent is no longer running;
-this also applies after an error or stop. With the system setting for reduced
-motion enabled, the scenes stay static: both frame rate and scene changes pause.
+The existing running state drives the activity signal even between stream events.
+It ends when the actor stops or fails. Reduced motion keeps the label static.
 
 The inspector shows TypeScript actor history and read-only program sources.
 Missing source text is reported explicitly.
@@ -2554,8 +2555,9 @@ shared tokens. The Tailwind text utilities and semantic roles use this scale:
 
 | Content                                                           | Utility     | Size relative to base | Line height |
 | ----------------------------------------------------------------- | ----------- | --------------------- | ----------- |
-| Messages, cards, options, inputs, menus, dialogs, content         | `text-base` | 1                     | 1.5         |
-| Rows of tool calls, timestamps, notices, badges, labels, metadata | `text-sm`   | 0.85                  | 1.4         |
+| Chat text, steps, times, questions, actions and chat input         | Quassel     | 1                     | 1.4         |
+| Host cards, options, inputs, menus, dialogs and content            | `text-base` | 1                     | 1.5         |
+| Host notices, badges, labels and metadata                        | `text-sm`   | 0.85                  | 1.4         |
 | Smaller heading                                                   | `text-lg`   | 1.15                  | 1.3         |
 | Page title                                                        | `text-xl`   | 1.3                   | 1.25        |
 
@@ -2574,12 +2576,9 @@ outside the token file.
 
 Answers, documents, file previews, Settings previews, and mini-app Markdown all render through
 quassel's `Markdown` component and its own scope. There is no separate `type-prose` or `.prose`
-stylesheet. quassel sets Markdown h1/h2/h3 at 1.6/1.3/1.1 of the base, with line heights
-1.25/1.3/1.35; h4-h6 use the base with line height 1.4. Inline code and code blocks use 0.9 of
-the surrounding text size, with inherited line height; code inside a block inherits without
-another reduction. Lists have deeper indentation, more space between items, and muted markers;
-h2 has extra space above and a thin rule in `--qsl-border-soft`. Paragraphs, lists, and tables
-use the body scale everywhere.
+stylesheet. Quassel sets Markdown h1/h2/h3 at 1.65/1.35/1.15 of the base.
+Heading line height is 1.35. H2 uses the accent color without a rule. H4-H6 use muted base text.
+Code uses 0.9 of the surrounding size. Compact tables keep their own horizontal scroll area.
 `tailwind.css` is the host entry point with preflight; `frame.css` the entry point of the mini-app frames.
 The frame puts preflight in a lower base sublayer and restores semantic HTML defaults with
 zero-specificity `:where(...)` selectors: shared heading roles, related block spacing (2 units),
@@ -2597,13 +2596,11 @@ of the chat building blocks `@schlenkr/quassel/chat.css` (classes with prefix `q
 mapping of host colors, fonts, radii, shadows, and `--qsl-color-scheme` to the tokens from `theme.css`.
 The only typography inputs passed to quassel are `--qsl-font`, `--qsl-mono`, and
 `--qsl-font-size`, bound to the host's UI family, monospace family, and base size. The library
-keeps its fixed derived scale. Bubble padding maps to `--chat-bubble-padding-x` (10 pixels) and
-`--chat-bubble-padding-y` (3 pixels) in `theme.css`, preserving quassel's compact defaults;
-other spacing and the uniform bubble radius keep the library defaults. Markdown colors are mapped
+owns spacing, bubble padding, heading sizes and line height. Markdown colors are mapped
 without repeating its styling rules: `--qsl-inline-code-background` uses `--inline-code`,
 `--qsl-inline-code-foreground` uses `--code-foreground`, `--qsl-inline-code-edge` uses
 `--inline-code-edge`, `--qsl-code-background` uses `--code`, and `--qsl-code-border` uses
-`--code-border`. `--qsl-blockquote-background` mixes 40 percent `--selected` with transparent.
+`--code-border`. Quotes retain the neutral edge and transparent background.
 `--qsl-border-soft` uses `--border-soft` in every palette and mode. Avatar, highlight, mention,
 reaction, thread, unread, and pill-composer colors and shadows use the existing palette tokens
 through `quassel.css`; the palette generator needs no additional colors.
@@ -2634,9 +2631,7 @@ counters `Badge`, empty states `Empty`, messages `Alert`, surfaces `Card`, wait 
 `in-data-[...]` variants in the component. Own CSS remains only for markup generated by others
 with fixed classes: the token colors of highlight.js (`apps/web/src/highlighting.css`), the
 stylesheet of react-diff-view (its sticky gutters paint `--diff-surface`, which is `--background` unless a container sets it, as the
-mini-app frame does with `--card`), the Markdown of chat messages (rendered by quassel; `quassel.css` sets bold,
-heading margins, inline code, code blocks, tables, and quotes below the Markdown element of `[data-message="answer"]`,
-so attachments and message actions keep quassel's styles), and the
+mini-app frame does with `--card`), and the
 edges of xyflow in the flow diagram (`client-ui/flow-diagram.css`). Tests select elements by roles, labels, text, or
 `data-*` states, never by classes.
 
@@ -2757,8 +2752,8 @@ multi-party rows, threads, reactions, and mentions remain optional library featu
 that supply their props; the host does not turn them on for existing chats. The six additional
 value exports are available under both `@schlenkr/quassel` and the deprecated `quassel` alias.
 Bundles that import one of these names require a host whose inventory includes it.
-`ChatPanel` and `ChatMessages` use the full available width by default with 24 pixels of
-side spacing. `maxWidth` and `horizontalPadding` adjust these dimensions from outside; the panel's
+`ChatPanel` and `ChatMessages` use the full available width by default with 12 pixels of
+side spacing, reduced to 8 below 360 pixels. `maxWidth` and `horizontalPadding` adjust these dimensions from outside; the panel's
 defaults apply to history and input together. Responses have no additional
 percentage width limit. Timestamps stay controllable through `showTimestamps`. The separate
 `TimestampSwitch` receives state and callback from the host and can be put into the toolbar with its own texts and
@@ -2766,7 +2761,7 @@ a label that can be hidden when space is short.
 
 The card composer's control bar stays on one line in the browser and VS Code, including
 during resizing. Container queries use the card width to shorten long labels and switch
-pickers to icons. Button dimensions change immediately. Accessible names and menu
+pickers to icons. The row can scroll when even the icons exceed the available width. Accessible names and menu
 entries remain available. Contributions keep hints, reasons, and status
 text out of the row. The shared `@ragents/web/chat/ComposerNotice` shows a focusable
 icon with a warning or error tooltip on hover and keyboard focus. Loading and saving
@@ -2790,22 +2785,23 @@ surface contribution) passes with `ChatDisplayOptions` only what it needs today:
 the input bar (`toolbarLeft`), and `notice`, which takes the place of the history as long as it is set;
 the input below stays operable; the run panel shows its loading state with it
 (section on the run panel).
-The presentation options are props of the shared building blocks (`ChatPanel`, `ChatMessages`,
-`ChatInputToolbar`); they create no settings interface and no new stored
-preferences:
+Quassel 0.14.0 supplies the transcript layout. The shared chat settings keep the same
+placement in regular and compact views.
 
-- `appearance` sets message spacing, spacing of dense tool calls, the gap between grouped tool rows
-  (`toolGroupGap`), and vertical padding of compact tool rows (`toolRowPadding`). Defaults are
-  message spacing 10 pixels, dense spacing 3 pixels, grouped row gaps 1 pixel, and compact tool row
-  padding 1 pixel. Numeric spacing values are pixels. `ChatPanel` passes these values on to
-  history and input together; `ChatMessages` also accepts them on its own. Typography comes
-  only from the shared host base and quassel's fixed scale.
-- The host sets `timestampOptions.position` to `above` and uses `navigator.language` for local
-  times and dates. Timestamps use the small text scale and align to the message's side.
-  The run chat and actor panel use day separators. The actor inspector, preparation chat,
-  global coordinator, and mini-app chats use the compact options without separators.
-  Separators follow local calendar days, also split tool groups at midnight, and remain when
-  timestamps are hidden. Missing or invalid dates produce neither a separator nor a time label.
+- The library leaves 8 pixels between blocks, 4 between dense steps or a step and its
+  result, and 16 before a new turn. Questions and generic actions have no outer card.
+- `chatTimestampOptions` sets `position` to `above`, translates left/right into start/end,
+  converts gap and indent to pixels and uses `navigator.language`. Changes to the root
+  attributes reach open chats and frames without remounting. The default `show` policy
+  places times at turn starts, after five minutes and at day changes. Hover or focus reveals
+  individual times. Local day separators remain when timestamps are off. Missing or invalid
+  dates produce neither a separator nor a time label.
+- A system line without `tone` is neutral. Producers set `tone: "error"` for session errors,
+  marked runtime failures, error stops, failed interruptions and unavailable restart recovery. A failed
+  turn already has its runtime output. The projection emits no duplicate line at turn end.
+  The server supplies `systemKind` for stops, continuations and triggers. The chat reducer
+  preserves this field for `renderSystemIcon`. Other symbols come from Quassel. Neither
+  replay nor the UI infers severity or symbols from the message text.
 - `codeBlockOptions` controls wrapping, maximum height, and an optional copy button for
   Markdown code blocks. Inline code stays unchanged; copying takes the code content
   without controls. The default remains horizontal overflow without a copy button.

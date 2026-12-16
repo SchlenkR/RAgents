@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { coreContracts } from "@ragents/host/api/contracts";
-import { applyEvent, type ChatEvent, type Message, type ChatAttachmentInput, type ChatStartupStatus } from "@schlenkr/quassel/events";
-import type { ChatUserLocation } from "../../../server/src/chat-context";
+import type { ChatAttachmentInput, ChatStartupStatus } from "@schlenkr/quassel/events";
+import type { ChatUserLocation, RunChatEvent as ChatEvent, RunChatMessage as Message } from "../../../server/src/chat-context";
+import { applyEvents } from "./system-lines";
 import { rpc } from "../rpc";
 import { sendChatMessage, startChatEntry, startSkillEntry } from "./requests";
 import { runSuggestions, subscribeRunSuggestions, visibleChatMessages, type ChatSuggestions } from "./suggestions";
-
-const applyEvents = (messages: Message[], events: ChatEvent[]) => events.reduce(applyEvent, messages);
 
 export function useChat(sessionId: string, onEvent?: (event: ChatEvent) => void, enabled = true, source?: ChatSuggestions): {
   messages: Message[];

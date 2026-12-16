@@ -65,7 +65,8 @@ test("restricted chat keeps messages and waiting actions while suppressing techn
   assert.match(html, /Which change to keep/);
   assert.match(html, /data-state="running"[^>]*title="Tool running"/);
   assert.ok(html.includes(">Tool running</span>"));
-  assert.match(html, /data-chat="working" role="status"/);
+  assert.match(html, /qsl:text-wave/);
+  assert.doesNotMatch(html, /data-chat="working"/);
   assert.doesNotMatch(html, /Private thought|internal_tool|private_argument|aria-haspopup="dialog"|role="dialog"|data-step="detail"/);
 });
 
@@ -87,7 +88,7 @@ test("restricted step policy respects hidden steps and explicit off for each sco
   }
 });
 
-test("restricted actor chat shows empty redacted phase chips and working scenes without an inspect right", () => {
+test("restricted actor chat shows empty redacted active phase chips without an inspect right", () => {
   const actor = { id: "agent", handle: "helper", displayName: "Helper", kind: "agent", grants: [], lifecycle: { kind: "running", turnId: "turn", inputId: "input" } } as unknown as RunActor;
   const view = { id: "run", ownerId: "owner", primaryActorId: actor.id, actors: [actor], inputs: [], turns: [], actions: [], subscriptions: [], artifacts: [], pluginStates: [] } as unknown as RunView;
   const policy = { modes: { primary: "current", agents: "current" } as const, selectable: false, stepsExpandable: false, stepsVisible: true };
@@ -102,7 +103,8 @@ test("restricted actor chat shows empty redacted phase chips and working scenes 
     assert.match(html, /data-step="row"/);
     assert.match(html, /data-step="chip"/);
     assert.ok(html.includes(`>${label}</span>`));
-    assert.match(html, /data-chat="working" role="status"/);
+    assert.match(html, /qsl:text-wave/);
+    assert.doesNotMatch(html, /data-chat="working"/);
     assert.doesNotMatch(html, /<button|aria-haspopup|role="dialog"|data-step="detail"/);
   }
 });

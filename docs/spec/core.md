@@ -879,6 +879,13 @@ the next input as a new turn in the same conversation. The core knows only turn 
 What the turn took over through steering up to the interruption stays assigned to it and is not
 delivered again; what arrives afterwards or is still waiting starts the next turn.
 
+The scheduler marks failure output with `isError: true` on `runtime.output.recorded`. A timeout
+or other failure that interrupts a turn carries `cause: "error"` on `turn.interrupted`. This includes
+trigger deadlines. If a failed external session forces an actor stop, `actor.stopped`
+and any associated turn interruptions carry the same cause. A requested
+stop keeps the request's reason and cause. Missing markers on older events leave the output
+and interruption neutral. Replay never interprets the reason text.
+
 The agent loop checks the abort signal immediately before every model request, that is, after
 context hooks, context rebuild, and key resolution. A cancellation during a tool call or while a
 hook is still running therefore no longer reaches the model: the loop ends with an aborted
@@ -1647,7 +1654,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 19 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 20 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1690,7 +1697,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 19 and reads formats 7 to 19, all with internal event schema 3. Format
+The journal writes file format 20 and reads formats 7 to 20, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1705,11 +1712,12 @@ server restart), and format 16 `run.stopped` and `run.continued` (section Stoppi
 run). Format 17 adds instruction fingerprints on model inputs, steps and compaction checkpoints,
 and the reason for an instruction-change checkpoint (section Retries and compaction). Format 18
 adds `newestOnly` on `model.tool-result.presented` (section Projection), format 19 the event
-`context.masked` (section Retries and compaction). The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
+`context.masked` (section Retries and compaction). Format 20 permits `isError` on
+`runtime.output.recorded` and `cause: "error"` on `turn.interrupted` or `actor.stopped`. The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
 the legacy restart-recovery outcome `paused` to `stopped`, without rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 19 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 20 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken

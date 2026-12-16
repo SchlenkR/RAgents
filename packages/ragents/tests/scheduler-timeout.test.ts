@@ -187,7 +187,9 @@ for (const throws of [false, true]) {
             assert.equal(view.inputs[0]?.lifecycle.kind, "claimed");
             assert.equal(driver.requests.length, 1);
             const events = setup.runtime.events(setup.view.id);
-            assert.equal(events.find((event) => event.type === "turn.interrupted")?.payload.reason, reason);
+            const interruption = events.find((event) => event.type === "turn.interrupted");
+            assert.equal(interruption?.payload.reason, reason);
+            assert.equal(interruption?.payload.cause, "error");
             assert.deepEqual(viewOf(project(events)!).turns, view.turns);
         } finally {
             await scheduler.stop();

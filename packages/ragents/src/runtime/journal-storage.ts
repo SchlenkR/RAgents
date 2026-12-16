@@ -8,10 +8,10 @@ import { isRunId } from "../domain/portable-id.ts";
 import { syncDirectory } from "./durable-fs.ts";
 import type { CommandRecord, JournalCommand } from "./journal.ts";
 
-/** Rises whenever an older version would reject newly written lines; formats 7 to 18 stay readable. */
-export const journalStorageVersion = 19;
+/** Rises whenever an older version would reject newly written lines; formats 7 to 19 stay readable. */
+export const journalStorageVersion = 20;
 const oldestReadableJournalStorageVersion = 7;
-const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, journalStorageVersion];
+const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, journalStorageVersion];
 export const journalPayloadThresholdBytes = 4096;
 
 type PayloadReference = { sha256: string; bytes: number };
@@ -171,6 +171,9 @@ const decodedEventOf = (format: unknown, type: unknown, payload: Record<string, 
         throw new Error(`${location} newestOnly requires journal format 18.`);
     if (typeof format === "number" && format < 19 && type === "context.masked")
         throw new Error(`${location} requires journal format 19.`);
+    if (typeof format === "number" && format < 20 && (type === "runtime.output.recorded" && Object.hasOwn(payload, "isError")
+        || (type === "turn.interrupted" || type === "actor.stopped") && payload.cause === "error"))
+        throw new Error(`${location} failure metadata requires journal format 20.`);
     return { type, payload };
 };
 
