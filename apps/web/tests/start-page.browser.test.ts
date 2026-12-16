@@ -107,9 +107,13 @@ const checkHeader = async (page: Page, header: Locator) => {
 const openStart = async (page: Page) => {
   const back = page.getByRole("button", { name: "Home", exact: true });
   if (await back.isVisible()) await back.click();
-  const templates = page.getByRole("list", { name: "Templates", exact: true });
-  await templates.waitFor();
+  await page.getByRole("searchbox", { name: "Search runs", exact: true }).waitFor();
   return page;
+};
+
+const chooseTemplate = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
 /** Goes through the guide of the skill template and reads the offered machines in the preparation chat. */
@@ -137,7 +141,7 @@ test("the browser offers only the server for new runs, the run panel in VS Code 
     assert.deepEqual(await offeredMachines(page), ["Server"]);
   });
   await withPage("view=panel&host=browser", 520, async (page) => {
-    await page.getByRole("button", { name: /Clarify decision/ }).click();
+    await chooseTemplate(page, "Set up Clarify decision");
     assert.deepEqual(await offeredMachines(page), ["Server"], "the run panel in the browser also starts only on the server");
   });
   await withPage("view=panel&host=vscode", 520, async (page) => {
@@ -147,7 +151,7 @@ test("the browser offers only the server for new runs, the run panel in VS Code 
   });
 });
 
-test("Runs in the browser and VS Code shows the same tiles and starts the same way", browserOnly, async () => {
+test("the wide Runs view starts a chat, a script and a skill from tiles", browserOnly, async () => {
   await withPage("view=web", 1280, async (page) => {
     let start = await openStart(page);
     const tiles = await start.getByRole("list", { name: "Templates" }).getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tile")));
@@ -177,10 +181,10 @@ test("Runs in the browser and VS Code shows the same tiles and starts the same w
 for (const [query, width] of [["view=web", 1280], ["view=panel&host=vscode", 520]] as const) {
   test(`a guided skill opens only its guide over home and then its preparation chat in the same dialog (${query})`, browserOnly, async () => {
     await withPage(query, width, async (page) => {
-      const templates = page.getByRole("list", { name: "Templates", exact: true });
       const dialog = page.getByRole("dialog");
       for (const way of ["Close", "Escape"] as const) {
-        await templates.locator('button[data-tile="Clarify decision"]').click();
+        if (width === 520) await chooseTemplate(page, "Set up Clarify decision");
+        else await page.getByRole("button", { name: "Set up Clarify decision", exact: true }).click();
         await dialog.getByRole("button", { name: "Use topic", exact: true }).waitFor();
         assert.equal(await dialog.count(), 1, "the guide is the only dialog");
         assert.equal(await dialog.locator("[data-tile]").count(), 0, "the guide dialog shows no start tile");
@@ -193,7 +197,7 @@ for (const [query, width] of [["view=web", 1280], ["view=panel&host=vscode", 520
         if (way === "Close") await dialog.getByRole("button", { name: "Close", exact: true }).click();
         else await page.keyboard.press("Escape");
         await page.locator('[data-slot="dialog-content"]').waitFor({ state: "detached" });
-        await templates.waitFor();
+        await page.getByRole("searchbox", { name: "Search runs" }).waitFor();
         assert.equal(await page.locator('[role="dialog"], [data-slot="dialog-overlay"]').count(), 0, `${way} leaves nothing open`);
         assert.deepEqual(await calls(page, "ragents.chat.send"), [], "closing the preparation starts no run");
       }
@@ -205,7 +209,7 @@ test("home marks the clicked template as starting until its next state", browser
   await withPage("view=start", 1280, async (page) => {
     const templates = page.getByRole("list", { name: "Templates", exact: true });
     const tile = (title: string) => templates.locator(`button[data-tile="${title}"]`);
-    const busy = () => page.locator('[aria-busy="true"]').evaluateAll((elements) => elements.map((element) => element.getAttribute("data-tile") ?? element.getAttribute("aria-label")));
+    const busy = () => templates.locator('[aria-busy="true"]').evaluateAll((elements) => elements.map((element) => element.getAttribute("data-tile")));
     await tile("Discussion circle").click();
     assert.deepEqual(await calls(page, "panel.newRun"), [{ action: "newRun", name: "local", entryId: "demo.circle" }]);
     assert.deepEqual(await busy(), ["Discussion circle"]);
@@ -227,6 +231,31 @@ test("home marks the clicked template as starting until its next state", browser
     await page.evaluate(() => window.startPageFixture.renewPanel());
     await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
     assert.equal(await tile("New chat").isEnabled(), true);
+  });
+});
+
+test("the narrow template menu keeps descriptions and locks both start controls during a start", browserOnly, async () => {
+  await withPage("view=start", 520, async (page) => {
+    const trigger = page.getByRole("button", { name: "Templates", exact: true });
+    const chat = page.getByRole("button", { name: "New chat", exact: true });
+    await trigger.press("Enter");
+    const items = page.getByRole("menuitem");
+    await items.first().waitFor();
+    assert.deepEqual(await items.evaluateAll((entries) => entries.map((entry) => entry.getAttribute("aria-label"))),
+      ["Start Collection board", "Set up Clarify decision", "Start Discussion circle", "Start Word game"]);
+    assert.match(await items.nth(1).innerText(), /The guide asks for the topic first/);
+    await items.nth(2).press("Enter");
+    await items.first().waitFor({ state: "hidden" });
+    assert.deepEqual(await calls(page, "panel.newRun"), [{ action: "newRun", name: "local", entryId: "demo.circle" }]);
+    assert.equal(await trigger.isDisabled(), true);
+    const pending = page.getByRole("button").filter({ hasText: "Starting ..." });
+    assert.equal(await pending.isDisabled(), true);
+    assert.equal(await pending.getAttribute("aria-busy"), "true");
+    await page.evaluate(() => window.startPageFixture.renewPanel());
+    await pending.waitFor({ state: "hidden" });
+    assert.equal(await trigger.isEnabled(), true);
+    await chat.click();
+    assert.deepEqual((await calls(page, "panel.newRun")).at(-1), { action: "newRun", name: "local" });
   });
 });
 
@@ -288,10 +317,9 @@ test("compact home cards keep top-right actions visible and highlight hover and 
 
 test("a template clicked from the VS Code home asks the host and retains its workstation folder", browserOnly, async () => {
   await withPage("view=panel&host=vscode", 520, async (page) => {
-    const templates = page.getByRole("list", { name: "Templates", exact: true });
-    await templates.waitFor();
+    await openStart(page);
     assert.equal(await page.getByRole("list", { name: "Server", exact: true }).count(), 0);
-    await templates.locator('button[data-tile="Discussion circle"]').click();
+    await chooseTemplate(page, "Start Discussion circle");
     await page.waitForFunction(() => window.startPageFixture.calls.some((call) => call.id === "ragents.chat.start"));
     const notifications = await page.evaluate(() => window.startPageFixture.notifications);
     assert.ok(notifications.some((message) => message.type === "newRun" && message.entryId === "demo.circle"));
@@ -401,35 +429,35 @@ test("Runs switches columns at 1200 pixels of panel content in a wide viewport",
           runs: element.querySelector('section[aria-label="Run list"]')!.getBoundingClientRect().toJSON(),
         };
       }, width);
-      if (width === 1199) assert.ok(runs.top >= create.bottom);
-      else assert.ok(runs.left >= create.right);
+      assert.equal(await page.getByRole("heading", { name: "Runs", exact: true }).isVisible(), width === 1200);
+      assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).isVisible(), width === 1199);
+      if (width === 1199) assert.equal(create.width, 0);
+      else assert.ok(create.width > 0 && runs.left >= create.right);
     }
   });
 });
 
-test("New chat alone fills one compact row in the VS Code sidebar", browserOnly, async () => {
+test("New chat alone sits beside the run views without a menu in the VS Code sidebar", browserOnly, async () => {
   await withPage("view=panel&host=vscode&chatOnly=1", 350, async (page) => {
     await openStart(page);
-    const templates = page.getByRole("list", { name: "Templates", exact: true });
-    const chat = templates.getByRole("button", { name: "New chat", exact: true });
+    const chat = page.getByRole("button", { name: "New chat", exact: true });
     await chat.waitFor();
-    assert.equal(await templates.getByRole("button").count(), 1);
-    assert.equal(await chat.locator('[data-slot="start-description"]').count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).count(), 0);
     for (const width of [350, 480, 600]) {
       await page.setViewportSize({ width, height: 820 });
       const row = await chat.boundingBox();
-      const list = await templates.boundingBox();
-      const runs = await page.getByRole("region", { name: "Run list", exact: true }).boundingBox();
-      assert.ok(row && list && runs);
-      assert.ok(Math.abs(row.width - list.width) < 1 && row.height < 48, JSON.stringify(row));
-      assert.ok(runs.y >= row.y + row.height && runs.y - row.y - row.height < 16, JSON.stringify(runs));
+      const tabs = await page.getByRole("tablist", { name: "Run views" }).boundingBox();
+      const search = await page.getByRole("searchbox", { name: "Search runs" }).boundingBox();
+      assert.ok(row && tabs && search);
+      assert.ok(row.x >= tabs.x + tabs.width && row.y < tabs.y + tabs.height && tabs.y < row.y + row.height);
+      assert.ok(row.height < 48 && search.y >= row.y + row.height, JSON.stringify({ row, search }));
     }
   });
 });
 
 for (const view of ["web", "start"] as const) {
   for (const width of [220, 400, 600, 900, 1100, 1600, 2600, 6000]) {
-    test(`fixed home stays bounded and stacks at ${width}px (${view})`, browserOnly, async () => {
+    test(`fixed home stays bounded and adapts its start controls at ${width}px (${view})`, browserOnly, async () => {
       await withPage(`view=${view}`, width, async (page) => {
         await openStart(page);
         await runsList(page);
@@ -441,8 +469,7 @@ for (const view of ["web", "start"] as const) {
           const search = main.querySelector<HTMLInputElement>('input[aria-label="Search runs"]')!.getBoundingClientRect();
           return {
             width: content.width, left: content.left, hostWidth: main.clientWidth, hostLeft: main.getBoundingClientRect().left,
-            create: { left: create.left, right: create.right, top: create.top, bottom: create.bottom },
-            runs: { left: runs.left, top: runs.top, width: runs.width },
+            createRight: create.right, runs: { left: runs.left, width: runs.width },
             searchWidth: search.width, gridWidth: grid.getBoundingClientRect().width,
             tileWidths: [...grid.children].map((tile) => tile.getBoundingClientRect().width),
             descriptionLines: getComputedStyle(grid.querySelector('[data-slot="start-description"]')!).webkitLineClamp,
@@ -452,14 +479,15 @@ for (const view of ["web", "start"] as const) {
         assert.ok(metrics.width > 0 && metrics.width <= 1280, JSON.stringify(metrics));
         assert.ok(Math.abs(metrics.left - metrics.hostLeft - (metrics.hostWidth - metrics.width) / 2) < 2);
         assert.equal(metrics.overflow, false, JSON.stringify(metrics));
-        assert.ok(metrics.tileWidths.every((tile) => tile <= metrics.gridWidth + 1));
-        assert.equal(metrics.descriptionLines, metrics.gridWidth < 640 ? "1" : "2");
         assert.ok(metrics.searchWidth > 0 && metrics.searchWidth <= metrics.runs.width);
         if (metrics.width < 1200) {
-          assert.ok(metrics.runs.top >= metrics.create.bottom, "the run list follows New run on narrow screens");
-          assert.ok(Math.abs(metrics.runs.left - metrics.create.left) < 1);
+          assert.equal(metrics.gridWidth, 0);
+          assert.ok(Math.abs(metrics.runs.width - metrics.width) < 1);
+          assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).isVisible(), true);
         } else {
-          assert.ok(metrics.runs.left >= metrics.create.right, "the run list sits beside New run on wide screens");
+          assert.ok(metrics.tileWidths.every((tile) => tile > 0 && tile <= metrics.gridWidth + 1));
+          assert.equal(metrics.descriptionLines, metrics.gridWidth < 640 ? "1" : "2");
+          assert.ok(metrics.runs.left >= metrics.createRight, "the run list sits beside New run on wide screens");
         }
         assert.equal(await page.getByRole("button", { name: "Edit Start", exact: true }).count(), 0);
         assert.equal(await page.getByRole("button", { name: "Add widget", exact: true }).count(), 0);
@@ -642,7 +670,7 @@ for (const host of ["browser", "vscode"] as const) {
       await header.getByRole("button", { name: "Runs", exact: true }).click();
       await page.getByRole("heading", { name: "Runs", exact: true }).waitFor();
       const runs = page.getByRole("list", { name: "Runs", exact: true });
-      assert.equal(await runs.getByRole("listitem").count(), 1);
+      assert.equal(await runs.getByRole("listitem").filter({ has: page.getByRole("button") }).count(), 1);
       assert.equal(await runs.getByRole("button").filter({ hasText: "Existing run" }).count(), 1);
       assert.equal(await page.locator('[data-cell="connection"]').count(), 0);
       await coordinator.click();
@@ -669,11 +697,11 @@ test("returning from a run shows the same home with its scroll position", browse
     await page.setViewportSize({ width: 1280, height: 360 });
     const start = page.locator('main[data-page="runs"]');
     await start.getByRole("list", { name: "Templates", exact: true }).waitFor();
-    await start.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    await start.evaluate((element) => { element.scrollTop = 40; });
     const run = page.getByRole("list", { name: "Runs", exact: true }).getByRole("button").first();
     await run.scrollIntoViewIfNeeded();
     const scrolled = await start.evaluate((element) => element.scrollTop);
-    assert.ok(scrolled > 0, "the narrow window lets home scroll");
+    assert.ok(scrolled > 0, "the short window lets home scroll");
     const original = await start.elementHandle();
     await run.click();
     await start.waitFor({ state: "hidden" });
@@ -717,7 +745,7 @@ test("the VS Code run header adds occupied continuation rows and removes them wh
 
 test("a narrow VS Code panel keeps more than five mini-app buttons direct and opens their editor tabs", browserOnly, async () => {
   await withPage("view=panel&host=vscode&windows=1", 320, async (page) => {
-    await page.getByRole("list", { name: "Templates", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Templates", exact: true }).waitFor();
     await page.evaluate(() => {
       window.startPageFixture.views.add("existing");
       window.startPageFixture.command({ type: "selectRun", runId: "existing" });

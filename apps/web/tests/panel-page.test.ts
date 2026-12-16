@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PanelPage } from "../src/panel/PanelPage";
-import { canDeleteRun, RunLine, RunList } from "../src/panel/RunLine";
+import { canDeleteRun, matchesRun, RunLine, RunList } from "../src/panel/RunLine";
 import { isPanelActionMessage, isPanelStateMessage, type PanelState, type ConnectionView } from "../src/panel/contract";
 
 const render = (state: PanelState) => renderToStaticMarkup(createElement(PanelPage, { state, send: () => {} }));
@@ -69,7 +69,7 @@ test("New starts with the marked default template, otherwise with New chat", () 
   const standard = render(page({ connections: [connection({ defaultEntry: "ragents.reference.circle" })] }));
   assert.match(standard, /<ul aria-label="Templates"[^>]*><li[^>]*><button[^>]*data-tile="Discussion circle"/, "the default template comes first");
   assert.match(standard, />Default</);
-  assert.equal(standard.match(/>Discussion circle</g)?.length, 1);
+  assert.equal(standard.match(/aria-label="Start Discussion circle"/g)?.length, 2, "one default per layout");
   assert.doesNotMatch(standard, />New chat</);
   const none = render(page({ connections: [connection({ state: { kind: "stopped" }, runs: [], canCreate: false })] }));
   assert.doesNotMatch(none, /aria-label="Templates"|New chat/);
@@ -88,13 +88,13 @@ test("server management retains sign-in, retry, and connect actions with the err
   assert.doesNotMatch(start, /Show error of|Sign-in for|>Retry<|>Connect</);
 });
 
-test("a run line names the cause of a locked run with a warning icon and opens nothing", () => {
+test("a run line names the cause of a locked run with a lock icon and opens nothing", () => {
   const html = render(page({ connections: [connection({ runs: [
     { id: "run-a", title: "Night bus round", state: "idle", pendingActions: 0, updatedAt: Date.now(), locked: "unsupported journal format 6" },
     { id: "run-b", title: "Balcony", state: "idle", pendingActions: 0, updatedAt: Date.now() },
   ] })] }));
-  assert.match(html, /Night bus round<\/span><span class="[^"]*text-destructive[^"]*" aria-label="Locked: unsupported journal format 6">/);
-  assert.equal(html.match(/text-destructive[^"]*" aria-label="Locked:/g)?.length, 1, "only the affected run carries the cause");
+  assert.match(html, /aria-label="Locked: unsupported journal format 6"><svg[^>]*lucide-lock/);
+  assert.equal(html.match(/aria-description="Locked:/g)?.length, 1, "only the affected run carries the cause");
   assert.match(html, /<button\b(?=[^>]*aria-disabled="true")(?=[^>]*aria-label="Night bus round")[^>]*>/);
 });
 
@@ -145,7 +145,8 @@ test("the Runs page lists only the current server's runs and offers search, hidi
   assert.match(html, />Night bus round</);
   assert.match(html, />Word game</);
   assert.match(html, /aria-label="waiting for input \(2\)"/);
-  assert.match(html, />3d</);
+  assert.match(html, /<h3[^>]*>Today<\/h3>/);
+  assert.match(html, /data-cell="time"[^>]*>\d\d:\d\d</);
   assert.doesNotMatch(html, /All servers|aria-label="Only /, "there is no server filter inside a server page");
   assert.doesNotMatch(html, /selected<|>Select all<|>Select none<|>Cancel</, "bulk actions appear only in selection mode");
   assert.doesNotMatch(html, /data-cell="connection"|Night bus round \(workshop\)/);
@@ -282,18 +283,31 @@ test("template-only access keeps its templates without exposing free creation or
   assert.doesNotMatch(runs, />Select<|>Delete</);
 });
 
-test("owner and list lines stand below the title inside the clickable item, the owner first", () => {
-  const html = render(page({ connections: [connection({ runs: [{
-    id: "run", title: "Review", state: "idle", pendingActions: 0, updatedAt: 0, notice: "updated", owner: "Alice",
-    details: [{ label: "Workspace", text: "/home/user/project", icon: "folder" }, { label: "Branch", text: "main", icon: "branch" }, { label: "Ticket", text: "ACME-7" }],
-  }, { id: "plain", title: "Plain", state: "idle", pendingActions: 0, updatedAt: 0 }] })] }));
-  assert.match(html, /aria-label="[^"]*, new activity"/);
-  assert.doesNotMatch(html, /aria-label="New activity"/);
-  const item = /<button[^>]*aria-label="Review"[^>]*>(.*?)<\/button>/s.exec(html)?.[1] ?? "";
-  assert.match(item, /class="col-\[2\/-1\][^"]*"><span[^>]*aria-label="Owner: Alice">Alice<\/span><span[^>]*aria-label="Workspace: \/home\/user\/project">.*?lucide-folder.*?\/home\/user\/project<\/span><\/span><span[^>]*aria-label="Branch: main">.*?lucide-git-branch.*?main<\/span><\/span><span[^>]*aria-label="Ticket: ACME-7"><span[^>]*>ACME-7<\/span><\/span><\/span>/s,
-    "owner, then the lines in their order; a line without an icon shows only its text");
-  const plain = /<button[^>]*aria-label="Plain"[^>]*>(.*?)<\/button>/s.exec(html)?.[1] ?? "";
-  assert.doesNotMatch(plain, /col-\[2\/-1\]/, "without owner and lines there is no second line");
+test("one grid groups local days, with full metadata in the row description and a short folder name", () => {
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 45);
+  const review = {
+    id: "run", title: "Review", state: "ended" as const, pendingActions: 0, updatedAt: yesterday.getTime(), notice: "updated" as const, owner: "Team",
+    details: [{ label: "Workspace", text: "work/project", icon: "folder" as const }, { label: "Branch", text: "main", icon: "branch" as const }, { label: "Ticket", text: "Task-7" }],
+  };
+  const runs = [review, { ...review, id: "older", updatedAt: 0 }, ...connection().runs];
+  const html = render(page({ connections: [connection({ runs })] }));
+  assert.equal(html.match(/<ul aria-label="Runs"/g)?.length, 1);
+  assert.equal(html.match(/<h3/g)?.length, 3);
+  assert.match(html, />Today<.*>Yesterday<.*>23:45</s);
+  assert.match(html, /aria-description="ended, new activity \/ Owner: Team \/ Workspace: work\/project \/ Branch: main \/ Ticket: Task-7/);
+  assert.match(html, /aria-label="ended, new activity".*lucide-circle-check/s);
+  assert.match(html, /aria-label="Workspace: work\/project"><svg[^>]*lucide-folder.*?>project</s);
+  assert.equal(html.match(/data-cell="details"/g)?.length, 2, "duplicate titles in one folder show details across days");
+  assert.doesNotMatch(render(page({ connections: [connection({ runs: [review] })] })), /data-cell="details"/);
+  const owners = render(page({ connections: [connection({ runs: [review, { ...review, id: "another", owner: "Reviewer" }] })] }));
+  assert.match(owners, /data-cell="details"[^>]*>Reviewer</, "different owners stand out even with a common branch");
+  for (const query of ["review", "team", "work", "main", "task-7"]) assert.ok(matchesRun(review, query));
+  assert.equal(matchesRun(review, "unknown"), false);
+  const result = renderToStaticMarkup(createElement(RunList, {
+    label: "Runs", query: "main", runs: [review], children: (row) => createElement(RunLine, { ...row, onOpen: () => {} }),
+  }));
+  assert.match(result, /data-cell="details"[^>]*>main</);
 });
 
 const sharedRuns: ConnectionView["runs"] = [
@@ -310,7 +324,7 @@ test("bulk selection permits locked and owner-shared runs, but excludes sharees 
     assert.equal(canDeleteRun(connection({ canDelete: false }), run), false, run.title);
   }
   const html = renderToStaticMarkup(createElement(RunLine, {
-    run: locked, selecting: true, selectable: canDeleteRun(connection(), locked), selected: true, onOpen: () => {},
+    run: locked, time: "now", inline: "", selecting: true, selectable: canDeleteRun(connection(), locked), selected: true, onOpen: () => {},
   }));
   assert.match(html, /<[^>]+(?=[^>]*aria-label="Select Plain run")(?=[^>]*aria-checked="true")[^>]*>/);
   assert.match(html, /Locked: Unsupported journal format/);
@@ -326,7 +340,7 @@ test("shared runs carry an indicator, a sharee row says what the share permits, 
   assert.match(html, /<button(?=[^>]*aria-label="Share Own review")(?=[^>]*aria-description="Share \.\.\.")[^>]*>/);
   assert.match(html, /aria-label="Share Plain run"/);
   assert.doesNotMatch(html, /aria-label="Share Viewed run"|aria-label="Share Joined run"/, "a sharee never changes the sharing");
-  assert.equal(html.match(/data-cell="share"/g)?.length, 4, "every row keeps its action cell, so the columns stay aligned");
+  assert.equal(html.match(/data-cell="share"/g)?.length, 2, "only actionable rows overlay the time");
   assert.match(html, /aria-label="Delete Own review"/);
   assert.match(html, /aria-label="Delete Plain run"/);
   assert.doesNotMatch(html, /aria-label="Delete Viewed run"|aria-label="Delete Joined run"/);
@@ -338,17 +352,17 @@ test("shared runs carry an indicator, a sharee row says what the share permits, 
 test("home offers Share ... and shows a short notice, such as for a share taken back", () => {
   const html = render(page({ notice: "This run is no longer available to you.", connections: [connection({ runs: sharedRuns })] }));
   assert.match(html, /role="status">This run is no longer available to you\.<\/p>/);
-  assert.match(html, /<ul aria-label="Runs" class="[^"]*grid-cols-\[auto_minmax\(0,1fr\)_auto_auto\]/);
+  assert.match(html, /<ul aria-label="Runs" class="[^"]*grid-cols-\[auto_minmax\(0,1fr\)_fit-content/);
   assert.match(html, /aria-label="Share Own review"/);
   assert.doesNotMatch(render(page()), /no longer available/);
 });
 
 test("in selection mode a row that cannot be deleted keeps an empty checkbox cell and no checkbox", () => {
-  const rows = sharedRuns.slice(0, 3).map((run) => createElement(RunLine, {
-    key: run.id, run, selecting: true, selectable: run.sharedAccess === undefined, onOpen: () => {},
+  const html = renderToStaticMarkup(createElement(RunList, {
+    label: "Runs", query: "", runs: sharedRuns.slice(0, 3), selecting: true,
+    children: (row) => createElement(RunLine, { ...row, selecting: true, selectable: row.run.sharedAccess === undefined, onOpen: () => {} }),
   }));
-  const html = renderToStaticMarkup(createElement(RunList, { label: "Runs", selecting: true, children: rows }));
-  assert.match(html, /grid-cols-\[auto_auto_minmax\(0,1fr\)_auto\]/);
+  assert.match(html, /grid-cols-\[auto_auto_minmax\(0,1fr\)_fit-content/);
   assert.match(html, /aria-label="Select Own review"/);
   assert.doesNotMatch(html, /aria-label="Select Viewed run"/);
   assert.match(html, /<li[^>]*><span aria-hidden="true"><\/span><button[^>]*aria-label="Viewed run"/);

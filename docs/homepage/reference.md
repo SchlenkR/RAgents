@@ -9343,7 +9343,7 @@ export declare function StartupNotice({ children, className, state }: {
 import { type ConnectionStateName, type RunStateName } from "./state-vocabulary";
 export declare const runStateTone: (state: RunStateName) => string;
 export declare const connectionStateTone: (state: ConnectionStateName) => string;
-/** The whole run state in one glyph: the tone carries the state, a dot inside the ring says something is new. */
+export declare const runStateLabel: (state: RunStateName, open: number, notice?: "unseen" | "updated") => string;
 export declare function RunStateIcon({ state, open, notice, className }: {
     state: RunStateName;
     open?: number;

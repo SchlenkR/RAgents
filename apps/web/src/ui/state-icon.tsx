@@ -42,15 +42,17 @@ const markClass = "inline-flex flex-none items-center gap-1";
 
 const NOTICE_WORDS = { unseen: "not viewed yet", updated: "new activity" } as const;
 
-/** The whole run state in one glyph: the tone carries the state, a dot inside the ring says something is new. */
+export const runStateLabel = (state: RunStateName, open: number, notice?: "unseen" | "updated") =>
+  notice ? `${runStateWord(state, open)}, ${NOTICE_WORDS[notice]}` : runStateWord(state, open);
+
 export function RunStateIcon({ state, open = 0, notice, className }: { state: RunStateName; open?: number; notice?: "unseen" | "updated"; className?: string }) {
   const mark = RUN_MARKS[state];
-  const word = notice ? `${runStateWord(state, open)}, ${NOTICE_WORDS[notice]}` : runStateWord(state, open);
-  const Icon = notice && !mark.spinning ? CircleIcon : mark.Icon;
+  const word = runStateLabel(state, open, notice);
+  const Icon = mark.Icon;
   return <span className={cn(markClass, mark.tone, className)} aria-label={word}>
     <span className="relative inline-flex">
       <Icon className={cn("size-3.5", mark.spinning && "animate-spin motion-reduce:animate-none")} />
-      {notice && <span aria-hidden className="absolute inset-0 m-auto size-1.5 rounded-full bg-info" />}
+      {notice && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-info ring-1 ring-background" />}
     </span>
     {state === "waiting" && open > 0 && <span aria-hidden className="text-sm font-semibold tabular-nums">{open}</span>}
     <span className="sr-only">{word}</span>

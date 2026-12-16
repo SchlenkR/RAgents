@@ -2992,7 +2992,7 @@ OCR fallback processing. TypeScript actors receive files as referenced artifacts
 The composer slot `toolbarLeft` is reachable only for the owner of the surface; the host deliberately offers no general
 composer toolbar slot.
 
-Start tiles appear in the Runs view (the building block `StartTiles` in
+Start tiles appear in the wide Runs view (the building block `StartTiles` in
 `apps/web/src/StartTiles.tsx`) and as single `StartTile` items in the run script list of an open
 run (`RunScriptMenu`); no dialog shows them. These lists omit templates with `listed: false`.
 One path in `RunPanelApp` (`startNew`) handles a click in Runs or a plugin view, a `newRun`
@@ -3022,7 +3022,7 @@ the draft without creating a run; the page below stays as it was, in VS Code wit
 the extension. While start options are loading or being saved, such as the preset from VS Code,
 the dialog shows "Opening template" instead of the guide; a preset that does not apply names its
 cause there (`presetErrors`, described with the run panel's host below), and the guide does not open.
-The tile of a running start (`StartTiles` prop `starting`, an `entryId` or none for New chat)
+The tile of a running start in the wide layout (`StartTiles` prop `starting`, an `entryId` or none for New chat)
 keeps full opacity, carries `aria-busy`, and shows a `Spinner` with "Starting ..." in the
 top-right action position (`StartTile` prop `starting`); meanwhile every tile is locked.
 During the start dialog, the live stream and periodic query of the hidden run list pause.
@@ -3139,7 +3139,7 @@ Today, Yesterday, and after that individual date headings. Older runs with new a
 therefore appear at the top again. The cards get a subtle colored header area.
 Blue with a running icon means running work of any actor of the run, including
 assigned workers; without active work the status reads Idle or Open, not Done.
-A dot inside the run's state ring replaces the state glyph when the journal revision is newer
+A dot beside the state glyph marks the run when the journal revision is newer
 than the last viewed state, or when there is no personal read state; the state's
 accessible name then adds "new activity" or "not viewed yet", for example "Running, new activity".
 The server keeps the read state per user and run (without sign-in for the one access): the run panel
@@ -3170,15 +3170,13 @@ five-second fetch remains for further metadata. The actual model response has
 no guaranteed immediate running time. Titles from `run_configure` or a prepared setup
 still take precedence; stored automatic titles are kept when the model changes.
 
-The Runs view starts new work through the tiles beside its complete run list, or above it when narrow. Single and multiple deletion with All/None, confirmation, and
+Runs offers start tiles beside the list or compact start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
 visible errors are kept; the profile rights determine whether opening, creating, or
 deleting is offered. Without a run read right and without a visible contribution there is no corner.
 The global header contains the logo, Runs first, plugin page entries, the global coordinator, and
 its actions. Controls wrap as the available width requires. The logo is a ghost button with the accessible name "Home"
-(`showStart`), with hover background and focus ring and the same footprint as the bare logo. Run layout actions share the run title row. `PanelPage` gives Runs
-and Server the same top offset (`pt-6`), so their content begins at one height below the
-header; sections on a page are `gap-8` apart, a section heading is `gap-3` above its content,
-and all lists stay inside the centered 1280-pixel column.
+(`showStart`), with hover background and focus ring and the same footprint as the bare logo. Run layout actions share the run title row. `PanelPage` centers Runs
+and Server in the same 1280-pixel column. Runs uses a smaller top inset below 1200 pixels.
 Long titles truncate within the available space; the menu remains reachable.
 
 Settings and Help are available through the header menu. Help opens the bundled
@@ -3797,9 +3795,8 @@ inputs next to it), idle, ended, failed, or cancelled; a server is connected,
 ready, starting, sign-in required, unreachable, or stopped, plus failed and
 no access as the two error cases. `panel/connection-state.ts` maps `ConnectionView` onto this: a
 connected local profile is **ready**, a connected server **connected**. No plugin,
-tool, or mini-app name ever appears as a state. The time is compact and without "ago"
-(`ui/relative-time.ts`): `now` under one minute, then `5min`, `3h`, `1d`, `2d`, from seven
-days on the date `09/13`; the written-out form is in the accessible name. No state icon ever carries
+tool, or mini-app name ever appears as a state. Today's run times use `shortTime` from `ui/relative-time.ts`
+("now", "5min", "3h"). Earlier groups show local 24-hour times. No state icon ever carries
 the stop glyph (a square, alone or in a circle): a stopped run uses `CircleSlashIcon` in the
 warning tone, cancelled work the same circle with a slash in the muted tone, and an unreachable
 server the slash in the destructive tone. Ended work has a check mark in a circle; idle work and
@@ -3820,10 +3817,16 @@ stays full width. The Runs search field and run rows share the same bounded colu
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the
 document and moving focus scrolls only the page.
 
-**Runs** is one fixed view. Its New run section uses the existing `StartTiles`; the complete list
-uses `RunsPage`, `RunList`, and `RunLine`. From 1200 pixels of panel content width, templates stand beside
-the list; below that they stack. It has no arranging or per-user layout state. Header
-navigation always exposes it first as `page=runs`, including when a plugin page is the home.
+**Runs** is the first header entry (`page=runs`) even when a plugin page is home.
+Below 1200 pixels of panel content width, `RunsPage` places `StartMenu` beside the view tabs
+and omits the page and start headings. The primary button starts the listed default template
+or, if there is none and `canCreateFree` allows it, "New chat". The "Templates" dropdown
+lists the remaining templates with their descriptions, including all permitted templates
+when there is no primary button. An empty menu is omitted. A start disables both controls
+and shows "Starting ..." and a spinner on the primary button or the sole menu trigger.
+Without `canCreate` neither layout shows start controls. From 1200 pixels the page has
+a "Runs" heading and places `StartTiles` left of the list. Both layouts use `startChoices`
+and the same start handler, including "Set up" for guided templates.
 
 **New run** is absent when the selected server allows no new runs. Its first tile is the default template from
 `ConnectionView.defaultEntry` with the marker "Default" in the title row, or the entry "New chat"
@@ -3846,28 +3849,33 @@ width and would become a list with a detail page at 420 pixels (decisions of 09/
 09/21/2026). The tiles are the building block `StartTiles`; the run script list of an open run
 shows the same single `StartTile`.
 
-**The run list** shows the selected server's complete list in `RunList`
-(`panel/RunLine.tsx`): a CSS grid with columns for state, title, and time, with a checkbox first
-in selection mode. Every row and its button use `grid-cols-subgrid`, so their columns align.
-Below the title, inside the same button, a second line
-names the owner (`ConnectionRun.owner`) and then the metadata lines (`ConnectionRun.details`), each
-with its icon (`FolderIcon`, `GitBranchIcon`) and accessible name "label: text"; hover, focus, and click
-cover the whole item, in selection mode the click toggles it. `RunCard` is a size container
-(`@container/runs`): in a card narrower than 360 pixels the second line drops, below 280 pixels the
-time as well, in the Runs view. The gap to the second line is
-smaller than the gap between items. State and pending actions come from `ragents.runs.list`, which
+**The run list** in `panel/RunLine.tsx` orders visible runs by descending last activity.
+`RunList` inserts headings for local calendar days ("Today", "Yesterday", then dates) in
+one grid. A minute timer refreshes the groups and times. Each `RunLine` and its button use
+column subgrids. Rows are single lines at least 28 pixels high with state, flexible title,
+folder and a fixed right-aligned time in the UI font with tabular digits. A checkbox column
+precedes the state in selection mode. The first folder detail supplies its last path component.
+The longest name sizes the shared column up to the smaller of 30 percent and 11 em.
+Longer names truncate with an ellipsis. Missing folders leave the cell empty.
+
+The button's accessible name is the title. Its accessible description and shared tooltip
+include state or lock reason, sharing, owner, all full detail values and local date and time.
+Search results and duplicate title and folder name pairs across visible days show additional
+values alongside the title. Matches come first, then values that differ within the group. Hover, focus and click cover the
+row, with selection toggling on click for selectable runs.
+State and pending actions come from `ragents.runs.list`, which
 derives them from the journal: running while an actor has a running turn or the session works,
 otherwise waiting with pending actions, ended when every non-human actor has stopped, otherwise
 idle (`run-list-state.ts`). The extension loads no run view for the list; its
-badge sums `pendingActions` of the selected environment. A locked run shows a red notice icon
-whose accessible name identifies the cause.
+badge sums `pendingActions` of the selected environment. A locked run shows a lock in the destructive tone and is dimmed without dimming the focus ring.
 The sharing comes from the same list (`connectionRunOf` in `run-overview.ts`): next to the title a
 run with `ConnectionRun.shared` shows `UsersIcon` with the accessible name "Shared", one with
 `sharedAccess` `EyeIcon` ("Shared with you - view only") or `UsersIcon` ("Shared with you - can
-operate"). As soon as a listed row offers sharing or deletion, the list gets one more column
-at the end. A row with `canShare` has the icon button "Share ..." (`aria-label` "Share <title>")
-outside the row's button, beside its delete button when permitted. Rows without actions keep
-an empty cell, so the columns stay aligned. The share button sends `openSharing` with
+operate"). Sharing and deletion buttons occupy the time cell on row hover or focus within the
+row and remain reachable by keyboard. A coarse pointer keeps them visible, as does an open
+sharing panel for its row. Rows without actions retain the time. The share button
+(`aria-label` "Share <title>") is available with `canShare`, outside the open button.
+The share button sends `openSharing` with
 server and run; the host loads `ragents.runs.sharing` into `PanelState.sharing` (connection, run,
 `result`, `pending`, `error`), and `PanelPage` shows `SharePanel` as long as it is set, anchored
 to the row's share action or the top of the page when that action is unavailable. `ShareContent`
@@ -3887,7 +3895,8 @@ state in both the browser and VS Code, and an answer for a panel closed meanwhil
 
 `RunsPage` has "All runs" and "Shared by me" tabs (`OverflowTabs`). The latter uses only the run list's
 owner-specific `sharing` summaries and lists each run's recipients with View or Operate access.
-Search matches the title, recipient names, and Everyone. `SharedRuns` opens a run and offers
+`SharedRuns` uses the same grouped rows, with recipients and access below each run.
+Search also matches recipient names and Everyone. The view offers
 "Revoke" per recipient and "Revoke all" per run. `revokeShare` sends a target to
 `ragents.runs.revoke`, which changes the current server sharing rather than replacing it from
 the displayed snapshot. `PanelState.revoking` holds pending state and inline errors; both hosts
@@ -3895,14 +3904,10 @@ use `revokeSharing` and refresh after success. Revocation requires `canShare`; a
 can still inspect their outgoing shares. Revoking an individual share leaves Everyone access
 intact and names that effect. All-runs selection and deletion stay in their own tab.
 
-**All runs** shows the complete list in one `RunCard`: search over title, "Hide ended", and a
-selection mode with checkboxes. Search (the shared `SearchInput`, whose own clear button replaces the browser's) and the
-actions share one toolbar row at the top of the card (they wrap in a narrow panel); it sticks flush to the top of the page
-while the list scrolls and has the card's surface, so it never shows as a slab on the backdrop. Rows are separated by `border` lines (1.35:1 against every surface). A row's
-hover fill spans the whole row including its actions, except for a locked run, whose row is dimmed
-without dimming its focus ring. Selection replaces "Hide ended" and "Select" with "Select all", the selected count,
-"Delete", and "Cancel" in that order (all outlined buttons, "Delete" destructive), without a bottom bar. Start tiles
-and the run card have a `border` frame and `shadow-card` so that they stand out from the backdrop in every palette. "Select all" toggles only visible
+**All runs** has an unframed list. Its sticky toolbar keeps `SearchInput`, "Hide ended" and
+"Select" together and wraps when needed. Both tabs search titles, owners and full detail
+values. Selection keeps search and replaces the normal actions with the selected count,
+"Select all", "Delete" and "Cancel". "Select all" toggles only visible
 deletable runs, including locked runs, and becomes "Select none" when all of them are selected;
 selections outside the current search remain unchanged. "Delete" is disabled at zero and deletes
 several runs after a confirmation question in the existing dialog. "Cancel" clears the selection
@@ -3925,7 +3930,7 @@ registering, it waits for the registration (`ConnectionSession.registeredWorkspa
 its current preparation step in a progress notification. The run panel applies only start options the
 template does not fix (`withoutFixedStartOptions`). Direct templates use `startLaunch`, guided
 ones open only their guide over Runs, as in the browser. Closing the guide leaves this server's
-Runs view as it was. A cancelled folder choice or failed start releases the pending tile; an environment
+Runs view as it was. A cancelled folder choice or failed start releases the start controls; an environment
 switch or newer navigation prevents a late start result from reopening the old environment.
 An already created run remains on its server. Until its first message, a new run exists only in the
 frame; the extension keeps its start options with the selection and sends them again with

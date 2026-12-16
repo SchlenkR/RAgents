@@ -47,6 +47,11 @@ const buildFixture = async (): Promise<string> => {
 let fixtureUrl: Promise<string> | undefined;
 const launchBrowser = () => chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" });
 
+const chooseTemplate = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+};
+
 for (const host of ["browser", "vscode"] as const) {
   test(`a plugin page lists metadata from all visible runs and opens the selected run in ${host}`, {
     skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 90_000,
@@ -60,7 +65,8 @@ for (const host of ["browser", "vscode"] as const) {
       await page.goto(`${url}?host=${host}&documents`);
       const section = page.getByRole("region", { name: "Work documents", exact: true });
       await page.getByRole("list", { name: "Runs", exact: true }).waitFor();
-      assert.equal(await page.getByRole("list", { name: "Runs", exact: true }).getByRole("listitem").count(), 7);
+      const rows = page.getByRole("list", { name: "Runs", exact: true }).getByRole("listitem").filter({ has: page.getByRole("button") });
+      assert.equal(await rows.count(), 7);
       assert.equal(await section.count(), 0);
       await page.locator("header").first().getByRole("button", { name: "Documents", exact: true }).click();
       await section.waitFor();
@@ -100,12 +106,12 @@ test("the VS Code panel starts on the server's Runs view and keeps one loading s
     assert.equal(await notice.getAttribute("data-startup"), "working");
     assert.equal(await notice.locator("[role=progressbar]").count(), 1, "Loading the profile shows the same progress as the run.");
     await page.evaluate(() => window.runStartFixture.activate());
-    await startPage.getByRole("list", { name: "Templates", exact: true }).waitFor();
+    await startPage.getByRole("button", { name: "Templates", exact: true }).waitFor();
     assert.equal(await notice.count(), 0, "Without a run, VS Code shows the server's Runs view immediately.");
     assert.ok((await page.evaluate(() => window.runStartFixture.notifications)).some((message) => message.type === "ready"));
 
     await page.evaluate(() => { window.runStartFixture.holdStart = true; });
-    await page.getByRole("list", { name: "Templates", exact: true }).locator('button[data-tile="Setup template"]').click();
+    await chooseTemplate(page, "Start Setup template");
     await page.waitForFunction(() => window.runStartFixture.calls.includes("ragents.chat.start"));
     assert.equal(await titleOf(), "Starting run");
     assert.equal(await detailOf(), "Starting the template.");
@@ -246,13 +252,29 @@ const activeRun = (page: Page) => page.evaluate(() => window.runStartFixture.act
 const pause = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 300)));
 const browserOnly = { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 90_000 };
 
+test("the narrow Runs view offers only permitted starts", browserOnly, async () => {
+  for (const rights of ["runs.read", "runs.read,runs.write"]) {
+    await withPanel(async (page) => {
+      await page.getByRole("tablist", { name: "Run views" }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "New chat", exact: true }).count(), 0);
+      const templates = page.getByRole("button", { name: "Templates", exact: true });
+      if (rights === "runs.read") assert.equal(await templates.count(), 0);
+      else {
+        await templates.click();
+        await page.getByRole("menuitem", { name: "Set up Round with a guide", exact: true }).waitFor();
+        assert.equal(await page.getByRole("menuitem").count(), 4);
+      }
+    }, `?rights=${rights}`);
+  }
+});
+
 for (const host of ["browser", "vscode"] as const) {
   test(`a guided template opens only its guide over home, which closes completely and starts with its answer, in ${host}`, browserOnly, () => withPanel(async (page) => {
-    const templates = page.getByRole("list", { name: "Templates", exact: true });
+    const templates = page.getByRole("button", { name: "Templates", exact: true });
     const dialog = page.getByRole("dialog");
     const apply = dialog.getByRole("button", { name: "Apply topic", exact: true });
     const openGuide = async () => {
-      await templates.locator('button[data-tile="Round with a guide"]').click();
+      await chooseTemplate(page, "Set up Round with a guide");
       await apply.waitFor();
       assert.equal(await dialog.count(), 1, "The guide is the only dialog.");
       assert.equal(await dialog.getByRole("heading", { name: "Round with a guide", exact: true }).count(), 1);
@@ -262,7 +284,7 @@ for (const host of ["browser", "vscode"] as const) {
       await page.locator('[data-slot="dialog-content"]').waitFor({ state: "detached" });
       await templates.waitFor();
       assert.equal(await page.locator('[role="dialog"], [data-slot="dialog-overlay"]').count(), 0, `${way} leaves no dialog in the page.`);
-      assert.equal(await templates.getByRole("button", { disabled: true }).count(), 0, `${way} leaves Start as it was.`);
+      assert.equal(await templates.isEnabled(), true, `${way} leaves Start as it was.`);
       assert.equal(await page.locator("[data-startup]").count(), 0);
       assert.deepEqual(await starts(page), [], `${way} creates no run.`);
       assert.equal(await activeRun(page), undefined);
@@ -304,7 +326,7 @@ for (const host of ["browser", "vscode"] as const) {
 
 test("host navigation switches Start and Runs within the selected server and selectRun null returns to Start", browserOnly, () => withPanel(async (page) => {
   await page.evaluate(() => window.runStartFixture.command({ type: "showPage", page: "runs" }));
-  await page.getByRole("heading", { name: "Runs", exact: true }).waitFor();
+  await page.getByRole("tablist", { name: "Run views", exact: true }).waitFor();
   await page.getByRole("list", { name: "Runs", exact: true }).getByRole("button", { name: /Existing run/ }).waitFor();
   assert.equal(await page.getByRole("button", { name: /^Only / }).count(), 0);
   await page.evaluate(() => window.runStartFixture.command({ type: "showPage", page: "start", notice: "The run is no longer shared." }));
@@ -315,7 +337,7 @@ test("host navigation switches Start and Runs within the selected server and sel
   });
   await page.waitForFunction(() => window.runStartFixture.activeRun() === "existing");
   await page.evaluate(() => window.runStartFixture.command({ type: "selectRun", runId: null }));
-  await page.getByRole("list", { name: "Templates", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Templates", exact: true }).waitFor();
   assert.equal(await activeRun(page), undefined);
   assert.equal(await page.getByText("The run is no longer shared.", { exact: true }).count(), 0, "Selecting the home page clears the old notice.");
 }));
@@ -378,7 +400,7 @@ test("in the browser a template on home shows the start progress at once", brows
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${url}?host=browser`);
     await page.evaluate(() => { window.runStartFixture.holdStart = true; });
-    await page.getByRole("list", { name: "Templates", exact: true }).locator('button[data-tile="Setup template"]').click();
+    await chooseTemplate(page, "Start Setup template");
     await page.waitForFunction(() => window.runStartFixture.starts.length === 1);
     const notice = page.locator("[data-startup]");
     assert.equal(await notice.locator("strong").textContent(), "Starting run");
@@ -472,12 +494,12 @@ test("a script without declared parameters is asked for them first and then star
 
 for (const host of ["browser", "vscode"] as const) {
   test(`a script that declares parameters asks for them in the start dialog and starts with the submitted values in ${host}`, browserOnly, () => withPanel(async (page) => {
-    const templates = page.getByRole("list", { name: "Templates", exact: true });
+    const templates = page.getByRole("button", { name: "Templates", exact: true });
     const dialog = page.getByRole("dialog");
     const form = dialog.getByRole("form", { name: "Parameters" });
     const submit = form.getByRole("button", { name: "Start", exact: true });
     const topic = form.getByRole("textbox", { name: "Topic *", exact: true });
-    await templates.locator('button[data-tile="Parameter template"]').click();
+    await chooseTemplate(page, "Start Parameter template");
     await form.waitFor();
     assert.equal(await dialog.count(), 1, "The form is the only dialog.");
     assert.equal(await dialog.getByRole("heading", { name: "Parameter template", exact: true }).count(), 1);
@@ -496,7 +518,7 @@ for (const host of ["browser", "vscode"] as const) {
     assert.deepEqual(await starts(page), [], "Cancel creates no run.");
     assert.equal(await activeRun(page), undefined);
 
-    await templates.locator('button[data-tile="Parameter template"]').click();
+    await chooseTemplate(page, "Start Parameter template");
     await form.waitFor();
     await submit.click();
     await form.getByRole("alert").filter({ hasText: "This field is required." }).waitFor();

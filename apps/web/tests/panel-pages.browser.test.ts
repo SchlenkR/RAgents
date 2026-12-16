@@ -61,7 +61,7 @@ test("Home shows one server's runs and templates and sends each action to that s
   const url=await preparePage({theme:"dark",page:"start",profileSuggestions:[],connections:[workshop]});
   const browser=await launch();
   try{
-    const page=await browser.newPage({viewport:{width:900,height:1100}});await page.goto(url);
+    const page=await browser.newPage({viewport:{width:1400,height:1100}});await page.goto(url);
     await page.getByRole('heading',{name:'Runs',exact:true}).waitFor();
     assert.deepEqual(await page.getByRole('heading',{level:2}).allTextContents(),['New run']);
     assert.equal(await page.getByRole('heading',{level:1,name:'Runs'}).count(),1);
@@ -77,7 +77,7 @@ test("Home shows one server's runs and templates and sends each action to that s
     assert.deepEqual(await templates.getByRole('button').evaluateAll((items)=>items.map((item)=>item.getAttribute('data-tile'))),
       ['New chat','Collection board','Notes board','Discussion circle','Word game']);
     await mkdir(shots,{recursive:true});
-    await shoot(page,`${shots}start-900.png`);
+    await shoot(page,`${shots}start-1400.png`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 
     await tile('Discussion circle').click();
@@ -91,11 +91,13 @@ test("Home shows one server's runs and templates and sends each action to that s
     await page.locator('button[aria-label="Balcony plan south side"]').click();
     assert.deepEqual(await sent(page),{action:'openRun',name:'workshop',runId:'run-b'});
 
+    await page.getByRole('button',{name:'Balcony plan south side',exact:true}).hover();
     await page.getByRole('button',{name:'Delete Balcony plan south side',exact:true}).click();
     const deletion=page.getByRole('dialog',{name:'Delete one run?'});
     await deletion.getByText('The run "Balcony plan south side"',{exact:false}).waitFor();
     await deletion.getByRole('button',{name:'Cancel',exact:true}).click();
     assert.deepEqual(await sent(page),{action:'openRun',name:'workshop',runId:'run-b'},'cancel keeps the run');
+    await page.getByRole('button',{name:'Balcony plan south side',exact:true}).hover();
     await page.getByRole('button',{name:'Delete Balcony plan south side',exact:true}).click();
     await deletion.getByRole('button',{name:'Delete',exact:true}).click();
     assert.deepEqual(await sent(page),{action:'deleteRuns',name:'workshop',runIds:['run-b']});
@@ -125,9 +127,9 @@ test("Runs searches, hides ended runs and deletes confirmed selections on the cu
   const browser=await launch();
   try{
     const browserContext=await browser.newContext({viewport:{width:420,height:1100}});const page=await browserContext.newPage();await page.goto(url);
-    await page.getByRole('heading',{name:'Runs'}).waitFor();
+    await page.getByRole('tab',{name:'All runs',exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Server',exact:true}).count(),0,'the header carries only back and the title');
-    const lines=()=>page.locator('ul[aria-label="Runs"] > li').count();
+    const lines=()=>page.getByRole('list',{name:'Runs',exact:true}).getByRole('listitem').count();
     assert.equal(await lines(),3,"only the selected server's runs are here");
     assert.equal(await page.getByRole('button',{name:/^Only /}).count(),0,'there is no server filter');
     assert.equal(await columnEdges(page,'Runs','time'),1,'the time column is at the same edge in all lines');
@@ -147,6 +149,7 @@ test("Runs searches, hides ended runs and deletes confirmed selections on the cu
     await page.getByRole('status').filter({hasText:'No matching run.'}).waitFor();
     await page.getByLabel('Search runs').fill('');
 
+    await page.getByRole('button',{name:'Word game: sun',exact:true}).hover();
     await page.getByRole('button',{name:'Delete Word game: sun',exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
     assert.deepEqual(await sent(page),{action:'deleteRuns',name:'workshop',runIds:['run-c']});
@@ -180,7 +183,7 @@ test("Runs searches, hides ended runs and deletes confirmed selections on the cu
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 
     await setPage(page,'start');
-    await page.getByRole('heading',{name:'Runs',exact:true}).waitFor();
+    await page.getByRole('tab',{name:'All runs',exact:true}).waitFor();
     await page.setViewportSize({width:420,height:1100});
     assert.equal(await page.getByRole('button',{name:'Back to home'}).count(),0);
     context.diagnostic(`Screenshots: ${shots}`);
@@ -210,7 +213,7 @@ for (const theme of ["light", "dark"]) {
         await button("Hide ended").click();
         await button("Select").click();
         await count(0);
-        assert.deepEqual(await toolbar.locator(":scope > *").allTextContents(), ["Select all", "0 selected", "Delete", "Cancel"]);
+        assert.deepEqual(await toolbar.locator(":scope > *").allTextContents(), ["0 selected", "Select all", "Delete", "Cancel"]);
         assert.equal(await button("Delete").isDisabled(), true);
         assert.equal(await page.getByRole("checkbox").count(), 2, "locked runs can be selected, sharees cannot");
         await search.focus();
@@ -256,7 +259,7 @@ for (const theme of ["light", "dark"]) {
         await search.fill("");
         await button("Select none").waitFor();
         await count(3);
-        assert.deepEqual(await toolbar.locator(":scope > *").allTextContents(), ["Select none", "3 selected", "Delete", "Cancel"]);
+        assert.deepEqual(await toolbar.locator(":scope > *").allTextContents(), ["3 selected", "Select none", "Delete", "Cancel"]);
         assert.equal(await button("Delete").evaluate((item) => getComputedStyle(item).boxShadow), "none");
         if (width === 900) {
           const directory = process.env.RAGENTS_SCREENSHOT_DIR ?? shots;
@@ -290,22 +293,22 @@ for (const theme of ["light", "dark"]) {
 
 test("a long run title stays within the panel width and the page scrolls vertically",{skip,timeout:120_000},async()=>{
   const longTitle="ReadTASKmdAndCarryOutExactlyThisTask".repeat(5);
-  const connection={...workshop,runs:[run("run-long",longTitle,"running",1),...workshop.runs]};
+  const connection={...workshop,runs:[run("run-long",longTitle,"running",1),...workshop.runs, ...Array.from({length:12}, (_, i) => run(`more-${i}`, `Task ${i}`, "idle", i+2))]};
   const url=await preparePage({theme:"dark",page:"start",profileSuggestions:[],connections:[connection]});
   const browser=await launch();
   try{
     const browserContext=await browser.newContext({viewport:{width:420,height:380}});const page=await browserContext.newPage();await page.goto(url);
-    await page.locator('button[data-tile="Word game"]').waitFor();
+    await page.getByRole('button',{name:'Templates',exact:true}).waitFor();
     const templates=await page.evaluate(()=>{
       const main=document.querySelector('main')!;
       main.scrollTop=100;
       return {
-        tilesOverflow:document.querySelector('ul[aria-label="Templates"]')!.getBoundingClientRect().width-main.getBoundingClientRect().width,
+        overflow:main.scrollWidth-main.clientWidth,
         scrollRoom:main.scrollHeight-main.clientHeight,
         scrollTop:main.scrollTop,
       };
     });
-    await page.getByRole('heading',{name:'Runs',exact:true}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Runs',exact:true}).count(),0);
 
     const metrics={...templates,...await page.evaluate((title)=>{
       const span=[...document.querySelectorAll(`button[aria-label="${title}"] span`)].find((item)=>item.childElementCount===0&&item.textContent===title)!;
@@ -315,7 +318,7 @@ test("a long run title stays within the panel width and the page scrolls vertica
       };
     },longTitle)};
     assert.ok(metrics.documentOverflow<=0,`the page overflows ${metrics.documentOverflow}px to the right`);
-    assert.ok(metrics.tilesOverflow<=0,`the template grid is ${metrics.tilesOverflow}px wider than the panel`);
+    assert.ok(metrics.overflow<=0,`the content is ${metrics.overflow}px wider than the panel`);
     assert.ok(metrics.titleClipped>0,'the long run title is cut off with an ellipsis');
     assert.ok(metrics.scrollRoom>0,'the page has a vertical scroll area');
     assert.ok(metrics.scrollTop>0,'the page can be scrolled down');
@@ -360,9 +363,9 @@ test("Runs saves every sharing choice immediately, keeps the returned state open
   const browser=await launch();
   try{
     const page=await browser.newPage({viewport:{width:420,height:900}});await page.goto(url);
-    await page.getByRole('heading',{name:'Runs'}).waitFor();
+    await page.getByRole('tab',{name:'All runs',exact:true}).waitFor();
     assert.equal(await columnEdges(page,'Runs','time'),1,'the action column keeps the time column aligned');
-    assert.equal(await columnEdges(page,'Runs','share'),1,'every row has its action cell at the same edge');
+    assert.equal(await columnEdges(page,'Runs','share'),1,'actions align across rows');
     assert.equal(await page.getByRole('button',{name:'Share Viewed run'}).count(),0,'a sharee never changes the sharing');
     assert.equal(await page.getByRole('button',{name:'Delete Viewed run'}).count(),0,'a sharee never deletes the run');
     assert.equal(await page.getByRole('button',{name:'Delete Joined run'}).count(),0,'operating a shared run does not allow deleting it');
@@ -370,7 +373,11 @@ test("Runs saves every sharing choice immediately, keeps the returned state open
     assert.equal(await page.locator('button[aria-label="Own review"] [aria-label="Shared"]').count(),1);
     await mkdir(shots,{recursive:true});
     await shoot(page,`${shots}runs-shared-420.png`);
-    await page.getByRole('button',{name:'Share Own review'}).focus();
+    await page.getByRole('button',{name:'Own review',exact:true}).focus();
+    await page.keyboard.press('Tab');
+    const share=page.getByRole('button',{name:'Share Own review',exact:true});
+    assert.equal(await share.evaluate((button)=>button===document.activeElement),true);
+    assert.equal(await share.locator('..').evaluate((cell)=>getComputedStyle(cell).opacity),'1');
     await page.keyboard.press('Enter');
     assert.deepEqual(await sent(page),{action:'openSharing',name:'workshop',runId:'own'});
 
@@ -443,6 +450,7 @@ for(const width of [1400,360,320]){
       page.on('pageerror',(error)=>errors.push(error.message));
       await page.goto(url);
       const trigger=page.getByRole('button',{name:'Share Own review',exact:true});
+      await page.getByRole('button',{name:'Own review',exact:true}).hover();
       await trigger.click();
       await update(page,{connection:'workshop',runId:'own',result:loaded});
       const panel=page.getByRole('dialog',{name:'Share run',exact:true});
@@ -485,6 +493,7 @@ for(const width of [1400,360,320]){
       assert.deepEqual(await sent(page),{action:'closeSharing'},'the row share button toggles its dropdown closed');
       await update(page,undefined);
       await panel.waitFor({state:'detached'});
+      await page.getByRole('button',{name:'Own review',exact:true}).hover();
       await trigger.click();
       await update(page,{connection:'workshop',runId:'own',result:loaded});
       await panel.getByRole('group',{name:'Access for Bob',exact:true}).waitFor();
@@ -506,11 +515,8 @@ for(const width of [1400,360,320]){
       assert.deepEqual(await sent(page),{action:'closeSharing'});
       await update(page,undefined);
       await panel.waitFor({state:'detached'});
-      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='New chat').catch(async(error)=>{
-        const focused=await page.evaluate(()=>({tag:document.activeElement?.tagName,id:document.activeElement?.id,label:document.activeElement?.getAttribute('aria-label')}));
-        throw new Error(`The page's first control did not receive focus: ${JSON.stringify(focused)}.`,{cause:error});
-      });
-      assert.equal(await page.getByRole('button',{name:'New chat',exact:true}).evaluate((element)=>element===document.activeElement),true,'a vanished row restores the page first control');
+      await page.waitForFunction(()=>document.activeElement?.matches('main[data-page="runs"], main[data-page="runs"] button'));
+      assert.ok(await page.locator('main[data-page="runs"]').evaluate((main)=>main.contains(document.activeElement)), 'a vanished row returns focus to Runs');
       assert.deepEqual(errors,[]);
     }finally{await browser.close()}
   });

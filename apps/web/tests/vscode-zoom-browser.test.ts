@@ -140,11 +140,11 @@ test("panel text follows VS Code chat settings while spacing stays on a 16px roo
     page.on("pageerror", (error) => errors.push(error.message));
     const hosted = page.frameLocator("#host");
     const post = (message: unknown) => page.evaluate((data) => (document.getElementById("host") as HTMLIFrameElement).contentWindow!.postMessage(data, location.origin), message);
-    const firstBlock = async () => (await hosted.locator("main > div > div > :first-child").first().boundingBox())!.y - (await hosted.locator("main").boundingBox())!.y;
+    const firstBlock = async () => (await hosted.getByRole("tablist", { name: "Run views" }).boundingBox())!.y - (await hosted.locator("main").boundingBox())!.y;
     const measured: Record<string, { heading: number; title: number; body: string; family: string; root: string; start: number; runs: number; overflow: number }> = {};
     for (const font of ["13px", "15px"]) {
       await page.goto(`${hull}/host?font=${font}`);
-      await hosted.getByText("Night bus round").waitFor();
+      await hosted.getByText("Night bus round", { exact: true }).waitFor();
       const frames = page.frames();
       await hosted.locator("body").evaluate((element) => {
         const input = document.createElement("input");
@@ -166,8 +166,8 @@ test("panel text follows VS Code chat settings while spacing stays on a 16px roo
         await post({ type: "ragents.zoom", zoom });
         await page.waitForFunction((expected) => getComputedStyle((document.getElementById("host") as HTMLIFrameElement).contentDocument!.body).zoom === String(expected / 100), zoom);
         const start = await firstBlock();
-        const heading = (await hosted.getByRole("heading", { name: "New run", exact: true }).boundingBox())!.height;
-        const title = (await hosted.getByText("Night bus round").boundingBox())!.height;
+        const heading = (await hosted.getByRole("list", { name: "Runs", exact: true }).getByRole("heading").first().boundingBox())!.height;
+        const title = (await hosted.getByText("Night bus round", { exact: true }).boundingBox())!.height;
         const body = await hosted.locator("body").evaluate((element) => getComputedStyle(element).fontSize);
         const family = await hosted.locator("body").evaluate((element) => getComputedStyle(element).fontFamily);
         const root = await hosted.locator("html").evaluate((element) => getComputedStyle(element).fontSize);
@@ -180,7 +180,7 @@ test("panel text follows VS Code chat settings while spacing stays on a 16px roo
         await hosted.locator('main[data-page="runs"]').waitFor();
         const runs = await firstBlock();
         await post({ type: "ragents.panel.state", state: filled });
-        await hosted.getByText("Night bus round").waitFor();
+        await hosted.getByText("Night bus round", { exact: true }).waitFor();
         measured[`${font}@${zoom}`] = { heading, title, body, family, root, start, runs, overflow };
         assert.equal(await hosted.locator("#draft").inputValue(), "Local draft");
         assert.deepEqual(page.frames(), frames, "Changing zoom retains the local panel frame.");
@@ -219,7 +219,7 @@ test("panel text follows VS Code chat settings while spacing stays on a 16px roo
       assert.equal(value.body, font, `${key}: the panel follows the chat font size`);
       assert.match(value.family, /^Arial,/, `${key}: the panel follows the chat font family`);
       assert.equal(value.root, "16px", `${key}: rem spacing keeps a 16px root`);
-      near(value.heading, base.heading * zoom * fontScale, `${key}: the home heading scales with the chat font and zoom`);
+      near(value.heading, base.heading * zoom * fontScale, `${key}: the day heading scales with the chat font and zoom`);
       near(value.title, base.title * zoom * fontScale, `${key}: run title scales with the chat font and zoom`);
       near(value.start, base.start * zoom, `${key}: the top offset scales with the zoom`);
       near(value.runs, value.start, `${key}: both home messages start at the same height`);

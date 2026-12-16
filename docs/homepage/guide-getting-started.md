@@ -449,13 +449,12 @@ the same website under `docs/homepage/dist`.
 
 ## Create your first run
 
-Runs is the standard home in both the browser and VS Code. It combines one server's permitted
-templates under "New run" with its complete run list, search, selection, deletion, and "Shared by me".
-The Runs entry stays first in the header; plugin views follow it. The logo opens the home, which
-is Runs unless a plugin supplies a visible home view. Templates begin with
-"New chat" or the server's default template, then skill templates with a prepared task and script
-templates with programmed setups. "New chat" opens an empty run whose task you write in its chat;
-a template starts with one click. Some templates collect values in a setup dialog first ("Set up"); a skill template then
+Runs is the standard home in both the browser and VS Code. The Runs entry stays first in the
+header. The logo opens the home, which a plugin can also provide.
+To start work, choose the server's default template or "New chat" beside the run views.
+"New chat" opens an empty run where you can write your task. Open "Templates" for other
+permitted skills and scripts. In wide windows the same choices appear as tiles under "New run".
+Some templates collect values in a setup dialog first ("Set up"). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 "Start", or choose "Create run". Merely confirming a detail does not start
 anything. In the browser a new run always works on the server; only VS Code and `ragents run`
@@ -463,7 +462,7 @@ bind a run to a workstation. VS Code binds every new run to an open folder of it
 the template sets its own workspace.
 
 Plugins can reserve templates for their own views. These unlisted templates do not appear in
-"New run", template search or galleries, Settings' template catalog, or run-script pickers.
+Runs, template search or galleries, Settings' template catalog, or run-script pickers.
 A plugin view or a caller that knows the template ID can still start it with the usual permissions.
 
 Before starting, "After restart" defaults to "Continue": actors that were working when the

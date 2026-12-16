@@ -10,13 +10,12 @@ in `docs/spec/`, the why in `docs/decisions.md`.
 <!-- guide:getting-started -->
 ## Create your first run
 
-Runs is the standard home in both the browser and VS Code. It combines one server's permitted
-templates under "New run" with its complete run list, search, selection, deletion, and "Shared by me".
-The Runs entry stays first in the header; plugin views follow it. The logo opens the home, which
-is Runs unless a plugin supplies a visible home view. Templates begin with
-"New chat" or the server's default template, then skill templates with a prepared task and script
-templates with programmed setups. "New chat" opens an empty run whose task you write in its chat;
-a template starts with one click. Some templates collect values in a setup dialog first ("Set up"); a skill template then
+Runs is the standard home in both the browser and VS Code. The Runs entry stays first in the
+header. The logo opens the home, which a plugin can also provide.
+To start work, choose the server's default template or "New chat" beside the run views.
+"New chat" opens an empty run where you can write your task. Open "Templates" for other
+permitted skills and scripts. In wide windows the same choices appear as tiles under "New run".
+Some templates collect values in a setup dialog first ("Set up"). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 "Start", or choose "Create run". Merely confirming a detail does not start
 anything. In the browser a new run always works on the server; only VS Code and `ragents run`
@@ -24,7 +23,7 @@ bind a run to a workstation. VS Code binds every new run to an open folder of it
 the template sets its own workspace.
 
 Plugins can reserve templates for their own views. These unlisted templates do not appear in
-"New run", template search or galleries, Settings' template catalog, or run-script pickers.
+Runs, template search or galleries, Settings' template catalog, or run-script pickers.
 A plugin view or a caller that knows the template ID can still start it with the usual permissions.
 
 Before starting, "After restart" defaults to "Continue": actors that were working when the
@@ -168,22 +167,24 @@ order wins, then its ID in case-sensitive lexical string order, independent of b
 Without a visible claim, the home is Runs.
 Click a run to continue. Returning to Runs restores its state and scroll position.
 Runs also has "Shared by me": the runs you shared, their recipients, and each recipient's
-View or Operate access. Search there by run title or recipient. Revoke a single share with
+View or Operate access. You can also search by recipient. Revoke a single share with
 "Revoke", or remove all sharing for a run with "Revoke all" (see [Share runs](#share-runs)).
-On Runs, the trash button ("Delete run ...") next to a run deletes it after a
-confirmation that names the run. To delete several, choose "Select" on Runs. The toolbar on top of
-the list card (search, "Hide ended", "Select") stays visible while the list scrolls; in selection
-mode it shows "Select all", the selected count, "Delete", and "Cancel" in that order. "Select all" selects every visible run you may delete and becomes
+Hover over a run or focus it with the keyboard to reveal its actions in place of the time.
+Touch devices keep them visible. The trash button ("Delete run ...") asks for confirmation
+and names the run. To delete several, choose "Select". Search stays available while the
+selection count, "Select all", "Delete", and "Cancel" replace the usual list actions.
+"Select all" selects every visible run you may delete and becomes
 "Select none", which clears those visible selections. You can also check runs individually.
 "Delete" is disabled with no selection and asks for confirmation; "Cancel" clears the selection
 and leaves selection mode. All actions work with the keyboard. Deleting runs requires permission;
 errors remain visible. Locked runs show the cause and cannot be opened, but can be selected
 for deletion. If background deletion fails, the run returns as locked with the deletion cause;
 its delete action retries the cleanup. Other runs stay usable.
-Each row shows the run's state with the number of open inputs and, below the
-title, who created it and short details such as a workspace other than the empty folder per run.
-Click anywhere on the row to open the run. A dot in the state icon marks activity you have not
-viewed yet. The read state belongs to your user on the server: a run you viewed in the browser
+Runs are grouped by the local day of their last activity, newest first. Each row shows the
+state, any open input count, title, folder when available, and time. Hover over the row or
+focus it to see the full title, owner, workspace, branch, and other available details.
+Click the row to open the run. A dot beside the state marks activity you have not viewed yet.
+The read state belongs to your user on the server: a run you viewed in the browser
 also counts as read in VS Code and on your other devices, and other users learn nothing of it.
 With sign-in, a run you shared shows a people icon ("Shared") next to its title, and a run
 someone shared with you shows "Shared with you - view only" or "Shared with you - can operate";
@@ -515,11 +516,9 @@ storage. A system prompt of the same name in the plugin folder and in
 
 ## Skill templates in Runs
 
-Runs shows the same compact cards in the browser and in VS Code: a title, two lines of
-description, and an always-visible action icon at the top right. Hover or keyboard focus
-emphasizes the icon; clicking anywhere on the card performs its action. Cards share the same
-flat appearance, with no category row or bottom action bar. Categories remain freely chosen
-template metadata. Every skill template contains a short, freely worded start task that describes the desired result
+The "Templates" menu lists skills by title and description. In wide windows each skill has
+a tile under "New run". Click anywhere on the tile to start or set up the skill. Categories
+remain freely chosen template metadata. Every skill template contains a short, freely worded start task that describes the desired result
 without platform knowledge; its `description` explains what the demo is meant to show. The
 settings show the same prompt with a copy action. Format and rules of the templates are
 in [plugins.md](spec/plugins.md) under "Skills and starting tasks" and "Reference cases from
@@ -1062,7 +1061,7 @@ to its button unless it has moved elsewhere.
 With write rights, the run header offers "Run script" right of the window buttons, behind a thin
 divider. Its dropdown lists the run scripts you may start, in two columns when there is room
 and one column in narrow panels.
-The scripts appear as the same compact cards as in Runs with title, two lines of
+The scripts appear as compact cards with title, two lines of
 description, and an always-visible play icon at the top right; hover or keyboard focus emphasizes
 the icon, and the whole card starts the script. Those you can start come first, the others
 follow greyed out with the reason when a script cannot
@@ -1354,18 +1353,17 @@ forward keep it. A page that does not exist or that you may not see shows the ho
 A run hidden behind a view keeps its input, layout, scroll position, and frames. Plugin pages
 mount only while open; a page that fails shows its cause and Retry while navigation stays usable.
 
-**Runs** combines **New run** and the full run list in a fixed view, without an edit mode. From
-1200 pixels of panel content width they stand side by side. Narrower panels stack them. New run is absent
-when the selected server permits no new runs. Its first entry is the default template, marked
-"Default", or "New chat". Remaining templates follow without duplicating the default. Each flat
-card has a title, up to two description lines, and an always-visible action icon: plus for "New chat",
-play for a direct start, sliders for "Set up". The entire card performs that action. In a narrow
-panel, descriptions take one line. When "New chat" is the only choice, it takes a single row
-without a description. Skill and script templates
-share the same appearance. No dialog contains template tiles.
+**Runs** shows "All runs" and "Shared by me" with the number of runs you shared.
+Beside them you can start the server's default template or, if available, "New chat".
+Open "Templates" for the remaining choices and their descriptions. If only templates
+are allowed and there is no default, the menu offers all permitted templates. Without
+permission to start a run, there are no start controls. From 1200 pixels of panel content
+width the choices appear as tiles under "New run" to the left of the list. A default
+template comes first and is marked "Default". The plus opens a chat, the play icon starts a
+template and the sliders ("Set up") open its guide. No dialog contains template tiles.
 
 Clicking a template starts the run on its server and opens the run panel. Until the run opens,
-the entry shows "Starting ..." with a spinner and the other entries stay locked. Cancelling a
+the start button or tile shows "Starting ..." with a spinner. Other starts are disabled. Cancelling a
 folder choice or a guide, or a failed start, releases them and leaves Runs available.
 In VS Code a new run works in an open folder of the window, asking you to choose when several
 are open. A template that fixes its workspace keeps that choice. Without an open folder, VS Code
@@ -1379,12 +1377,16 @@ same place while chat remains usable; an empty chat without a template has no lo
 run cannot be started, the panel explains why and offers "Back to home". New and existing runs focus the
 visible chat input when it becomes writable, including a remembered chat partner.
 
-**All runs** lists every visible run, with search, "Hide ended", and selection for deleting several
-runs after confirmation. Search and actions stay visible at the top of the list while it scrolls
-and wrap within narrow panels. Rows share status, title, time, owner, workspace details, read marker,
-and sharing actions in both hosts. Below 360 pixels of list width, owner and detail lines hide;
-below 280 pixels, time hides as well. Each deletable run also has "Delete run ..." with its own
-confirmation. Locked runs show their cause and stay selectable for deletion. A run shared with you
+**All runs** groups runs by last activity under "Today", "Yesterday", and earlier dates.
+Today's times show how recently a run changed. Earlier days show local clock times.
+Search matches the title, owner, full folder, branch, and other run details. "Hide ended"
+filters out finished runs. The search and actions stay visible as you scroll.
+Each row shows the state, title, folder name if available, and time. Hover over the row or
+focus it to see the full values, including the owner and branch. Search results and runs
+with the same title and folder name show extra details beside the title. Sharing and
+deletion actions replace the time on hover or keyboard focus. They stay visible on touch
+devices. "Delete run ..." asks for confirmation. Locked runs show their cause and stay
+selectable for deletion. A run shared with you
 has no delete button. Selection adds checkboxes and hides row actions. "Shared by me" lists your
 outgoing shares and recipients with View or Operate access and offers direct revocation. These
 controls are the same in the browser and VS Code.
@@ -1508,9 +1510,9 @@ There is no Save or Cancel. Escape or clicking outside closes the dropdown. The 
 same in the browser and in VS Code; in a tight header the button shows only its icon, like the
 other labelled header buttons.
 
-To inspect your outgoing shares together, open All runs, then "Shared by me". It lists your
+To inspect your outgoing shares together, open Runs and choose "Shared by me". It lists your
 shared runs with Everyone and the individual recipients, each marked View or Operate. Search
-matches run titles and recipients. "Revoke" removes that recipient's grant; "Revoke all"
+also matches recipients. "Revoke" removes that recipient's grant. "Revoke all"
 removes all sharing of that run. Removing an individual grant keeps access granted through
 Everyone. Changes affect the current server state and preserve other recipients' shares.
 While a request is pending the revoke buttons are disabled; a refusal stays inline for retry.

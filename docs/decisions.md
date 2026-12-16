@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-16: Keep recent runs in view in narrow panels
+
+Chapters `spec/plugins.md` and `spec/profiles.md`.
+
+Stacked templates pushed work below the fold in the VS Code sidebar. Putting the default
+start next to the view tabs keeps the first runs within reach even with many templates.
+The wide layout keeps descriptions visible for browsing.
+
+A single grid aligns folders across day boundaries while leaving short folder names only
+the space they need. The time column also fits row actions, so revealing them keeps titles
+in place. Search results and repeated titles in a folder can show details in the same line.
+
 ## 2026-12-16: Keep changing project memory outside instruction-change checkpoints
 
 Chapters `spec/plugins.md` and `spec/core.md`.

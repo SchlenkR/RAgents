@@ -319,7 +319,7 @@ sidebar behavior, persistence, and iframe/draft identity with `RAGENTS_BROWSER_T
 `startOptions` provides, per server-side start option, its own control component and a badge
 for the header of the running run; without a component, the host draws a selection menu from the
 option's presentation.
-The fixed Runs view combines `StartTiles` with the full `RunsPage` list. It is always the first
+The fixed Runs view combines `StartMenu` or `StartTiles` with the full `RunsPage` list. It is always the first
 header entry (`page=runs`, a reserved page ID). Plugin `pages` follow it; `PageContribution.home`
 can make a readable plugin page the home. Among visible pages with `home: true`, the smallest
 `order` wins, then `id` in case-sensitive lexical string order, independent of plugin loading

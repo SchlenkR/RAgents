@@ -42,12 +42,15 @@ for (const host of ["browser", "vscode"]) {
     assert.equal(await page.getByRole("list", { name: "Runs", exact: true }).getByRole("listitem").count(), 23);
     await sharedTab.click();
     const shared = page.getByRole("list", { name: "Runs shared by me", exact: true });
-    const cards = shared.locator(":scope > li");
+    const cards = shared.locator(':scope > li:not([role="presentation"])');
     await shared.waitFor();
     assert.equal(await allTab.getAttribute("aria-selected"), "false");
     assert.equal(await sharedTab.getAttribute("aria-selected"), "true");
     assert.equal(await cards.count(), 3);
-    assert.deepEqual(await cards.locator(":scope > div").getByRole("button", { name: /^(Design review|Release checklist|Read-only draft)$/ }).allTextContents(), ["Design review", "Release checklist", "Read-only draft"]);
+    assert.equal(await shared.getByRole("heading").count(), 1);
+    assert.equal(await cards.locator('[data-cell="time"]').count(), 3);
+    assert.deepEqual(await cards.locator(":scope > button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))),
+      ["Design review", "Release checklist", "Read-only draft"]);
     for (const name of ["Private draft", "Admin-visible run", "Received review"]) assert.equal(await shared.getByText(name, { exact: true }).count(), 0);
     const recipients = page.getByRole("list", { name: "Recipients of Design review", exact: true });
     assert.deepEqual(await recipients.getByRole("listitem").allTextContents(), ["EveryoneViewRevoke", "BobViewRevoke", "CarolOperateRevoke"]);

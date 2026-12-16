@@ -35,7 +35,7 @@ export interface ConnectionRun {
   readonly metadata?: Readonly<Record<string, unknown>>;
   /** Who created the run; missing for a run created without sign-in. */
   readonly owner?: string;
-  /** The list lines of the run metadata, below the title after the owner. */
+  /** Metadata for the run list and its row descriptions. */
   readonly details?: readonly RunListDetail[];
   /** Why the server locked the run; the row does not open it, deleting stays possible. */
   readonly locked?: string;

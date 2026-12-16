@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createAccessContext, unrestrictedAccess } from "../../../packages/ragents/src/access.ts";
 import { PluginRegistry, type StartEntry } from "../src/PluginRegistry.tsx";
-import { connectionEntriesOf, StartTiles } from "../src/StartTiles.tsx";
+import { connectionEntriesOf, StartMenu, StartTiles } from "../src/StartTiles.tsx";
 import type { ConnectionEntry } from "../src/panel/contract.ts";
 
 const entry = (id: string, kind: "skill" | "script", category: string, guided = false): ConnectionEntry =>
@@ -87,4 +87,21 @@ test("the tile whose start is under way says Starting with a spinner, all tiles 
   const chat = render({ starting: {} });
   assert.match(chat, /<button\b(?=[^>]*aria-busy="true")(?=[^>]*data-tile="New chat")[^>]*>/, "a start without template is the New chat tile");
   assert.equal((chat.match(/Starting \.\.\./g) ?? []).length, 1);
+});
+
+test("the compact start keeps permissions, a guided default and the pending state", () => {
+  const menu = (props: Partial<Parameters<typeof StartMenu>[0]>) => renderToStaticMarkup(createElement(StartMenu, {
+    entries, onNewChat: () => {}, onStart: () => {}, ...props,
+  }));
+  assert.equal(menu({ entries: [], onNewChat: undefined }), "");
+  assert.doesNotMatch(menu({ entries: [] }), /Templates/);
+  assert.doesNotMatch(menu({ onNewChat: undefined }), /New chat/);
+  assert.match(menu({ onNewChat: undefined }), /aria-label="Templates"/);
+  const guided = menu({ defaultEntry: "decision" });
+  assert.match(guided, /aria-label="Set up decision"/);
+  assert.match(guided, /aria-description="Description decision"/);
+  assert.doesNotMatch(guided, /New chat/);
+  const pending = menu({ starting: { entryId: "word" } });
+  assert.match(pending, /aria-busy="true".*Starting \.\.\./s);
+  assert.equal((pending.match(/<button[^>]* disabled=""/g) ?? []).length, 2);
 });

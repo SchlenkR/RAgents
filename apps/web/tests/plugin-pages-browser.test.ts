@@ -74,7 +74,7 @@ for (const host of ["browser", "vscode"]) {
     await reportsPage(page).waitFor();
     assert.equal(await button(page, "Run script").count(), 0);
     await button(page, "Runs").click();
-    await runsPage(page).getByRole("list", { name: "Templates", exact: true }).waitFor();
+    await runsPage(page).getByRole("button", { name: "Templates", exact: true }).waitFor();
     assert.equal(await button(page, "Runs").getAttribute("aria-current"), "page");
     assert.deepEqual(errors, []);
   }));
@@ -238,7 +238,7 @@ for (const host of ["browser", "vscode"]) {
     assert.equal(await button(page, "Reports").getAttribute("aria-current"), "page");
     assert.equal(await button(page, "Runs").getAttribute("aria-current"), null);
     await button(page, "Runs").click();
-    await runsPage(page).getByRole("list", { name: "Templates", exact: true }).waitFor();
+    await runsPage(page).getByRole("button", { name: "Templates", exact: true }).waitFor();
     assert.equal(pageParameter(page), host === "browser" ? "runs" : null);
     await page.reload();
     if (host === "browser") await runsPage(page).waitFor();
@@ -283,7 +283,7 @@ test("a plugin home and Runs stay reachable without horizontal scrolling at 400p
   await page.setViewportSize({ width: 400, height: 820 });
   await reportsPage(page).waitFor();
   await button(page, "Runs").click();
-  await runsPage(page).getByRole("list", { name: "Templates", exact: true }).waitFor();
+  await runsPage(page).getByRole("button", { name: "Templates", exact: true }).waitFor();
   await runsPage(page).getByRole("searchbox", { name: "Search runs", exact: true }).fill("existing");
   await runsPage(page).getByRole("button", { name: "Existing run", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Edit Start", exact: true }).count(), 0);
@@ -298,7 +298,7 @@ test("a plugin home and Runs stay reachable without horizontal scrolling at 400p
 test("the extension can request fixed Runs separately from a plugin home", browserOnly, () => withPages("home=reports", async (page, errors) => {
   await reportsPage(page).waitFor();
   await page.evaluate(() => window.runStartFixture.command({ type: "showPage", page: "runs" }));
-  await runsPage(page).getByRole("list", { name: "Templates", exact: true }).waitFor();
+  await runsPage(page).getByRole("button", { name: "Templates", exact: true }).waitFor();
   await page.evaluate(() => window.runStartFixture.command({ type: "showPage", page: "start" }));
   await reportsPage(page).waitFor();
   await page.evaluate(() => window.runStartFixture.command({ type: "selectRun", runId: "existing" }));
@@ -325,7 +325,7 @@ test("twelve visible plugin views wrap beside Runs without horizontal scrolling 
   await button(page, "View 10").click();
   await page.getByRole("heading", { name: "View 10", exact: true }).waitFor();
   await button(page, "Runs").click();
-  await runsPage(page).getByRole("list", { name: "Templates", exact: true }).waitFor();
+  await runsPage(page).getByRole("button", { name: "Templates", exact: true }).waitFor();
   await button(page, "Home").click();
   await runsPage(page).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
