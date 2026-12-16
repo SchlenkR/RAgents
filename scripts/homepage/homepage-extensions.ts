@@ -378,12 +378,12 @@ host.agentRuntime({
       ? "Briefly report your status to the actor that assigned the task before you continue working."
       : undefined;
   },
-  afterToolCall: (_agent, outcome) => outcome.toolName === "example_probe" && outcome.isError
-    ? { content: [{ type: "text", text: "The probe failed; do not retry." }], isError: true }
+  afterToolCall: (_agent, outcome) => outcome.toolName === "example_probe" && outcome.isError && outcome.args !== undefined
+    ? { content: [...outcome.content, { type: "text", text: "The probe failed. Do not retry." }], isError: true }
     : undefined,
-});`, ["host.agentRuntime", "toolOutcome.toolName", "toolOutcome.isError", "toolOutcome.toolCallId", "agentContribution.id", "agentContribution.beforeModelCall", "agentContribution.afterToolCall", "modelCall.signal", "modelCall.modelReadsImages", "modelCall.kept", "modelCall.keep", "modelCall.retentionTokens", "modelCall.toolNames"], [
+});`, ["host.agentRuntime", "toolOutcome.toolName", "toolOutcome.isError", "toolOutcome.toolCallId", "toolOutcome.args", "toolOutcome.content", "agentContribution.id", "agentContribution.beforeModelCall", "agentContribution.afterToolCall", "modelCall.signal", "modelCall.modelReadsImages", "modelCall.kept", "modelCall.keep", "modelCall.retentionTokens", "modelCall.toolNames"], [
     "All hooks run per agent; the first parameter names run, agent, audience, and working directory. Before-model and before-compaction calls expose call.kept and call.keep for actor-scoped journal state across restarts, plus the actual native toolNames and retentionTokens, half the model's recent-context budget. signal and modelReadsImages describe the running call.",
-    "afterToolCall receives ToolCallOutcome with toolName, isError, and optional toolCallId. A tool can keep image results by run and call ID; the hook takes and removes the result for outcome.toolCallId. This binds each image to its own result even when tools run in parallel. Without an ID, return no replacement rather than guessing by tool name.",
+    "afterToolCall receives ToolCallOutcome with toolName, isError, optional toolCallId, validated args (undefined for a rejected call) and content after earlier hooks. A tool can keep image results by run and call ID; the hook takes and removes the result for outcome.toolCallId. This binds each image to its own result even when tools run in parallel. Without an ID, return no replacement rather than guessing by tool name.",
     "A contribution registers no tools; tools come through host.functions. A returned note applies only to the next model call and does not end up in the journal.",
   ]),
   entry("agent-compaction", "Server contributions", "Retain originals during compaction", "A plugin can keep exact tool results alongside a checkpoint. The runtime reserves their tokens from the recent-context budget and restores them as independent historical messages.", "Inside register(host).", `
@@ -456,7 +456,7 @@ host.skills({
 });`, ["host.prompts", "host.skills"], [
     "requiresTools binds a prompt part to the functions that are actually available. A skill is not an executable actor and not a plugin.",
     "Alternatively, skills/<name>/SKILL.md is read from the plugin folder. start: true with title and category adds a template; prompt can specify its own start task, otherwise the body is used. Explicit contributions and automatically loaded folder assets must not duplicate each other unintentionally.",
-    "renderForRun(runId) replaces the text of a prompt part for one run, an empty text omits it there, undefined keeps it; this also applies to the product's selected system prompts and to chapters that only come on request.",
+    "During initial turn assembly, async render receives turn with runId, actorId and turnId for a journaled model turn. Catalogs and cache warm-up omit it. The synchronous renderForRun(runId) replaces the text of a prompt part for one run, an empty text omits it there, undefined keeps it; this also applies to the product's selected system prompts and to chapters that only come on request.",
   ]),
   entry("run-condition", "Server contributions", "Contributions only in certain runs", "A plugin can attach its prompts, functions, skills, and agent hooks to a condition per run, for example because they only apply to runs in a specific project. In all other runs they are missing as if the plugin did not exist there; services, methods, start options, and web contributions remain.", "Inside register(host); the plugin fills the set itself, for example from the journal.", `
 const domainRuns = new Set<string>();

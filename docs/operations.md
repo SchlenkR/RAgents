@@ -1369,6 +1369,32 @@ paths go into the log, never query strings, so that no access token ends up on d
 
 The run ID connects these directories.
 
+## Read CLAUDE.md, AGENTS.md and project memory
+
+In your own profile add `"ragents.project-context"` after `"ragents.workspace"` in
+`host.PLUGINS`. Restart the server and choose the project folder on the server or workstation.
+The agent reads project instructions, matching rules and Claude Code memory on that machine.
+It uses AGENTS.md when there are no project CLAUDE files. To use both and keep memory read-only,
+add this section to the profile.
+
+```ts
+"ragents.project-context": {
+  PROJECT_CONTEXT_MODE: "claude-md-and-agents-md",
+  PROJECT_CONTEXT_MEMORY_WRITE: false,
+},
+```
+
+The agent picks up changes to the memory index and pinned notes on the next turn. With
+`compaction.onInstructionChange` enabled, changing those notes alone preserves the conversation
+without an extra summary. If loading fails, fix the cause shown in the chat and send another
+message to retry.
+
+Only enable this for trusted projects and users. Even an isolated run can send parent instructions
+and personal files under `~/.claude` to the model and record them in the journal. Set
+`PROJECT_CONTEXT_USER_DIRECTORY: null` for project files alone. With writes enabled, review new
+notes in the memory folder's `ragents-inbox`. See [Project context](spec/plugins.md#project-context)
+for all settings and the journal report.
+
 ## Isolation per run
 
 Every run works in its own working directory and its own file storage.

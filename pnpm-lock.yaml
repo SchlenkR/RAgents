@@ -65,6 +65,9 @@ importers:
       lucide-react:
         specifier: ^1.46.0
         version: 1.46.0(react@19.2.8)
+      minimatch:
+        specifier: 10.2.5
+        version: 10.2.5
       playwright-core:
         specifier: 1.61.1
         version: 1.61.1
@@ -89,6 +92,9 @@ importers:
       ws:
         specifier: ^8.22.0
         version: 8.22.0
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
       zod:
         specifier: ^4.4.3
         version: 4.4.3

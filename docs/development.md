@@ -234,14 +234,15 @@ class list. There is no
 compiled catalog and no loading from a foreign source: what exists as a bundle and is listed in
 the profile can be composed, nothing more.
 
-Plugins are NOT npm packages. Currently there are 24, 17 of them with a web part. The five packages under
+Plugins are NOT npm packages. Currently there are 25, 17 of them with a web part. The five packages under
 `packages/` are libraries that plugins are built against - not plugins.
 
 Even things that seem deeply embedded are plugins: the three language servers (`ragents.lsp-roslyn`,
 `ragents.lsp-fsharp`, `ragents.lsp-typescript`) each sit in their own folder, together with their
 adapter in `executor.ts`, which the build tool turns into a self-contained file and which the
 executor of every machine loads, in the server as on a workstation; likewise the browser of
-`ragents.browser`. The core knows no language and no language server; another language is
+`ragents.browser` and the file operations of the opt-in `ragents.project-context`.
+The core knows no language and no language server; another language is
 another plugin. `apps/server/tests/core-boundary.test.ts` enforces this: if the engine, the
 server outside `plugin-support`, the executor, the extension, or the web name a plugin ID or a
 language server, `pnpm check` fails; older places are listed there as a frozen list and in
@@ -343,7 +344,7 @@ The repo contains three neutral profiles:
 
 |                         | `core`                    | `showcase`                           | `developer`                                     |
 | ----------------------- | ------------------------- | ------------------------------------ | ----------------------------------------------- |
-| Plugins                 | neutral `ragents.*`       | like `core` plus `ragents.reference` | workspace, documents, browser, language servers |
+| Plugins                 | 23 neutral plugins        | like `core` plus `ragents.reference` | workspace, documents, browser, language servers |
 | Working directory       | selectable per run        | selectable per run                   | usually a project folder                        |
 | File storage            | per run                   | per run                              | per run                                         |
 | Sign-in and permissions | optional per profile file | like `core`                          | off, `anonymousUser` with all permissions       |
@@ -358,6 +359,9 @@ are created from `showcase`.
 C#, F#, and TypeScript diagnostics and browser checks; the C# solution loads at run start. The VS Code
 extension starts it locally from a connection with `profileFile`. It is also the template for your own
 ad hoc profile.
+
+The built-in `ragents.project-context` bundle stays out of all three profiles. It needs an
+explicit choice to read project instructions and memory outside a run's folders.
 
 Your own profile is your own `ragents.config.<name>.ts`, which can also live outside the repo
 and name its plugins by path; instead of the profile name, startup also accepts the

@@ -85,9 +85,10 @@ test("the package carries entry point, host version and the files the host loads
     assert.equal(existsSync(path.join(target, `ragents.config.${profile}.ts`)), true, `ragents start ${profile} needs the profile file in the package`);
   }
   assert.equal(existsSync(path.join(target, "plugins/ragents.ask/web/QuestionCard.tsx")), true, "third-party plugins build against the exports of the built-in sources");
-  for (const id of ["ragents.orchestration", "ragents.workspace", "ragents.lsp-roslyn", "ragents.acp"]) {
+  for (const id of ["ragents.orchestration", "ragents.workspace", "ragents.lsp-roslyn", "ragents.acp", "ragents.project-context"]) {
     assert.equal(existsSync(path.join(target, "bundles", id, "ragents-bundle.json")), true, `the server loads ${id} only as a bundle`);
   }
+  assert.ok(existsSync(path.join(target, "bundles/ragents.project-context/executor/index.mjs")));
   for (const file of ["packages/ai/dist/index.d.ts", "packages/agent/dist/index.d.ts"]) {
     assert.equal(existsSync(path.join(target, file)), true, `${file}: the build tool checks third-party plugins against the types of the agent runtime`);
   }

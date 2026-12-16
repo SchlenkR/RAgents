@@ -137,7 +137,7 @@ test("native recall restores image pixels from the original result and rejects m
   harness.entries.push({ kind: "message", id: "recall", message: fauxAssistantMessage([fauxToolCall("context_recall", { reference: "result-1" }, { id: "recall-1" })]) });
   const contribution = compactionContribution(() => harness.scope.runtime);
   const agent = { runId: "run", agentId: "worker", audience: "agent" as const, workspace: "." };
-  const outcome = { toolName: "context_recall", isError: false, toolCallId: "recall-1" };
+  const outcome = { args: { reference: "result-1" }, content: [], toolName: "context_recall", isError: false, toolCallId: "recall-1" };
   const restored = await contribution.afterToolCall!(agent, outcome, { signal: undefined, modelReadsImages: true });
   assert.deepEqual(restored?.content, recalledContent(results[0]!));
   assert.ok(restored?.content.some((part) => part.type === "image" && part.data === image.data));

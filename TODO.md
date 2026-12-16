@@ -229,6 +229,8 @@ Inbox for everything; the owner and the AI write here. One line per entry, newes
 
 ## Ideas
 
+- Consider opt-in discovery of Claude Code skills in `.claude/skills` for `ragents.project-context`.
+
 - Workstation network allowlist (28.10.2026): consider a local setting that limits network destinations for isolated runs.
 - Global coordinator access (28.10.2026): decide whether its current access policy should follow ordinary run levels and path grants.
 

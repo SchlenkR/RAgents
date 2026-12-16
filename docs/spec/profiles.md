@@ -2,7 +2,7 @@
 
 ## Profiles
 
-The repository ships three neutral profiles: `core` is the workshop with all neutral plugins and
+The repository ships three neutral profiles: `core` is the workshop with 23 plugins and
 without examples, `showcase` is the same profile plus the example plugin `ragents.reference`, and
 `developer` is the programming profile for working on your own machine (workspace, documents,
 browser, orchestration, Roslyn with the solution loaded at run start, FSAC, and TypeScript,
@@ -157,6 +157,11 @@ a domain plugin. The neutral counterparts `ragents.product` (declared agents, mo
 mandatory contracts `ProductRuntime` and `WorkspaceRuntime`. A profile with its own kind of
 workspace does not replace `ragents.workspace` but contributes it through `workspaceResolverToken`
 (section Ownership per facet in `plugins.md`); the workspace thus still has exactly one owner.
+
+None of the three profiles enables `ragents.project-context`. Add it after `ragents.workspace`
+in a trusted profile to read instructions, rules and memory on the folder's machine. Its optional
+section uses the [project context settings](plugins.md#project-context), all prefixed with
+`PROJECT_CONTEXT_`. Paths with `~/` travel unchanged to the executor.
 
 Plugin list of `core` in order: `ragents.orchestration`, `ragents.workspace`, `ragents.compaction`, `ragents.product`,
 `ragents.overseer`, `ragents.activity`, `ragents.processes`, `ragents.documents`,

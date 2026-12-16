@@ -337,7 +337,7 @@ test("parallel native calls keep separate image results and forward the turn's c
   const contribution = fixture.mcp.images();
   const agent = { runId: "one", agentId: "actor", audience: "agent" as const, workspace: "/unused" };
   const display = (toolCallId: string, modelReadsImages = true, isError = false) => contribution.afterToolCall!(agent,
-    { toolName: fn.name, toolCallId, isError }, { signal: undefined, modelReadsImages });
+    { args: {}, content: [], toolName: fn.name, toolCallId, isError }, { signal: undefined, modelReadsImages });
   assert.deepEqual((await display("image-two"))?.content, [{ type: "text", text: "Capture second\nImage: image/png" }, { type: "image", data: "second", mimeType: "image/png" }]);
   assert.deepEqual((await display("image-one"))?.content, [{ type: "text", text: "Capture first\nImage: image/png" }, { type: "image", data: "first", mimeType: "image/png" }]);
   assert.equal(await display("image-one"), undefined);

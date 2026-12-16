@@ -563,7 +563,9 @@ in the rendered system prompt and each model-visible native tool's name, descrip
 schema. Tool order and object key order do not affect it. The model still receives current workspace
 and MCP information. The fingerprint omits the workspace directory description, uses stable versions
 of the workspace access and shell chapters, and includes MCP server names and instructions without
-connection status, errors or protocol details. Input text, the roster, preloaded skill bodies,
+connection status, errors or protocol details. With [project context](plugins.md#project-context),
+the fingerprint includes startup instruction files, rules and their imports. The memory index
+and pinned notes appear only in the full prompt. Input text, the roster, preloaded skill bodies,
 per-call hook notes, model selection and thinking level are outside the fingerprint.
 
 The runtime records `instructionFingerprint` on model inputs, steps and checkpoints even when
@@ -684,7 +686,10 @@ The runtime calls the plugins' hooks (`beforeModelCall`, `beforeCompaction`, `be
 (`AgentHook`, `drivers/agent-hooks.ts`). It attaches the notes of `beforeModelCall` only to the one
 request; they are not context. `afterToolCall` sees every tool result, also the error of a call
 that never ran because the tool is unknown, its arguments are invalid, or the turn was cancelled;
-`args` is then undefined. A `newestOnly` returned by `afterToolCall` is recorded with the
+`args` is then undefined. Otherwise the hook sees the validated arguments. Its `content`
+contains the result parts after preceding hooks. Appending a part preserves the original
+result and gives the addition the same journal, projection and compaction behavior.
+A `newestOnly` returned by `afterToolCall` is recorded with the
 result under the hook's identifier; if several hooks return one, the last one applies. What a
 hook keeps with `call.keep` is stored in the journal as `plugin.state-replaced` with actor scope
 under the identifier of the contribution and comes back as `call.kept`, also after a restart.
@@ -1123,13 +1128,12 @@ the folder is, where it is, and on whose machine, and asks the model to look aro
 making statements about the project; plus the server's roots with their alias, how the tools reach
 them in this binding. The description includes shell instructions and variables when the actor
 has `bash`. The scheduler renders it for each actor, including after `refreshTools`. A profile
-can replace these instructions with its [own suffix](profiles.md#model-tools-and-system-prompt). This chapter is the
-only place that names a working directory to a model: the agent runtime appends nothing about
-folders to the scheduler's system prompt, not even a `Current working directory` line. An actor
-without workspace tools gets neither the chapter nor a path. Its only file access would be
-`typescript_eval`, and that works through `context.functions` and relative paths; the folder in
-which it runs on the server is a detail of the host and, for a run on a workstation, not even the
-project's folder.
+can replace these instructions with its [own suffix](profiles.md#model-tools-and-system-prompt).
+An actor without workspace tools skips this chapter. The opt-in
+[project context](plugins.md#project-context) contribution can still name source files for
+an actor with memory functions. The agent runtime adds no working directory to the scheduler's
+system prompt. A `typescript_eval` snippet works through `context.functions` and relative paths.
+Its server process directory is a host detail and can differ from the project folder.
 
 `TurnRequest.workspace` is the working directory of the tools; it can be on another machine, and
 the agent runtime stays bound only to this name. It needs no folder of its own, because its model

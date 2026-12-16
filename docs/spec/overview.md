@@ -399,6 +399,7 @@ Profile, for example core
         +-- global mini-apps
         +-- model relay           +-- profile distribution
         +-- MCP tools             +-- external ACP agents
+        +-- project context (opt-in)
         +-- language servers: Roslyn, FSAC, TypeScript
 ```
 

@@ -233,6 +233,8 @@ export interface MaskingContribution {
 }
 
 export interface ToolCallOutcome {
+  readonly args: unknown;
+  readonly content: readonly ToolResultPart[];
   readonly toolName: string;
   readonly isError: boolean;
   readonly toolCallId?: string;
@@ -345,6 +347,7 @@ export interface SkillContribution {
 }
 
 export interface PromptRenderContext {
+  readonly turn?: { readonly runId: string; readonly actorId: string; readonly turnId: string };
   readonly agent?: string;
   systemPromptIds?: readonly string[];
   /** The reader's native and snippet-only functions; "all" explicitly renders a catalog. */
