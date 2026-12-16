@@ -429,7 +429,8 @@ test("Runs switches columns at 1200 pixels of panel content in a wide viewport",
           runs: element.querySelector('section[aria-label="Run list"]')!.getBoundingClientRect().toJSON(),
         };
       }, width);
-      assert.equal(await page.getByRole("heading", { name: "Runs", exact: true }).isVisible(), width === 1200);
+      const heading = await page.getByRole("heading", { level: 1, name: "Runs", exact: true }).boundingBox();
+      assert.ok(heading && (width === 1200 ? heading.width > 1 : heading.width === 1));
       assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).isVisible(), width === 1199);
       if (width === 1199) assert.equal(create.width, 0);
       else assert.ok(create.width > 0 && runs.left >= create.right);
@@ -499,7 +500,7 @@ for (const view of ["web", "start"] as const) {
 
 for (const host of ["browser", "vscode"] as const) {
   for (const width of [1400, 420]) {
-    test(`the global coordinator opens below its field with a tall chat at ${width}px in ${host}`, browserOnly, async (context) => {
+    test(`the global coordinator opens below its button with a tall chat at ${width}px in ${host}`, browserOnly, async (context) => {
       await withPage(`view=${host === "browser" ? "web" : "panel"}&host=${host}&coordinator=1`, width, async (page) => {
         const trigger = page.getByRole("button", { name: "Global coordinator", exact: true });
         const history = page.getByRole("region", { name: "Global coordinator", exact: true });
@@ -515,8 +516,8 @@ for (const host of ["browser", "vscode"] as const) {
           const viewport = page.viewportSize()!;
           assert.ok(field && panel && chat && composer);
           const left = Math.max(8, Math.min(field.x, viewport.width - panel.width - 8));
-          assert.ok(Math.abs(panel.x - left) < 1, `The chat aligns with its field, shifted only for viewport padding: ${JSON.stringify({ field, panel })}`);
-          assert.ok(Math.abs(panel.y - field.y - field.height - 8) < 1, "The chat opens directly below its field, including in a wrapping header.");
+          assert.ok(Math.abs(panel.x - left) < 1, `The chat aligns with its button, shifted only for viewport padding: ${JSON.stringify({ field, panel })}`);
+          assert.ok(Math.abs(panel.y - field.y - field.height - 8) < 1, "The chat opens directly below its button, including in a wrapping header.");
           const availableHeight = viewport.height - panel.y - 8;
           const minimumHeight = Math.min(viewport.height * 0.8, availableHeight);
           assert.ok(panel.height >= minimumHeight - 0.5, `The chat uses 80 percent of the viewport when its anchored space permits: ${panel.height}/${minimumHeight}`);
@@ -570,7 +571,8 @@ for (const host of ["browser", "vscode"] as const) {
       await history.waitFor({ state: "hidden" });
       await page.waitForFunction(() => document.activeElement?.textContent === "Global coordinator", undefined, { timeout: 2000 });
       assert.equal(await header.count(), 1);
-      await checkHeader(page, header);
+      const homeHeader = await checkHeader(page, header);
+      assert.equal(homeHeader.height, 32);
       const shots = join(tmpdir(), "ragents-browser-shots");
       await mkdir(shots, { recursive: true });
       await page.screenshot({ path: join(shots, `header-${host}-start.png`) });
@@ -635,13 +637,14 @@ for (const host of ["browser", "vscode"] as const) {
         assert.equal(await header.getByRole("button", { name: "Reset layout", exact: true }).count(), 0);
       }
       const wideHeader = await checkHeader(page, header);
+      assert.equal(wideHeader.height, homeHeader.height);
       await coordinator.focus();
       const focusedCoordinator = await coordinator.elementHandle();
       for (const width of [520, 320, 200]) {
         await page.setViewportSize({ width, height: 820 });
         const narrowHeader = await checkHeader(page, header);
         assert.equal(await coordinator.evaluate((element, original) => element === original && document.activeElement === element, focusedCoordinator), true, "Resizing retains the focused coordinator control.");
-        assert.ok(narrowHeader.height > wideHeader.height, "Both hosts grow the header when its controls wrap.");
+        if (width <= 320) assert.ok(narrowHeader.height > wideHeader.height, "Both hosts grow the header when its controls wrap.");
         for (const button of await header.getByRole("button").all()) await visibleAction(button);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "The panel has no horizontal scroll.");
         const content = await page.locator("main:visible").boundingBox();
@@ -730,7 +733,7 @@ test("the VS Code run header adds occupied continuation rows and removes them wh
     for (const width of [700, 320, 200]) {
       await page.setViewportSize({ width, height: 820 });
       const narrow = await checkHeader(page, header);
-      assert.ok(narrow.height > wide.height, `The controls add continuation rows at ${width}px.`);
+      if (width <= 320) assert.ok(narrow.height > wide.height, `The controls add continuation rows at ${width}px.`);
       assert.equal(await settings.evaluate((element, previous) => element === previous && document.activeElement === element, original), true,
         "Packing controls retains their DOM identity and keyboard focus.");
       assert.equal(await apps.getByRole("button").count(), 6);

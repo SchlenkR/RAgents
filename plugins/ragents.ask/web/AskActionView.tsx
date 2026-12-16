@@ -24,7 +24,7 @@ const closedTextOf = (result: unknown): string =>
   : isWithdrawn(result) ? WITHDRAWN_ANSWER
   : DISMISSED_ANSWER;
 
-/** The chat puts the asker in front of the title; the card shows it on its own line. */
+/** Keep the asker beside the first topic. */
 const askerOf = (text: string, title: string): string | undefined =>
   text === title ? undefined : text.endsWith(`: ${title}`) ? text.slice(0, -(title.length + 2)) : text;
 
@@ -57,15 +57,11 @@ export function AskActionView({ action, session, text }: ActionViewContext) {
       .catch((caught: unknown) => setError(messageOf(caught)));
   };
 
-  return (
-    <>
-      <QuestionCard
-        asker={askerOf(text, askTitleOf(shown.questions))}
-        onAnswer={access.can("runs.write") ? answer : undefined}
-        questions={shown.questions}
-        record={shown.record}
-      />
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-    </>
-  );
+  return <QuestionCard
+    asker={askerOf(text, askTitleOf(shown.questions))}
+    error={error}
+    onAnswer={access.can("runs.write") ? answer : undefined}
+    questions={shown.questions}
+    record={shown.record}
+  />;
 }

@@ -77,7 +77,8 @@ test("the top bar shows one button per page with its icon and title and highligh
   assert.match(buttons[0]!, /aria-label="Reports"/);
   assert.match(buttons[0]!, /aria-current="page"/);
   assert.match(buttons[0]!, /data-icon="reports"/);
-  assert.match(buttons[0]!, />Reports<\/span>/);
+  assert.doesNotMatch(html, /data-collapsed=/);
+  assert.match(buttons[0]!, /data-header-label="pages">Reports<\/span>/);
   assert.match(buttons[1]!, /aria-label="Audit"/);
   assert.doesNotMatch(buttons[1]!, /aria-current/);
   assert.equal(renderToStaticMarkup(createElement(PageButtons, { active: undefined, onOpen: () => {}, pages: [] })), "", "Without pages the top bar gets no button.");

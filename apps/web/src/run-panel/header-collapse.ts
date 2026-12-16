@@ -1,7 +1,7 @@
-/** The groups of labels in the order they give way when the header does not fit in one row: page titles, the other item labels, then the run's status texts. */
-export const headerCollapseGroups = ["pages", "actions", "status"] as const;
+/** Action labels are already hidden and never enter the width search. */
+export const headerCollapseGroups = ["pages", "environment", "status"] as const;
 
-export type HeaderCollapseGroup = typeof headerCollapseGroups[number];
+export type HeaderCollapseGroup = typeof headerCollapseGroups[number] | "actions";
 
 export interface HeaderCollapse {
   /** How many labels of the collapse order give way. */

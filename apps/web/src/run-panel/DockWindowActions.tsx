@@ -18,7 +18,7 @@ export interface DockWindowItem {
   readonly draggable?: boolean;
 }
 
-/** Direct window buttons wrap, with `extras` and reset after them outside the order; the windows keep their titles, the extras collapse with the header's labels. */
+/** Direct window buttons wrap, with `extras` and reset after them outside the order; the windows keep their titles, the extras use icons. */
 export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, items, onDragStart, onMove, onOpen, onReset, onMoveToSidebar }: {
   dragging?: string;
   dropIndex?: number;
@@ -54,7 +54,7 @@ export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, 
   const windowButton = (item: DockWindowItem, index?: number, slot = index ?? items.length) => {
     const drag = item.draggable === false ? undefined : onDragStart;
     return <Button aria-keyshortcuts={onMove && index !== undefined ? "Alt+ArrowLeft Alt+ArrowRight" : undefined} aria-label={item.title} aria-pressed={item.visible}
-      className={cn("min-w-11 max-w-full flex-none", header && "pointer-events-auto w-max max-w-[min(16rem,100%)] transition-colors", (drag || item.badge !== undefined) && "relative", drag && "touch-none data-[dragging=true]:opacity-60")}
+      className={cn("max-w-full flex-none", header && "pointer-events-auto w-max max-w-[min(16rem,100%)] transition-colors", (drag || item.badge !== undefined) && "relative", drag && "touch-none data-[dragging=true]:opacity-60")}
       data-header-window style={position(slot)}
       data-dock-window={drag && index !== undefined ? item.id : undefined} data-dragging={drag ? dragging === item.id : undefined} key={item.id}
       onClick={(event) => { if (!drag || event.detail === 0) onOpen(item.id); }} onKeyDown={index === undefined ? undefined : (event) => moveFromKeyboard(event, item.id)}

@@ -148,9 +148,11 @@ test("a run the viewer only watches behaves below it as without runs.write, whil
 
 test("the run header offers Share to whoever may share and tells a sharee what the share permits", () => {
   const owner = headerOf({ id: "run", title: "Review", updatedAt: 0, operable: true, canShare: true });
+  assert.deepEqual([...owner.matchAll(/data-collapsed="" data-header-label="actions">([^<]+)/g)].map((match) => match[1]), ["Share", "Run script"]);
   assert.match(owner, /<button(?=[^>]*aria-label="Share")(?=[^>]*aria-description="Share run")[^>]*>/);
   assert.match(headerOf({ id: "run", title: "Review", updatedAt: 0, operable: true, canShare: true, shared: true }), /aria-description="Shared - change whom the run is shared with"/);
   const viewer = headerOf({ id: "run", title: "Review", updatedAt: 0, operable: false, sharedAccess: "read" });
+  assert.match(viewer, /aria-description="Show run details\. Shared with you - view only"/);
   assert.match(viewer, /aria-label="Shared with you - view only"[^>]*><svg.*?<\/svg><span[^>]*>View only</);
   assert.doesNotMatch(viewer, /aria-label="Share"/);
   const member = headerOf({ id: "run", title: "Review", updatedAt: 0, operable: true, sharedAccess: "write" });

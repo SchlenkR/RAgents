@@ -308,7 +308,7 @@ test("a long run title stays within the panel width and the page scrolls vertica
         scrollTop:main.scrollTop,
       };
     });
-    assert.equal(await page.getByRole('heading',{name:'Runs',exact:true}).count(),0);
+    assert.equal((await page.getByRole('heading',{level:1,name:'Runs',exact:true}).boundingBox())?.width,1);
 
     const metrics={...templates,...await page.evaluate((title)=>{
       const span=[...document.querySelectorAll(`button[aria-label="${title}"] span`)].find((item)=>item.childElementCount===0&&item.textContent===title)!;

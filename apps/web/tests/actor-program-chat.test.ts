@@ -285,39 +285,48 @@ test("an open question leaves the chat transcript for the dock at the input and 
 
 test("the chat renders an open question through the ask view, answerable only with write access", () => {
   const writable = renderOpenQuestionAction(true);
-  assert.match(writable, /<div aria-label="Period" [^>]*role="group"><div[^>]*><span[^>]*>Period<\/span><div[^>]*>Which review period applies\?<\/div>/);
-  assert.match(writable, /<button[^>]*data-question="option"[^>]*>.*?3 days<\/span><span[^>]*>Short review<\/span><\/button>/);
-  assert.match(writable, /<button[^>]*data-question="option"[^>]*><span[^>]*>14 days<\/span><\/button>/);
+  assert.doesNotMatch(writable, /data-slot="(?:badge|card)"/);
+  assert.match(writable, /<div aria-label="Period" [^>]*role="group">.*?Period<.*?Which review period applies\?/);
+  assert.match(writable, /aria-label="Which review period applies\?"[^>]*role="radiogroup"/);
+  assert.equal((writable.match(/type="radio"/g) ?? []).length, 2);
+  assert.match(writable, /aria-label="3 days Short review"/);
+  assert.match(writable, /aria-label="14 days"/);
   assert.match(writable, /<input[^>]*aria-label="Free answer: Period"[^>]*placeholder="\.\.\. or answer freely"/);
   assert.match(writable, /<button[^>]*disabled=""[^>]*>Submit answer<\/button>/);
   const readonly = renderOpenQuestionAction(false);
   assert.match(readonly, /Which review period applies\?/);
-  assert.match(readonly, /<li>3 days<span[^>]*> - Short review<\/span><\/li><li>14 days<\/li>/);
+  assert.match(readonly, /View only/);
+  assert.match(readonly, /<li>.*?3 days.*?Short review.*?<\/li><li>.*?14 days.*?<\/li>/);
   assert.doesNotMatch(readonly, /data-question="option"|or answer freely|<button|<input/);
   assert.match(renderQuestionPanel(false), /<textarea[^>]*disabled=""/);
 });
 
-test("the ask view shows several questions in one card, the asker the chat names, and a payload it cannot read as an error", () => {
+test("the ask view shows several questions together, the asker the chat names, and a payload it cannot read as an error", () => {
   const several = { questions: [
     { question: "Which review period applies?", header: "Period", options: [{ label: "3 days", description: "" }, { label: "14 days", description: "" }], multiSelect: false },
     { question: "Which checks run first?", header: "Checks", options: [{ label: "lint", description: "" }, { label: "tests", description: "" }], multiSelect: true },
   ] };
   const html = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several }, "reviewer: Which review period applies?\nWhich checks run first?");
   assert.equal((html.match(/role="group"/g) ?? []).length, 2);
-  assert.equal((html.match(/data-slot="card"/g) ?? []).length, 1, "one card for all questions of the call");
-  assert.match(html, /<div class="[^"]*">reviewer<\/div>/);
+  assert.doesNotMatch(html, /data-slot="card"/);
+  assert.equal((html.match(/role="checkbox"/g) ?? []).length, 2);
+  assert.match(html, /<span class="[^"]*">reviewer<\/span>/);
   assert.equal((html.match(/placeholder="\.\.\. or answer freely"/g) ?? []).length, 2);
   assert.match(html, />Submit answers<\/button>/);
   const answered = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "approved",
     result: { answers: [{ selected: ["14 days"] }, { text: "only lint" }] } }, "Which review period applies?\nWhich checks run first?");
   assert.deepEqual([...answered.matchAll(/data-question="answered"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)</g)].map((match) => match[1]), ["14 days", "only lint"]);
-  assert.doesNotMatch(answered, /<button|<input/);
+  assert.doesNotMatch(answered, /data-slot="card"|<button|<input/);
+  const multiple = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "approved",
+    result: { answers: [{ selected: ["3 days"] }, { selected: ["lint", "tests"] }] } }, "reviewer");
+  assert.match(multiple, /data-question="answered"><svg[^>]*text-success.*?<\/svg>lint, tests</);
   const withdrawn = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "dismissed", result: { withdrawn: true } }, "x");
-  assert.match(withdrawn, /data-question="closed"[^>]*>Withdrawn without an answer\.</);
+  assert.equal((withdrawn.match(/data-question="closed"/g) ?? []).length, 2);
+  assert.match(withdrawn, /data-question="closed"[^>]*><svg.*?<\/svg>Withdrawn without an answer\.</);
   const superseded = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "dismissed", result: { supersededBy: "input-1" } }, "x");
-  assert.match(superseded, /data-question="closed"[^>]*>Not answered: the user sent a new message instead\.</);
+  assert.match(superseded, /data-question="closed"[^>]*><svg.*?<\/svg>Not answered: the user sent a new message instead\.</);
   const dismissed = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "dismissed", result: null }, "x");
-  assert.match(dismissed, /data-question="closed"[^>]*>Dismissed by the user without an answer\.</);
+  assert.match(dismissed, /data-question="closed"[^>]*><svg.*?<\/svg>Dismissed by the user without an answer\.</);
   const former = renderOpenQuestionAction(true, { actionId: "former", owner: "ragents.ask", payload: { question: "Which?", options: ["A", "B"], multi: false } }, "Which?");
   assert.match(former, /role="alert"[\s\S]*The questions of ragents\.ask are invalid: payload has unknown field question/);
   assert.doesNotMatch(former, /<button|<input/);

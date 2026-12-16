@@ -8974,14 +8974,18 @@ export { FilterSelect };
 
 ```typescript
 import type { ReactNode } from "react";
-export type HeaderLabelCollapse = "pages" | "actions" | "status";
-/** The text of an item in the run header: when the row gets tight, the header collapses it in its group's turn and leaves the item's icon, while the text stays the accessible name. */
-declare function HeaderLabel({ children, className, collapse }: {
+export type HeaderLabelCollapse = "pages" | "environment" | "actions" | "status";
+declare function ProcessingDot({ label }: {
+    label?: string;
+}): import("react").JSX.Element;
+/** Actions start as icons. Other labels give way as space runs out. */
+declare function HeaderLabel({ children, className, collapse, working }: {
     children: ReactNode;
     className?: string;
     collapse?: HeaderLabelCollapse;
+    working?: boolean;
 }): import("react").JSX.Element;
-export { HeaderLabel };
+export { HeaderLabel, ProcessingDot };
 ```
 
 #### apps/web/src/ui/HeaderDropdown.d.ts

@@ -18,9 +18,7 @@ import { OVERSEER_PLUGIN_ID, overseerContracts } from "../contract";
 import { ModelSettings, useModelSettings } from "./ModelSettings";
 import { overseerChatDisplayPolicy, overseerChatStorageKeyPrefix } from "./chat-display";
 
-const toolbarClass = "flex flex-none items-center gap-1";
-// Framed like an input field, also when the header collapses it to its icon.
-const triggerClass = "justify-start border-border-strong bg-background font-normal text-muted-foreground icon-only:border data-[working=true]:animate-working-pulse data-[working=true]:border-primary motion-reduce:data-[working=true]:animate-none";
+const toolbarClass = "flex flex-none items-center gap-0.5";
 const codeBlocks = { wrap: true } as const;
 
 /** Every user has their own coordinator; only the server knows its id. */
@@ -43,7 +41,7 @@ function OverseerToolbar(context: OverviewPanelContext) {
   const coordinator = useCoordinator();
   if (!coordinator.runId) {
     return <div className={toolbarClass} data-slot="overseer-toolbar" role="status">
-      {coordinator.error && <span className="text-sm font-bold text-destructive" aria-description={coordinator.error} aria-label={coordinator.error}>!</span>}
+      {coordinator.error && <span className="text-base font-bold text-destructive" aria-description={coordinator.error} aria-label={coordinator.error}>!</span>}
     </div>;
   }
   return <ChatStepsProvider policy={overseerChatDisplayPolicy} storageKeyPrefix={overseerChatStorageKeyPrefix}>
@@ -123,8 +121,8 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
   return <div className={toolbarClass} data-slot="overseer-toolbar">
     <HeaderDropdown id="overseer-dropdown" initialFocus={composerInput} keepMounted label="Global coordinator"
       onOpenChange={(next) => { if (next) onOpen(); else if (!confirmReset) onClose(); }} open={open} ref={setDropdown} role="region" variant="chat"
-      trigger={<Button aria-label="Global coordinator" className={triggerClass} data-working={chat.running} size="lg" variant="ghost">
-          <BotMessageSquareIcon /><HeaderLabel>Global coordinator</HeaderLabel>
+      trigger={<Button aria-label="Global coordinator" aria-busy={chat.running} data-working={chat.running} size="lg" variant="ghost">
+        <BotMessageSquareIcon /><HeaderLabel collapse="pages" working={chat.running}>Global coordinator</HeaderLabel>
       </Button>}>
         {confirmReset && dialogContainer && <RunModalContext.Provider value={dialogContainer}>
           <Dialog open onOpenChange={(next) => { if (!next && !resetting) setConfirmReset(false); }} modal="trap-focus" disablePointerDismissal>
@@ -176,7 +174,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
     </HeaderDropdown>
     <span className="flex min-w-0 flex-none items-center justify-end gap-2 empty:hidden" role="status" aria-live="polite">
       {chat.running && <span className="sr-only">Working</span>}
-      {problem && <span className="text-sm font-bold text-destructive" aria-description={problem} aria-label={problem}>!</span>}
+      {problem && <span className="text-base font-bold text-destructive" aria-description={problem} aria-label={problem}>!</span>}
     </span>
   </div>;
 }

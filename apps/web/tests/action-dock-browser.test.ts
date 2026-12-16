@@ -91,7 +91,11 @@ test("an open question in an actor chat is answered in the dock at its input and
   await dock.getByText("Which review period applies?").waitFor();
   await assertDocked(panel, panel);
   assert.equal(await panel.locator("textarea").isDisabled(), false);
-  await dock.getByRole("button", { name: "14 days" }).click();
+  await dock.getByRole("radio", { name: "3 days" }).press("ArrowDown");
+  const period = dock.getByRole("radio", { name: "14 days" });
+  assert.ok(await period.isChecked());
+  assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [], "Arrow keys only move the selection.");
+  await period.press("Space");
   assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [["ragents.ask.answer", { runId: "dock", actionId: "review-window", answers: [{ selected: ["14 days"] }] }]],
     "A single question with one choice is answered by its option.");
   await page.evaluate("window.dockFixture.resolve()");
@@ -105,13 +109,14 @@ test("an open question in an actor chat is answered in the dock at its input and
   const readerPanel = reader.page.locator("[data-fixture=actor]");
   const readerDock = readerPanel.locator("[data-chat=actions]");
   await readerDock.getByText("Which review period applies?").waitFor();
+  await readerDock.getByText("View only").waitFor();
   assert.deepEqual(await readerDock.locator("li").allTextContents(), ["3 days", "14 days", "30 days"]);
   assert.equal(await readerDock.locator("button, input").count(), 0, "Read access shows the question without controls.");
   assert.equal(await readerPanel.locator("textarea").isDisabled(), true);
   assert.deepEqual(reader.errors, []);
 });
 
-test("several questions of one call share one card with chips, descriptions, multiple choice, free answers and one submit", browserOnly, async (context) => {
+test("several questions of one call share one submit with topics, descriptions, multiple choice, and free answers", browserOnly, async (context) => {
   const url = await buildFixture();
   const browser = await launch(context);
   const { page, errors } = await open(browser, `${url}?scene=actor&questions=several`, { width: 520, height: 1400 });
@@ -123,17 +128,17 @@ test("several questions of one call share one card with chips, descriptions, mul
   assert.equal(await group("Checks").getByText("Unit tests").isVisible(), true, "Options show their description.");
   const submit = dock.getByRole("button", { name: "Submit answers" });
   assert.equal(await submit.isDisabled(), true, "Submit waits for an answer to every question.");
-  await group("Period").getByRole("button", { name: "14 days" }).click();
-  await group("Period").getByRole("button", { name: "3 days" }).click();
-  await group("Period").getByRole("button", { name: "14 days" }).click();
-  assert.deepEqual(await group("Period").locator("[data-question=option][aria-pressed=true]").count(), 1, "A single choice keeps one option.");
-  await group("Checks").getByRole("button", { name: "lint" }).click();
-  await group("Checks").getByRole("button", { name: "build" }).click();
-  await group("Checks").getByRole("button", { name: "tests" }).click();
-  await group("Checks").getByRole("button", { name: "build" }).click();
-  await group("Reviewer").getByRole("button", { name: "Domain lead" }).click();
+  await group("Period").getByRole("radio", { name: "14 days" }).click();
+  await group("Period").getByRole("radio", { name: "3 days" }).click();
+  await group("Period").getByRole("radio", { name: "14 days" }).click();
+  assert.deepEqual(await group("Period").getByRole("radio", { checked: true }).count(), 1, "A single choice keeps one option.");
+  await group("Checks").getByRole("checkbox", { name: "lint" }).click();
+  await group("Checks").getByRole("checkbox", { name: "build" }).click();
+  await group("Checks").getByRole("checkbox", { name: "tests" }).click();
+  await group("Checks").getByRole("checkbox", { name: "build" }).click();
+  await group("Reviewer").getByRole("radio", { name: "Domain lead" }).click();
   await group("Reviewer").getByRole("textbox", { name: "Free answer: Reviewer" }).fill("Someone from QA");
-  assert.equal(await group("Reviewer").locator("[data-question=option][aria-pressed=true]").count(), 0, "A free answer replaces the chosen option.");
+  assert.equal(await group("Reviewer").getByRole("radio", { checked: true }).count(), 0, "A free answer replaces the chosen option.");
   assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [], "Choosing does not answer yet.");
   await submit.click();
   assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [["ragents.ask.answer", { runId: "dock", actionId: "review-window",
@@ -173,7 +178,7 @@ test("the run panel keeps questions at the selected addressee input and retains 
     assert.equal(await active().locator("textarea").inputValue(), "Reviewer draft");
     await active().locator("textarea").press("Enter");
     assert.ok((await page.evaluate(() => window.dockFixture.calls)).some((entry) => entry[1].actorId === "worker" && entry[1].text === "Reviewer draft"));
-    await active().locator("[data-chat=actions]").getByRole("button", { name: "14 days" }).click();
+    await active().locator("[data-chat=actions]").getByRole("radio", { name: "14 days" }).click();
     assert.ok((await page.evaluate(() => window.dockFixture.calls)).some((entry) => entry[0] === "ragents.ask.answer" && entry[1].actionId === "review-window"));
     await page.getByRole("tab", { name: "Stage", exact: true }).click();
     assert.equal(await page.getByRole("textbox", { name: "App draft" }).inputValue(), "App input");

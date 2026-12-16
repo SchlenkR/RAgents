@@ -34,11 +34,11 @@ import { viewedReporter } from "./viewed-runs";
 import { BrandLogo } from "../ui/brand-logo";
 import { headerGroupClass, RunHeader } from "./RunHeader";
 
-const headerClass = "relative z-[80] flex min-h-header flex-none flex-wrap items-center border-b border-border bg-shell shadow-bar";
+const headerClass = "relative z-[80] panel-header panel-header-row flex flex-none flex-wrap items-center border-b border-border bg-shell shadow-bar";
 // The run title is the one header item that shrinks; the header measures how far (RunHeader).
-const runBarClass = "flex min-w-0 max-w-[22rem] flex-[0_1_auto] items-stretch";
-const connectionClass = "flex max-w-[120px] min-w-0 items-center gap-1 self-center rounded-full bg-secondary px-2 py-0.5 type-meta font-semibold text-muted-foreground [&>svg]:size-3 [&>svg]:flex-none";
-const pendingTitleClass = "min-w-0 flex-1 self-center truncate px-1.5 type-item";
+const runBarClass = "flex min-w-0 max-w-[22rem] flex-[0_1_auto] items-stretch group-data-wrap/run-header:max-w-full group-data-wrap/run-header:shrink-0";
+const connectionClass = "flex min-w-4 flex-none items-center justify-center text-muted-foreground [&>svg]:hidden has-[[data-collapsed]]:[&>svg]:block";
+const pendingTitleClass = "min-w-0 flex-1 self-center truncate px-1 text-base font-semibold";
 const STOP_REASON = "Stopped in the run panel";
 const statusBarClass = "relative flex min-h-statusbar flex-none items-stretch border-t border-border bg-shell";
 const NEW_RUN_TITLE = "New run";
@@ -378,7 +378,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
     <RunHeader leading={<>
       <div className={headerGroupClass}>
         <Button aria-label="Home" className="self-center" onClick={showHome} size="icon" variant="ghost">
-          <BrandLogo className="size-6 text-foreground" title={registry.brand.title} />
+          <BrandLogo className="text-foreground" title={registry.brand.title} />
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
           <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={[runsPage, ...pages]} />
@@ -390,9 +390,9 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           : <div aria-label="Run title bar" className="flex min-w-0 flex-1 items-stretch" ref={setHeaderContainer} role="region" />}
       </div>}
     </>} trailing={<div className={`${headerGroupClass} ml-auto justify-end`}>
-        {connection && <span className={connectionClass} aria-label={`Environment ${connection}`}><ServerIcon aria-hidden /><HeaderLabel>{connection}</HeaderLabel></span>}
+        {connection && <span className={connectionClass} aria-label={`Environment ${connection}`} role="img"><ServerIcon aria-hidden /><HeaderLabel collapse="environment">{connection}</HeaderLabel></span>}
         {readRuns && runId && !viewingPage && <>
-          <RunStateIcon className="self-center px-1.5" state={session?.state === "stopped" ? "stopped" : session?.running ? "running" : "idle"} />
+          <RunStateIcon className="self-center px-1" state={session?.state === "stopped" ? "stopped" : session?.running ? "running" : "idle"} />
           {session?.sharedAccess !== "read" && <StopButton className="self-center" disabled={!writeRuns} label="Stop run" onClick={stop} size="icon-lg" aria-description="Stop the run with all agents and flows" />}
         </>}
         <RunPanelActions onOpenSettings={openSettings} onOpenHelp={() => setHelpOpen(true)} />

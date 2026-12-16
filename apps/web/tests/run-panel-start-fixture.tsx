@@ -73,7 +73,7 @@ const dropdownPlugin: WebPlugin = {
   startOptions: [{ id: "start.dropdown.mode", Badge: () => <DetailRow label="Mode">Careful review</DetailRow> }],
 };
 const coordinatorPanel = { id: "start.coordinator.panel", order: 0, placement: "toolbar" as const,
-  Panel: () => <Button aria-label="Global coordinator" size="lg" variant="outline"><BotMessageSquareIcon /><HeaderLabel>Global coordinator</HeaderLabel></Button> };
+  Panel: () => <Button aria-label="Global coordinator" size="lg" variant="ghost"><BotMessageSquareIcon /><HeaderLabel collapse="pages">Global coordinator</HeaderLabel></Button> };
 const coordinatorPlugin: WebPlugin = { id: "start.coordinator", overviewPanels: [coordinatorPanel] };
 const growingHeaderPlugin: WebPlugin = {
   id: "start.growing-header",

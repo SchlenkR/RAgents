@@ -20,3 +20,34 @@
         display: none;
     }
 }
+
+.panel-header {
+    min-height: 32px;
+    padding: 2px 8px;
+}
+
+/* The measured row includes plugin controls and windows, but excludes dropdown contents. */
+.panel-header-row {
+    --spacing: 4px;
+    @apply text-base;
+
+    & button {
+        --control-height: max(24px, var(--control-line-height));
+        min-width: 24px;
+        height: var(--control-height);
+        padding: 0 4px;
+        gap: 4px;
+        border: 0;
+        @apply text-base font-normal;
+    }
+
+    & button:has(> [data-dock-window-grip]) {
+        padding-left: 11px;
+    }
+
+    & svg:not([data-dock-window-grip] svg) {
+        width: 16px;
+        height: 16px;
+        flex: none;
+    }
+}

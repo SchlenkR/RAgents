@@ -506,6 +506,8 @@ test("run header buttons stay direct at every width and count, wrap, and reorder
   await page.waitForFunction(() => document.querySelectorAll("[data-dock-group]").length === 2);
   assert.deepEqual(await shown(), ["Chat", "Notes", "Board", "Empty space", "Reset layout"]);
   const wideHeight = (await box(header)).height;
+  assert.equal(wideHeight, 32);
+  for (const button of await actions.getByRole("button").all()) assert.equal((await box(button)).height, 24);
   await press(view("Board"));
   await moveTo(view("Chat"), 0.25);
   await drop.waitFor();
@@ -516,11 +518,10 @@ test("run header buttons stay direct at every width and count, wrap, and reorder
   for (const width of [420, 320, 200]) {
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(async () => { for (let frame = 0; frame < 4; frame++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())); });
-    await page.waitForFunction(() => new Set([...document.querySelectorAll('header button')].map((button) => button.getBoundingClientRect().top)).size > 1);
     assert.deepEqual(await shown(), ["Board", "Chat", "Notes", "Empty space", "Reset layout"]);
-    assert.ok((await box(header)).height > wideHeight, "the header grows when its controls do not fit one line");
+    if (width <= 320) assert.ok((await box(header)).height > wideHeight, "the header grows when its controls do not fit one line");
     await assertFits();
-    if (width <= 320) assert.ok(new Set(await actions.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))).size > 1, "whole window buttons wrap into multiple rows");
+    if (width === 200) assert.ok(new Set(await actions.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))).size > 1, "whole window buttons wrap into multiple rows");
     await page.screenshot({ path: join(shots, `dock-windows-header-${width}.png`) });
   }
   await view("Board").click();

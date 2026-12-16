@@ -1870,9 +1870,9 @@ Instead, plugins fill typed slots for:
   appear in the details footer, after the facts;
   with `placement: "bar"` instead in the run's title bar between the window buttons and "Share"
   (`RunPanelHeader`). Omitted placement and `placement: "details"` both select the fact rows.
-  A bar contribution, like a toolbar contribution of `overviewPanels`, shows an icon and puts its
-  text in `HeaderLabel` from `@ragents/web/ui`, so that its label collapses with the header's
-  other labels; text outside `HeaderLabel` never collapses.
+  A bar contribution shows an icon and puts its accessible text in `HeaderLabel` from
+  `@ragents/web/ui`. The default `actions` label is visually hidden. A toolbar contribution that
+  opens a view uses `collapse="pages"` to show its label while space permits.
 - run providers and surface (`surface.RunPanel`): one component for browser and VS Code
   receives `SurfaceCenterContext`, including chat, catalog, navigation, and card contributions.
 
@@ -2851,7 +2851,7 @@ waits for the send action and keeps the draft on errors. Questions without an an
 are shown as text with options.
 
 `ask_user` takes the shape of the question tools of common agent harnesses: `questions` with 1 to
-4 entries, each with `question` (the complete question), `header` (a chip of at most 12
+4 entries, each with `question` (the complete question), `header` (a topic of at most 12
 characters), `options` (2 to 4 entries of `label` and `description`), and `multiSelect`. There is no
 "Other" option; the user can always answer any question freely instead. One call is one action
 whose title is the questions, one per line. The service checks the same rules for every caller
@@ -2884,9 +2884,19 @@ The user answered your questions:
 
 A dismissal reads "The user dismissed your questions without an answer:" followed by the quoted
 questions; with a single question the text says "question". If the asker's turn is still running,
-the input enters it as steering. In the web, the card of a call shows every question with its chip,
-its options with label and description, a free answer field per question, and one submit for all;
-a single question with one choice is answered by clicking its option.
+the input enters it as steering. The web shows one unframed block per call at the chat text edge.
+Each open question has a muted topic, a semibold prompt, bordered option rows and a free answer
+field. Rows use a 1px border, 4px corners and 7px by 11px padding. Selected rows use the
+selection background, focus border and a filled radio or checked box. Option titles use weight
+500 with muted descriptions beside them. Parts have 8px gaps. The input and submit button have
+4px corners. Read access shows "View only" and the options without controls.
+
+A radio group takes one answer, checkboxes take several. Free text and choices replace each
+other. Submit requires an answer to every question. For one single-choice question a click,
+Space or Enter on an option answers immediately. Arrow navigation only selects. A failed
+submission leaves the draft and an inline error. Each closed question shows its muted topic
+and prompt above the answer with a success check or a cross with the reason for closure.
+The lines are 4px apart and records in one call are 16px apart. The transcript spaces separate calls.
 
 `AskService.ask` waits for the answers and is only for questions outside a turn that the run's
 owner asks on behalf of the system (`AskCall.agentId` is the owner, `turnId: null`), such as the
@@ -3093,7 +3103,7 @@ As a result, the start dialog does not hang even with slow responses. Already cl
 start dialogs ignore late send responses, so that these cannot close a newly opened draft.
 
 The shared header always contains the brand and view entries, plus the active title for an open run. In VS Code,
-the pill shows the selected server's name on every page, with the accessible name `Environment <name>`. The global
+muted text shows the selected server's name on every page, with the accessible name `Environment <name>`. The global
 coordinator stays mounted beside it across navigation. Run layout actions share the run header
 and wrap when needed; run details and plugin header contributions without bar placement open
 from the title. Status and the menu
@@ -3179,7 +3189,7 @@ its actions. Controls wrap as the available width requires. The logo is a ghost 
 and Server in the same 1280-pixel column. Runs uses a smaller top inset below 1200 pixels.
 Long titles truncate within the available space; the menu remains reachable.
 
-Settings and Help are available through the header menu. Help opens the bundled
+Settings and Help have direct buttons in the header. Help opens the bundled
 homepage under `/help/index.html` in a large page-wide modal dialog through an iframe.
 The page fills the dialog without an additional title row or padding. An overlaid
 Close button stays visible at the top right; the dialog name is provided for screen readers.
@@ -3211,9 +3221,8 @@ level of detail, and attachments to it; until then the space stays empty, and an
 In VS Code the selected environment supplies its own global coordinator, also on the home. It
 oversees only this server's runs; switching environments selects a separate conversation.
 Coordinator runs do not appear in the ordinary run list. In the header the contribution is a plain button (`PopoverTrigger`) with the
-accessible name "Global coordinator", styled like an input field with an icon and that text in muted color;
-it keeps its natural width, its text is a `HeaderLabel`, and collapsed it keeps the field's frame
-around the icon. Button and status are on one row. The button opens the history directly below itself, left-aligned, in the shared
+accessible name "Global coordinator" and a `pages` label. Button and status share one row.
+The button opens the history directly below itself, left-aligned, in the shared
 square `HeaderDropdown` with `variant="chat"` in both browser and VS Code;
 `aria-expanded` and, while open, `aria-controls` point to the dropdown. The shared shell
 provides its labeled heading, close button, width and height limits, padding, and dimming;
@@ -3234,11 +3243,10 @@ clears the draft immediately; the shared composer logic restores it on errors or
 retrievable separately if new text has been entered in the meantime. Enter sends, Shift+Enter
 adds a line. IME confirmation and a held Enter send nothing.
 
-While the global coordinator works, the button draws the same pulsing frame as working
-agents in their chat; it follows the running server state. The shared animation visibly
-strengthens outline and outer glow; with reduced motion,
-the highlighted frame stays without pulsing. An accessible status reports "Working";
-the stop sits in the composer. An additional spinner or "New response" notice is dropped.
+While the global coordinator works, its icon stays still. The same processing dot as in the
+run title stays visible even when the label collapses. It pulses gently unless the user
+prefers reduced motion. The button exposes
+`aria-busy` and an accessible status reports "Working". The stop stays in the composer.
 Errors stay visibly attributed and are made recognizable next to the button when the history is closed.
 Responses do not open the dropdown and do not move focus.
 
@@ -3432,13 +3440,16 @@ tab through the existing navigation and user-location contract.
 The panel header (`RunHeader` in `RunPanelPage`) keeps fixed controls in a leading group (logo,
 page buttons, global coordinator, and run title) and a trailing group (bar contributions,
 Share, Run script, environment, run state, Appearance, Settings, Help, browser, and sign-out).
-It stays one row whenever possible. Every item keeps its natural width except the run title,
-which shrinks and truncates down to 6rem of text (all of a shorter title). When the row still
-does not fit, labels give way one by one in a fixed order (`run-panel/header-collapse.ts`): first
-the page button titles (`pages`), then every other `HeaderLabel` (`actions`: global coordinator,
-Overview, window extras such as "Empty space" and "Show app...", bar contributions, Share, Run
-script, and the environment name), then the run title's status texts (`status`: "Run
-unreachable", attention, and sharing), each group from left to right. The header collapses the fewest labels that make the
+The same row serves the overview and the run, with a minimum height of 32px, padding of
+2px vertically and 8px horizontally and 2px gaps. Borderless buttons are 24px high or taller
+for a larger line height, at least 24px wide, with 16px icons. The title is semibold. All
+text, including the environment and status labels, uses the host base size.
+`HeaderLabel` renders actions as icons with screen reader labels and hints at every width.
+This includes window extras, bar actions, Share and Run script. The run title shrinks to
+6rem of text or its natural width if shorter. If necessary, `run-panel/header-collapse.ts`
+then collapses page labels from left to right, including the global coordinator, followed by
+the environment and finally the title's status labels (connection, attention and sharing).
+The header collapses the fewest labels that make the
 row fit, marking each with `data-collapsed`; `HeaderLabel` (`ui/header-label.tsx`, in the host
 API) then keeps its text only for screen readers, so the item keeps its icon and accessible name,
 and the shared `icon-only` variant gives it the look of an icon button. The header measures
@@ -3450,8 +3461,7 @@ when the fully collapsed controls do not fit does the row wrap (`data-wrap` on t
 it changed sizes itself, it observes again from the next frame, so the browser reports no
 observer loop. Window buttons keep their titles, because apps share one icon. A collapsed label
 appears in one shared tooltip below its item on mouse hover or keyboard focus, for host and
-plugin items alike; an open dropdown's trigger shows none. The title clips its own content, so a
-badge never covers the next control. `RunPanelHeader` supplies the title and portals its
+plugin items alike; an open dropdown's trigger shows none. Only the title text truncates inside its trigger. `RunPanelHeader` supplies the title and portals its
 controls and window target to these shared slots.
 Both hosts put `DockWindowActions` in the same window slot; VS Code opens a mini-app in an editor
 when its button is clicked. The slot measures the fixed groups and actual button sizes, fills
@@ -3483,8 +3493,8 @@ remainder counter. "Stop run" stays in the footer below the facts and calls `rag
 directly without confirmation; errors wrap inside the footer.
 The system prompt control uses "Show prompt text" and "Hide prompt text" to toggle the catalog's
 complete texts inline below its choices; reading them changes neither selection nor scope.
-With `runs.write`, "Run script" (`RunScriptMenu`) sits in the fixed trailing controls behind a
-thin divider: an outline button in the primary color whose pop-out lists the run scripts from
+With `runs.write`, the code icon opens "Run script" in the fixed trailing controls.
+Its pop-out lists the run scripts from
 `ragents.runs.scripts` (with each script's parameters) as the Runs view's compact `StartTile` items filling their grid cells,
 with title, two lines of description, and a play icon at the top right. Available ones come
 first and unavailable ones after them disabled with their reason, each group in listed order.
@@ -3494,7 +3504,7 @@ content width of 480 pixels and one column below it. A click starts a script wit
 `ParameterForm` and starts with its values. Until the answer its item is `starting` ("Starting ..." with a
 spinner in the action position) and every other item is locked. Success closes the pop-out;
 a refusal stays visible in it. Its label is one of the header's `actions` labels.
-With `canShare`, "Share" (`RunShareButton`) stands right before it, its icon in the primary color
+With `canShare`, "Share" (`RunShareButton`) stands right before it, using a people icon
 while the run is shared, and opens `SharePanel` (`panel/SharePanel.tsx`) against
 `ragents.runs.sharing` and `ragents.runs.share`, in the browser and in the VS Code iframe alike;
 its label is one of the header's `actions` labels. A run the panel opened under a fresh identifier (a new
@@ -3819,13 +3829,13 @@ document and moving focus scrolls only the page.
 
 **Runs** is the first header entry (`page=runs`) even when a plugin page is home.
 Below 1200 pixels of panel content width, `RunsPage` places `StartMenu` beside the view tabs
-and omits the page and start headings. The primary button starts the listed default template
+and omits the start heading. The Runs H1 remains available to screen readers. The primary button starts the listed default template
 or, if there is none and `canCreateFree` allows it, "New chat". The "Templates" dropdown
 lists the remaining templates with their descriptions, including all permitted templates
 when there is no primary button. An empty menu is omitted. A start disables both controls
 and shows "Starting ..." and a spinner on the primary button or the sole menu trigger.
-Without `canCreate` neither layout shows start controls. From 1200 pixels the page has
-a "Runs" heading and places `StartTiles` left of the list. Both layouts use `startChoices`
+Without `canCreate` neither layout shows start controls. From 1200 pixels the page shows
+its "Runs" heading and places `StartTiles` left of the list. Both layouts use `startChoices`
 and the same start handler, including "Set up" for guided templates.
 
 **New run** is absent when the selected server allows no new runs. Its first tile is the default template from

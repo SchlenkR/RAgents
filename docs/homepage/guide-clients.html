@@ -901,8 +901,8 @@ visible in full and can be retried. &quot;Run details&quot;, &quot;Run script&qu
 up to 800 pixels wide with a small inset on the side of their button. Each dims the page below the header and keeps
 its content within the available width. The close button, Escape, or clicking outside closes it. Focus returns
 to its button unless it has moved elsewhere.</p>
-<p>With write rights, the run header offers &quot;Run script&quot; right of the window buttons, behind a thin
-divider. Its dropdown lists the run scripts you may start, in two columns when there is room
+<p>With write rights, the code icon to the right of the window buttons opens &quot;Run script&quot;.
+Its dropdown lists the run scripts you may start, in two columns when there is room
 and one column in narrow panels.
 The scripts appear as compact cards with title, two lines of
 description, and an always-visible play icon at the top right; hover or keyboard focus emphasizes
@@ -915,8 +915,7 @@ locked until the server accepts the start, then the list closes;
 the primary actor stays, every start gets a room of its own with its own participants (<code>name</code>,
 <code>name-2</code>, ...), its main view becomes available as an app, and its output and summary appear in
 the chat as <code>@room.handle: ...</code>. If the start is refused,
-the list stays open and shows why. The same button works in the VS Code run panel; in a tight
-header it shows only its icon, like the other labelled header buttons.</p>
+the list stays open and shows why. The same button works in the VS Code run panel.</p>
 <p>Opening a window without a remembered place splits the largest visible window other than the
 main Chat into equal halves. If only Chat is visible, it splits Chat. Wider windows split side
 by side, taller windows top and bottom; a square splits side by side. The new window takes the
@@ -946,19 +945,15 @@ Clicking a window that waits as a background tab brings that tab to the front.
 Clicking a visible window focuses its area. All window buttons, &quot;Empty space&quot;, and &quot;Reset layout&quot; remain directly available. They fill
 the space between the fixed controls first, then continue across the full header width when
 needed.</p>
-<p>The header keeps everything in one row as long as it can. When space gets short, the run title
-shortens first, down to a few words. Then labels give way one at a time, only as many as needed,
-each leaving its icon: first the titles of Runs and the plugin views, then the other labelled
-buttons from left to right, such as the global coordinator, &quot;Empty space&quot;, &quot;Show app...&quot;,
-&quot;Share&quot;, &quot;Run script&quot;, and the environment name, and last the status texts beside the run title,
-such as &quot;@coordinator asks&quot;. Point at a button that shows only its icon, or move the keyboard
-focus to it, to see its label. Window buttons keep their titles. Labels give way only when that
-brings the windows into the row; when they do not fit even then, they continue in further rows
-and the other buttons keep the labels they have room for. Only when the buttons alone do not fit
-as icons does the header wrap them as well. The header grows and pushes the workspace down; its controls are never clipped,
-covered, hidden in a window menu, or placed in a horizontal scroll area. The title and long window
-labels truncate; Run details shows the full run title, and each window shows its own title.
-Controls retain complete accessible names.
+<p>The overview and the open run share a compact header. The run title uses the same text size
+as the controls and appears in semibold. Actions such as &quot;Share&quot;, &quot;Run script&quot; and &quot;Show app...&quot;
+always use icons. Hover over an icon or focus it with the keyboard to see its label.</p>
+<p>When space gets short, a long title shortens to a few words. Page labels then give way from
+left to right, including &quot;Global coordinator&quot;, followed by the environment and finally the
+status texts beside the title. Their icons stay visible. Click the title for the full name and
+status in Run details. Window buttons keep their titles and continue on further rows when needed.
+In very narrow panels even the fixed controls wrap, pushing the workspace down. All actions
+remain directly available.
 Each window button has a grip at its left edge, shown on hover or focus and always on touch
 screens. Drag a button within the header to reorder the buttons across rows; a thin line marks
 where it lands. Drag it into the workspace to get the same compass and edge guides as for a tab:
@@ -1146,8 +1141,8 @@ showing a run. Home and the logo open the resolved home; Runs always opens the f
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.</p>
 <p>&quot;Switch environment&quot; opens VS Code&#39;s native Quick Pick for configured servers and local profiles.
-The title <code>RAgents: &lt;name&gt;</code> and the header pill showing the name identify the selection;
-the pill&#39;s accessible name reads <code>Environment &lt;name&gt;</code>.
+The title <code>RAgents: &lt;name&gt;</code> and the environment name in the header identify the selection.
+The accessible name reads <code>Environment &lt;name&gt;</code>.
 The choice is remembered per workspace; reopening selects it again when still configured,
 otherwise the first configured environment. Switching changes the interface without stopping
 runs or disconnecting other servers or workstations. The selected server supplies its plugin
@@ -1177,7 +1172,7 @@ Beside them you can start the server&#39;s default template or, if available, &q
 Open &quot;Templates&quot; for the remaining choices and their descriptions. If only templates
 are allowed and there is no default, the menu offers all permitted templates. Without
 permission to start a run, there are no start controls. From 1200 pixels of panel content
-width the choices appear as tiles under &quot;New run&quot; to the left of the list. A default
+width the &quot;Runs&quot; heading becomes visible and the choices appear as tiles under &quot;New run&quot; to the left of the list. A default
 template comes first and is marked &quot;Default&quot;. The plus opens a chat, the play icon starts a
 template and the sliders (&quot;Set up&quot;) open its guide. No dialog contains template tiles.</p>
 <p>Clicking a template starts the run on its server and opens the run panel. Until the run opens,
@@ -1312,8 +1307,7 @@ View lets the user see the run; Operate also lets them work in it within their o
 dropdown open with the saved state. Access controls are briefly disabled while saving. If the
 server refuses, the reason appears inline and the choices return to the server&#39;s saved state.
 There is no Save or Cancel. Escape or clicking outside closes the dropdown. The panel is the
-same in the browser and in VS Code; in a tight header the button shows only its icon, like the
-other labelled header buttons.</p>
+same in the browser and in VS Code. A people icon on the Share button indicates an active share.</p>
 <p>To inspect your outgoing shares together, open Runs and choose &quot;Shared by me&quot;. It lists your
 shared runs with Everyone and the individual recipients, each marked View or Operate. Search
 also matches recipients. &quot;Revoke&quot; removes that recipient&#39;s grant. &quot;Revoke all&quot;

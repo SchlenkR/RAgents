@@ -278,8 +278,8 @@
   .inset-x-0 {
     inset-inline: 0px;
   }
-  .inset-x-2 {
-    inset-inline: calc(var(--spacing) * 2);
+  .inset-x-\[8px\] {
+    inset-inline: 8px;
   }
   .inset-y-0 {
     inset-block: 0px;
@@ -307,6 +307,9 @@
   }
   .top-3 {
     top: calc(var(--spacing) * 3);
+  }
+  .top-\[2px\] {
+    top: 2px;
   }
   .top-full {
     top: 100%;
@@ -557,9 +560,6 @@
   .mb-6 {
     margin-bottom: calc(var(--spacing) * 6);
   }
-  .ml-1 {
-    margin-left: var(--spacing);
-  }
   .ml-3 {
     margin-left: calc(var(--spacing) * 3);
   }
@@ -649,10 +649,6 @@
     width: calc(var(--spacing) * 5);
     height: calc(var(--spacing) * 5);
   }
-  .size-6 {
-    width: calc(var(--spacing) * 6);
-    height: calc(var(--spacing) * 6);
-  }
   .size-8 {
     width: calc(var(--spacing) * 8);
     height: calc(var(--spacing) * 8);
@@ -721,9 +717,6 @@
   }
   .h-\[24px\] {
     height: 24px;
-  }
-  .h-\[30px\] {
-    height: 30px;
   }
   .h-\[76px\] {
     height: 76px;
@@ -812,11 +805,11 @@
   .min-h-30 {
     min-height: calc(var(--spacing) * 30);
   }
+  .min-h-\[27px\] {
+    min-height: 27px;
+  }
   .min-h-\[28px\] {
     min-height: 28px;
-  }
-  .min-h-\[30px\] {
-    min-height: 30px;
   }
   .min-h-\[37px\] {
     min-height: 37px;
@@ -962,9 +955,6 @@
   .max-w-\[48\%\] {
     max-width: 48%;
   }
-  .max-w-\[120px\] {
-    max-width: 120px;
-  }
   .max-w-\[160px\] {
     max-width: 160px;
   }
@@ -1022,6 +1012,9 @@
   .min-w-0 {
     min-width: 0px;
   }
+  .min-w-4 {
+    min-width: calc(var(--spacing) * 4);
+  }
   .min-w-5 {
     min-width: calc(var(--spacing) * 5);
   }
@@ -1033,9 +1026,6 @@
   }
   .min-w-9 {
     min-width: calc(var(--spacing) * 9);
-  }
-  .min-w-11 {
-    min-width: calc(var(--spacing) * 11);
   }
   .min-w-20 {
     min-width: calc(var(--spacing) * 20);
@@ -1857,9 +1847,6 @@
   .px-1 {
     padding-inline: var(--spacing);
   }
-  .px-1\.5 {
-    padding-inline: calc(var(--spacing) * 1.5);
-  }
   .px-2 {
     padding-inline: calc(var(--spacing) * 2);
   }
@@ -2560,6 +2547,9 @@
   .group-data-wrap\/run-header\:shrink:is(:where(.group\/run-header)[data-wrap] *) {
     flex-shrink: 1;
   }
+  .group-data-wrap\/run-header\:shrink-0:is(:where(.group\/run-header)[data-wrap] *) {
+    flex-shrink: 0;
+  }
   .group-data-wrap\/run-header\:flex-wrap:is(:where(.group\/run-header)[data-wrap] *) {
     flex-wrap: wrap;
   }
@@ -3140,12 +3130,6 @@
   }
   .has-\[\>\.pointer-events-none\]\:pointer-events-none:has( > .pointer-events-none) {
     pointer-events: none;
-  }
-  .has-\[\>\[data-collapsed\]\]\:w-5\.5:has( > [data-collapsed]) {
-    width: calc(var(--spacing) * 5.5);
-  }
-  .has-\[\>\[data-collapsed\]\]\:px-0:has( > [data-collapsed]) {
-    padding-inline: 0px;
   }
   .has-\[\>\[data-slot\=checkbox-group\]\]\:gap-3:has( > [data-slot=checkbox-group]) {
     gap: calc(var(--spacing) * 3);
@@ -3751,8 +3735,15 @@
     }
   }
   @container panel (width >= 1200px) {
-    .\@min-\[1200px\]\/panel\:block {
-      display: block;
+    .\@min-\[1200px\]\/panel\:not-sr-only {
+      position: static;
+      width: auto;
+      height: auto;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
     }
     .\@min-\[1200px\]\/panel\:grid {
       display: grid;
@@ -4268,9 +4259,8 @@
   .\[\&\>svg\]\:mt-px > svg {
     margin-top: 1px;
   }
-  .\[\&\>svg\]\:size-3 > svg {
-    width: calc(var(--spacing) * 3);
-    height: calc(var(--spacing) * 3);
+  .\[\&\>svg\]\:hidden > svg {
+    display: none;
   }
   .\[\&\>svg\]\:size-3\! > svg {
     width: calc(var(--spacing) * 3) !important;
@@ -4295,6 +4285,9 @@
   }
   .\[\&\>svg\]\:text-primary > svg {
     color: var(--primary);
+  }
+  .has-\[\[data-collapsed\]\]\:\[\&\>svg\]\:block:has(:is([data-collapsed])) > svg {
+    display: block;
   }
   .\[\&\>tr\]\:last\:border-b-0 > tr:last-child {
     border-bottom-style: var(--tw-border-style);

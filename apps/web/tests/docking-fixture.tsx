@@ -16,7 +16,7 @@ import { webPlugin } from "../../../plugins/ragents.orchestration/web/index";
 import { AGENTS_TAB_ID } from "../../../plugins/ragents.orchestration/web/run-panel/AgentsPanel";
 import { useRunPanelState } from "../../../plugins/ragents.orchestration/web/run-panel/run-panel-state";
 import type { RunApp, RunAppAddition } from "../src/run-apps";
-import { Badge, Button, Dialog, DialogContent, DialogTitle } from "../src/ui";
+import { Badge, Button, Dialog, DialogContent, DialogTitle, HeaderLabel } from "../src/ui";
 import { initializeTheme } from "../src/theme";
 import { initializeAppearance } from "../src/appearance";
 import "../src/ui/tailwind.css";
@@ -38,7 +38,7 @@ const graphView: RunView = {
 };
 const registry = new PluginRegistry({ brand: { title: "Example" }, product: { id: "example", title: "Example" }, plugins: [{ id: "example" }], startEntries: [] });
 const headers: readonly SessionHeaderContribution[] = [{ id: "example.agents", placement: "bar", order: 0, Header: () => <Button aria-label="Agents" className="flex-none self-center" size="lg" variant="ghost">
-  <NetworkIcon /><span>Agents</span>
+  <NetworkIcon /><HeaderLabel>Agents</HeaderLabel>
 </Button> }, { id: "example.details", order: 1, Header: () => <p className="p-2">Run metadata</p> }];
 const mounts: Record<string, number> = {};
 const frameHtml = `<!doctype html><input aria-label="Live frame draft"><output aria-label="Live frame state"></output><script>

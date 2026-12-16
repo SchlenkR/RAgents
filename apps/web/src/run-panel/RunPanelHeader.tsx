@@ -4,14 +4,14 @@ import { BellIcon, ChevronDownIcon, EyeIcon, UnplugIcon, UsersIcon } from "lucid
 import type { AttentionState, PluginRegistry, SessionContext, SessionNavigation } from "../PluginRegistry";
 import { sharedWithYouLabel } from "../run-sharing";
 import { StartOptionBadges } from "../StartOptions";
-import { Badge, DetailRow, HeaderDropdown, HeaderLabel, InteractiveItem } from "../ui";
+import { DetailRow, HeaderDropdown, InteractiveItem } from "../ui";
+import { HeaderLabel, ProcessingDot } from "../ui/header-label";
 import { RunScriptMenu } from "./RunScriptMenu";
 import { RunShareButton } from "./RunShareButton";
 import { HeaderControls, useRunHeader } from "./RunHeader";
 
-// The title gives way first; whatever is still too wide stays inside the trigger instead of covering the next control.
-const titleClass = "flex h-[30px] min-w-0 max-w-full flex-1 cursor-pointer items-center gap-2 self-center overflow-hidden rounded-md px-2 text-left";
-const statusBadgeClass = "flex-none has-[>[data-collapsed]]:w-5.5 has-[>[data-collapsed]]:px-0";
+const titleClass = "flex min-w-0 max-w-full flex-1 cursor-pointer items-center gap-1 self-center rounded-md px-1 text-left text-base";
+const statusBadgeClass = "inline-flex flex-none items-center gap-0.5 font-normal";
 
 /** The run title with its status, and the run's controls for the panel header; bar actions stay direct and run details sit behind the title. */
 export function RunPanelHeader({ actionsRef, attention, contributions, navigation, registry, runError, session, working }: {
@@ -28,6 +28,8 @@ export function RunPanelHeader({ actionsRef, attention, contributions, navigatio
   const [open, setOpen] = useState(false);
   const title = session.session.title || "New run";
   const sharedAccess = session.session.sharedAccess;
+  const description = ["Show run details", working && "Processing", runError && "Run unreachable", attention?.label,
+    sharedAccess && sharedWithYouLabel(sharedAccess)].filter(Boolean).join(". ");
   const details = [
     ...registry.sessionMetadata.map(({ id, order, Metadata }) => ({ id, order, content: <Metadata session={session.session} /> })),
     ...contributions.filter((entry) => (entry.placement ?? "details") === "details").map(({ id, order, label, explanation, Header }) => ({
@@ -44,15 +46,15 @@ export function RunPanelHeader({ actionsRef, attention, contributions, navigatio
   </>;
   const windows = <div className="min-w-0 max-w-full empty:hidden" ref={actionsRef} />;
   return <div className={header ? "flex min-w-0 max-w-full items-center" : "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-1"}>
-    <HeaderDropdown label="Run details" onOpenChange={setOpen} open={open} trigger={<InteractiveItem aria-description="Show run details" aria-label={title} className={titleClass} type="button">
-      <strong className="min-w-0 truncate text-lg font-semibold" data-header-title>{title}</strong>
-      {working && <span aria-label="Processing" className="size-1.5 flex-none rounded-full bg-active animate-fade-pulse motion-reduce:animate-none" role="status" />}
-      {runError && <span className="flex flex-none items-center gap-1 type-meta font-medium text-destructive [&>svg]:size-3.5"><UnplugIcon aria-hidden /><HeaderLabel collapse="status">Run unreachable</HeaderLabel></span>}
-      {attention && <Badge className={statusBadgeClass} role="status" tone="warning"><BellIcon aria-hidden /><HeaderLabel collapse="status">{attention.label}</HeaderLabel></Badge>}
-      {sharedAccess && <Badge aria-label={sharedWithYouLabel(sharedAccess)} className={statusBadgeClass} variant="secondary">
+    <HeaderDropdown label="Run details" onOpenChange={setOpen} open={open} trigger={<InteractiveItem aria-description={description} aria-label={title} className={titleClass} type="button">
+      <strong className="min-w-0 truncate text-base font-semibold" data-header-title>{title}</strong>
+      {working && <ProcessingDot label="Processing" />}
+      {runError && <span className={`${statusBadgeClass} text-destructive`}><UnplugIcon aria-hidden /><HeaderLabel collapse="status">Run unreachable</HeaderLabel></span>}
+      {attention && <span className={`${statusBadgeClass} text-warning`} role="status"><BellIcon aria-hidden /><HeaderLabel collapse="status">{attention.label}</HeaderLabel></span>}
+      {sharedAccess && <span aria-label={sharedWithYouLabel(sharedAccess)} className={`${statusBadgeClass} text-muted-foreground`}>
         {sharedAccess === "read" ? <EyeIcon aria-hidden /> : <UsersIcon aria-hidden />}<HeaderLabel collapse="status">{sharedAccess === "read" ? "View only" : "Shared"}</HeaderLabel>
-      </Badge>}
-      <ChevronDownIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
+      </span>}
+      <ChevronDownIcon aria-hidden className="size-4 flex-none text-muted-foreground" />
     </InteractiveItem>}>
       <div className="min-w-0" data-slot="run-details-sheet">
         {details.map(({ id, content }) => <div className="min-w-0 empty:hidden" key={id}>{content}</div>)}

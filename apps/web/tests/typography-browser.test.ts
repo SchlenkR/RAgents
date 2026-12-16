@@ -47,8 +47,8 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
     chat.getByText("A shared document uses readable paragraphs, a list and code.", { exact: true }),
     chat.getByText("Review the current changes.", { exact: true }),
     chat.getByText("Which review period applies?", { exact: true }),
-    chat.getByRole("button", { name: "3 days Review this week", exact: true }),
-    chat.getByRole("button", { name: "14 days Review after the next update", exact: true }),
+    chat.getByText("3 days", { exact: true }),
+    chat.getByText("Review after the next update", { exact: true }),
     chat.getByText("Approve the review", { exact: true }),
     chat.getByRole("textbox", { name: "Write a message ...", exact: true }),
     documentView.getByText("A shared document uses readable paragraphs, a list and code.", { exact: true }),
@@ -69,8 +69,8 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
     }
   }
   const title = await typography(scope.locator("[data-header-title]"));
-  near(title.fontSize, base * 1.15, "Run title, font");
-  near(title.lineHeight, base * 1.15 * 1.3, "Run title, line height");
+  near(title.fontSize, base, "Run title, font");
+  near(title.lineHeight, base * 1.5, "Run title, line height");
   assert.equal(title.fontFamily, family);
   for (const section of [chat, documentView, files]) {
     for (const [level, factor, lineHeight] of [[1, 1.6, 1.25], [2, 1.3, 1.3], [3, 1.1, 1.35], [4, 1, 1.4]] as const) {

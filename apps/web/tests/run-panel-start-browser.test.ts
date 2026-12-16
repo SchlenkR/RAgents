@@ -843,21 +843,29 @@ for (const host of ["browser", "vscode"] as const) {
       await button("Share").waitFor();
       const labels = () => header.evaluate((element) => {
         const all = [...element.querySelectorAll<HTMLElement>("[data-header-label]")];
-        const ordered = ["pages", "actions", "status"].flatMap((step) => all.filter((label) => label.dataset.headerLabel === step));
-        return { names: ordered.map((label) => label.textContent ?? ""), collapsed: ordered.map((label) => label.hasAttribute("data-collapsed")),
+        const actions = all.filter((label) => label.dataset.headerLabel === "actions");
+        const ordered = ["pages", "environment", "status"].flatMap((step) => all.filter((label) => label.dataset.headerLabel === step));
+        return { icons: actions.filter((label) => label.hasAttribute("data-collapsed") && label.getBoundingClientRect().width <= 1).map((label) => label.textContent),
+          names: ordered.map((label) => label.textContent ?? ""), collapsed: ordered.map((label) => label.hasAttribute("data-collapsed")),
           shown: ordered.map((label) => label.getBoundingClientRect().width > 1), wrap: element.hasAttribute("data-wrap") };
       });
       const fixed = ["Home", "Runs", "Documents", "Global coordinator", "Existing run", "Share", "Run script", "Settings"];
       await settleHeader(page);
       const wide = await labels();
-      assert.deepEqual(wide.names, ["Runs", "Documents", "Global coordinator", ...(host === "browser" ? ["Empty space"] : []), "Show app...", "Share", "Run script", "local", "@coordinator asks"],
-        "Page titles give way first, then the other labels from left to right, then the run status.");
-      assert.ok(wide.collapsed.every((collapsed) => !collapsed) && wide.shown.every(Boolean) && !wide.wrap, "A wide header keeps every label.");
+      assert.deepEqual(wide.names, ["Runs", "Documents", "Global coordinator", "local", "@coordinator asks"]);
+      assert.deepEqual(wide.icons, [...(host === "browser" ? ["Empty space"] : []), "Show app...", "Share", "Run script"]);
+      assert.ok(wide.collapsed.every((collapsed) => !collapsed) && wide.shown.every(Boolean) && !wide.wrap);
+      assert.equal((await header.boundingBox())?.height, 32);
+      for (const name of fixed) {
+        const size = await button(name).boundingBox();
+        assert.ok(size && size.height === 24 && size.width >= 24, name);
+      }
       const counts = new Set<number>();
       for (let width = 1800; width >= 320; width -= 40) {
         await page.setViewportSize({ width, height: 900 });
         await settleHeader(page);
         const current = await labels();
+        assert.deepEqual(current.icons, wide.icons);
         const count = current.collapsed.filter(Boolean).length;
         counts.add(current.wrap ? -1 : count);
         assert.deepEqual(current.collapsed, current.names.map((_, index) => index < count), `Labels give way in their fixed order at ${width}px: ${JSON.stringify(current)}`);
@@ -882,11 +890,11 @@ for (const host of ["browser", "vscode"] as const) {
           assert.ok(Math.max(...centers) - Math.min(...centers) < 2, `Until the header wraps, its controls share one row at ${width}px.`);
         }
       }
-      assert.ok(counts.has(0) && counts.has(-1) && counts.size >= 5, `The sweep passes from full labels through partial collapse to a wrapped header: ${[...counts].join(" ")}`);
+      assert.ok(counts.has(0) && counts.has(-1) && counts.size >= 4, `The sweep passes from full labels through partial collapse to a wrapped header: ${[...counts].join(" ")}`);
       await page.setViewportSize({ width: 800, height: 900 });
       await settleHeader(page);
       const narrow = await labels();
-      assert.ok(narrow.collapsed[narrow.names.indexOf("Share")], "At 800px the Share label is collapsed.");
+      assert.ok(narrow.icons.includes("Share"));
       const share = await button("Share").boundingBox();
       const settings = await button("Settings").boundingBox();
       assert.ok(share && settings && Math.abs(share.width - settings.width) < 1, "A collapsed item is as wide as an icon button.");

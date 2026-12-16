@@ -9,7 +9,7 @@ const TITLE_MIN_REM = 6;
 const wraps = "group-data-wrap/run-header:flex-wrap";
 
 /** A group of header items: one row of natural width, which may shrink and wrap only once the whole header wraps. */
-export const headerGroupClass = `flex flex-none items-center gap-1 group-data-wrap/run-header:min-w-0 group-data-wrap/run-header:max-w-full group-data-wrap/run-header:shrink ${wraps}`;
+export const headerGroupClass = `flex flex-none items-center gap-0.5 group-data-wrap/run-header:min-w-0 group-data-wrap/run-header:max-w-full group-data-wrap/run-header:shrink ${wraps}`;
 
 const RunHeaderContext = createContext<{
   readonly controls: HTMLDivElement | null;
@@ -44,11 +44,15 @@ interface HeaderHint {
   readonly text: string;
 }
 
-/** The item under the pointer or keyboard focus whose label the header collapsed, with that label as its hint; an open dropdown's trigger shows none. */
-const collapsedItem = (row: HTMLElement, target: EventTarget): HeaderHint | undefined => {
-  const item = target instanceof Element ? target.closest<HTMLElement>(":has(> [data-header-label][data-collapsed])") : null;
-  const label = item?.querySelector<HTMLElement>(":scope > [data-header-label]");
-  return item && label && row.contains(item) && !item.closest("[aria-expanded='true']") ? { anchor: item, text: label.textContent ?? "" } : undefined;
+/** Icon buttons and collapsed status labels share a hint unless their dropdown is open. */
+const headerHint = (row: HTMLElement, target: EventTarget): HeaderHint | undefined => {
+  const item = target instanceof Element ? target.closest<HTMLElement>(":has(> [data-header-label][data-collapsed]), button[aria-label]") : null;
+  if (!item || !row.contains(item) || item.closest("[aria-expanded='true']")) return;
+  const label = item.querySelector<HTMLElement>(":scope > [data-header-label]");
+  const text = label?.hasAttribute("data-collapsed") ? label.textContent
+    : item.querySelector("[data-header-label][data-collapsed]") ? item.getAttribute("aria-description")
+    : !item.textContent?.trim() ? item.getAttribute("aria-label") : undefined;
+  return text ? { anchor: item, text } : undefined;
 };
 
 const labelsOf = (row: HTMLElement) => headerCollapseOrder([...row.querySelectorAll<HTMLElement>("[data-header-label]")],
@@ -153,7 +157,7 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
   useEffect(() => {
     if (!header || !fixed) return;
     const show = (target: EventTarget | null) => {
-      const next = target ? collapsedItem(fixed, target) : undefined;
+      const next = target ? headerHint(fixed, target) : undefined;
       setHint((current) => current?.anchor === next?.anchor && current?.text === next?.text ? current : next);
     };
     const listeners: readonly [string, (event: Event) => void][] = [
@@ -169,11 +173,11 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
   }, [header, fixed]);
   const context = useMemo(() => ({ controls, windows, bounds, onWindowsHeight: setWindowsHeight, onWindowsChange }), [controls, windows, bounds, onWindowsChange]);
   return <RunHeaderContext.Provider value={context}>
-    <header className="group/run-header relative z-[80] min-h-header flex-none border-b border-border bg-shell px-2 py-1 shadow-bar data-measuring:**:transition-none" ref={setHeader}>
-      <div className={`flex min-h-[30px] min-w-0 items-center gap-1 ${wraps}`} ref={setFixed}>
-        <div className={`flex min-w-0 flex-[0_1_auto] items-center gap-1 ${wraps}`} data-header-fixed ref={setStart}>{leading}</div>
+    <header className="group/run-header panel-header relative z-[80] flex-none border-b border-border bg-shell shadow-bar data-measuring:**:transition-none" ref={setHeader}>
+      <div className={`panel-header-row flex min-h-[27px] min-w-0 items-center gap-0.5 ${wraps}`} ref={setFixed}>
+        <div className={`flex min-w-0 flex-[0_1_auto] items-center gap-0.5 ${wraps}`} data-header-fixed ref={setStart}>{leading}</div>
         <div aria-hidden className="flex-none" ref={setReserve} />
-        <div className="pointer-events-none absolute inset-x-2 top-1 min-w-0" ref={setWindows} />
+        <div className="pointer-events-none absolute inset-x-[8px] top-[2px] min-w-0" ref={setWindows} />
         <div className={`${headerGroupClass} ml-auto justify-end`} data-header-fixed ref={setEnd}>
           <div className={`${headerGroupClass} justify-end empty:hidden`} ref={setControls} />
           {trailing}

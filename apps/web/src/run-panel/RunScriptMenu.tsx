@@ -6,7 +6,7 @@ import { useAccess } from "../AccessContext";
 import { ParameterForm, type ParameterValues } from "../ParameterForm";
 import { rpc } from "../rpc";
 import { StartTile } from "../StartTiles";
-import { Button, HeaderDropdown, HeaderLabel, Separator } from "../ui";
+import { Button, HeaderDropdown, HeaderLabel } from "../ui";
 
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause);
 const noticeClass = "px-1 py-2 type-body text-muted-foreground";
@@ -43,28 +43,25 @@ export function RunScriptMenu({ runId }: { runId: string }) {
       setAsking(script);
     }
   };
-  return <div className="ml-1 flex flex-none items-center gap-2">
-    <Separator className="my-3" orientation="vertical" />
-    <HeaderDropdown label="Run script" onOpenChange={(next) => { if (next) listScripts(); else close(); }} open={open}
-      trigger={<Button aria-label="Run script" className="flex-none self-center" size="lg" aria-description="Run script" variant="ghost">
-        <CodeIcon className="text-primary" /><HeaderLabel>Run script</HeaderLabel>
-      </Button>}>
-        {scripts?.kind === "loading" && <p className={noticeClass}>Loading run scripts ...</p>}
-        {scripts?.kind === "ready" && scripts.scripts.length === 0 && !error && <p className={noticeClass}>This profile has no run scripts for you.</p>}
-        {asking && <div className="grid gap-3 px-1">
-          <div className="grid gap-1">
-            <strong className="type-item">{asking.title}</strong>
-            <p className="type-body text-muted-foreground">{asking.description}</p>
-          </div>
-          <ParameterForm disabled={starting !== undefined} key={asking.id} onCancel={() => { setAsking(undefined); setError(undefined); }}
-            onSubmit={(parameters) => startScript(asking.id, parameters)} parameters={asking.parameters} submitLabel={starting === asking.id ? "Starting ..." : "Start"} />
-        </div>}
-        {!asking && scripts?.kind === "ready" && scripts.scripts.length > 0 && <ul aria-label="Run scripts" className="grid grid-cols-1 gap-2 @[480px]/header-dropdown:grid-cols-2">
-          {[...scripts.scripts.filter((script) => script.available), ...scripts.scripts.filter((script) => !script.available)].map((script) => <StartTile action="start"
-            description={(script.available ? script.description : script.reason) ?? ""} disabled={starting !== undefined || !script.available} fill
-            key={script.id} onClick={() => choose(script)} starting={starting === script.id} title={script.title} />)}
-        </ul>}
-        {error && <p className="px-1 type-body text-destructive" role="alert">{error}</p>}
-    </HeaderDropdown>
-  </div>;
+  return <HeaderDropdown label="Run script" onOpenChange={(next) => { if (next) listScripts(); else close(); }} open={open}
+    trigger={<Button aria-label="Run script" className="flex-none self-center" size="lg" aria-description="Run script" variant="ghost">
+      <CodeIcon className="text-primary" /><HeaderLabel>Run script</HeaderLabel>
+    </Button>}>
+    {scripts?.kind === "loading" && <p className={noticeClass}>Loading run scripts ...</p>}
+    {scripts?.kind === "ready" && scripts.scripts.length === 0 && !error && <p className={noticeClass}>This profile has no run scripts for you.</p>}
+    {asking && <div className="grid gap-3 px-1">
+      <div className="grid gap-1">
+        <strong className="type-item">{asking.title}</strong>
+        <p className="type-body text-muted-foreground">{asking.description}</p>
+      </div>
+      <ParameterForm disabled={starting !== undefined} key={asking.id} onCancel={() => { setAsking(undefined); setError(undefined); }}
+        onSubmit={(parameters) => startScript(asking.id, parameters)} parameters={asking.parameters} submitLabel={starting === asking.id ? "Starting ..." : "Start"} />
+    </div>}
+    {!asking && scripts?.kind === "ready" && scripts.scripts.length > 0 && <ul aria-label="Run scripts" className="grid grid-cols-1 gap-2 @[480px]/header-dropdown:grid-cols-2">
+      {[...scripts.scripts.filter((script) => script.available), ...scripts.scripts.filter((script) => !script.available)].map((script) => <StartTile action="start"
+        description={(script.available ? script.description : script.reason) ?? ""} disabled={starting !== undefined || !script.available} fill
+        key={script.id} onClick={() => choose(script)} starting={starting === script.id} title={script.title} />)}
+    </ul>}
+    {error && <p className="px-1 type-body text-destructive" role="alert">{error}</p>}
+  </HeaderDropdown>;
 }

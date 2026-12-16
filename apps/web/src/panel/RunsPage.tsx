@@ -75,7 +75,7 @@ export function RunsPage({ state, send }: PanelPageProps) {
     leaveSelection();
   };
   return <div className="grid min-w-0 grid-cols-1 gap-2 pt-2 @min-[1200px]/panel:gap-4 @min-[1200px]/panel:pt-8">
-    <h1 className="type-title hidden @min-[1200px]/panel:block">Runs</h1>
+    <h1 className="type-title sr-only @min-[1200px]/panel:not-sr-only">Runs</h1>
     {state.problem && <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{state.problem}</p>}
     {state.notice && <p className="type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{state.notice}</p>}
     <div className={`grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-3 ${connection.canCreate ? "@min-[1200px]/panel:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>

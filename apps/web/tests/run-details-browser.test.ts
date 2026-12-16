@@ -112,7 +112,7 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
   for (const width of [1600, 700, 360]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(url);
-    await page.locator('button[aria-description="Show run details"]').click();
+    await page.locator('button[aria-description^="Show run details"]').click();
     const sheet = page.locator('[data-slot="run-details-sheet"]');
     await detailRow(page, "System prompts").waitFor();
     assert.equal(await detailRow(page, "Workspace").count(), 1, "metadata replaces the matching start option badge");
@@ -160,7 +160,7 @@ test("Run details preserve workspace badges, full errors, and direct footer stop
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 700, height: 1000 });
   await page.goto(url + "?badge&no-branch");
-  await page.locator('button[aria-description="Show run details"]').click();
+  await page.locator('button[aria-description^="Show run details"]').click();
   await detailRow(page, "Workspace").waitFor();
   assert.equal(await detailRow(page, "Branch").isVisible(), false, "an absent contribution creates no empty row");
   await assertFullText(detailRow(page, "Workspace").getByText(/\/home\/user\/project\/worktrees\/example-run/));

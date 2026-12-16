@@ -5,9 +5,10 @@ import { headerCollapse, headerCollapseOrder, type HeaderCollapseGroup } from ".
 const labels: readonly { readonly name: string; readonly group: HeaderCollapseGroup; readonly width: number }[] = [
   { name: "Runs", group: "pages", width: 40 },
   { name: "Apps", group: "pages", width: 40 },
-  { name: "Global coordinator", group: "actions", width: 130 },
+  { name: "Global coordinator", group: "pages", width: 130 },
   { name: "@coordinator asks", group: "status", width: 120 },
   { name: "Show app...", group: "actions", width: 80 },
+  { name: "Dev", group: "environment", width: 40 },
   { name: "Share", group: "actions", width: 50 },
   { name: "Run script", group: "actions", width: 75 },
 ];
@@ -23,8 +24,8 @@ const header = (available: number, controls: number, windows: number) => {
   return { fits, attempts };
 };
 
-test("labels give way by group, page titles first and the run status last, each group from left to right", () => {
-  assert.deepEqual(order.map((label) => label.name), ["Runs", "Apps", "Global coordinator", "Show app...", "Share", "Run script", "@coordinator asks"]);
+test("actions stay icons while page titles, environment and status give way in order", () => {
+  assert.deepEqual(order.map((label) => label.name), ["Runs", "Apps", "Global coordinator", "Dev", "@coordinator asks"]);
 });
 
 test("a header that fits keeps every label", () => {
@@ -33,28 +34,28 @@ test("a header that fits keeps every label", () => {
 });
 
 test("only as many labels give way as the row needs", () => {
-  assert.deepEqual(headerCollapse(header(1060, 600, 0).fits, order.length, false), { count: 2, windows: false, wrap: false },
-    "the page titles alone make room");
-  assert.deepEqual(headerCollapse(header(1000, 600, 0).fits, order.length, false), { count: 3, windows: false, wrap: false },
-    "then the first other label, from the left");
-  assert.deepEqual(headerCollapse(header(750, 600, 0).fits, order.length, false), { count: 6, windows: false, wrap: false },
+  assert.deepEqual(headerCollapse(header(900, 600, 0).fits, order.length, false), { count: 2, windows: false, wrap: false },
+    "the first two page titles make room");
+  assert.deepEqual(headerCollapse(header(800, 600, 0).fits, order.length, false), { count: 3, windows: false, wrap: false },
+    "then the coordinator title");
+  assert.deepEqual(headerCollapse(header(730, 600, 0).fits, order.length, false), { count: 4, windows: false, wrap: false },
     "the run status text is the last label to give way");
 });
 
 test("labels give way so that the windows share the row before any row wraps", () => {
-  assert.deepEqual(headerCollapse(header(970, 600, 150).fits, order.length, true), { count: 5, windows: true, wrap: false });
+  assert.deepEqual(headerCollapse(header(850, 600, 150).fits, order.length, true), { count: 5, windows: true, wrap: false });
 });
 
 test("windows that never fit continue below while the controls keep the labels they have room for", () => {
-  const { fits, attempts } = header(1060, 600, 900);
+  const { fits, attempts } = header(900, 600, 900);
   assert.deepEqual(headerCollapse(fits, order.length, true), { count: 2, windows: false, wrap: false });
-  assert.deepEqual(attempts.slice(0, 2), ["7+windows", "7"], "the rule first checks whether even fully collapsed controls leave room for the windows");
+  assert.deepEqual(attempts.slice(0, 2), ["5+windows", "5"], "the rule first checks whether even fully collapsed controls leave room for the windows");
 });
 
 test("only controls that do not fit even without labels wrap, with every label collapsed", () => {
   const { fits, attempts } = header(500, 600, 100);
-  assert.deepEqual(headerCollapse(fits, order.length, true), { count: 7, windows: false, wrap: true });
-  assert.deepEqual(attempts, ["7+windows", "7"]);
+  assert.deepEqual(headerCollapse(fits, order.length, true), { count: 5, windows: false, wrap: true });
+  assert.deepEqual(attempts, ["5+windows", "5"]);
 });
 
 test("the search tries few counts even for many labels", () => {

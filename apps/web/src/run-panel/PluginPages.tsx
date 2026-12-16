@@ -13,7 +13,7 @@ export function PageButtons({ active, onOpen, pages }: {
   return (
     <nav aria-label="Pages" className={headerGroupClass}>
       {pages.map(({ id, Icon, title }) => (
-        <Button aria-current={id === active ? "page" : undefined} aria-label={title} className="min-w-9" key={id}
+        <Button aria-current={id === active ? "page" : undefined} aria-label={title} key={id}
           onClick={() => { if (id !== active) onOpen(id); }} variant="ghost">
           <Icon />
           <HeaderLabel collapse="pages">{title}</HeaderLabel>

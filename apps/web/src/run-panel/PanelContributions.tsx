@@ -23,7 +23,7 @@ export function PanelContributions({ registry, userLocation }: { registry: Plugi
   const openOverview = () => { setOverviewActivated(true); setOpen("overview"); };
   return <>
     {overview.length > 0 && <Button aria-label={busy.size ? "Overview (working)" : "Overview"} onClick={() => open === "overview" ? setOpen(undefined) : openOverview()} variant="ghost">
-      <LayoutDashboardIcon /><HeaderLabel>{busy.size ? "Overview (working)" : "Overview"}</HeaderLabel>
+      <LayoutDashboardIcon /><HeaderLabel collapse="pages">{busy.size ? "Overview (working)" : "Overview"}</HeaderLabel>
     </Button>}
     {panels.filter((panel) => panel.placement === "toolbar").map(({ id, Panel }) =>
       <Contribution id={id} key={id} onBusy={reportBusy} onClose={() => setOpen(undefined)} onOpen={() => setOpen(id)}
