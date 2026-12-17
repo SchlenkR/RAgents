@@ -9619,7 +9619,8 @@ export { Toggle, toggleVariants };
 ```typescript
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 declare function TooltipProvider({ delay, ...props }: TooltipPrimitive.Provider.Props): import("react").JSX.Element;
-declare function Tooltip({ ...props }: TooltipPrimitive.Root.Props): import("react").JSX.Element;
+/** Closes when the page loses focus or visibility, because the pointer can leave into another webview or window without a leave event. */
+declare function Tooltip({ open, onOpenChange, ...props }: TooltipPrimitive.Root.Props): import("react").JSX.Element;
 declare function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props): import("react").JSX.Element;
 declare function TooltipContent({ className, side, sideOffset, align, alignOffset, anchor, children, ...props }: TooltipPrimitive.Popup.Props & Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset">): import("react").JSX.Element;
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
