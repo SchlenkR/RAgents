@@ -403,6 +403,41 @@ const check = async () => {
   await vscode.commands.executeCommand("ragents.showStart");
   assert.equal(view.badge.value, 2, "waiting inputs are scoped to the active environment");
 
+  const pickers = [];
+  vscode.window.createQuickPick = () => {
+    const accept = new vscode.EventEmitter();
+    const hide = new vscode.EventEmitter();
+    return {
+      onDidAccept: accept.event,
+      onDidHide: hide.event,
+      show() { pickers.push(this); },
+      choose(item) { this.selectedItems = [item]; accept.fire(); },
+      hide() { hide.fire(); },
+      dispose() { this.disposed = true; accept.dispose(); hide.dispose(); },
+    };
+  };
+  api.selectRun("first", "run-a");
+  posted.length = 0;
+  const frame = view.webview.html;
+  await vscode.commands.executeCommand("ragents.switchRun");
+  const history = pickers.at(-1);
+  assert.equal(history.matchOnDescription, true);
+  assert.deepEqual(history.items.map((item) => item.label), ["Review", "Night bus round"]);
+  assert.equal(history.items[0].description, "/work/project");
+  assert.match(history.items[0].detail, /^idle .*ago/);
+  assert.match(history.items[1].detail, /Current run/);
+  assert.deepEqual(posted, [], "opening history leaves the run in place");
+  history.choose(history.items[0]);
+  assert.equal(history.disposed, true);
+  assert.deepEqual(posted, [{ type: "selectRun", runId: "run-b" }]);
+  assert.equal(view.webview.html, frame);
+  posted.length = 0;
+  await vscode.commands.executeCommand("ragents.switchRun");
+  pickers.at(-1).hide();
+  assert.equal(pickers.at(-1).disposed, true);
+  assert.deepEqual(posted, []);
+  await vscode.commands.executeCommand("ragents.showStart");
+
   const observed = [];
   context.subscriptions.push(api.messages((event) => observed.push(event)));
   for (const name of ["first", "second"]) {
@@ -694,6 +729,8 @@ test("the sharing bridge keeps saved server results open, refuses overlapping ed
 test("the title bar selects one server for Start, Runs, plugin sources, and new-run actions across reconnect and reactivation", async () => {
   const manifest = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
   const version = manifest.version as string;
+  assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.switchRun" && entry.icon === "$(history)"));
+  assert.deepEqual(manifest.contributes.menus["view/title"][0], { command: "ragents.switchRun", when: "view == ragents.runPanel", group: "navigation@0" });
   assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.selectEnvironment" && entry.icon));
   assert.ok(manifest.contributes.menus["view/title"].some((entry: { command: string; when: string; group: string }) =>
     entry.command === "ragents.selectEnvironment" && entry.when === "view == ragents.runPanel" && entry.group.startsWith("navigation@")), "environment selection is a visible button in the view title bar");
@@ -708,7 +745,11 @@ test("the title bar selects one server for Start, Runs, plugin sources, and new-
     product: { id: "second", title: "Second workshop" },
     plugins: [{ id: "ragents.example-second", web: { entry: "/plugins/ragents.example-second/web/index.js" } }],
   }) });
-  first.setSessions([session({ pendingActions: 2 })]);
+  first.setSessions([
+    session({ pendingActions: 2 }),
+    session({ id: "run-b", title: "Review", state: "idle", running: false, pendingActions: 0, updatedAt: Date.now() - 300_000,
+      listDetails: [{ label: "Workspace", text: "/work/project", icon: "folder" }] }),
+  ]);
   second.setSessions([session({ pendingActions: 5 })]);
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-environments-"));
   try {

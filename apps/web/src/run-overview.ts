@@ -1,6 +1,11 @@
 import type { ListedSession } from "./api";
 import type { ConnectionRun } from "./panel/contract";
 
+export const newestRuns = (runs: readonly ConnectionRun[]) =>
+  [...runs].sort((left, right) => right.updatedAt - left.updatedAt);
+
+export const folderOf = (run: ConnectionRun) => run.details?.find((detail) => detail.icon === "folder");
+
 /** Something is new for the viewer: never viewed, or the journal moved on since the viewer's last view. */
 export function runActivityNotice(session: ListedSession): "unseen" | "updated" | undefined {
   if (session.revision === undefined) return undefined;

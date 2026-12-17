@@ -1,6 +1,8 @@
 import type { ConnectionEntry, ConnectionRoute, ConnectionState, ConnectionView, PanelPage, PanelSharing, PanelState } from "../../web/src/panel/contract";
 import type { RunPanelLooks, RunPanelTheme } from "../../web/src/run-panel/host-contract";
-import { connectionRunOf } from "../../web/src/run-overview";
+import { connectionRunOf, folderOf, newestRuns } from "../../web/src/run-overview";
+import { longTime } from "../../web/src/ui/relative-time";
+import { runStateWord } from "../../web/src/ui/state-vocabulary";
 import { connectionAddress, profileNameOf, serverHost } from "./connections";
 import type { ConnectionSnapshot, SessionStatus } from "./sessions";
 import type { StartEntrySummary } from "./store";
@@ -95,6 +97,18 @@ export const pendingActions = (snapshots: readonly ConnectionSnapshot[]): number
 /** "New run" presets a start option only if the selected template does not fix it itself. */
 export const preselectable = (entry: StartEntrySummary | undefined, optionId: string): boolean =>
   entry?.fixedStartOptions === undefined || !Object.hasOwn(entry.fixedStartOptions, optionId);
+
+export const runChoices = (runs: ConnectionSnapshot["runs"], current: string | undefined) =>
+  newestRuns(runs.map(connectionRunOf)).map((run) => ({
+    runId: run.id,
+    label: run.title,
+    description: folderOf(run)?.text,
+    detail: [
+      run.id === current ? "Current run" : undefined,
+      run.locked === undefined ? runStateWord(run.state, run.pendingActions) : `Locked: ${run.locked}`,
+      longTime(run.updatedAt),
+    ].filter(Boolean).join(" / "),
+  }));
 
 /** An entry of the "New run" picker: a server, plus one of its templates or the free task. */
 export interface NewRunChoice {

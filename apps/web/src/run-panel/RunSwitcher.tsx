@@ -1,0 +1,65 @@
+import { ListIcon } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type Ref } from "react";
+import type { ConnectionRun } from "../panel/contract";
+import { matchesRun, RunLine, RunList } from "../panel/RunLine";
+import { newestRuns } from "../run-overview";
+import { Button, HeaderDropdown, HeaderLabel } from "../ui";
+import { SearchInput } from "../ui/search-input";
+
+interface RunSwitcherProps {
+  current: string;
+  runs: readonly ConnectionRun[];
+  onOpen: (id: string) => void;
+  onAll: () => void;
+}
+
+export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) {
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  return <HeaderDropdown initialFocus={input} label="Runs" open={open} onOpenChange={setOpen} variant="search"
+    trigger={<Button aria-label="Runs" variant="ghost">
+      <ListIcon />
+      <HeaderLabel collapse="pages">Runs</HeaderLabel>
+    </Button>}>
+    <RunSwitcherContent current={current} inputRef={input} runs={runs} onClose={() => setOpen(false)} onOpen={onOpen} onAll={onAll} />
+  </HeaderDropdown>;
+}
+
+export function RunSwitcherContent({ current, inputRef, runs, onClose, onOpen, onAll }: RunSwitcherProps & {
+  inputRef: Ref<HTMLInputElement>;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLocaleLowerCase("en-US");
+  const shown = newestRuns(runs).filter((run) => !needle || matchesRun(run, needle));
+  const choose = (run: ConnectionRun) => {
+    onClose();
+    if (run.id !== current) onOpen(run.id);
+  };
+  const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+    } else if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      const first = shown.find((run) => run.locked === undefined);
+      if (first) choose(first);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const items = [...event.currentTarget.querySelectorAll<HTMLElement>("input, li button:not([aria-disabled=true]), [data-all-runs]")];
+      const index = items.findIndex((item) => item === event.target);
+      items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    }
+  };
+  return <div className="flex min-h-0 flex-col gap-2" onKeyDownCapture={navigate}>
+    <SearchInput aria-label="Search runs" className="flex-none" icon inputRef={inputRef} onValueChange={setQuery} placeholder="Search runs ..." size="sm" value={query} />
+    <div className="min-h-0 overflow-y-auto overscroll-contain">
+      {shown.length === 0 ? <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
+        : <RunList compact label="Runs" query={needle} runs={shown}>
+          {(row) => <RunLine {...row} current={row.run.id === current} onOpen={() => choose(row.run)} />}
+        </RunList>}
+    </div>
+    <Button className="justify-start" data-all-runs onClick={() => { onClose(); onAll(); }} variant="ghost"><ListIcon />All runs</Button>
+  </div>;
+}

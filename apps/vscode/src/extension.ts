@@ -11,7 +11,7 @@ import { ensureHostLinks } from "../../../scripts/package/host-links.mjs";
 import { connectionSecretKey, connectionSetting, connectionsLocation, describeConnection, isProfileFile, parseConnections, profileFilesIn, profileNameOf, extensionCheckout, type Connection, type ConnectionsLocation } from "./connections";
 import { DOCUMENT_SCHEME, journalUri, RunDocuments } from "./documents";
 import { bundledBash, bundledRipgrep, ensureHostPackage, hostCommand, inheritedEnvironment, matchingHostVersion, packagedHostVersion, provisionTools, startHost, type RunningHost } from "./host-process";
-import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, type NewRunChoice } from "./overview-model";
+import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, runChoices, type NewRunChoice } from "./overview-model";
 import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
@@ -291,6 +291,33 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     selectRun(connection, undefined, { focusPanel: true });
     showPage("start");
     if (session.status.kind !== "connected") await session.connect();
+  };
+
+  const switchRun = () => {
+    const connection = selection?.connection;
+    const store = connection && sessions.get(connection)?.store;
+    if (!store || store.status.kind !== "connected") {
+      void vscode.window.showInformationMessage("RAgents: Select a connected environment to switch runs.");
+      return;
+    }
+    const items = runChoices(store.runs, selection?.runId);
+    const picker = vscode.window.createQuickPick<typeof items[number]>();
+    picker.title = "Runs";
+    picker.placeholder = items.length ? "Search by title or folder" : "No runs in this environment.";
+    picker.matchOnDescription = true;
+    picker.items = items;
+    picker.onDidAccept(() => {
+      const picked = picker.selectedItems[0];
+      if (!picked) return;
+      picker.hide();
+      if (selection?.connection !== connection || sessions.get(connection)?.store !== store) return;
+      const run = store.run(picked.runId);
+      if (!run || store.status.kind !== "connected") void vscode.window.showInformationMessage("RAgents: This run is no longer available.");
+      else if (run.locked !== undefined) void vscode.window.showWarningMessage(`Locked: ${run.locked}`);
+      else selectRun(connection, run.id, { focusPanel: true });
+    });
+    picker.onDidHide(() => picker.dispose());
+    picker.show();
   };
 
   const chooseEnvironment = async () => {
@@ -991,6 +1018,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       for (const session of sessions.values()) await session.updateFolders(workspaceFolders());
     })()),
     vscode.commands.registerCommand("ragents.showStart", () => showPage("start")),
+    vscode.commands.registerCommand("ragents.switchRun", switchRun),
     vscode.commands.registerCommand("ragents.showRuns", () => showPage("runs")),
     vscode.commands.registerCommand("ragents.showConnections", () => showPage("connections")),
     vscode.commands.registerCommand("ragents.selectEnvironment", () => chooseEnvironment()),

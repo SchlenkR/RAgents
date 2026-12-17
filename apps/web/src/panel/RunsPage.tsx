@@ -1,5 +1,6 @@
 import { CheckSquareIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useState } from "react";
+import { newestRuns } from "../run-overview";
 import { StartMenu } from "../StartTiles";
 import { Button, OverflowTabs, OverflowTabsList, TabsContent, Toggle } from "../ui";
 import { SearchInput } from "../ui/search-input";
@@ -32,8 +33,7 @@ export function RunsPage({ state, send }: PanelPageProps) {
     send(action);
     setStart({ action, state });
   }, [connection.name, send, state]);
-  const all = [...connection.runs]
-    .sort((left, right) => right.updatedAt - left.updatedAt);
+  const all = newestRuns(connection.runs);
   const needle = query.trim().toLocaleLowerCase("en-US");
   const shown = all
     .filter((run) => !hideEnded || run.state !== "ended")
