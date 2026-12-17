@@ -482,19 +482,38 @@ Per `sdk`, a request carries only what the package and the provider accept:
   provider's default applies. With cache retention other than `none`, a request with a session id
   carries it as `prompt_cache_key`. Earlier thinking goes back as thinking content of the assistant
   message. `compat` is not allowed.
-- `openai-compatible`: the level goes out as `reasoning_effort` (the package's option
+- `openai-compatible`: by default the level goes out as `reasoning_effort` (the package's option
   `reasoningEffort`), `off` as for `mistral`, and the stream asks for usage. Earlier thinking goes
   back as `reasoning_content`. `compat` optionally knows `requiresReasoningContentOnAssistantMessages`
-  (every assistant message carries `reasoning_content`, empty without thinking) and
-  `thinkingFormat: "qwen-chat-template"`: thinking is switched with
-  `chat_template_kwargs.enable_thinking` (false for `off`) plus `preserve_thinking`, and the level
-  goes out verbatim as `reasoning_effort` (`applyQwenChatTemplate` in `packages/ai`).
+  (every assistant message carries `reasoning_content`, empty without thinking).
+  With `thinkingFormat: "qwen-chat-template"`, `chat_template_kwargs.enable_thinking` switches
+  thinking (false for `off`) alongside `preserve_thinking`, and the level goes out verbatim as
+  `reasoning_effort`. With `thinkingFormat: "model-suffix"`, the model id selects the server's
+  reasoning profile.
 - Without `sdk`, an entry keeps the route over the OpenRouter provider: the request has OpenRouter's
   shape (`reasoning: { effort }`, for `off` without its own value `enabled: false`), and `compat`
-  works as for `openai-compatible`, where `qwen-chat-template` also drops the `reasoning` field.
+  supports `requiresReasoningContentOnAssistantMessages` and `qwen-chat-template`, which also
+  drops the `reasoning` field.
   Only here `compat` also knows `openRouterRouting: { zdr: true }`, which goes out as OpenRouter's
   `provider` field and restricts every request to zero data retention endpoints; with an `sdk` it is
   a start error.
+
+For a server that enforces reasoning depth by model name, declare the base model once.
+
+```typescript
+MODEL_PROVIDERS: [
+  { id: "local", sdk: "openai-compatible", baseUrl: "http://127.0.0.1:8000/v1", apiKey: env("EXAMPLE_API_KEY"),
+    compat: { thinkingFormat: "model-suffix" },
+    models: [{ id: "main", contextWindow: 131_072, maxTokens: 16_384, reasoning: true, input: ["text"] }] },
+],
+TITLE_MODEL: "main",
+```
+
+The model picker offers `main` with `off`, `low`, `medium`, and `high` by default. Only the request
+uses `main:off`, `main:low`, `main:medium`, or `main:high`. It carries no `reasoning_effort` or
+other reasoning setting. Automatic titles use `main:off`. The suffix follows the alias's
+`thinkingLevels` and the model's `thinkingLevelMap`, including through the relay. A model with
+`reasoning: false` keeps its plain id.
 
 The `sdk` routes send none of OpenRouter's fields (`reasoning`, `usage`, `provider`, `plugins`,
 cache marks) and no `x-session-id` header. An unknown key, a missing or invalid value, and a
@@ -1186,8 +1205,8 @@ use the set allowed for this actor.
   their instruction. For Windows, see `plugins.md`, Open limits.
 - Models of a relay carry cost 0, because the price would reveal the real model; token counts stay
   correct.
-- Of the `thinkingFormat` values in `packages/ai`, a provider in `MODEL_PROVIDERS` supports only
-  `qwen-chat-template`; the transport does not implement the others, `chat-template` included.
+- `MODEL_PROVIDERS` supports only `qwen-chat-template` and `model-suffix` for `thinkingFormat`.
+  `model-suffix` requires `sdk: "openai-compatible"`.
 - The sdk registry knows only `mistral` and `openai-compatible`; another provider package needs an
   entry there. On the `mistral` route the transport sends the mapped `reasoning_effort` without
   checking it against the model, so a value the model does not know fails at the request with the

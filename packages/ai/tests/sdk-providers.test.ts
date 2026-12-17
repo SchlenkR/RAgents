@@ -192,6 +192,23 @@ test("openai-compatible sends the mapped effort as reasoning_effort, asks for us
 	}
 });
 
+test("openai-compatible with model-suffix selects the thinking profile only through the request model", async (t) => {
+	const model: Model<"openai-completions"> = {
+		...compatible, id: "main", thinkingLevelMap: undefined, compat: { thinkingFormat: "model-suffix" },
+	};
+	const requests = capture(t, () => sse([compatibleChunk({ content: "ok" }, "stop")]));
+	for (const reasoning of [undefined, "low", "medium", "high"] as const) {
+		const result = await streamSimple(model, context, { apiKey: "test-only", reasoning }).result();
+		assert.equal(result.errorMessage, undefined);
+		assert.equal(result.model, "main");
+	}
+	await streamSimple({ ...model, reasoning: false }, context, { apiKey: "test-only", reasoning: "high" }).result();
+	assert.deepEqual(requests.map(({ body }) => body.model), ["main:off", "main:low", "main:medium", "main:high", "main"]);
+	for (const { body } of requests) {
+		assert.deepEqual(Object.keys(body).filter((key) => /reasoning|thinking|chat_template_kwargs/i.test(key)), []);
+	}
+});
+
 test("openai-compatible with qwen-chat-template switches thinking through chat_template_kwargs as before", async (t) => {
 	const qwen: Model<"openai-completions"> = { ...compatible, compat: { thinkingFormat: "qwen-chat-template" } };
 	const requests = capture(t, () => sse([compatibleChunk({ content: "ok" }, "stop")]));

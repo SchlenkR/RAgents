@@ -52,7 +52,7 @@ const fakeUpstream = async (t: TestContext, calls: UpstreamCall[]) => {
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.write(`data: ${JSON.stringify({ id: "x", model: body.model, provider: "Secret Cloud", choices: [{ delta: { content: "Hal" } }] })}\n\n`);
       await new Promise((resolve) => setTimeout(resolve, 10));
-      response.write(`data: ${JSON.stringify({ id: "x", model: body.model, choices: [{ delta: { content: "lo" } }] })}\n\n`);
+      response.write(`data: ${JSON.stringify({ id: "x", model: body.model, choices: [{ delta: { content: "lo" }, finish_reason: "stop" }] })}\n\n`);
       response.write(`data: ${JSON.stringify({ id: "x", choices: [], usage: { prompt_tokens: 12, completion_tokens: 3 } })}\n\ndata: [DONE]\n\n`);
       response.end();
       return;
@@ -72,7 +72,7 @@ const relayServer = async (t: TestContext, upstreamUrl: string, access: (request
   const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
   const environment = {
     MODEL_PROVIDERS: JSON.stringify([{ id: target.provider, baseUrl: `${upstreamUrl}/api/v1`, apiKey: { kind: "environment", name: "TEST_RELAY_UPSTREAM_KEY" },
-      ...(target.sdk ? { sdk: target.sdk } : {}), models: [{
+      ...(target.sdk ? { sdk: target.sdk } : {}), compat: target.sdk === "openai-compatible" ? target.compat : undefined, models: [{
         id: target.id, contextWindow: target.contextWindow, maxTokens: target.maxTokens, reasoning: target.reasoning,
         input: target.input, thinkingLevelMap: target.thinkingLevelMap, cost: target.cost,
       }] }]),
@@ -158,7 +158,7 @@ test("requests go out with the real model and the server key, the response names
   assert.equal(streamed.headers.get("content-type"), "text/event-stream");
   const text = await streamed.text();
   assert.equal(text, `data: {"id":"x","model":"workshop-coordinator","choices":[{"delta":{"content":"Hal"}}]}\n\n`
-    + `data: {"id":"x","model":"workshop-coordinator","choices":[{"delta":{"content":"lo"}}]}\n\n`
+    + `data: {"id":"x","model":"workshop-coordinator","choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}\n\n`
     + `data: {"id":"x","choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}\n\ndata: [DONE]\n\n`);
   assert.equal(text.includes("secret-model"), false);
   assert.equal(text.includes("Secret Cloud"), false);
@@ -225,6 +225,29 @@ test("a client of the relay offers the levels of the alias, and the chosen level
   await models.completeSimple(model, context, { maxRetries: 0 });
   await models.completeSimple(model, context, { reasoning: "medium", maxRetries: 0 });
   assert.deepEqual(calls.map((call) => [call.body.model, call.body.reasoning]), [["vendor/secret-model-9", { effort: "low" }], ["vendor/secret-model-9", { effort: "high" }]]);
+});
+
+test("the relay forwards only the model suffixes offered by the alias after level mapping", async (t) => {
+  const calls: UpstreamCall[] = [];
+  const relay = await relayServer(t, await fakeUpstream(t, calls), () => withRight,
+    { thinkingLevels: { off: "off", medium: "high" } },
+    { ...secretModel, id: "main", provider: "local", sdk: "openai-compatible", compat: { thinkingFormat: "model-suffix" } });
+  const registration = await createRelayCatalog({ url: relay.url, token: "personal-token" }).registration();
+  const models = ModelRuntime.create();
+  models.registerProvider(registration.id, registration.config);
+  const model = models.getModel(registration.id, "workshop-coordinator")!;
+  assert.deepEqual(getSupportedThinkingLevels(model), ["off", "medium"]);
+  for (const reasoning of [undefined, "medium"] as const) {
+    const result = await models.completeSimple(model, { messages: [{ role: "user", content: "Hi", timestamp: 1 }] }, { reasoning });
+    assert.equal(result.errorMessage, undefined);
+    assert.equal(result.model, model.id);
+  }
+  const unknown = await fetch(`${relay.url}/relay/v1/chat/completions`, {
+    method: "POST", body: JSON.stringify({ model: `${model.id}:low`, messages: [] }),
+  });
+  assert.equal(unknown.status, 404);
+  assert.deepEqual(calls.map(({ body }) => [body.model, "reasoning_effort" in body, "reasoning" in body]),
+    [["main:off", false, false], ["main:high", false, false]]);
 });
 
 test("a relay catalog without valid compaction values fails the client start", async () => {
