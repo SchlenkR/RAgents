@@ -1284,7 +1284,9 @@ for sign-in when needed) or a local profile (`name` and `profileFile`, the path 
 the background with `--port 0`. The environment shows "starting" and then "ready", so its interface and
 templates are immediately available; a stopped local profile can be started again from Server. The
 host runs until the VS Code session ends and terminates with it, even if the window reloads, VS
-Code crashes, or it is forcibly closed. Before starting, the extension provisions the profile's
+Code crashes, or it is forcibly closed. Further windows with the same local profile join that host
+instead of starting a second one on the same data folder; when the window that owns it closes, the
+next window starts its own. Before starting, the extension provisions the profile's
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build
 command. If a server distributes a client profile, the extension

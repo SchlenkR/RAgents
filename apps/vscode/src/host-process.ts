@@ -16,6 +16,8 @@ export interface HostAnnouncement {
 
 export interface RunningHost extends HostAnnouncement {
   readonly exited: Promise<number | null>;
+  /** Started by another window; its end means starting an own host, not closing the connection. */
+  readonly joined?: boolean;
   stop: () => Promise<void>;
 }
 

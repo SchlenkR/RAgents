@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-17: VS Code windows share one local host per profile
+
+Chapter `usage.md` (VS Code).
+
+A local profile owns its data folder through the writer lock, so a second host on the same
+folder cannot start. The window that starts the host records its address, token, PID and
+version in `vscode-host.json` (mode 0600) in the data folder. Further windows of the same
+extension version join that host after a health check instead of starting their own. A joined
+window never stops the host; when its process ends, the window starts an own host.
+
 ## 2026-12-16: Use Quassel 0.14.0 for the shared transcript
 
 Chapters `spec/plugins.md`, `spec/actor-programs.md` and `spec/core.md`.

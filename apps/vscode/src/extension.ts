@@ -14,6 +14,7 @@ import { connectedCount, connectionView, newRunChoices, panelState, pendingActio
 import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
+import { joinedHost, readSharedHost, removeSharedHost, writeSharedHost } from "./shared-host";
 import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "../../web/src/appearance-options";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
@@ -440,8 +441,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     }
     return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${connection.name}` }, async (progress) => {
       const detail = (text: string) => { progress.report({ message: text }); report(text); };
-      const hostPath = await ensureHost(packagedHostVersion(context.extensionPath), detail);
-      const host = await startLocalHost(hostPath, connection.profileFile, defaultDataDirectory(profileNameOf(connection.profileFile)), await hostEnvironment(), detail);
+      const version = packagedHostVersion(context.extensionPath);
+      const dataDirectory = defaultDataDirectory(profileNameOf(connection.profileFile));
+      const shared = await readSharedHost(dataDirectory, version);
+      if (shared) {
+        log(`== ${connection.name} joins the host of another window at ${shared.url} (PID ${shared.pid})`);
+        return { url: shared.url, token: shared.token, host: joinedHost(shared) };
+      }
+      const hostPath = await ensureHost(version, detail);
+      const host = await startLocalHost(hostPath, connection.profileFile, dataDirectory, await hostEnvironment(), detail);
+      writeSharedHost(dataDirectory, { url: host.url, token: host.token, pid: host.pid, version });
+      void host.exited.then(() => removeSharedHost(dataDirectory, host.pid));
       return { url: host.url, token: host.token, host };
     });
   };
@@ -511,6 +521,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       void vscode.window.showErrorMessage(`RAgents: ${message(cause)}`, "Show output").then((choice) => { if (choice) output.show(); });
     }),
     onHostExit: (session, code) => {
+      if (session.host?.joined) {
+        log(`== The host of another window for ${session.name} has ended; this window starts its own`);
+        void session.retry();
+        return;
+      }
       void vscode.window.showErrorMessage(`The local RAgents host for ${session.name} has ended (code ${code}). Output in the RAgents channel.`);
       void closeConnection(session.name);
     },
