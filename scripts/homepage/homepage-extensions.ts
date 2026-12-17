@@ -239,6 +239,15 @@ host.clientConfig({ label: "Example", routePrefix: "/api/plugins/ragents.example
     "config reads no environment variable and creates no value. The implementation must check required values itself; the host helpers for declared configuration support this.",
     "A secret descriptor does not make a value that is later published through clientConfig secret.",
   ]),
+  entry("workstation-secrets", "Server contributions", "Workstation secrets", "VS Code asks for missing secrets when it connects to the server.", "Inside register(host).", `
+host.workstationSecrets({
+  name: "EXAMPLE_TOKEN",
+  label: "Issue tracker token",
+  description: "Reading issues requires a token with read access to issues.",
+  url: "https://acme.example/tokens",
+});`, ["host.workstationSecrets"], [
+    "Supply only public instructions. VS Code stores the value in SecretStorage and makes it available to workstation commands with Full access.",
+  ]),
   entry("services", "Server contributions", "Share services between plugins", "A service is a function or an object that several plugins can use together. One plugin provides the service under a typed name, others obtain it through this name. That way, the shared function stays implemented in one place.", "Shared contract plus registration; serviceToken comes from @ragents/engine.", `
 const formatterToken = serviceToken<(text: string) => string>("ragents.example.formatter");
 host.provide(formatterToken, (text) => text.trim());

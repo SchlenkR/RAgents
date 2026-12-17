@@ -1,5 +1,6 @@
 import { canStartEntry, hasRight, type AccessSnapshot, type AccessUser } from "../../../packages/ragents/src/access";
-import type { PublicStartEntry } from "../../../packages/ragents/src/plugin-types";
+import { workstationSecret } from "../../../packages/ragents/src/workstation-secrets";
+import type { PublicStartEntry, WorkstationSecret } from "../../../packages/ragents/src/plugin-types";
 import { RpcError } from "../../../packages/ragents/src/rpc/protocol";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { ListedSession } from "../../web/src/api";
@@ -55,6 +56,7 @@ export class RunStore {
   /** /api/access has answered: the server manages users, a sign-in is user and password. */
   #usersKnown = false;
   #entries: StartEntrySummary[] = [];
+  #workstationSecrets: readonly WorkstationSecret[] = [];
   #defaultEntry: string | undefined;
   #product: string | undefined;
   #release: ServerRelease | undefined;
@@ -99,6 +101,10 @@ export class RunStore {
     return this.#defaultEntry;
   }
 
+  get workstationSecrets(): readonly WorkstationSecret[] {
+    return this.#workstationSecrets;
+  }
+
   get product(): string | undefined {
     return this.#product;
   }
@@ -131,6 +137,7 @@ export class RunStore {
   async start(): Promise<void> {
     const generation = ++this.#generation;
     this.stop();
+    this.#workstationSecrets = [];
     this.#set({ kind: "connecting" });
     try {
       const access = await this.client.access();
@@ -165,6 +172,7 @@ export class RunStore {
       if (defaultEntry !== undefined && !profile.startEntries.some((entry: PublicStartEntry) => entry.id === defaultEntry)) {
         throw new Error(`The server names the default template ${defaultEntry} but does not deliver it as a template`);
       }
+      this.#workstationSecrets = (profile.workstationSecrets ?? []).map((secret) => workstationSecret(secret, this.client.baseUrl));
       this.#product = profile.product.title;
       const version = typeof profile.version === "string" && profile.version ? profile.version : null;
       this.#release = version !== null && typeof profile.extensionApi === "number" ? { version, extensionApi: profile.extensionApi } : { version, extensionApi: null };

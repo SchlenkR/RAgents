@@ -228,6 +228,25 @@ A secret descriptor does not make a value that is later published through client
 
 Contract fields: host.config, host.clientConfig.
 
+### Workstation secrets
+
+VS Code asks for missing secrets when it connects to the server.
+
+Place of use: Inside register(host).
+
+```typescript
+host.workstationSecrets({
+  name: "EXAMPLE_TOKEN",
+  label: "Issue tracker token",
+  description: "Reading issues requires a token with read access to issues.",
+  url: "https://acme.example/tokens",
+});
+```
+
+Supply only public instructions. VS Code stores the value in SecretStorage and makes it available to workstation commands with Full access.
+
+Contract fields: host.workstationSecrets.
+
 ### Share services between plugins
 
 A service is a function or an object that several plugins can use together. One plugin provides the service under a typed name, others obtain it through this name. That way, the shared function stays implemented in one place.
@@ -2656,6 +2675,7 @@ export interface PluginRegistration {
   readonly manifest: PluginManifest;
   readonly storage: PluginStorage;
   clientConfig: (values: Readonly<Record<string, unknown>>) => void;
+  workstationSecrets: (...secrets: readonly WorkstationSecret[]) => void;
   config: (...descriptors: readonly PluginConfigDescriptor[]) => void;
   channels: (...contributions: readonly ChannelContribution[]) => void;
   methods: (...contributions: readonly MethodContribution[]) => void;

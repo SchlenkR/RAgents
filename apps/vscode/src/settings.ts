@@ -1,3 +1,5 @@
+import type { WorkstationSecret } from "../../../packages/ragents/src/plugin-types";
+import { isEnvironmentName } from "../../../packages/ragents/src/workstation-secrets";
 import { allowedAppearanceValues, appearanceChoiceIds, appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceChoiceId, type AppearanceValue, type AppearanceValues } from "../../web/src/appearance-options";
 import type { RunPanelTheme } from "../../web/src/run-panel/host-contract";
 
@@ -44,13 +46,11 @@ export const resolveTheme = (setting: ThemeSetting, editorTheme: RunPanelTheme):
 
 export const tokenSecretKey = (serverUrl: string): string => `ragents.access-token:${serverUrl}`;
 
-const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export { isEnvironmentName };
 
 export interface SecretReader {
   get: (key: string) => Thenable<string | undefined>;
 }
-
-export const isEnvironmentName = (value: string): boolean => ENVIRONMENT_NAME.test(value);
 
 /** The names from ragents.hostEnvironment; the setting holds only names, the values are in the SecretStorage. */
 export const parseHostEnvironment = (value: unknown): string[] => {
@@ -77,6 +77,20 @@ const secretValue = async (secrets: SecretReader, name: string): Promise<string 
 
 const readSecrets = (names: readonly string[], secrets: SecretReader): Promise<(readonly [string, string | undefined])[]> =>
   Promise.all(names.map(async (name) => [name, await secretValue(secrets, name)] as const));
+
+export type ServerSecrets = ReadonlyMap<string, readonly WorkstationSecret[]>;
+
+export const secretNames = (configured: readonly string[], declared: ServerSecrets): string[] => {
+  const requested = [...declared.values()].flat().map(({ name }) => name);
+  return [...new Set([...configured, ...requested])];
+};
+
+export const missingSecretNotices = (declared: ServerSecrets, missing: readonly string[], shown: ReadonlySet<string>) =>
+  [...declared].flatMap(([server, secrets]) => missing.flatMap((name) => {
+    const key = `${server}:${name}`;
+    const secret = secrets.find((entry) => entry.name === name);
+    return secret && !shown.has(key) ? [{ key, server, secret }] : [];
+  }));
 
 /** The names without a value in the SecretStorage; the server page names them so the missing value does not only show up at start. */
 export const missingHostEnvironmentSecrets = async (names: readonly string[], secrets: SecretReader): Promise<string[]> =>

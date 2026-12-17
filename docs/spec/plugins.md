@@ -222,6 +222,25 @@ export const plugin: PluginModule = {
 function. `register` then contributes functions, prompts, services, methods, channels, and other
 features through the plugin-bound `PluginRegistration`.
 
+If a command on the developer's workstation needs a personal token, declare it inside
+`register(host)`. Give the user a short label and explain the purpose and required permission.
+
+```ts
+host.workstationSecrets({
+  name: "EXAMPLE_TOKEN",
+  label: "Issue tracker token",
+  description: "Reading issues requires a token with read access to issues.",
+  url: "https://acme.example/tokens",
+});
+```
+
+`host.workstationSecrets` accepts one or more declarations. Each name must match
+`[A-Za-z_][A-Za-z0-9_]*`. The label and description must be nonempty. The optional
+`url` points to an HTTPS page where the user can create the token. All four fields are
+public. The first declaration of a name in plugin order supplies its instructions.
+VS Code looks up the value locally in SecretStorage. The declaration grants no access
+and the user still controls which runs get Full access.
+
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`
 causes startup to fail. `requires` belongs in the module contract, not the manifest, preserving
 one source of truth. Anything needed beyond the plugin folder is obtained through `PluginHost`,
@@ -647,7 +666,9 @@ its addresses (`web.entry`, with its own CSS also `web.css`, both under `/plugin
 the bundle revision as `?v=`, so that no browser or proxy cache keeps an old web half after a deploy),
 plus the templates (`startEntries`) and `defaultStartEntry` when the profile file names a
 default template and the user may start it (`profiles.md`); a script template carries
-only `action`, its optional `agent` choice, and the display texts there, never its source. `version` names the
+only `action`, its optional `agent` choice, and the display texts there, never its source.
+When plugins declare workstation secrets, bootstrap includes a `workstationSecrets` array
+with their instructions, without any values. `version` names the
 server's RAgents version (the package version, `readPackageVersion` in `host-version.ts`),
 `extensionApi` the number of its interface to the VS Code extension, which the extension compares
 with its own (section Web as plugin host, Extension interface). The shared web entry point

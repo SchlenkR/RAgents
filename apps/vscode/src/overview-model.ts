@@ -58,7 +58,7 @@ export interface PanelInput {
   page: PanelPage;
   connections: readonly ConnectionSnapshot[];
   profileSuggestions: readonly string[];
-  /** Names from ragents.hostEnvironment without a value in the SecretStorage. */
+  /** Configured or plugin-declared names without a value in SecretStorage. */
   missingSecrets: readonly string[];
   otherHosts?: PanelState["otherHosts"];
   problem: string | undefined;

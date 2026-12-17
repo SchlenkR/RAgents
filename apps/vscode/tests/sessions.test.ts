@@ -83,6 +83,23 @@ test("two servers work at the same time; disconnecting one leaves the other unto
   }
 });
 
+test("URL and profile connections load workstation secrets from bootstrap", async () => {
+  const workstationSecrets = [{ name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." }];
+  const server = await startStubServer({ profile: stubProfile({ workstationSecrets }) });
+  const { services } = harness({ remote: server.url, local: server.url }, {}, { folders: [] });
+  const sessions = [serverConnection("remote", server.url), profileConnection("local")].map((connection) => new ConnectionSession(connection, services));
+  try {
+    for (const session of sessions) {
+      await session.connect();
+      assert.deepEqual(session.store?.workstationSecrets, workstationSecrets);
+      await session.reconnect();
+      assert.deepEqual(session.store?.workstationSecrets, workstationSecrets);
+    }
+  } finally {
+    await closeAll(sessions, [server]);
+  }
+});
+
 test("a local profile stays not started until someone starts it", async () => {
   const server = await startStubServer();
   const { services, launches } = harness({ core: server.url });

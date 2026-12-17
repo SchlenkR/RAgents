@@ -311,7 +311,7 @@ export const coreContracts = {
   plugins: {
     bootstrap: defineOperation({
       id: "ragents.plugins.bootstrap",
-      description: "Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension.",
+      description: "Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension. Optional workstationSecrets lists the name, label, description and optional HTTPS url of each secret requested by plugins. Values stay out of the response.",
       input: Type.Object({}, { additionalProperties: false }),
       result: openJson<HostBootstrap>("HostBootstrap"),
     }),

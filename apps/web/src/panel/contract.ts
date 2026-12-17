@@ -129,7 +129,7 @@ export interface PanelState {
   readonly problem?: string;
   /** The profile path most recently chosen in the file dialog; the dialog takes it over. */
   readonly pickedProfileFile?: string;
-  /** Names from ragents.hostEnvironment without a value in the SecretStorage; the setting applies to all servers, so the list appears once. */
+  /** Configured or plugin-declared names without a value in SecretStorage; the setting applies to all servers, so the list appears once. */
   readonly missingSecrets?: readonly string[];
   readonly otherHosts?: readonly {
     pid: number; folders: readonly string[]; profile: string; kind: string; version: string; runningTurns?: number;

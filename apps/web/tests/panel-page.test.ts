@@ -179,14 +179,14 @@ test("the Server page lists the rows with their actions, without Start and Stop"
   assert.match(empty, />No server yet.</);
 });
 
-test("the Server page lists names from ragents.hostEnvironment without a value and offers to set them", () => {
+test("the Server page offers to set missing configured and plugin secrets", () => {
   assert.doesNotMatch(render(page({ page: "connections" })), /Missing values/, "without the field the page stays unchanged");
   assert.doesNotMatch(render(page({ page: "connections", missingSecrets: [] })), /Missing values/, "with nothing open, there is no empty box");
   const one = render(page({ page: "connections", missingSecrets: ["SERVICE_TOKEN"] }));
   assert.match(one, />Missing values</);
   assert.match(one, /ragents\.hostEnvironment/);
-  assert.match(one, /no value in the SecretStorage/);
-  assert.match(one, /locally started host does not get the environment variable/);
+  assert.match(one, /plugins on connected servers/);
+  assert.match(one, /no stored value/);
   assert.match(one, />SERVICE_TOKEN</);
   assert.match(one, /aria-label="Set value for SERVICE_TOKEN"/);
   const two = render(page({ page: "connections", missingSecrets: ["SERVICE_TOKEN", "SERVICE_URL"] }));

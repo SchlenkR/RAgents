@@ -77,7 +77,7 @@ function MissingSecrets({ names, send }: { names: readonly string[]; send: (acti
   return <section className="grid grid-cols-1 gap-3">
     <SectionHeading title="Missing values" />
     <p className="type-body text-muted-foreground">
-      These names from ragents.hostEnvironment have no value in the SecretStorage; a locally started host does not get the environment variable.
+      These names come from ragents.hostEnvironment or plugins on connected servers. VS Code has no stored value for them.
     </p>
     <ul className="grid grid-cols-1">
       {names.map((name) => <li className="flex items-center gap-2 border-b border-border-soft px-1 py-3 last:border-b-0" key={name}>

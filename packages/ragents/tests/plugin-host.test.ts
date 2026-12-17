@@ -607,6 +607,37 @@ test("a contribution with only a compaction hook is registered and bound to its 
     }), { toolResultIds: ["worker"], contextNotes: "Budget: 100" });
 });
 
+const testHost = () => new PluginHost({
+    product: { id: "test", title: "Test" },
+    dataDirectory: "/unused",
+    storageModes: { sessionsRoot: 0o700, session: 0o700 },
+});
+
+test("workstation secrets publish only the first declaration of each name in plugin order", () => {
+    const host = testHost();
+    const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues.", url: "https://acme.example/tokens" };
+    const key = { name: "_Key2", label: "Report key", description: "Read reports." };
+    const extra = { ...token, value: "private" };
+    host.register({ manifest: { id: "acme.issues" }, register: (registration) => registration.workstationSecrets(extra, key) });
+    host.register({ manifest: { id: "acme.reports" }, register: (registration) => registration.workstationSecrets({ ...token, label: "Shared token" }) });
+    assert.deepEqual(host.publicProfile().workstationSecrets, [token, key]);
+});
+
+test("workstation secrets need environment names, instructions and a safe creation page", () => {
+    const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
+    const register = (overrides: Partial<typeof token> & { url?: string }) =>
+        testHost().register({
+            manifest: { id: "acme.issues" },
+            register: (registration) => registration.workstationSecrets({ ...token, ...overrides }),
+        });
+    for (const name of ["", "2TOKEN", "A-B", "TOKEN ", "A=B"])
+        assert.throws(() => register({ name }), /Invalid workstation secret name in acme.issues/);
+    for (const url of ["https://", "command:example", "file:///example"])
+        assert.throws(() => register({ url }), /HTTPS URL/);
+    assert.throws(() => register({ label: "" }), /label and description/);
+    assert.throws(() => register({ description: " " }), /label and description/);
+});
+
 test("a run condition takes prompts, skills and agent hooks of its plugin out of the runs it does not apply to", async () => {
     const host = new PluginHost({
         product: { id: "test", title: "Test" },

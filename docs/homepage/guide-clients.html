@@ -1321,6 +1321,16 @@ the run and explains access to files, commands and the inherited environment. Co
 and <code>&quot;deny&quot;</code> refuses it. Confirmation is stored in the workstation&#39;s data folder and survives
 restarts; deleting the run removes it. After a refusal, switch the run back to &quot;Isolated&quot; or
 confirm full access in VS Code before retrying the operation.</p>
+<p>When you connect by URL or start a profile, VS Code checks whether you have stored the
+secrets its plugins request. For each missing value, a notification names the server and
+explains what the plugin needs. If the plugin provides a link, &quot;Open page&quot; opens the
+token creation page. Choose &quot;Set&quot; to enter the value in a masked input. VS Code saves it
+in SecretStorage and adds the name to <code>ragents.hostEnvironment</code>. This makes the value
+available to locally started hosts and workstation commands with &quot;Full access&quot; across
+connections. Only enter secrets you want to share that way.</p>
+<p>VS Code asks once per server and name until you reload the window. To set a value later,
+open &quot;Server&quot; and choose &quot;Set value&quot; under &quot;Missing values&quot;. The list combines names from
+your settings and connected plugins.</p>
 <p>To make RAgents smaller or larger independently of VS Code&#39;s window zoom, set <code>ragents.zoom</code>
 in VS Code Settings. The value is a percentage from 50 to 200, with 100 as the default;
 for example, <code>&quot;ragents.zoom&quot;: 90</code> makes the whole interface 10% smaller. It applies to the home,

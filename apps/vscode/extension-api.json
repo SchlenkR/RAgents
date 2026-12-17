@@ -1,7 +1,7 @@
 {
   "version": 3,
   "contracts": {
-    "ragents.plugins.bootstrap": "4173aeeb97f4cc0a6df5ad0f9cc817a5df8ec88ae03d6f075c91e906baff8977",
+    "ragents.plugins.bootstrap": "19f5774c9d1726e732136e05461db84f8f3d2a34620febab22e38fe220094a23",
     "ragents.runs.list": "85490f582ae94f3bb7b57069fae055a65c6fee562919f29503b8372d60af8d79",
     "ragents.runs.delete": "93f11a4d57642caa220a0dda9f9a21a53278a8e2ad47a70e95c4f3fb42b4144b",
     "ragents.runs.sharing": "c516a56442fd6dc91248e5bbca380e2dcb6fc03ad62ce0c0abbcd89947bc0429",

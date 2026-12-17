@@ -281,6 +281,7 @@ to the plugin (`packages/ragents/src/plugin-types.ts`):
 | `channels`          | channels with notifications per subscription        |
 | `http`              | serving: files, frames, uploads, upgrades           |
 | `config`            | configuration keys, strictly checked                |
+| `workstationSecrets` | names and setup instructions for workstation secrets |
 | `clientConfig`      | values the web plugin may see                       |
 | `storage`           | storage under `plugins/<id>`, global and per run    |
 | `lifecycle`         | hooks on creation, start, and deletion of a run     |

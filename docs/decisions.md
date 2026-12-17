@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-17: Ask for missing workstation secrets on connection
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+A missing personal token used to surface only when a workstation command failed. Plugins
+now publish setup instructions in bootstrap so VS Code can ask before the first command.
+The extension checks SecretStorage locally and remembers each prompt for the window's
+lifetime. The Server page keeps missing names available after dismissal.
+
 ## 2026-12-17: Use VS Code secrets in workstation commands with Full access
 
 Chapters `spec/plugins.md`, `usage.md` and `operations.md`.

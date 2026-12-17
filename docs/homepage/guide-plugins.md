@@ -206,6 +206,25 @@ export const plugin: PluginModule = {
 function. `register` then contributes functions, prompts, services, methods, channels, and other
 features through the plugin-bound `PluginRegistration`.
 
+If a command on the developer's workstation needs a personal token, declare it inside
+`register(host)`. Give the user a short label and explain the purpose and required permission.
+
+```ts
+host.workstationSecrets({
+  name: "EXAMPLE_TOKEN",
+  label: "Issue tracker token",
+  description: "Reading issues requires a token with read access to issues.",
+  url: "https://acme.example/tokens",
+});
+```
+
+`host.workstationSecrets` accepts one or more declarations. Each name must match
+`[A-Za-z_][A-Za-z0-9_]*`. The label and description must be nonempty. The optional
+`url` points to an HTTPS page where the user can create the token. All four fields are
+public. The first declaration of a name in plugin order supplies its instructions.
+VS Code looks up the value locally in SecretStorage. The declaration grants no access
+and the user still controls which runs get Full access.
+
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`
 causes startup to fail. `requires` belongs in the module contract, not the manifest, preserving
 one source of truth. Anything needed beyond the plugin folder is obtained through `PluginHost`,

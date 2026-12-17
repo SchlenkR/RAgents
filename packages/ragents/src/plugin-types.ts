@@ -44,7 +44,15 @@ export interface PublicPluginDescriptor {
   config?: Readonly<Record<string, unknown>>;
 }
 
+export interface WorkstationSecret {
+  readonly name: string;
+  readonly label: string;
+  readonly description: string;
+  readonly url?: string;
+}
+
 export interface PublicPluginProfile {
+  readonly workstationSecrets?: readonly WorkstationSecret[];
   product: ProductDescriptor;
   plugins: readonly PublicPluginDescriptor[];
   startEntries: readonly PublicStartEntry[];
@@ -542,6 +550,7 @@ export interface PluginRegistration {
   readonly manifest: PluginManifest;
   readonly storage: PluginStorage;
   clientConfig: (values: Readonly<Record<string, unknown>>) => void;
+  workstationSecrets: (...secrets: readonly WorkstationSecret[]) => void;
   config: (...descriptors: readonly PluginConfigDescriptor[]) => void;
   channels: (...contributions: readonly ChannelContribution[]) => void;
   methods: (...contributions: readonly MethodContribution[]) => void;

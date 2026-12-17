@@ -681,6 +681,56 @@ test("the built bundle loads, activates without node_modules next to it, and run
   }
 });
 
+test("the extension asks once per missing workstation secret and sets it from the notification or Server page", async () => {
+  const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
+  const page = { name: "REPORT_KEY", label: "Report key", description: "Read reports.", url: "https://acme.example/tokens" };
+  const server = await startStubServer({ profile: stubProfile({ workstationSecrets: [token, page] }) });
+  const directory = mkdtempSync(path.join(tmpdir(), "ragents-secrets-"));
+  try {
+    copyExtension(directory);
+    copyFileSync(path.join(extensionRoot, "package.json"), path.join(directory, "package.json"));
+    writeFileSync(path.join(directory, "vscode.cjs"), VSCODE_STUB);
+    writeFileSync(path.join(directory, "check.cjs"), `${LOAD_EXTENSION}
+settings["ragents.connections"] = [{ name: "acme", url: "${server.url}" }];
+const prompts = [];
+const inputs = [];
+const opened = [];
+vscode.window.showInformationMessage = async (text, ...actions) => {
+  prompts.push([text, ...actions]);
+  return actions.includes("Open page") ? "Open page" : "Set";
+};
+vscode.window.showInputBox = async (options) => { inputs.push(options); return "example"; };
+vscode.env.openExternal = async (uri) => { opened.push(uri.toString()); return true; };
+const check = async () => {
+  const api = await extension.activate(context);
+  await waitFor(() => settings["ragents.hostEnvironment"]?.includes("EXAMPLE_TOKEN") && opened.length);
+  assert.deepEqual(prompts, [
+    ["acme: Issue tracker token is missing. Read issues.", "Set"],
+    ["acme: Report key is missing. Read reports.", "Set", "Open page"],
+  ]);
+  assert.deepEqual(opened, ["https://acme.example/tokens"]);
+  assert.equal(secrets.get("${hostEnvironmentSecretKey(token.name)}"), "example");
+  await api.disconnect("acme");
+  await waitFor(() => !api.panel().missingSecrets);
+  await api.connect("acme");
+  await waitFor(() => api.panel().missingSecrets?.includes("REPORT_KEY"));
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(api.panel().missingSecrets, ["REPORT_KEY"]);
+  await api.panelAction({ action: "setSecret", name: "REPORT_KEY" });
+  assert.equal(api.panel().missingSecrets, undefined);
+  assert.deepEqual(settings["ragents.hostEnvironment"], ["EXAMPLE_TOKEN", "REPORT_KEY"]);
+  assert.deepEqual(inputs.map((input) => input.password), [true, true]);
+  await extension.deactivate();
+};
+check().then(() => process.exit(0), (cause) => { console.error(cause); process.exit(1); });
+`);
+    await execute(process.execPath, ["check.cjs"], { cwd: directory, timeout: 30_000 });
+  } finally {
+    await server.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("the sharing bridge keeps saved server results open, refuses overlapping edits, and retains state after errors and closing", async () => {
   const manifest = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
   const users = [{ id: "bob", label: "Bob" }, { id: "carol", label: "Carol" }];

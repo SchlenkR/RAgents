@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "../src/settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, missingSecretNotices, secretNames, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "../src/settings";
 
 /** The guided way with a log: the order of the steps is what matters. */
 const guided = (configured: readonly string[], answer: (name: string) => string | undefined) => {
@@ -69,6 +69,24 @@ test("a SecretStorage that does not answer does not prevent the start", async ()
   const environment = await withHostEnvironmentSecrets({ PATH: "/usr/bin" }, ["SERVICE_TOKEN"], { get: () => Promise.reject(new Error("keychain locked")) }, (line) => lines.push(line));
   assert.deepEqual(environment, { PATH: "/usr/bin" });
   assert.match(lines.join("\n"), /SERVICE_TOKEN/);
+});
+
+test("the overview lists a shared missing name once and each server asks once per window", async () => {
+  const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
+  const stored = { ...token, name: "STORED" };
+  const other = { ...token, name: "OTHER" };
+  const declared = new Map([["acme", [token, stored, other]], ["local", [token]]]);
+  const names = secretNames(["CONFIGURED", token.name], declared);
+  assert.deepEqual(names, ["CONFIGURED", "EXAMPLE_TOKEN", "STORED", "OTHER"]);
+  const missing = await missingHostEnvironmentSecrets(names, secretsOf({ [hostEnvironmentSecretKey(stored.name)]: "saved" }));
+  assert.deepEqual(missing, ["CONFIGURED", "EXAMPLE_TOKEN", "OTHER"]);
+  const notices = missingSecretNotices(declared, missing, new Set());
+  assert.deepEqual(notices.map(({ server, secret }) => [server, secret.name]), [
+    ["acme", "EXAMPLE_TOKEN"], ["acme", "OTHER"], ["local", "EXAMPLE_TOKEN"],
+  ]);
+  assert.deepEqual(missingSecretNotices(declared, missing, new Set([notices[0]!.key])), notices.slice(1));
+  assert.deepEqual(missingSecretNotices(declared, missing, new Set(notices.map(({ key }) => key))), []);
+  assert.deepEqual(missingSecretNotices(declared, [], new Set()), []);
 });
 
 test("the server page gets exactly the names without a value, in the order of the setting", async () => {

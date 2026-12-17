@@ -5,6 +5,7 @@ import { discoverHosts } from "../../server/src/host-registry";
 import { defaultDataDirectory } from "../../server/src/data-directory";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { RunPanelHostMessage, RunPanelTheme, HostRunPanelMessage, RunService } from "../../web/src/run-panel/host-contract";
+import type { WorkstationSecret } from "../../../packages/ragents/src/plugin-types";
 import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
 import { prepareProfile } from "../../../scripts/remote/connect";
 import { ensureHostLinks } from "../../../scripts/package/host-links.mjs";
@@ -16,7 +17,7 @@ import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
 import { startOrJoin, workspaceDirectory } from "./shared-host";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "./settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, missingSecretNotices, secretNames, type ServerSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "../../web/src/appearance-options";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
 import { connectionStateWord } from "../../web/src/ui/state-vocabulary";
@@ -353,9 +354,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     }
   };
 
-  /** Which names from ragents.hostEnvironment still have no value; the server page shows them as soon as the setting or the SecretStorage changes. */
+  let serverSecrets: ServerSecrets = new Map();
+  const shownSecrets = new Set<string>();
+  let secretRefresh = 0;
   const refreshMissingSecrets = async (): Promise<void> => {
-    const names = await missingHostEnvironmentSecrets(declaredHostEnvironment(), context.secrets);
+    const refresh = ++secretRefresh;
+    const names = await missingHostEnvironmentSecrets(secretNames(declaredHostEnvironment(), serverSecrets), context.secrets);
+    if (refresh !== secretRefresh) return;
+    for (const { key, server, secret } of missingSecretNotices(serverSecrets, names, shownSecrets)) {
+      shownSecrets.add(key);
+      void askForSecret(server, secret).catch((cause: unknown) => vscode.window.showErrorMessage(`RAgents: ${message(cause)}`));
+    }
     if (names.length === missingSecrets.length && names.every((name, index) => missingSecrets[index] === name)) return;
     missingSecrets = names;
     panel.render();
@@ -391,7 +400,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const setSecret = async (given?: string, connection?: string): Promise<void> => {
     const name = given ?? await chooseSecretName("Set secret");
     if (name === undefined) return;
-    const askValue = () => Promise.resolve(vscode.window.showInputBox({ title: "Set secret", prompt: `Value for ${name}`, password: true, ignoreFocusOut: true }));
+    const requested = given !== undefined && [...serverSecrets.values()].some((secrets) => secrets.some((secret) => secret.name === name));
+    const prompt = requested ? `Set ${name} for local hosts and workstation commands with Full access` : `Value for ${name}`;
+    const askValue = () => Promise.resolve(vscode.window.showInputBox({ title: "Set secret", prompt, password: true, ignoreFocusOut: true }));
     const store = async (value: string): Promise<void> => {
       await context.secrets.store(hostEnvironmentSecretKey(name), value);
       log(`== Value for ${name} stored in the SecretStorage`);
@@ -420,9 +431,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       void vscode.window.showInformationMessage(`Stored ${name} in VS Code SecretStorage. Local servers read it at startup.`);
       return;
     }
-    const choice = await vscode.window.showInformationMessage(
+    const choice = requested || await vscode.window.showInformationMessage(
       `Add ${name} to ragents.hostEnvironment for local hosts and workstation commands with Full access?`, "Add");
     if (choice) await writeHostEnvironment([...configuredHostEnvironment(), name]);
+  };
+
+  const askForSecret = async (server: string, secret: WorkstationSecret) => {
+    const text = `${server}: ${secret.label} is missing. ${secret.description}`;
+    const actions = secret.url ? ["Set", "Open page"] : ["Set"];
+    const choice = await vscode.window.showInformationMessage(text, ...actions);
+    if (choice === "Set") await setSecret(secret.name);
+    if (choice === "Open page" && secret.url) await vscode.env.openExternal(vscode.Uri.parse(secret.url));
   };
 
   /** Removes the value of an environment variable from the SecretStorage; its name stays in the setting. */
@@ -585,6 +604,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     syncContext();
     panel.render();
     announceVersionNotices();
+    const declared = new Map([...sessions.values()].flatMap(({ name, status, store }) =>
+      status.kind === "connected" && store?.workstationSecrets.length ? [[name, store.workstationSecrets] as const] : []));
+    if (declared.size !== serverSecrets.size || [...declared].some(([name, secrets]) => secrets !== serverSecrets.get(name))) {
+      serverSecrets = declared;
+      void refreshMissingSecrets();
+    }
   };
 
   const closeConnection = async (name: string) => {

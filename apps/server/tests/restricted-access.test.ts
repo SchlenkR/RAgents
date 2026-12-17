@@ -180,11 +180,16 @@ test("bootstrap delivers only allowed scripts to restricted users", () => {
   assert.equal("defaultStartEntry" in host.publicProfile(unrestrictedAccess), false);
 });
 
-test("besides the profile, the bootstrap names the RAgents version of the server and the number of its extension interface", async (t) => {
+test("bootstrap exposes the server version, extension interface and workstation secret instructions without values", async (t) => {
   const host = exampleHost();
+  const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues.", url: "https://acme.example/tokens" };
+  const entry = { ...token, value: "private" };
+  host.register({ manifest: { id: "acme.issues" }, register: (registration) => registration.workstationSecrets(entry) });
   const server = await startRpcServer(t, { methods: coreMethods(coreSources({}, { plugins: host, version: "0.1.8" })), accessFor: () => operator, local: false });
   const reply = await server.call(coreContracts.plugins.bootstrap.id, {});
-  assert.deepEqual(reply.result, { ...host.publicProfile(operator), version: "0.1.8", extensionApi: EXTENSION_API_VERSION, hostPackage: null });
+  assert.deepEqual(reply.result, {
+    ...host.publicProfile(operator), workstationSecrets: [token], version: "0.1.8", extensionApi: EXTENSION_API_VERSION, hostPackage: null,
+  });
 });
 
 test("the default template appears in the bootstrap only if the user may start it; an unknown one breaks the start", () => {

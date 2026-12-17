@@ -64,7 +64,9 @@ import type {
   ScriptContribution,
   ScriptFactoryContext,
   ScriptRuntime,
+  WorkstationSecret,
 } from "./plugin-types.ts";
+import { workstationSecret } from "./workstation-secrets.ts";
 
 const PLUGIN_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const OPERATION_ID = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
@@ -1361,6 +1363,7 @@ export class PluginHost {
   readonly #product: ProductDescriptor;
   readonly #defaultStartEntry: string | undefined;
   readonly #services = new ServiceRegistry();
+  readonly #workstationSecrets = new Map<string, WorkstationSecret>();
   readonly #clientConfig = new ClientConfigRegistry();
   readonly #manifests: PluginManifest[] = [];
   #sealed = false;
@@ -1388,6 +1391,12 @@ export class PluginHost {
       manifest,
       storage,
       clientConfig: (values) => this.#clientConfig.register(manifest.id, values),
+      workstationSecrets: (...entries) => {
+        for (const entry of entries) {
+          const secret = workstationSecret(entry, manifest.id);
+          if (!this.#workstationSecrets.has(secret.name)) this.#workstationSecrets.set(secret.name, secret);
+        }
+      },
       config: (...entries) => this.config.register(manifest.id, entries),
       channels: (...entries) => this.channels.register(manifest.id, entries),
       methods: (...entries) => this.methods.register(manifest.id, entries),
@@ -1455,6 +1464,7 @@ export class PluginHost {
     return {
       product: this.#product,
       startEntries,
+      ...(this.#workstationSecrets.size ? { workstationSecrets: [...this.#workstationSecrets.values()] } : {}),
       ...(defaultStartEntry !== undefined && startEntries.some((entry) => entry.id === defaultStartEntry) ? { defaultStartEntry } : {}),
       plugins: this.#manifests.map((manifest) => {
         const config = this.#mergedClientConfig(manifest);
