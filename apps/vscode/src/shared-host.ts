@@ -31,7 +31,23 @@ const parseRecord = (text: string): SharedHostRecord | undefined => {
   }
 };
 
-export const readSharedHost = async (dataDirectory: string, version: string, probe = fetch, alive = processAlive): Promise<SharedHostRecord | undefined> => {
+const newer = (left: string, right: string): boolean => {
+  const parts = (value: string) => value.split(/[.-]/).map((part) => Number.parseInt(part, 10) || 0);
+  const [a, b] = [parts(left), parts(right)];
+  const index = a.findIndex((part, position) => part !== (b[position] ?? 0));
+  return index >= 0 && a[index]! > (b[index] ?? 0);
+};
+
+const stopOlderHost = async (pid: number, alive: (pid: number) => boolean, signal: (pid: number, name: NodeJS.Signals) => void, waitMs: number): Promise<void> => {
+  signal(pid, "SIGTERM");
+  const deadline = Date.now() + waitMs;
+  while (alive(pid) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (alive(pid)) signal(pid, "SIGKILL");
+};
+
+/** A host of an older version is stopped so the newer window takes over; a newer one asks this window to reload. */
+export const readSharedHost = async (dataDirectory: string, version: string, probe = fetch, alive = processAlive,
+  signal: (pid: number, name: NodeJS.Signals) => void = (pid, name) => process.kill(pid, name), waitMs = 10_000): Promise<SharedHostRecord | undefined> => {
   const file = sharedHostFile(dataDirectory);
   const text = readPrivateRecord(file);
   if (text === undefined) return;
@@ -40,8 +56,11 @@ export const readSharedHost = async (dataDirectory: string, version: string, pro
     removeIfUnchanged(file, text);
     return;
   }
-  if (record.version !== version) throw new Error(`Another VS Code window runs RAgents ${record.version} (PID ${record.pid}) for this workspace. Close or update that window, then Retry to start ${version}.`);
-  return record;
+  if (record.version === version) return record;
+  if (newer(record.version, version)) throw new Error(`Another VS Code window already runs the newer RAgents ${record.version} for this workspace. Reload this window to use it.`);
+  await stopOlderHost(record.pid, alive, signal, waitMs);
+  removeIfUnchanged(file, text);
+  return undefined;
 };
 
 export const writeSharedHost = (directory: string, record: SharedHostRecord): void => {

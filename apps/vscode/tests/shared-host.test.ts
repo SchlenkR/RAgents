@@ -25,14 +25,24 @@ test("workspace identity is stable across reloads, distinct by path and based on
   assert.equal(workspaceDirectory(root, []), path.join(root, "workspaces", "no-folder"));
 });
 
-test("a live host blocks a different version until its data folder is free", async (t) => {
+test("a newer window stops the older host and takes over, an older window is asked to reload", async (t) => {
   const folder = temporary(t);
   writeSharedHost(folder, record);
   if (process.getuid) assert.equal(statSync(sharedHostFile(folder)).mode & 0o777, 0o600);
   removeSharedHost(folder, 1);
   assert.deepEqual(await readSharedHost(folder, record.version, healthy), record);
-  await assert.rejects(startOrJoin(folder, "1.2.4", async () => assert.fail(), healthy), /1.2.3 .*Close or update.*Retry.*1.2.4/);
-  assert.equal(await readSharedHost(folder, "1.2.4", healthy, () => false), undefined);
+  const never = () => assert.fail("no signal for an older window");
+  await assert.rejects(readSharedHost(folder, "1.2.2", healthy, () => true, never), /newer RAgents 1.2.3.*Reload this window/);
+  const signals: string[] = [];
+  let running = true;
+  const signal = (_pid: number, name: NodeJS.Signals) => { signals.push(name); running = name !== "SIGTERM"; };
+  assert.equal(await readSharedHost(folder, "1.2.10", healthy, () => running, signal), undefined);
+  assert.deepEqual(signals, ["SIGTERM"]);
+  assert.equal(existsSync(sharedHostFile(folder)), false);
+  writeSharedHost(folder, record);
+  const stubborn: string[] = [];
+  assert.equal(await readSharedHost(folder, "1.2.4", healthy, () => true, (_pid, name) => stubborn.push(name), 50), undefined);
+  assert.deepEqual(stubborn, ["SIGTERM", "SIGKILL"]);
   assert.equal(existsSync(sharedHostFile(folder)), false);
   const host = await startOrJoin(folder, "1.2.4", async () => ({ ...record, stop: async () => {}, exited: new Promise(() => {}) }), healthy);
   assert.ok(!host.joined);
