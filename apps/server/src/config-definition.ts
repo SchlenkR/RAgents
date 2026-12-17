@@ -92,8 +92,8 @@ export interface ProfileOpenAiCompatibleProvider extends ProfileModelProviderBas
   /** The address up to /v1, without a trailing slash; requests go to baseUrl/chat/completions. */
   readonly baseUrl: string;
   readonly compat?: Readonly<{
-    /** "qwen-chat-template" switches thinking with chat_template_kwargs.enable_thinking and sends the effort as reasoning_effort. */
-    thinkingFormat?: "qwen-chat-template";
+    /** "qwen-chat-template" sets template flags and reasoning_effort. "model-suffix" sends the level only in the model id. */
+    thinkingFormat?: "qwen-chat-template" | "model-suffix";
     requiresReasoningContentOnAssistantMessages?: boolean;
     /** Without sdk only: zdr true restricts every request to zero data retention endpoints. */
     openRouterRouting?: Readonly<{ zdr: boolean }>;

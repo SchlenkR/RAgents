@@ -93,7 +93,7 @@ test("failed initial persistence keeps the overseer selection unavailable", asyn
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-initial-failure-"));
   const file = path.join(directory, "settings.json");
   try {
-    await mkdir(`${file}.tmp`);
+    await mkdir(`${file}.${process.pid}.tmp`);
     const settings = new OverseerModelSettings(file);
     await assert.rejects(settings.initialize(models, initial, () => []), /EISDIR/);
     assert.throws(() => settings.selection(), /no configured model selection/);
@@ -112,7 +112,7 @@ test("an unavailable initial overseer selection stays in memory and is derived a
       assert.equal(settings.get().thinking, unavailable.thinking);
       assert.throws(settings.selection, /cannot use its stored model selection.*(test\/removed|Reasoning high)/);
       await assert.rejects(readFile(file, "utf8"), { code: "ENOENT" });
-      await assert.rejects(readFile(`${file}.tmp`, "utf8"), { code: "ENOENT" });
+      await assert.rejects(readFile(`${file}.${process.pid}.tmp`, "utf8"), { code: "ENOENT" });
       await assert.rejects(settings.save(unavailable), /Unknown model|Reasoning high/);
     }
     const restarted = new OverseerModelSettings(file);
@@ -139,7 +139,7 @@ test("overseer settings persist independently, reject invalid selections and ret
     const other = new OverseerModelSettings(path.join(directory, "another-profile.json"));
     await other.initialize(models, initial, () => []);
     assert.deepEqual(other.selection(), initial);
-    await mkdir(`${file}.tmp`);
+    await mkdir(`${file}.${process.pid}.tmp`);
     await assert.rejects(settings.save(initial), /EISDIR/);
     assert.deepEqual(settings.selection(), next);
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")), next);

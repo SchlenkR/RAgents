@@ -16,7 +16,7 @@ const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const PROVIDER_KEYS: readonly string[] = ["id", "sdk", "baseUrl", "apiKey", "compat", "models"];
 const COMPAT_KEYS: readonly string[] = ["thinkingFormat", "requiresReasoningContentOnAssistantMessages", "openRouterRouting"];
 const ROUTING_KEYS: readonly string[] = ["zdr"];
-const THINKING_FORMATS: readonly string[] = ["qwen-chat-template"];
+const THINKING_FORMATS: readonly string[] = ["qwen-chat-template", "model-suffix"];
 const MODEL_KEYS: readonly string[] = ["id", "contextWindow", "maxTokens", "reasoning", "input", "thinkingLevelMap", "cost", "reasoningReplay", "warmPromptCache"];
 const COST_KEYS: readonly string[] = ["input", "output", "cacheRead", "cacheWrite"];
 const INPUTS: readonly InputModality[] = ["text", "image", "video", "file", "audio"];
@@ -76,6 +76,9 @@ const compatOf = (value: unknown, sdk: ModelSdk | undefined, location: string): 
   if (entry.thinkingFormat !== undefined && !THINKING_FORMATS.includes(entry.thinkingFormat as string)) {
     throw new Error(`${location}.compat.thinkingFormat "${String(entry.thinkingFormat)}" is not supported; supported are ${THINKING_FORMATS.join(", ")}`);
   }
+  if (entry.thinkingFormat === "model-suffix" && sdk !== "openai-compatible") {
+    throw new Error(`${location}.compat.thinkingFormat "model-suffix" requires sdk "openai-compatible"`);
+  }
   const reasoningContent = entry.requiresReasoningContentOnAssistantMessages;
   if (reasoningContent !== undefined && typeof reasoningContent !== "boolean") {
     throw new Error(`${location}.compat.requiresReasoningContentOnAssistantMessages must be true or false`);
@@ -133,7 +136,9 @@ const modelOf = (value: unknown, index: number, provider: { id: string; sdk: Mod
   if (!Array.isArray(input) || !input.includes("text") || input.some((kind) => !INPUTS.includes(kind as InputModality))) {
     throw new Error(`${at}.input needs "text" and optionally ${INPUTS.filter((kind) => kind !== "text").join(", ")}`);
   }
-  const thinkingLevelMap = thinkingLevelMapOf(entry.thinkingLevelMap, entry.reasoning, at);
+  const levels = thinkingLevelMapOf(entry.thinkingLevelMap, entry.reasoning, at);
+  const thinkingLevelMap = entry.reasoning && provider.compat?.thinkingFormat === "model-suffix"
+    ? { minimal: null, ...levels } : levels;
   const replayProblem = reasoningReplayProblem(entry.reasoningReplay);
   if (replayProblem) throw new Error(`${at}.${replayProblem}`);
   if (entry.warmPromptCache !== undefined && typeof entry.warmPromptCache !== "boolean") throw new Error(`${at}.warmPromptCache must be true or false`);

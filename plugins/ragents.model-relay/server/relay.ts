@@ -5,6 +5,7 @@ import type { ReadableStream } from "node:stream/web";
 import type { HttpRouteContribution } from "@ragents/engine";
 import { PayloadTooLargeError, readBody, writeJson } from "@ragents/host/plugin-support/http.js";
 import { validatedAliasModel, type ModelAlias } from "@ragents/host/plugin-support/model-aliases.js";
+import { modelThinkingOptions } from "@ragents/host/plugin-support/model-choice.js";
 import type { ModelUpstream } from "@ragents/host/plugin-support/model-upstreams.js";
 
 export const RELAY_PATH_PREFIX = "/relay/v1";
@@ -103,6 +104,12 @@ const responseRewriter = (alias: string) => {
   };
 };
 
+const matchesModel = ({ alias, offered }: ResolvedAlias, requested: string): boolean => {
+  if (!offered.reasoning || offered.compat?.thinkingFormat !== "model-suffix") return requested === alias;
+  return modelThinkingOptions(offered.provider, alias, () => [offered])
+    .some((level) => requested === `${alias}:${offered.thinkingLevelMap?.[level] ?? level}`);
+};
+
 const openAiError = (message: string, type: string) => ({ error: { message, type } });
 
 const forwardedHeaders = (request: IncomingMessage, apiKey: string): Record<string, string> => {
@@ -159,16 +166,18 @@ export const createRelayRoutes = (options: RelayRouteOptions): HttpRouteContribu
           writeJson(response, 400, openAiError("The request body is not a JSON object", "invalid_request_error"));
           return;
         }
-        const alias = (parsed as { model?: unknown }).model;
-        if (typeof alias !== "string" || !alias) {
+        const requested = (parsed as { model?: unknown }).model;
+        if (typeof requested !== "string" || !requested) {
           writeJson(response, 400, openAiError("The request names no model", "invalid_request_error"));
           return;
         }
-        const resolved = options.aliases().find((candidate) => candidate.alias === alias);
+        const resolved = options.aliases().find((candidate) => matchesModel(candidate, requested));
         if (!resolved) {
-          writeJson(response, 404, openAiError(`The model ${alias} is unknown on this relay`, "invalid_request_error"));
+          writeJson(response, 404, openAiError(`The model ${requested} is unknown on this relay`, "invalid_request_error"));
           return;
         }
+        const { alias } = resolved;
+        const model = resolved.model.id + requested.slice(alias.length);
         const controller = new AbortController();
         response.once("close", () => controller.abort());
         const target = `${resolved.upstream.baseUrl}/chat/completions`;
@@ -177,13 +186,13 @@ export const createRelayRoutes = (options: RelayRouteOptions): HttpRouteContribu
           upstream = await fetchImpl(target, {
             method: "POST",
             headers: forwardedHeaders(request, resolved.upstream.apiKey),
-            body: JSON.stringify({ ...parsed, model: resolved.model.id }),
+            body: JSON.stringify({ ...parsed, model }),
             signal: controller.signal,
           });
         } catch (error) {
           if (controller.signal.aborted) return;
           const reason = error instanceof Error ? error.message : String(error);
-          options.log(`${user} ${alias} -> ${resolved.upstream.id}/${resolved.model.id}: unreachable (${reason})`);
+          options.log(`${user} ${alias} -> ${resolved.upstream.id}/${model}: unreachable (${reason})`);
           writeJson(response, 502, openAiError(`The provider behind ${alias} is unreachable`, "server_error"));
           return;
         }
@@ -211,7 +220,7 @@ export const createRelayRoutes = (options: RelayRouteOptions): HttpRouteContribu
         }
         const usage = rewriter.usage();
         const tokens = usage ? ` tokens in=${usage.prompt ?? "?"} out=${usage.completion ?? "?"}` : "";
-        options.log(`${user} ${alias} -> ${resolved.upstream.id}/${resolved.model.id}: ${upstream.status}${tokens}`);
+        options.log(`${user} ${alias} -> ${resolved.upstream.id}/${model}: ${upstream.status}${tokens}`);
       },
     },
   ];

@@ -107,6 +107,20 @@ test("MODEL_PROVIDERS accepts OpenAI-compatible servers only with an env key and
   });
 });
 
+test("model-suffix requires the OpenAI-compatible sdk and offers the four profile levels by default", () => {
+  const compat = { thinkingFormat: "model-suffix" };
+  const main = { ...exampleModel, id: "main", thinkingLevelMap: undefined };
+  const [parsed] = parseModelProviders([provider({ sdk: "openai-compatible", compat, models: [
+    main, { ...main, id: "plain", reasoning: false }, { ...main, id: "custom", thinkingLevelMap: { minimal: "minimal", high: null } },
+  ] })], environment);
+  assert.deepEqual(parsed!.models[0]!.compat, compat);
+  assert.deepEqual(parsed!.models.map(getSupportedThinkingLevels), [
+    ["off", "low", "medium", "high"], ["off"], ["off", "minimal", "low", "medium"],
+  ]);
+  assert.throws(() => parseModelProviders([provider({ compat })], environment), /"model-suffix" requires sdk "openai-compatible"/);
+  assert.throws(() => parseModelProviders([mistralProvider({ compat })], environment), /compat is not supported with sdk "mistral"/);
+});
+
 test("an alias names a model of a profile provider and its thinking levels reach that server", async (t) => {
   withProfile(t);
   const [offered] = aliasCatalog();

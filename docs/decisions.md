@@ -8,6 +8,15 @@ Even `git status` failed when a writable worktree pointed outside the run folder
 The server and workstation now include the worktree's Git directory and shared repository
 metadata automatically, so Git has the same access as in a regular checkout.
 
+## 2026-12-17: Select reasoning profiles by model name
+
+Chapters `spec/profiles.md` and `spec/plugins.md` (model relay).
+
+Some OpenAI-compatible servers enforce reasoning depth through named profiles and reject
+reasoning parameters. With `thinkingFormat: "model-suffix"`, one model keeps its usual level
+selector and alias mappings. Only the request carries the suffix. The relay checks it against
+the alias's mapped levels so clients can reach only the configured profiles.
+
 ## 2026-12-17: Switch runs from the open panel
 
 Chapters `spec/plugins.md` and `usage.md`.

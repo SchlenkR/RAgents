@@ -53,6 +53,8 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 		const offEffort = model.thinkingLevelMap?.off;
 		const reasoning: Reasoning = effort ? { effort: model.thinkingLevelMap?.[effort] ?? effort }
 			: typeof offEffort === "string" ? { effort: offEffort } : { enabled: false };
+		const useModelSuffix = model.sdk === "openai-compatible" && model.reasoning && model.compat?.thinkingFormat === "model-suffix";
+		const modelId = useModelSuffix ? `${model.id}:${sentEffort(model, reasoning) ?? "off"}` : model.id;
 		const chatModel = createChatModel(model, {
 			...options,
 			headers: { ...(model.sdk === undefined && sessionId ? { "x-session-id": sessionId } : {}), ...options?.headers },
@@ -61,7 +63,7 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 				applyRequestCompatibility(payload, model, cacheControl, reasoning);
 				return options?.onPayload?.(payload, target);
 			},
-		});
+		}, modelId);
 		const result = streamText({
 			model: chatModel,
 			instructions: messages.filter((message) => message.role === "system"),
@@ -79,7 +81,7 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 			stopWhen: stepCountIs(1),
 			includeRawChunks: true,
 			onError: () => {},
-			providerOptions: providerOptionsOf(model, context, reasoning, sessionId),
+			providerOptions: useModelSuffix ? {} : providerOptionsOf(model, context, reasoning, sessionId),
 		});
 		const indices = new Map<string, number>();
 		const argumentsById = new Map<string, string>();

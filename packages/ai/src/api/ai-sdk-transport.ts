@@ -76,10 +76,10 @@ export function createSdkProvider<TModel extends Model<string>>(model: TModel, o
 }
 
 /** The chat model that serves a model: the package of its sdk, without one the OpenRouter provider. */
-export function createChatModel<TModel extends Model<string>>(model: TModel, options?: SdkOptions<TModel>): LanguageModel {
-	if (model.sdk === undefined) return createSdkProvider(model, options).chat(model.id);
+export function createChatModel<TModel extends Model<string>>(model: TModel, options?: SdkOptions<TModel>, modelId = model.id): LanguageModel {
+	if (model.sdk === undefined) return createSdkProvider(model, options).chat(modelId);
 	if (!isModelSdk(model.sdk)) {
 		throw new Error(`Model ${model.provider}/${model.id} names the unknown sdk "${String(model.sdk)}"; supported are ${MODEL_SDKS.join(", ")}`);
 	}
-	return SDK_CHAT_MODELS[model.sdk](model.id, model.baseUrl, connectionOf(model, options, false));
+	return SDK_CHAT_MODELS[model.sdk](modelId, model.baseUrl, connectionOf(model, options, false));
 }

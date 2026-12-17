@@ -6222,7 +6222,10 @@ context size, output limit, the alias's compaction values as `compaction`, and `
 the same as the server, speaks the wire format of the provider's sdk package, and compacts with the
 same values. A catalog naming an sdk the client does not know fails the client's start. `POST /chat/completions` reads the request body, replaces
 the alias with the real model, sets the server key, and passes through the request together with the
-response stream; other headers of the client (such as session affinity) go along,
+response stream. For a reasoning model with `thinkingFormat: "model-suffix"`, the client sends
+`<alias>:<mapped level>`. The relay accepts only suffixes that the alias offers after mapping
+and keeps the suffix when replacing the alias with the real model id.
+Other headers of the client (such as session affinity) go along,
 `Authorization`, `Cookie`, and `Host` do not. An unknown alias is 404, a dead provider
 502, and a cancellation by the client cancels the call at the provider. On the way back, the
 relay replaces the field `model` with the alias in every SSE block and in the non-streamed response
