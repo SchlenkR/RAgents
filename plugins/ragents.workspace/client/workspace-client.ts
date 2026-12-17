@@ -503,7 +503,7 @@ export class WorkspaceClient {
       access: { level, grants },
       grantPolicy,
       source,
-      ...(accessRule ? { accessRule } : {}),
+      ...(accessRule ? { accessRule: sandbox?.rule ?? accessRule } : {}),
       ...(sandbox ? { sandbox } : {}),
       externalAgentEnvironment: sandboxEnvironment(process.env, { base: "inherited", home: { home: homedir() }, additions }),
       ...(input.browserNetwork ? { browserNetwork: input.browserNetwork } : {}),

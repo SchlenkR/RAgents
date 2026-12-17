@@ -923,6 +923,10 @@ reach public web domains by default. Rules and limits are in [plugins.md](spec/p
 system file such as `/etc/hosts` agrees with `cat` in an isolated command. Read-only aliases and
 copy destinations retain their additional checks.
 
+On macOS and Linux, a writable linked Git worktree automatically includes read and write
+access to its Git metadata, including the main repository's shared `.git` directory.
+The shared hooks stay write-protected. The main checkout's working files need separate access.
+
 On macOS and Linux workstations, isolated Bash, background and managed commands, language servers,
 MCP servers, and executor contributions use the shared OS sandbox. The user's home, other users'
 homes, temporary folders, and RAgents data are blocked except for the run's allowed folders,

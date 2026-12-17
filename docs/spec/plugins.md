@@ -5289,13 +5289,17 @@ the global coordinator reaches its server through `RAGENTS_API_BASE_URL`. In the
 in snippets take the proxy, and `DOTNET_SYSTEM_NET_DISABLEIPV6=1` keeps .NET on IPv4, because the
 macOS sandbox does not recognize an IPv4-mapped address as localhost.
 
-A workspace can need folders outside its folder that would otherwise stay blocked, such as
-a Git worktree whose shared repository (`git rev-parse --git-common-dir`) lies elsewhere:
-without an allowance, Git in the sandbox fails with `not a git repository`. For this,
-`SessionWorkspace.sandboxFolders` (for a contribution in its `WorkspaceResolution`) names per folder
-`directory`, absolute, and `access`, `read` or `write`; the sandbox host takes them over into the
-readable or writable folders of the run; a relative path is an error. The
-core knows no Git here; the shared rule gives file tools and processes the same allowance.
+For a writable linked Git worktree, the server and workstation sandboxes resolve the
+`.git` file to the worktree's `.git/worktrees/<name>` directory and follow its `commondir`
+file back to the shared `.git`. The worktree's `gitdir` file must point back to the run
+folder's `.git` file. Missing or invalid pointers grant no extra access. Both Git
+directories are readable and writable, including the shared config. The shared hooks
+remain write-protected.
+
+For other folders outside the workspace, `SessionWorkspace.sandboxFolders` (for a contribution
+in its `WorkspaceResolution`) names an absolute `directory` and `access` of `read` or `write`.
+The sandbox host adds each folder to the run's readable or writable folders and rejects
+relative paths. File tools and processes share these rules.
 
 When forced by `PROCESS_SANDBOX: "on"`, startup checks the prerequisites, starts the proxy,
 and runs one sandboxed process. Otherwise the first restricted server operation initializes

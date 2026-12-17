@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-17: Allow Git in linked worktrees
+
+Chapters `spec/plugins.md` and `operations.md` (server process sandbox).
+
+Even `git status` failed when a writable worktree pointed outside the run folder.
+The server and workstation now include the worktree's Git directory and shared repository
+metadata automatically, so Git has the same access as in a regular checkout.
+
 ## 2026-12-17: Switch runs from the open panel
 
 Chapters `spec/plugins.md` and `usage.md`.

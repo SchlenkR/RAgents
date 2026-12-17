@@ -8,10 +8,71 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { ruleAllowsPath, type WorkspaceAccessRule } from "../src/access-rule.js";
 import { prepareGrantedWritePaths } from "../src/granted-write-paths.js";
-import { checkProcessSandboxDependencies, createUnrestrictedNetworkSandbox } from "../src/os-process-sandbox.js";
+import { checkProcessSandboxDependencies, createUnrestrictedNetworkSandbox, MachineProcessSandbox } from "../src/os-process-sandbox.js";
 
 const execute = promisify(execFile);
 const supported = process.platform === "darwin" || process.platform === "linux";
+
+test("writable linked worktrees include their Git directories and keep shared hooks read-only", { skip: !supported }, async (t) => {
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-worktree-")));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const main = path.join(base, "main");
+  const root = path.join(base, "linked tree");
+  const temporary = path.join(base, "tmp");
+  const common = path.join(main, ".git");
+  await execute("git", ["init", "-q", main]);
+  const git = (...args: string[]) => execute("git", ["-C", main, "-c", "user.name=Example", "-c", "user.email=example@example.invalid", ...args]);
+  await git("commit", "--allow-empty", "-qm", "Start");
+  await git("worktree", "add", "-q", "--detach", root);
+  const gitdir = (await execute("git", ["-C", root, "rev-parse", "--absolute-git-dir"])).stdout.trim();
+  const folders = { writable: [root], readable: [] };
+  const machine = new MachineProcessSandbox({
+    blocked: [base], readable: [], dataDirectory: base, network: [], serverAddress: undefined, searchPath: "", disableSetting: "off",
+  });
+  const workstation = createUnrestrictedNetworkSandbox({ rule: { ...folders, blocked: [base] }, temporary });
+  for (const rule of [machine.forRun({ ...folders, temporary }).rule, workstation.rule]) {
+    assert.ok(rule);
+    for (const directory of [gitdir, common]) {
+      assert.ok(rule.writable.includes(directory), directory);
+      assert.equal(ruleAllowsPath(rule, directory, "read"), true);
+    }
+    assert.equal(ruleAllowsPath(rule, path.join(common, "config"), "write"), true);
+    assert.equal(ruleAllowsPath(rule, path.join(common, "hooks", "pre-commit"), "write"), false);
+    assert.equal(ruleAllowsPath(rule, main, "read"), false);
+  }
+  const config = path.join(common, "config");
+  const protectedRule = machine.forRun({ ...folders, temporary, readOnly: [config] }).rule!;
+  assert.equal(ruleAllowsPath(protectedRule, config, "write"), false);
+  assert.equal(ruleAllowsPath(protectedRule, path.join(common, "hooks", "pre-commit"), "write"), false);
+  const readOnly = machine.forRun({ readable: [root], writable: [], temporary }).rule!;
+  assert.equal(ruleAllowsPath(readOnly, common, "read"), false);
+});
+
+test("invalid Git pointers grant no access outside the writable folder", { skip: !supported }, async (t) => {
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-git-pointer-")));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const root = path.join(base, "run");
+  const gitdir = path.join(base, "main", ".git", "worktrees", "run");
+  const other = path.join(base, "other");
+  await Promise.all([root, gitdir, other].map((directory) => mkdir(directory, { recursive: true })));
+  await writeFile(path.join(other, "commondir"), "../..");
+  await writeFile(path.join(gitdir, "gitdir"), path.join(root, ".git"));
+  const rule = { writable: [root], readable: [], blocked: [base] };
+  const check = async (target: string) => {
+    await writeFile(path.join(root, ".git"), `gitdir: ${target}\n`);
+    const sandbox = createUnrestrictedNetworkSandbox({ rule, temporary: root });
+    assert.deepEqual(sandbox.rule, rule);
+  };
+  await check(path.join(path.dirname(gitdir), "missing"));
+  await check(other);
+  await check(gitdir);
+  await writeFile(path.join(gitdir, "commondir"), other);
+  await check(gitdir);
+  await writeFile(path.join(gitdir, "commondir"), "../..");
+  await writeFile(path.join(gitdir, "gitdir"), path.join(other, ".git"));
+  await writeFile(path.join(other, ".git"), `gitdir: ${gitdir}\n`);
+  await check(gitdir);
+});
 
 test("missing process sandbox prerequisites name the installation and the full access remedy", () => {
   assert.throws(() => checkProcessSandboxDependencies("linux", "Switch the run to Full access.", () => ({ errors: ["bubblewrap not installed", "socat not installed", "ripgrep not installed"] })),

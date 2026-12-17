@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isIP } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -154,6 +154,38 @@ export const canonicalSandboxPath = (entry: string): string => {
     const parent = path.dirname(entry);
     return parent === entry ? entry : path.join(canonicalSandboxPath(parent), path.basename(entry));
   }
+};
+
+const linkedWorktree = (root: string): readonly { readonly gitdir: string; readonly common: string }[] => {
+  try {
+    const file = path.join(root, ".git");
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return [];
+    const target = /^gitdir: (.+)$/.exec(readFileSync(file, "utf8").trimEnd())?.[1];
+    if (!target) return [];
+    const gitdir = realpathSync(path.resolve(root, target));
+    const worktrees = path.dirname(gitdir);
+    const common = path.dirname(worktrees);
+    if (path.basename(worktrees) !== "worktrees" || path.basename(common) !== ".git" || /[*?\[\]\r\n]/.test(gitdir)) return [];
+    const pointer = (name: string) => {
+      const entry = path.join(gitdir, name);
+      if (!lstatSync(entry).isFile()) return undefined;
+      return realpathSync(path.resolve(gitdir, readFileSync(entry, "utf8").trimEnd()));
+    };
+    if (pointer("commondir") !== common || pointer("gitdir") !== realpathSync(file)) return [];
+    return [{ gitdir, common }];
+  } catch {
+    return [];
+  }
+};
+
+const withGitWorktrees = <T extends Pick<WorkspaceAccessRule, "writable" | "readOnly">>(folders: T): T => {
+  const trees = folders.writable.flatMap(linkedWorktree);
+  if (!trees.length) return folders;
+  return {
+    ...folders,
+    writable: [...new Set([...folders.writable, ...trees.flatMap(({ gitdir, common }) => [common, gitdir])])],
+    readOnly: [...new Set([...folders.readOnly ?? [], ...trees.map(({ common }) => path.join(common, "hooks"))])],
+  };
 };
 
 /** An entry is often a symlink (fnm, Homebrew, /tmp on macOS); the sandbox checks the target. */
@@ -374,7 +406,8 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
     this.#linuxWraps.delete(temporary);
   }
 
-  forRun(folders: RunSandboxFolders): ProcessSandbox {
+  forRun(runFolders: RunSandboxFolders): ProcessSandbox {
+    const folders = withGitWorktrees(runFolders);
     const sandbox = this.#forRun(folders);
     const checkedTargets = (forwards: readonly TcpForward[], ports: readonly number[] = []): readonly TcpForward[] => {
       const checked = checkedTcpForwards(forwards, ports);
@@ -434,7 +467,7 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
           command: sandboxShellCommand(["env", ...processSandboxEnvironment(temporary, this.#searchPath, this.#platform), commandFor(launch), ...launch.args]),
           needsNetworkRestriction: true,
           readConfig: { denyOnly: ["/"], allowWithinDeny: readable },
-          writeConfig: { allowOnly: [...folders.writable, temporary].map(canonicalSandboxPath), denyWithinAllow: [] },
+          writeConfig: { allowOnly: [...folders.writable, temporary].map(canonicalSandboxPath), denyWithinAllow: [...folders.readOnly ?? []] },
           allowAllUnixSockets: this.#platform === "linux" && ports.length > 0,
           enableWeakerNestedSandbox: false,
           unsetEnvVars: ["JAVA_TOOL_OPTIONS"],
@@ -504,6 +537,7 @@ export interface UnrestrictedNetworkSandboxOptions {
 const workstationPrerequisites = new Map<NodeJS.Platform, Promise<void>>();
 
 export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSandboxOptions): ProcessSandbox => {
+  const rule = withGitWorktrees(options.rule);
   const platform = options.platform ?? process.platform;
   const remedy = "Install the missing prerequisites or switch the run to Full access.";
   let linuxWraps = 0;
@@ -515,7 +549,6 @@ export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSan
   };
   const wrap = async (launch: ProcessLaunch): Promise<ProcessLaunch> => {
     const temporary = canonicalSandboxPath(options.temporary);
-    const rule = options.rule;
     const aliases = (launch.directoryAliases ?? []).map((alias) => {
       const target = canonicalSandboxPath(alias.target);
       const parent = canonicalSandboxPath(path.dirname(alias.path));
@@ -576,7 +609,7 @@ export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSan
     return wrap(launch);
   };
   return {
-    rule: options.rule,
+    rule,
     cleanup,
     wrap: checkedWrap,
     publishPorts: async (launch, ports) => {

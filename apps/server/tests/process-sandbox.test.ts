@@ -316,7 +316,7 @@ test("public web access keeps private services blocked and the own server reacha
   } finally { await f.close(); }
 });
 
-test("git in a worktree whose common repository lies outside works in the sandbox only with the declared folder", { skip: !supported, timeout: 120_000 }, async () => {
+test("sandboxed git uses a linked worktree with or without a declared common folder", { skip: !supported, timeout: 120_000 }, async () => {
   const base = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-sandbox-worktree-")));
   const data = path.join(base, "data");
   const repository = path.join(base, "repository");
@@ -355,12 +355,10 @@ test("git in a worktree whose common repository lies outside works in the sandbo
   };
   const commit = 'echo new > new.txt && git add new.txt && git -c user.name=Example -c user.email=example@example.invalid commit -q -m "From the sandbox"';
   try {
-    const denied = await bash("undeclared", "git status --short --branch");
-    assert.match(denied, /not a git repository[\s\S]*exit=128/, denied);
-    assert.doesNotMatch(await bash("undeclared", commit), /exit=0/);
-    assert.doesNotMatch(git(repository, "log", "--format=%s", "run/worktree"), /From the sandbox/);
-    assert.match(await bash("declared", "git status --short --branch"), /## run\/worktree[\s\S]*exit=0/);
-    assert.match(await bash("declared", commit), /exit=0/);
+    for (const runId of ["undeclared", "declared"]) {
+      assert.match(await bash(runId, "git status --short --branch"), /## run\/worktree[\s\S]*exit=0/);
+    }
+    assert.match(await bash("undeclared", commit), /exit=0/);
     assert.match(git(repository, "log", "--format=%s", "run/worktree"), /^From the sandbox$/m);
   } finally {
     await host.shutdownAll();
