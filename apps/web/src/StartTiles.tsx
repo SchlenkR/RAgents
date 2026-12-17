@@ -68,11 +68,11 @@ interface StartProps {
   onStart: (entryId: string) => void;
 }
 
-function startChoices({ entries, defaultEntry, onNewChat, onStart }: StartProps) {
+function startChoices({ entries, defaultEntry, onNewChat, onStart }: StartProps, firstAsDefault = false) {
   const template = (entry: ConnectionEntry) => ({
     ...entry, action: entry.guided ? "setup" as const : "start" as const, onClick: () => onStart(entry.id),
   });
-  const standard = entries.find((entry) => entry.id === defaultEntry);
+  const standard = entries.find((entry) => entry.id === defaultEntry) ?? (firstAsDefault && !onNewChat ? entries[0] : undefined);
   const primary = standard ? template(standard) : onNewChat && { ...NEW_CHAT, id: undefined, action: "chat" as const, onClick: onNewChat };
   return { primary, others: entries.filter((entry) => entry !== standard).map(template) };
 }
@@ -90,13 +90,13 @@ export function StartTiles(props: StartProps & { label: string; descriptions?: b
 }
 
 export function StartMenu(props: StartProps) {
-  const { primary, others } = startChoices(props);
+  const { primary, others } = startChoices(props, true);
   const busy = props.starting !== undefined;
   const disabled = props.disabled || busy;
   const Icon = primary && startIcons[primary.action];
   if (!primary && !others.length) return null;
   // A truncated default still needs its full template title and description.
-  return <div className="flex min-w-0 max-w-[48%] shrink-0 items-center gap-0.5 @min-[1200px]/panel:hidden">
+  return <div className="flex min-w-0 max-w-[48%] shrink-0 items-center gap-0.5">
     {primary && Icon && <Tooltip>
       <TooltipTrigger aria-busy={busy || undefined} aria-description={primary.description} aria-label={startLabel(primary.action, primary.title)}
         disabled={disabled} onClick={primary.onClick} render={<Button disabled={disabled} className="min-w-0 shrink" size="sm" />}>

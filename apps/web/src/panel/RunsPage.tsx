@@ -1,6 +1,6 @@
 import { CheckSquareIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useState } from "react";
-import { StartMenu, StartTiles } from "../StartTiles";
+import { StartMenu } from "../StartTiles";
 import { Button, OverflowTabs, OverflowTabsList, TabsContent, Toggle } from "../ui";
 import { SearchInput } from "../ui/search-input";
 import type { PanelAction, PanelState } from "./contract";
@@ -74,22 +74,18 @@ export function RunsPage({ state, send }: PanelPageProps) {
     setConfirming(false);
     leaveSelection();
   };
-  return <div className="grid min-w-0 grid-cols-1 gap-2 pt-2 @min-[1200px]/panel:gap-4 @min-[1200px]/panel:pt-8">
+  return <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-2 pt-2 @min-[1200px]/panel:gap-4 @min-[1200px]/panel:pt-8">
     <h1 className="type-title sr-only @min-[1200px]/panel:not-sr-only">Runs</h1>
     {state.problem && <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{state.problem}</p>}
     {state.notice && <p className="type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{state.notice}</p>}
-    <div className={`grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-3 ${connection.canCreate ? "@min-[1200px]/panel:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
-      {connection.canCreate && <section aria-label="New run" className="hidden min-w-0 gap-2 @min-[1200px]/panel:grid">
-        <h2 className="type-label">New run</h2>
-        <StartTiles {...starts} descriptions={connection.entries.length > 0} label="Templates" />
-      </section>}
+    <div className="grid min-w-0 grid-cols-1 items-start gap-y-3">
       <section aria-label="Run list" className="min-w-0">
         <OverflowTabs className="gap-0" value={tab} onValueChange={(next) => { setTab(next); leaveSelection(); }}>
           <div className="flex min-w-0 items-center gap-2 border-b border-border pb-1">
             <OverflowTabsList aria-label="Run views" className="flex-1" items={[{ value: "all", label: "All runs" }, { value: "shared", label: "Shared by me", count: shared.length }]} />
             {connection.canCreate && <StartMenu {...starts} />}
           </div>
-          <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-background pt-2 pb-1">
+          <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 pt-2 pb-1 backdrop-blur-md">
             {search}
             {tab === "all" && <div aria-label="Run actions" className="flex flex-wrap items-center gap-2" role="group">
               {selecting ? <>

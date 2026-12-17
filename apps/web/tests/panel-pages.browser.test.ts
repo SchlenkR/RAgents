@@ -63,7 +63,7 @@ test("Home shows one server's runs and templates and sends each action to that s
   try{
     const page=await browser.newPage({viewport:{width:1400,height:1100}});await page.goto(url);
     await page.getByRole('heading',{name:'Runs',exact:true}).waitFor();
-    assert.deepEqual(await page.getByRole('heading',{level:2}).allTextContents(),['New run']);
+    assert.equal(await page.getByRole('heading',{level:2}).count(),0);
     assert.equal(await page.getByRole('heading',{level:1,name:'Runs'}).count(),1);
     assert.equal(await page.getByRole('list',{name:'Server',exact:true}).count(),0);
     assert.equal(await page.getByRole('heading',{name:'Server',exact:true}).count(),0);
@@ -72,20 +72,20 @@ test("Home shows one server's runs and templates and sends each action to that s
     assert.equal(await page.locator('button[aria-label="Editorial workshop: landing page"]').count(),1);
     assert.equal(await columnEdges(page,'Runs','time'),1);
     assert.equal(await page.getByLabel('Search templates').count(),0);
-    const templates=page.getByRole('list',{name:'Templates',exact:true});
-    const tile=(title:string)=>templates.locator(`button[data-tile="${title}"]`);
-    assert.deepEqual(await templates.getByRole('button').evaluateAll((items)=>items.map((item)=>item.getAttribute('data-tile'))),
-      ['New chat','Collection board','Notes board','Discussion circle','Word game']);
+    const templates=page.getByRole('button',{name:'Templates',exact:true});
+    const item=(title:string)=>page.getByRole('menuitem',{name:new RegExp(title)});
+    await templates.click();
+    assert.deepEqual((await page.getByRole('menuitem').allTextContents()).map((text)=>text.trim().split(/\s{2,}|\n/)[0]),
+      ['Collection board','Notes board','Discussion circle','Word game']);
     await mkdir(shots,{recursive:true});
     await shoot(page,`${shots}start-1400.png`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 
-    await tile('Discussion circle').click();
+    await item('Discussion circle').click();
     assert.deepEqual(await sent(page),{action:'newRun',name:'workshop',entryId:'ragents.reference.circle'});
-    assert.equal(await tile('Discussion circle').getAttribute('aria-busy'),'true');
-    assert.equal(await templates.getByRole('button',{disabled:false}).count(),0,'every other start waits for the next state');
+    assert.equal(await templates.isDisabled(),true,'every other start waits for the next state');
     await page.evaluate(()=>(window as any).fixture.setState((current:any)=>({...current})));
-    await tile('New chat').click();
+    await page.getByRole('button',{name:'New chat',exact:true}).click();
     assert.deepEqual(await sent(page),{action:'newRun',name:'workshop'});
     await page.evaluate(()=>(window as any).fixture.setState((current:any)=>({...current})));
     await page.locator('button[aria-label="Balcony plan south side"]').click();

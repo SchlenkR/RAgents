@@ -26,13 +26,12 @@ const connection = (overrides: Partial<ConnectionView> = {}): ConnectionView => 
 const page = (overrides: Partial<PanelState> = {}): PanelState =>
   ({ theme: "dark", page: "start", connections: [connection()], profileSuggestions: [], ...overrides });
 
-test("home combines the current server's templates and complete run list", () => {
+test("home starts beside the view tabs with templates in the menu, above the complete run list", () => {
   const html = render(page());
-  assert.match(html, /<h2[^>]*>New run<\/h2>/);
+  assert.doesNotMatch(html, />New run</, "no separate start column");
   assert.match(html, /<h[12][^>]*>Runs<\/h[12]>/);
   assert.match(html, /aria-label="Templates"/);
-  assert.match(html, />Collection board</);
-  assert.match(html, />Discussion circle</);
+  assert.ok(html.indexOf('aria-label="New chat"') < html.indexOf('aria-label="Search runs"'), "start sits beside the tabs, above the search");
   assert.match(html, />Night bus round</);
   assert.match(html, /aria-label="running"/);
   assert.match(html, /aria-label="Search runs"/);
@@ -56,21 +55,10 @@ test("Start and Runs require exactly one server, while server management accepts
 
 test("New starts with the marked default template, otherwise with New chat", () => {
   const chat = render(page());
-  assert.match(chat, /<h2[^>]*>New run<\/h2>/, "the start panel has a fixed title");
-  assert.match(chat, /<ul aria-label="Templates"[^>]*><li[^>]*><button[^>]*data-tile="New chat"/, "New chat is the first template");
   assert.match(chat, /aria-label="New chat"/);
-  assert.doesNotMatch(chat, />No template</);
-  assert.match(chat, />New chat</);
-  assert.match(chat, />Empty run; the task takes shape in the chat\.</);
-  const chatOnly = render(page({ connections: [connection({ entries: [] })] }));
-  assert.match(chatOnly, /data-tile="New chat"/);
-  assert.doesNotMatch(chatOnly, /data-slot="start-description"/);
-  assert.doesNotMatch(chat, />Default</);
   const standard = render(page({ connections: [connection({ defaultEntry: "ragents.reference.circle" })] }));
-  assert.match(standard, /<ul aria-label="Templates"[^>]*><li[^>]*><button[^>]*data-tile="Discussion circle"/, "the default template comes first");
-  assert.match(standard, />Default</);
-  assert.equal(standard.match(/aria-label="Start Discussion circle"/g)?.length, 2, "one default per layout");
-  assert.doesNotMatch(standard, />New chat</);
+  assert.match(standard, /aria-label="Start Discussion circle"/);
+  assert.doesNotMatch(standard, /aria-label="New chat"/);
   const none = render(page({ connections: [connection({ state: { kind: "stopped" }, runs: [], canCreate: false })] }));
   assert.doesNotMatch(none, /aria-label="Templates"|New chat/);
 });
@@ -109,14 +97,13 @@ test("home lists every run, ordered by the latest activity", () => {
   assert.deepEqual(runs.map((run) => run.id), Array.from({ length: 17 }, (unused, index) => `run-${index}`));
 });
 
-test("a template with a guide is called Set up as in the web app, otherwise Start", () => {
-  const html = render(page({ connections: [connection({ entries: [
+test("a default template with a guide is called Set up as in the web app, otherwise Start", () => {
+  const entries = [
     { id: "ragents.reference.board", title: "Collection board", description: "A board for ideas", kind: "skill", category: "Mini-apps" },
     { id: "ragents.reference.circle", title: "Discussion circle", description: "Four agents in a circle", kind: "script", category: "Run scripts", guided: true },
-  ] })] }));
-  assert.match(html, /aria-label="Set up Discussion circle"/);
-  assert.match(html, /aria-label="Start Collection board"/);
-  assert.doesNotMatch(html, />Set up<|>Start</);
+  ] as const;
+  assert.match(render(page({ connections: [connection({ entries: [...entries], defaultEntry: "ragents.reference.circle" })] })), /aria-label="Set up Discussion circle"/);
+  assert.match(render(page({ connections: [connection({ entries: [...entries], defaultEntry: "ragents.reference.board" })] })), /aria-label="Start Collection board"/);
 });
 
 test("a broken connection setting is shown by server management", () => {
@@ -276,8 +263,8 @@ test("messages in both directions are checked before processing", () => {
 test("template-only access keeps its templates without exposing free creation or deletion", () => {
   const restricted = connection({ canCreateFree: false, canDelete: false });
   const start = render(page({ connections: [restricted] }));
-  assert.match(start, /data-tile="Collection board"/);
-  assert.doesNotMatch(start, /data-tile="New chat"/);
+  assert.match(start, /aria-label="Templates"/);
+  assert.doesNotMatch(start, /aria-label="New chat"/);
   const runs = render(page({ page: "runs", connections: [restricted] }));
   assert.match(runs, /Night bus round/);
   assert.doesNotMatch(runs, />Select<|>Delete</);
