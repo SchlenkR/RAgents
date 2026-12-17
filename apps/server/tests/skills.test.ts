@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -223,4 +223,18 @@ test("external skills register runtime paths and templates from the same directo
   const environment = { ...declaredEnvironment(skillEnvDescriptors), optional: () => fixture("markdown-body") };
   assert.deepEqual(skillsFromEnvironment(environment, "external"), skillsFromDirectory(fixture("markdown-body"), "external"));
   assert.deepEqual(skillsFromEnvironment({ ...declaredEnvironment(skillEnvDescriptors), optional: () => undefined }, "external"), { paths: [], startEntries: [] });
+});
+
+test("a linked skill folder counts as a skill folder, a linked file does not", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "skills-link-"));
+  const source = path.join(root, "source", "demo-skill");
+  mkdirSync(source, { recursive: true });
+  writeFileSync(path.join(source, "SKILL.md"), "---\nname: demo-skill\ndescription: A linked demo skill.\n---\n\nDo the demo.\n");
+  const skills = path.join(root, "skills");
+  mkdirSync(skills);
+  symlinkSync(source, path.join(skills, "demo-skill"));
+  assert.deepEqual(skillsFromDirectory(skills, "demo").paths, [path.join(skills, "demo-skill")]);
+  symlinkSync(path.join(source, "SKILL.md"), path.join(skills, "stray.md"));
+  assert.throws(() => skillsFromDirectory(skills, "demo"), /contains files instead of skill folders: stray.md/);
+  rmSync(root, { recursive: true, force: true });
 });

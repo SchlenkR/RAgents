@@ -96,7 +96,8 @@ export const skillsFromDirectory = (directory: string, idPrefix: string): Folder
   } catch (error) {
     throw new Error(`The skill directory ${resolved} is not readable (${error instanceof Error ? error.message : String(error)})`);
   }
-  const stray = entries.filter((entry) => !entry.isDirectory()).map((entry) => entry.name);
+  const isFolder = (entry: (typeof entries)[number]) => entry.isDirectory() || (entry.isSymbolicLink() && statSync(path.join(resolved, entry.name), { throwIfNoEntry: false })?.isDirectory() === true);
+  const stray = entries.filter((entry) => !isFolder(entry)).map((entry) => entry.name);
   if (stray.length > 0) throw new Error(`${resolved} contains files instead of skill folders: ${stray.join(", ")}`);
   const paths = entries.map((entry) => path.join(resolved, entry.name)).sort();
   if (paths.length === 0) throw new Error(`${resolved} contains no skill folder`);
