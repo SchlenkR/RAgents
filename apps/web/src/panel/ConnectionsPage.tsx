@@ -114,6 +114,20 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
         <Button aria-label="Open setting" onClick={() => send({ action: "settingsFile" })} size="sm" aria-description="Open setting (settings.json)" variant="ghost"><SettingsIcon data-icon="inline-start" />settings.json</Button>
       </div>
     </div>
+    <section className="grid min-w-0 grid-cols-1 gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionHeading title="Other RAgents hosts on this machine" />
+        <Button onClick={() => send({ action: "refreshHosts" })} size="xs" variant="ghost">Refresh</Button>
+      </div>
+      {state.otherHosts?.length ? <ul>
+        {state.otherHosts.map((host) => <li className="border-b border-border-soft py-2 type-body last:border-b-0" key={host.pid}>
+          <div className="[overflow-wrap:anywhere]" aria-description={host.folders.join(", ")}>{host.folders.map(fileNameOf).join(", ") || "No folder"}</div>
+          <div className="text-muted-foreground [overflow-wrap:anywhere]">
+            {host.profile} / {host.kind} / {host.version} / {host.runningTurns === undefined ? "Turns unavailable" : `${host.runningTurns} active turns`}
+          </div>
+        </li>)}
+      </ul> : <p className="type-body text-muted-foreground">{state.otherHosts ? "No other hosts." : "Checking local hosts ..."}</p>}
+    </section>
     {missingSecrets.length > 0 && <MissingSecrets names={missingSecrets} send={send} />}
     {open && <ConnectionDialog connection={editing} key={editing?.name ?? "new"} onClose={() => setDialog(undefined)} send={send} state={state} />}
     {loginConnection && <LoginDialog connection={loginConnection} onClose={() => setLogin(undefined)} send={send} />}

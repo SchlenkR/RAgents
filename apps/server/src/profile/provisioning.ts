@@ -1,4 +1,6 @@
 import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { withLock } from "../folder-install.js";
 import { hostDataDirectory, pluginToolsDirectory } from "@ragents/workspace-executor/src/tools.ts";
 import { isPluginProvision, type PluginProvision } from "../plugin-support/provision.js";
 import { discoverPluginIds, importBundles, resolvePluginEntries, type ResolvedPlugin } from "./plugin-discovery.js";
@@ -58,7 +60,7 @@ export const provisionPlugins = async (
   for (const plugin of plugins) {
     const provision = provisionOf(plugin, exported.get(plugin.id) ?? {});
     if (!provision) continue;
-    const report = await provisionPlugin(plugin, provision, dataDirectory, log);
+    const report = await withLock(path.join(dataDirectory, "tools", `.${plugin.id}.lock`), () => provisionPlugin(plugin, provision, dataDirectory, log));
     log(provisionReportLine(report));
     reports.push(report);
   }

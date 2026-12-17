@@ -1,3 +1,6 @@
+import { processAlive } from "@ragents/engine/src/runtime/owner-lock.ts";
+export { processAlive };
+
 const CHECK_INTERVAL_MS = 5_000;
 
 export interface ParentWatch {
@@ -7,16 +10,6 @@ export interface ParentWatch {
   readonly alive?: (pid: number) => boolean;
   readonly intervalMs?: number;
 }
-
-/** Is the process still alive? ESRCH means gone, EPERM means alive under another owner. */
-export const processAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
 
 /** Ends the host as soon as the process from RAGENTS_PARENT_PID disappears; without the variable there is no watcher. */
 export const watchParentProcess = (watch: ParentWatch): (() => void) | undefined => {

@@ -68,8 +68,12 @@ const STAMP_FILE = "provisioned.json";
 export const readProvisionStamp = async (target: string): Promise<string | undefined> => {
   const raw = await readFile(path.join(target, STAMP_FILE), "utf8").catch(() => undefined);
   if (raw === undefined) return undefined;
-  const parsed = JSON.parse(raw) as { version?: unknown };
-  return typeof parsed.version === "string" ? parsed.version : undefined;
+  try {
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed?.version === "string" ? parsed.version : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 export const writeProvisionStamp = async (target: string, version: string): Promise<void> => {

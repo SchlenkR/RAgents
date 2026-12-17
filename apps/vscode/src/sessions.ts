@@ -1,3 +1,4 @@
+import { workspaceContracts } from "../../../plugins/ragents.workspace/contract";
 import type { WorkspaceClient, WorkspaceClientStatus } from "../../../plugins/ragents.workspace/client/workspace-client";
 import { EXTENSION_API_VERSION } from "../../server/src/extension-api";
 import { missingEnvironmentOf, type MissingEnvironment } from "../../server/src/missing-environment";
@@ -32,7 +33,7 @@ export interface SessionServices {
   /** The RAgents version of this extension (ragents.packageVersion, equal to its own); a notice names it as the version to bring a server to. */
   version: string;
   /** The workspace of this window with the folders it currently offers. */
-  workspaceClient: (transport: Pick<ServerClient, "origin" | "rpc" | "fetch">) => WorkspaceClient;
+  workspaceClient: (transport: Pick<ServerClient, "origin" | "rpc" | "fetch">, workspaceId?: string) => WorkspaceClient;
   secrets: SecretStore;
   /** Address and token of the server: for an address the stored session, for a profile the freshly started host. */
   launch: (connection: Connection, report: (detail: string) => void) => Promise<LaunchedConnection>;
@@ -216,7 +217,7 @@ export class ConnectionSession {
       },
     });
     const store = new RunStore(client);
-    const workspaceClient = this.services.workspaceClient(client);
+    const workspaceClient = this.services.workspaceClient(client, launched.host?.workspaceId);
     const parts: SessionParts = { url: launched.url, client, store, workspaceClient, host: launched.host };
     this.#parts = parts;
     this.#releases.push(
@@ -224,8 +225,19 @@ export class ConnectionSession {
       workspaceClient.onChange(() => this.#notify()),
     );
     if (launched.host) {
-      void launched.host.exited.then((code) => {
+      void launched.host.exited.then(async (code) => {
         if (this.#parts !== parts) return;
+        const generation = this.#generation;
+        await this.#detach();
+        await this.#connecting;
+        if (this.#generation !== generation || this.#parts) return;
+        this.#probed = this.connection.kind !== "server";
+        if (parts.host?.joined) {
+          this.services.log(`== The shared host for ${this.name} ended. Starting a replacement.`);
+          await this.connect();
+          return;
+        }
+        this.#set({ kind: "failed", message: `Local host exited${code === null ? " unexpectedly" : ` (code ${code})`}. Check the RAgents output and choose Retry.` });
         this.services.onHostExit(this, code);
       });
     }
@@ -271,7 +283,7 @@ export class ConnectionSession {
     if (!parts) return;
     this.#parts = undefined;
     for (const release of this.#releases.splice(0)) release();
-    await parts.workspaceClient.unregister().catch(() => undefined);
+    if (!parts.host?.joined) await parts.workspaceClient.unregister().catch(() => undefined);
     parts.store.dispose();
     if (parts.host) {
       this.services.log(`== Stopping host ${parts.host.url}`);
@@ -282,7 +294,7 @@ export class ConnectionSession {
   /** The workspace registers as soon as the server answers and offers the open folders. */
   async registerWorkspaceClient(): Promise<void> {
     const parts = this.#parts;
-    if (!parts || this.#registering || parts.store.status.kind !== "connected" || parts.workspaceClient.folders.length === 0) return;
+    if (!parts || parts.host?.joined || this.#registering || parts.store.status.kind !== "connected" || parts.workspaceClient.folders.length === 0) return;
     if (workspaceRegistrationRefusal(parts.store.access, parts.url) !== undefined) return;
     const registering = parts.workspaceClient.register();
     this.#registering = registering;
@@ -301,6 +313,11 @@ export class ConnectionSession {
     if (workspaceClient.folders.length === 0) throw new Error("Open a folder in VS Code first; a new run works in a folder of this window.");
     const refusal = workspaceRegistrationRefusal(parts.store.access, parts.url);
     if (refusal !== undefined) throw new Error(refusal);
+    if (parts.host?.joined) {
+      const clients = await parts.client.rpc.call(workspaceContracts.clients.list, {});
+      if (clients.some(({ id }) => id === workspaceClient.id)) return workspaceClient;
+      throw new Error("The owning VS Code window has not registered this workstation yet. Check its Server page and retry.");
+    }
     const unsettled = workspaceClient.status.kind === "idle" || workspaceClient.status.kind === "preparing";
     const registration = this.#registering ?? (unsettled ? this.registerWorkspaceClient() : undefined);
     if (registration !== undefined) await waiting(registration, workspaceClient);

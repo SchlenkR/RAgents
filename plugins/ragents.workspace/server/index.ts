@@ -17,7 +17,7 @@ import {
 } from "@ragents/host/ragents/host-services.js";
 import { pluginAsset } from "@ragents/host/plugin-support/plugin-folder.js";
 import { ServerProcessSandbox } from "@ragents/host/plugin-support/process-sandbox.js";
-import { ripgrepAvailable, type WorkspaceGrantPolicy } from "@ragents/workspace-executor";
+import { ragentsDataRoot, ripgrepAvailable, type WorkspaceGrantPolicy } from "@ragents/workspace-executor";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/prompt.js";
 import { shellPlatformPrompt } from "./shell-platform.js";
@@ -29,6 +29,7 @@ import { runSecurityPolicyToken } from "./contract.js";
 import { bindingOf, currentBindingOf, executorShellChapter, sessionMetadataOf, workspaceBindingOption, workspaceListDetail, workspaceLocation, workspaceOwnerOf, type WorkspaceRunState } from "./binding.js";
 import { createBrowseChannel, createBrowseMethods } from "./browse-route.js";
 import { clientMethods, WorkspaceClientRegistry } from "./clients.js";
+import { hostsTool } from "./hosts-tool.js";
 import { createCopyTool } from "./copy-tool.js";
 import { bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors } from "./config.js";
 import { RunWorkspaceRuntime } from "./runtime.js";
@@ -93,7 +94,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const localGrantPolicy = async (runId: string, requireReadable = false): Promise<WorkspaceGrantPolicy> => ({
       homeDirectories: [homedir()],
       dataDirectory: path.dirname(host.storage.sessionsRoot),
-      protectedPaths: await otherRunFolders(runId, false, requireReadable),
+      protectedPaths: [ragentsDataRoot(), ...await otherRunFolders(runId, false, requireReadable)],
     });
     const requestGrantPolicy = async (runId: string): Promise<WorkspaceGrantPolicy> => {
       const state = runState(runId);
@@ -166,7 +167,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       ...(rg === undefined ? {} : { rg }),
       ...(bashTimeoutSeconds === undefined ? {} : { bashTimeoutSeconds }),
       serverAddress,
-      globalDirectory: host.storage.root(),
+      globalDirectory: host.storage.profileRoot(),
       sessionDirectory: (runId, ...segments) => host.storage.session(runId, ...segments),
       storageRootFor: (runId) => path.join(host.storage.sessionsRoot, runId),
       sessionsDirectoryPattern: path.join(host.storage.sessionsRoot, "{runId}", "plugins", host.manifest.id),
@@ -193,6 +194,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     });
     host.provide(workspaceRuntimeToken, runtime);
     host.provide(sandboxServicesToken, runtime.sandbox);
+    host.functions(hostsTool((runId) => ownerAccess(runId).can("*")));
     host.functions(runtime.sandbox.workspaceTools(), createCopyTool(runtime.sandbox), requestAccessContributor(accessRequests));
     host.agentRuntime(runtime.sandbox.readImageContribution(), accessNoteContribution(runState, (runId) =>
       orchestration().events(runId).filter((event) => (event.type === "plugin.state-replaced" || event.type === "plugin.state-patched")

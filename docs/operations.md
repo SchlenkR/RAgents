@@ -1275,6 +1275,21 @@ do not pick up configuration of the RAgents source tree. An explicit external pa
 valid setting. Below the data folder, next to the runtime data, lies `tools/<plugin-id>/`: the
 tools that `pnpm provision` fetches for the plugins of this profile.
 
+VS Code starts local profiles under the default profile folder, with a separate
+`workspaces/<folder-name>-<hash>/` for each absolute folder or workspace file path and
+`workspaces/no-folder/` for empty windows. Fetched profiles use their cached data folder as
+the base. Tools, model preferences, downloaded packages, build caches and the unrestricted
+NuGet cache are shared. Each workspace keeps its journals, artifacts, session files,
+coordinator, read markers, access state, logs and recovery files together.
+
+Earlier runs stay in the profile folder. Start `ragents start developer` or
+`ragents start /path/to/ragents.config.example.ts` with that profile's data directory and
+open the printed URL. If the profile overrides storage, set `DATA_DIR` to the original folder.
+No run files move on upgrade. Use `ragents hosts` to identify a live writer before closing its
+window or stopping its process. After a crash, dead owners are reclaimed automatically.
+Allow 30 seconds for an incomplete lock to expire. Protect the private `hosts/` directory
+beside the profile folders and each workspace's `vscode-host.json`. Both can contain tokens.
+
 For a deliberate move, first stop the server and its run processes. Move the entire profile
 folder including journals, payloads, working directories, and plugin states. If stored runs
 contain absolute old

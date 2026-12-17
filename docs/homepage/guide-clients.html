@@ -1122,7 +1122,14 @@ for sign-in when needed) or a local profile (<code>name</code> and <code>profile
 the background with <code>--port 0</code>. The environment shows &quot;starting&quot; and then &quot;ready&quot;, so its interface and
 templates are immediately available; a stopped local profile can be started again from Server. The
 host runs until the VS Code session ends and terminates with it, even if the window reloads, VS
-Code crashes, or it is forcibly closed. Before starting, the extension provisions the profile&#39;s
+Code crashes, or it is forcibly closed. Each workspace has its own local runs. Reopen the same
+folder or saved workspace to continue them. Windows without a folder share one set of runs.
+Opening the same workspace twice joins the first host. When its window closes, a remaining
+window starts a replacement. If the host crashes, choose <strong>Retry</strong> in the owning window.
+When versions differ, close or update the window named by the message and retry.</p>
+<p>On <strong>Server</strong>, <strong>Other RAgents hosts on this machine</strong> lists the other local hosts with their
+workspace, profile, kind, version and active turn count when available. Choose <strong>Refresh</strong> for
+a new snapshot. This list is read-only. Before starting, the extension provisions the profile&#39;s
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build
 command. If a server distributes a client profile, the extension
@@ -1467,6 +1474,11 @@ scope. Unknown methods, validation failures, domain errors and connection failur
 code 1 and put the error message on stderr. <code>call</code> never starts a host, creates a run or opens
 an event stream. It uses the same <code>--profile</code>, <code>RAGENTS_PROFILE</code>, remembered host, <code>RAGENTS_URL</code>,
 <code>PORT</code> and <code>RAGENTS_TOKEN</code> resolution described below; the default request deadline is 30 seconds.</p>
+<p>Use <code>ragents hosts</code> to find local host PIDs, addresses and active turn counts.
+<code>ragents hosts --json</code> also includes the data directory and start time. Neither form prints
+tokens. A host that needs sign-in can show up without a turn count. Agents with the workspace
+plugin and administrator access can call <code>ragents_hosts</code> to see other hosts and the titles,
+states and last activity of their recent visible runs. This tool cannot change those runs.</p>
 <p><code>run</code> checks <code>GET &lt;address&gt;/health</code> to see whether the profile host is already running. If not,
 it starts a detached process with its log at <code>&lt;data-directory&gt;/host.log</code>, then records the
 address and PID in <code>&lt;data-directory&gt;/host.json</code>. It creates a run bound to the absolute folder as

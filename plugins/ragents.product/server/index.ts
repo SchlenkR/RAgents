@@ -49,7 +49,7 @@ const ragentsProductPlugin = (root: PluginHost): RAgentsPlugin => ({
     // The model defaults are checked against the catalog; with a relay it is only available after the fetch on start.
     let store: ProductModelSettingsStore | undefined;
     const settings = (): ProductModelSettingsStore =>
-      store ??= new ProductModelSettingsStore(host.storage.root("model-settings.json"), ragentsProductConfig.modelChoice, productProfiles(), defaultAgent.name);
+      store ??= new ProductModelSettingsStore(host.storage.profileRoot("model-settings.json"), ragentsProductConfig.modelChoice, productProfiles(), defaultAgent.name);
     host.lifecycle({
       id: "ragents.product.models",
       initialize: async () => {

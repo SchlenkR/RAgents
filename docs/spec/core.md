@@ -1763,10 +1763,14 @@ stay normal open work in their original order.
 
 An exclusive writer lock (`.writer.lock/owner-<token>.json` with process ID, host name, start, and
 heartbeat) protects the whole journal folder; the owner renews the heartbeat every five seconds.
-When opening, an existing lock is taken over exactly if its process on the same host is no longer
-alive or its heartbeat is older than 30 seconds; the takeover appears as a warning in the server
-log. A living writer with a fresh heartbeat is rejected hard; there are never two writers. If its
-own owner file disappears, the journal accepts no more writes and reports that. The server releases
+Acquisition inspects each owner separately and removes only stale entries, logging the reason.
+A dead local PID, a different process start time for that PID or a heartbeat older than 30 seconds
+allows takeover. An unreadable or incomplete owner gets 30 seconds from its file modification
+time, an empty directory from its own modification time. A live owner blocks acquisition with
+its PID, start time and instructions for locating the host. Linux supplies process start ticks
+and macOS supplies the process start time through ps. Without a distinct start time, PID reuse
+can delay recovery until the heartbeat expires. A journal checks its own unique file before
+writing and stops accepting writes if it disappears. The server releases
 the lock on SIGINT, SIGTERM, and SIGHUP through the orderly shutdown and on every `process.exit`,
 so also after a crash or shutdown timeout, through an `exit` hook.
 

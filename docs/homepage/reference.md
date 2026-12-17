@@ -5511,6 +5511,106 @@ Snippet-only for actor programs; a call needs the matching permission of the cal
 }
 ```
 
+### ragents_hosts
+
+Other local hosts
+
+List other RAgents hosts on this machine and their recent visible runs. Read-only. Requires administrator access.
+
+Owner: ragents.workspace. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "hosts",
+    "moreHosts"
+  ],
+  "properties": {
+    "hosts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "profile",
+          "workspace",
+          "kind",
+          "version",
+          "runs",
+          "moreRuns"
+        ],
+        "properties": {
+          "profile": {
+            "type": "string"
+          },
+          "workspace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "title",
+                    "state",
+                    "lastActivity"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "lastActivity": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "moreRuns": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "moreHosts": {
+      "type": "boolean"
+    }
+  }
+}
+```
+
 ### read
 
 read

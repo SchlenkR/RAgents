@@ -6,10 +6,10 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { extract as extractTar } from "tar";
-import { localHttpUrl, parseBindAddress } from "../../apps/server/src/bind-address.ts";
+import { parseBindAddress } from "../../apps/server/src/bind-address.ts";
+import { withLock } from "../../apps/server/src/folder-install.ts";
 import { ragentsDataRoot } from "../../apps/server/src/data-directory.ts";
 import { filesBelow } from "../../apps/server/src/folder-install.ts";
-import { removeHostRecord, writeHostRecord } from "../../apps/server/src/host-record.ts";
 import { hostRoot, readHostApiVersion, readHostPackage } from "../../apps/server/src/host-version.ts";
 import { BUNDLE_MANIFEST_FILE, bundleRevision } from "../../apps/server/src/profile/bundle-manifest.ts";
 import { readProfileTarget } from "../../apps/server/src/profile-target.ts";
@@ -180,6 +180,10 @@ export const prepareProfile = async (options: ConnectOptions): Promise<Connected
   const description = await describeProfile(options);
   assertHostFits(options.hostPath ?? hostRoot(), description);
   const layout = remoteLayout(options.dataRoot ?? ragentsDataRoot(), options.serverUrl, description.profile);
+  return withLock(path.join(layout.base, ".fetch.lock"), () => cacheProfile(options, description, layout));
+};
+
+const cacheProfile = async (options: ConnectOptions, description: ClientProfileDescription, layout: ReturnType<typeof remoteLayout>): Promise<ConnectedProfile> => {
   const cacheDirectory = path.join(layout.profiles, description.version);
   const profileFile = path.join(cacheDirectory, ...description.file.split("/"));
   let downloaded = false;
@@ -233,10 +237,8 @@ export const hostScript = (script: string, args: readonly string[] = []): { file
 const run = (
   command: { file: string; args: readonly string[]; cwd: string },
   env: NodeJS.ProcessEnv,
-  started?: (pid: number) => void,
 ): Promise<number> => new Promise((resolve, reject) => {
   const child = spawn(command.file, [...command.args], { cwd: command.cwd, env, stdio: "inherit" });
-  if (child.pid) started?.(child.pid);
   const forward = (signal: NodeJS.Signals) => () => child.kill(signal);
   const onInterrupt = forward("SIGINT");
   const onTerminate = forward("SIGTERM");
@@ -278,22 +280,10 @@ export interface StartedProfile {
   readonly bindAddress: string | undefined;
 }
 
-/** ragents run and ragents start record the same host in the profile's data folder; a port 0 picks its own port and cannot be recorded. */
-export const noteHost = (profile: string, dataDirectory: string, port: number, bindAddress?: string): ((pid: number) => void) | undefined =>
-  port > 0 ? (pid: number): void => writeHostRecord(dataDirectory, {
-    profile,
-    url: localHttpUrl(bindAddress, port),
-    pid,
-    log: path.join(dataDirectory, "logs", "server.log"),
-    startedAt: new Date().toISOString(),
-  }) : undefined;
-
 /** Provisions the profile's tools and starts the server with them. */
 export const startProfile = async (started: StartedProfile): Promise<number> => {
   const target = await readProfileTarget(started.profile, started.profileFile);
   const dataDirectory = started.dataDirectory ?? target.dataDirectory;
-  const port = started.port ?? target.port;
-  const bindAddress = started.bindAddress ?? target.bindAddress;
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PRODUCT_PROFILE: started.profile,
@@ -304,16 +294,11 @@ export const startProfile = async (started: StartedProfile): Promise<number> => 
   const provisioned = await run(hostScript("scripts/provision/run-provision.ts"), env);
   if (provisioned !== 0) throw new Error(`Provisioning ended with code ${provisioned}`);
   console.log(`== Starting server (data ${dataDirectory})`);
-  const note = noteHost(started.profile, dataDirectory, port, bindAddress);
   const serverArguments = [
     ...(started.port !== undefined ? ["--port", String(started.port)] : []),
     ...(started.bindAddress !== undefined ? ["--bind-address", started.bindAddress] : []),
   ];
-  try {
-    return await run(hostScript("apps/server/src/main.ts", serverArguments), env, note);
-  } finally {
-    if (note) removeHostRecord(dataDirectory);
-  }
+  return run(hostScript("apps/server/src/main.ts", serverArguments), { ...env, RAGENTS_HOST_KIND: "cli" });
 };
 
 /** Starts a version that connect has fetched; the web app comes from the host as with every profile. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -152,8 +152,46 @@ test("a living writer with a fresh heartbeat is refused", (t) => {
     const root = temporaryDirectory(t);
     const lockPath = plantLock(root, { pid: process.pid, hostname: hostname(), heartbeatAt: new Date().toISOString() });
 
-    assert.throws(() => new Journal(root, services()), /remove this lock manually if it is stale/);
+    assert.throws(() => new Journal(root, services()), new RegExp(`process ${process.pid} .*started .*ragents hosts`));
     assert.equal(existsSync(join(lockPath, "owner-planted.json")), true);
+});
+
+test("partial owner and empty directory wait for the stale interval", (t) => {
+    for (const partial of [true, false]) {
+        const root = temporaryDirectory(t);
+        const folder = plantLock(root, {});
+        const file = join(folder, "owner-planted.json");
+        if (partial) writeFileSync(file, "{");
+        else rmSync(file);
+        assert.throws(() => new Journal(root, services()), /Retry/);
+        utimesSync(partial ? file : folder, 0, 0);
+        new Journal(root, services()).close();
+        assert.equal(existsSync(folder), false);
+    }
+});
+
+test("stale owners are removed even alongside a live writer", (t) => {
+    const root = temporaryDirectory(t);
+    const folder = plantLock(root, { pid: process.pid, startedAt: secondsAgo(2), heartbeatAt: secondsAgo(1) });
+    writeFileSync(join(folder, "owner-old.json"), JSON.stringify({ pid: process.pid, heartbeatAt: secondsAgo(90) }));
+    assert.throws(() => new Journal(root, services()), /already owns/);
+    assert.deepEqual(readdirSync(folder), ["owner-planted.json"]);
+});
+
+test("a reused PID does not keep a writer lock on systems with process start times", (t) => {
+    const root = temporaryDirectory(t);
+    const journal = new Journal(root, services());
+    const folder = join(root, ".writer.lock");
+    const file = join(folder, readdirSync(folder)[0]!);
+    const owner = JSON.parse(readFileSync(file, "utf8"));
+    if (owner.processStart) {
+        writeFileSync(file, JSON.stringify({ ...owner, processStart: "previous" }));
+        const replacement = new Journal(root, services());
+        journal.close();
+        assert.throws(() => new Journal(root, services()), /already owns/);
+        replacement.close();
+    }
+    journal.close();
 });
 
 test("a living process without heartbeat counts as stale", (t) => {

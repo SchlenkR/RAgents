@@ -221,11 +221,13 @@ function BoardAccess() {
   ], "tsx"),
   entry("storage", "Server contributions", "Plugin identity and file storage", "Plugins can store data for the entire application or for a single run. The application provides each plugin with its own storage paths for this and assigns them to its identifier.", "Inside register(host); no files are created here yet.", `
 const pluginId = host.manifest.id;
-const globalFile = host.storage.root("settings.json");
+const globalFile = host.storage.root("state.json");
+const profileCache = host.storage.profileRoot("cache");
 const runFile = host.storage.session(runId, "notes.json");
 const directoryModes = host.storage.modes;
-const sessionsRoot = host.storage.sessionsRoot;`, ["host.manifest", "host.storage", "storage.sessionsRoot", "storage.modes", "storage.root", "storage.session"], [
+const sessionsRoot = host.storage.sessionsRoot;`, ["host.manifest", "host.storage", "storage.sessionsRoot", "storage.modes", "storage.root", "storage.profileRoot", "storage.session"], [
     "runId comes from the respective host call, not from a hard-coded example value. Path segments are single names; no absolute paths, slashes, or parent directories.",
+    "profileRoot shares caches and preferences across local VS Code workspaces of a profile. Several hosts may write there concurrently.",
     "Plugin files do not replace journaled domain state. Cleanup belongs in the plugin lifecycle.",
   ]),
   entry("config", "Server contributions", "Configuration and browser values", "Plugins can have their own settings. A configuration description names their meaning and default values. Through clientConfig, the plugin publishes the values its interface needs in the browser.", "Inside register(host).", `

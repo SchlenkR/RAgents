@@ -64,8 +64,8 @@ export class TitleSettingsStore {
     const selection = this.#validate(value);
     const operation = this.#pending.then(async () => {
       await mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
-      await writeFile(`${this.file}.tmp`, `${JSON.stringify({ selection })}\n`, { mode: 0o600 });
-      await rename(`${this.file}.tmp`, this.file);
+      await writeFile(`${this.file}.${process.pid}.tmp`, `${JSON.stringify({ selection })}\n`, { mode: 0o600 });
+      await rename(`${this.file}.${process.pid}.tmp`, this.file);
       this.#selection = selection;
       return this.get();
     });

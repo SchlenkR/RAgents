@@ -466,3 +466,58 @@ test("stored credentials do not attempt silent login through an access-token gat
   assert.deepEqual(requested, [`${url}/api/access`]);
   assert.equal(log.mock.callCount(), 0);
 });
+
+test("owner crashes wait for Retry and joined windows relaunch automatically with a fresh session", async () => {
+  for (const joined of [false, true]) {
+    const server = await startStubServer();
+    const { services, launches } = harness({ core: server.url });
+    const exit = Promise.withResolvers<number | null>();
+    const launch = services.launch;
+    let crashes = 0;
+    services.onHostExit = () => { crashes++; };
+    services.launch = async (connection, report) => {
+      const result = await launch(connection, report);
+      if (launches.length > 1) return result;
+      return { ...result, host: { url: server.url, token: undefined, pid: 123, joined, exited: exit.promise, stop: async () => {} } };
+    };
+    const session = new ConnectionSession(profileConnection("core"), services);
+    try {
+      await session.connect();
+      exit.resolve(null);
+      if (!joined) {
+        await waitFor(() => session.status.kind === "failed");
+        assert.equal(launches.length, 1);
+        await session.retry();
+      }
+      await waitFor(() => launches.length === 2 && session.status.kind === "connected");
+      assert.equal(crashes, joined ? 0 : 1);
+    } finally {
+      await closeAll([session], [server]);
+    }
+  }
+});
+
+test("joining and leaving the same workspace preserves the owner's workstation connection", async () => {
+  const server = await startStubServer();
+  const { services } = harness({ core: server.url });
+  const owner = new ConnectionSession(profileConnection("core"), services);
+  const joined = new ConnectionSession(profileConnection("core"), services);
+  try {
+    await owner.connect();
+    const id = owner.workspaceClient!.id;
+    await waitFor(() => server.workspaceClients().has(id));
+    const connection = server.workspaceConnection(id);
+    assert.ok(connection);
+    await joined.attach({
+      url: server.url, token: undefined,
+      host: { url: server.url, pid: 123, token: undefined, joined: true, exited: new Promise(() => {}), stop: async () => {} },
+    });
+    const workstation = await joined.registeredWorkspaceClient(async () => assert.fail());
+    assert.equal(workstation.id, id);
+    assert.equal(server.workspaceConnection(id), connection);
+    await joined.disconnect();
+    assert.equal(server.workspaceConnection(id), connection);
+  } finally {
+    await closeAll([joined, owner], [server]);
+  }
+});

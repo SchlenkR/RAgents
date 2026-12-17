@@ -45,6 +45,7 @@ export const composeProfile = (options: ProfileComposition, bridges: HostBridges
   const host = new PluginHost({
     product: options.product,
     dataDirectory: config.dataDir,
+    profileDirectory: config.profileDir,
     storageModes: { sessionsRoot: SESSIONS_MODE, session: SESSION_MODE },
     ...(options.defaultStartEntry !== undefined ? { defaultStartEntry: options.defaultStartEntry } : {}),
   });
@@ -63,7 +64,7 @@ export const composeProfile = (options: ProfileComposition, bridges: HostBridges
   });
   host.provideHost(hostAddressToken, () => bridges.apiBaseUrl);
   host.provideHost(executorContributionsToken, options.executor.map((loaded) =>
-    prepareExecutorContribution(loaded, pluginToolsDirectory(config.dataDir, loaded.plugin))));
+    prepareExecutorContribution(loaded, pluginToolsDirectory(config.profileDir, loaded.plugin))));
   host.provideHost(runManagementToken, () => {
     if (!bridges.sessions) throw new Error("The host provides no session management");
     return bridges.sessions();

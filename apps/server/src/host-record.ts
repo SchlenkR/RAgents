@@ -1,5 +1,7 @@
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { localHttpUrl } from "./bind-address.js";
 
 export interface HostRecord {
   readonly profile: string;
@@ -9,23 +11,88 @@ export interface HostRecord {
   readonly startedAt: string;
 }
 
-/** The remembered host of a profile; ragents run and ragents start write the same file, stop --host reads it. */
+export const writePrivateRecord = (file: string, value: object): string => {
+  const text = JSON.stringify(value) + "\n";
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, text, { flag: "wx", mode: 0o600 });
+    renameSync(temp, file);
+    return text;
+  } finally {
+    rmSync(temp, { force: true });
+  }
+};
+
+const readRecord = (file: string, privateOnly: boolean): string | undefined => {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) return undefined;
+  if (process.getuid && stat.uid !== process.getuid()) return undefined;
+  if (process.getuid && (privateOnly ? (stat.mode & 0o777) !== 0o600 : (stat.mode & 0o022) !== 0)) return undefined;
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return undefined;
+  }
+};
+
+export const readPrivateRecord = (file: string) => readRecord(file, true);
+
+export const removeIfUnchanged = (file: string, original: string): void => {
+  if (readPrivateRecord(file) === original) rmSync(file, { force: true });
+};
+
+export const loopbackUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" && parsed.origin === url && Boolean(parsed.port)
+      && (/^127\.\d+\.\d+\.\d+$/.test(parsed.hostname) || parsed.hostname === "[::1]");
+  } catch {
+    return false;
+  }
+};
+
+export const hostPidAt = async (url: string, probe = fetch): Promise<number | undefined> => {
+  try {
+    const response = await probe(new URL("/health", url), { redirect: "error", signal: AbortSignal.timeout(2_000) });
+    const body = response.ok ? await response.json() as { pid?: unknown } : undefined;
+    return typeof body?.pid === "number" ? body.pid : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export const hostRecordFile = (dataDirectory: string): string => path.join(dataDirectory, "host.json");
 
 export const readHostRecord = (dataDirectory: string): HostRecord | undefined => {
   const file = hostRecordFile(dataDirectory);
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return undefined;
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<HostRecord>;
-  // A PID below 1 would mean the whole process group to process.kill; it must never come from this file.
-  if (typeof parsed.url !== "string" || !Number.isInteger(parsed.pid) || (parsed.pid ?? 0) < 1) throw new Error(`${file} names no address or no PID of the host`);
-  return parsed as HostRecord;
+  const text = readRecord(file, false);
+  if (text === undefined) return undefined;
+  try {
+    const record = JSON.parse(text) as HostRecord;
+    if (typeof record.url === "string" && Number.isSafeInteger(record.pid) && record.pid > 0) return record;
+  } catch {
+    // Older versions wrote directly to the file.
+  }
+  removeIfUnchanged(file, text);
+  return undefined;
 };
 
 export const writeHostRecord = (dataDirectory: string, record: HostRecord): void => {
-  mkdirSync(dataDirectory, { recursive: true });
-  writeFileSync(hostRecordFile(dataDirectory), `${JSON.stringify(record, null, 2)}\n`);
+  writePrivateRecord(hostRecordFile(dataDirectory), record);
 };
 
-export const removeHostRecord = (dataDirectory: string): void => {
-  rmSync(hostRecordFile(dataDirectory), { force: true });
+export const removeHostRecord = (dataDirectory: string, pid: number): void => {
+  if (readHostRecord(dataDirectory)?.pid === pid) rmSync(hostRecordFile(dataDirectory), { force: true });
 };
+
+/** ragents run and ragents start record the same host in the profile's data folder; a port 0 picks its own port and cannot be recorded. */
+export const noteHost = (profile: string, dataDirectory: string, port: number, bindAddress?: string): ((pid: number) => void) | undefined =>
+  port > 0 ? (pid: number): void => writeHostRecord(dataDirectory, {
+    profile,
+    url: localHttpUrl(bindAddress, port),
+    pid,
+    log: path.join(dataDirectory, "logs", "server.log"),
+    startedAt: new Date().toISOString(),
+  }) : undefined;

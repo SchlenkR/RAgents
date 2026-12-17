@@ -70,7 +70,7 @@ export const plugin: PluginModule = {
         : process.env.ACCESS_TOKEN ? { kind: "token" } : { kind: "open" };
       const management = host.service(runManagementToken);
       const directory = new RunDirectory(host.storage.root("run-references.json"));
-      const model = new OverseerModelSettings(host.storage.root("settings.json"));
+      const model = new OverseerModelSettings(host.storage.profileRoot("settings.json"));
       const ownerAccess = (runId: string) => host.service(runOwnerAccessToken)(runId);
       host.functions(coordinatorNotifications(() => host.service(runtimeProviderToken)(), ownerAccess), runListing(management, ownerAccess));
       host.methods(...createSettingsMethods(model), createResetMethod((runId) => management().resetGlobal(runId)),

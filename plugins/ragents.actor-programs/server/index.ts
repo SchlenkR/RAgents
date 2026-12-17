@@ -35,7 +35,7 @@ const actorProgramsPlugin = (pluginHost: PluginHost): RAgentsPlugin => ({
             },
             sharedPackage: (name) => pluginHost.actorPackages.get(name),
             ownerAccess: (runId) => host.service(runOwnerAccessToken)(runId),
-            buildCache: new ProgramBuildCache(host.storage.root("build-cache"), { entries: 256, bytes: 128 * 1024 * 1024 }),
+            buildCache: new ProgramBuildCache(host.storage.profileRoot("build-cache"), { entries: 256, bytes: 128 * 1024 * 1024 }),
             workspaceRoots: async (runId) => {
                 const directory = await runtime.workspaceDirectory(runId);
                 if (host.service(workspaceRuntimeToken).placementOf(runId).machine !== "server")

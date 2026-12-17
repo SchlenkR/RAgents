@@ -26,6 +26,7 @@ function App() {
   useEffect(() => {
     const listener = (event: MessageEvent) => { if (isPanelStateMessage(event.data)) setState(event.data.state); };
     window.addEventListener("message", listener);
+    if (initial.page === "connections") vscode.postMessage({ type: "ragents.panel", action: "refreshHosts" });
     return () => window.removeEventListener("message", listener);
   }, []);
   useEffect(() => theme.setPreference(state.theme), [state.theme]);

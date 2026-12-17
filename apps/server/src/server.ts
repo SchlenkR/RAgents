@@ -28,6 +28,8 @@ import { Protocol, teeConsole } from "./protocol.js";
 import { RunSessionProvider } from "./provider.js";
 import { layout } from "./layout.js";
 import { readHelpResponse } from "./help-files.js";
+import { registerHost } from "./host-registry.js";
+import { loopbackUrl, noteHost, removeHostRecord, writeHostRecord } from "./host-record.js";
 import { watchParentProcess } from "./parent-watch.js";
 import { hostRoot, readPackageVersion } from "./host-version.js";
 import { hostPackageRoute, loadServedHostPackage } from "./host-package.js";
@@ -414,6 +416,21 @@ async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   }
 }
 
+if (apiAddress && loopbackUrl(apiAddress)) {
+  const remove = registerHost({
+    pid: process.pid, url: apiAddress, token: accessSessions.enabled ? undefined : process.env.ACCESS_TOKEN,
+    kind: process.env.RAGENTS_HOST_KIND === "vscode" ? "vscode" : process.env.RAGENTS_HOST_KIND === "cli" ? "cli" : "server",
+    profile: config.productProfile, version: readPackageVersion(), dataDirectory: config.dataDir,
+    folders: JSON.parse(process.env.RAGENTS_HOST_FOLDERS ?? "[]"), startedAt: new Date().toISOString(),
+  });
+  process.once("exit", remove);
+}
+if (apiAddress && config.port && process.env.RAGENTS_HOST_KIND === "cli") {
+  const log = process.env.RAGENTS_HOST_LOG;
+  if (log) writeHostRecord(config.dataDir, { profile: config.productProfile, url: apiAddress, pid: process.pid, log, startedAt: new Date().toISOString() });
+  else noteHost(config.productProfile, config.dataDir, config.port, config.bindAddress)!(process.pid);
+  process.once("exit", () => removeHostRecord(config.dataDir, process.pid));
+}
 opened.resolve();
 if (bound !== undefined) {
   console.log(`${productTitle} server: ${localHttpUrl(bound.address, bound.port)} (workspace mode: ${workspaceMode}, data: ${config.dataDir})`);

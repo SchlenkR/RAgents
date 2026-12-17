@@ -1,8 +1,9 @@
 import "../../apps/server/src/host-resolution.ts";
+import { processAlive } from "../../packages/ragents/src/runtime/owner-lock.ts";
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { readHostRecord, writeHostRecord } from "../../apps/server/src/host-record.ts";
+import { hostPidAt, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
 import { selectProfileTarget, type ProfileTarget } from "../../apps/server/src/profile-target.ts";
 import { RpcClient } from "../../apps/web/src/rpc/client.ts";
@@ -34,11 +35,14 @@ const tail = (file: string, lines: number): string =>
 /** The remembered host, otherwise RAGENTS_URL, otherwise the address from host.PORT and host.BIND_ADDRESS of the profile. */
 export const addressOf = async (target: ProfileTarget): Promise<string> => {
   const noted = readHostRecord(target.dataDirectory);
-  if (noted && await healthy(noted.url)) return noted.url;
+  if (noted) {
+    if (processAlive(noted.pid) && await hostPidAt(noted.url) === noted.pid) return noted.url;
+    removeHostRecord(target.dataDirectory, noted.pid);
+  }
   return process.env.RAGENTS_URL ?? target.baseUrl;
 };
 
-const startHost = async (target: ProfileTarget): Promise<void> => {
+const startHost = async (target: ProfileTarget, folder?: string): Promise<void> => {
   mkdirSync(target.dataDirectory, { recursive: true });
   const log = path.join(target.dataDirectory, "host.log");
   const handle = openSync(log, "a");
@@ -48,6 +52,9 @@ const startHost = async (target: ProfileTarget): Promise<void> => {
     stdio: ["ignore", handle, handle],
     env: {
       ...process.env,
+      RAGENTS_HOST_KIND: "cli",
+      RAGENTS_HOST_LOG: log,
+      RAGENTS_HOST_FOLDERS: JSON.stringify(folder ? [folder] : []),
       PRODUCT_PROFILE: target.profile,
       PRODUCT_PROFILE_FILE: target.profileFile,
       PORT: String(target.port),
@@ -60,14 +67,7 @@ const startHost = async (target: ProfileTarget): Promise<void> => {
   note(`== Host ${target.profile} starting on ${target.baseUrl} (log ${log})`);
   const deadline = Date.now() + HOST_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (await healthy(target.baseUrl)) {
-      writeHostRecord(target.dataDirectory, {
-        profile: target.profile,
-        url: target.baseUrl,
-        pid: child.pid,
-        log,
-        startedAt: new Date().toISOString(),
-      });
+    if (await hostPidAt(target.baseUrl) === child.pid) {
       note(`== Host ready at ${target.baseUrl} (PID ${child.pid})`);
       return;
     }
@@ -77,11 +77,11 @@ const startHost = async (target: ProfileTarget): Promise<void> => {
   throw new Error(`The host ${target.profile} does not respond at ${target.baseUrl}. End of ${log}:\n${tail(log, 20)}`);
 };
 
-export const ensureHost = async (target: ProfileTarget): Promise<string> => {
+export const ensureHost = async (target: ProfileTarget, folder?: string): Promise<string> => {
   const address = await addressOf(target);
   if (await healthy(address)) return address;
   if (process.env.RAGENTS_URL) throw new Error(`No RAgents server responds at ${process.env.RAGENTS_URL} (RAGENTS_URL).`);
-  await startHost(target);
+  await startHost(target, folder);
   return target.baseUrl;
 };
 

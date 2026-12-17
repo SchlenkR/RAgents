@@ -33,6 +33,7 @@ export interface ListedSharing {
 
 /** A run as `ragents.runs.list` delivers it; the run list of every host draws its rows from it. */
 export interface ListedSession extends SessionInfo, ListedSharing {
+  runningTurns?: number;
   running: boolean;
   state: RunListState;
   /** Pending actions of the run, such as open questions to the owner. */

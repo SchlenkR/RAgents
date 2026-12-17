@@ -582,8 +582,38 @@ coordinator, names the port and interface actually bound, even with `--port 0`. 
 host watches this process every five seconds (`apps/server/src/parent-watch.ts`) and shuts down in
 an orderly way as soon as it no longer exists; the writer lock of the journal is released regularly
 as with SIGTERM. A set value that is not a positive integer aborts the start; without the variable
-there is no watcher. A second process on the same profile folder is the caller's business. Existing
-data of other profiles stays untouched and is not migrated.
+there is no watcher.
+
+VS Code scopes each local child to a profile and workspace. Its data folder is
+`<profile directory>/workspaces/<name>-<hash>`. The name comes from the folder or saved
+workspace file, and the hash is the first 16 hex digits of SHA-256 of its absolute path.
+Windows without a folder or workspace file share `workspaces/no-folder`. The extension passes
+this directory as `DATA_DIR` and the shared profile directory as `RAGENTS_PROFILE_DATA_DIR`.
+Provisioning, provisioned references and executor contributions use the shared tools folder.
+Profile preferences and reusable plugin caches stay shared. Hosts cache preferences in memory,
+so changes in another window may require a reload.
+
+The exclusive `.vscode-start.lock` covers the check, startup and publication of
+`vscode-host.json` in the workspace data folder. Start, provisioning, profile download and build
+locks use the [journal owner rules](core.md). The record contains the loopback address, token,
+PID and package version. A second window verifies the PID against health and joins only the
+same version. Local windows use a stable workstation ID derived from the workspace data
+path. A joined window reuses the owner's registration and never signs it out or stops that
+process. It monitors the PID and health. On exit, a mismatched PID or three missed health
+probes, it drops the old session and competes to start the next child. A different live
+version requires closing or updating its window.
+
+Hosts reachable over loopback register in `<ragents data root>/hosts/<pid>.json` once ready.
+The record holds PID, URL, optional loopback access token, profile, data directory, startup
+folders, package version, kind and start time. Private files are published by atomic rename.
+Discovery accepts regular private files owned by the current user, validates literal loopback
+addresses and refuses redirects. On Windows, discovery uses Windows PowerShell to check
+owner SIDs and ACLs for the registry files. Dead PIDs and failed or mismatched health probes retire the
+record. A successful probe permits only `ragents.runs.list` for discovery. A denied list leaves
+the host visible without run details. The optional `runningTurns` count in each run list row
+counts running non-human actors. Discovery totals these counts across visible runs. Personal
+sign-in credentials are never registered.
+A stdio-only process or one bound exclusively to an external interface has no loopback endpoint.
 
 The shared data path resolution applies to the start script and to a direct server start:
 `DATA_DIR` from the environment overrides `host.DATA_DIR` of the profile; without both,

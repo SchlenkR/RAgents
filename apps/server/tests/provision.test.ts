@@ -109,6 +109,8 @@ test("a different pinned version in the tool folder is a gap that apply closes",
   const target = await workspace(t);
   const provision = createRoslynProvision(counting(roslynArchive).download, async () => [10]);
   await provision.apply(target, () => undefined);
+  await writeFile(path.join(target, "provisioned.json"), "{");
+  assert.equal((await provision.check(target)).kind, "gap");
   await writeFile(path.join(target, "provisioned.json"), JSON.stringify({ version: "0.0.0-old" }));
 
   const state = await provision.check(target);
@@ -199,6 +201,14 @@ test("the report names ready, installed or missing per plugin and skips plugins 
   assert.equal(provisionReportLine(second[1]!), "test.blocked: missing: install dotnet");
 });
 
+test("simultaneous workspaces install shared profile tools once", async (t) => {
+  const root = await workspace(t);
+  const plugins = [fakePlugin(root, "test.shared", installing)];
+  const install = () => provisionPlugins(plugins, root, () => undefined);
+  const reports = await Promise.all([install(), install()]);
+  assert.deepEqual(reports.flat().map((report) => report.outcome).sort(), ["installed", "ready"]);
+});
+
 test("provisioned names plugin and file and rejects escapes from the tool folder", () => {
   assert.deepEqual(provisioned("ragents.lsp-roslyn", "roslyn/Microsoft.CodeAnalysis.LanguageServer.dll"),
     { kind: "provisioned", plugin: "ragents.lsp-roslyn", path: "roslyn/Microsoft.CodeAnalysis.LanguageServer.dll" });
@@ -220,7 +230,9 @@ export const config = {
 };
 `);
   process.env.PRODUCT_PROFILE = "test-provisioned";
-  delete process.env.DATA_DIR;
+  process.env.DATA_DIR = path.join(data, "workspaces", "project");
+  process.env.RAGENTS_PROFILE_DATA_DIR = data;
+  t.after(() => { delete process.env.RAGENTS_PROFILE_DATA_DIR; });
   delete process.env.ROSLYN_LANGUAGE_SERVER;
 
   const { loadConfigFile } = await import("../src/config-file.ts");

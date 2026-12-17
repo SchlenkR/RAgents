@@ -193,7 +193,8 @@ Place of use: Inside register(host); no files are created here yet.
 
 ```typescript
 const pluginId = host.manifest.id;
-const globalFile = host.storage.root("settings.json");
+const globalFile = host.storage.root("state.json");
+const profileCache = host.storage.profileRoot("cache");
 const runFile = host.storage.session(runId, "notes.json");
 const directoryModes = host.storage.modes;
 const sessionsRoot = host.storage.sessionsRoot;
@@ -201,9 +202,11 @@ const sessionsRoot = host.storage.sessionsRoot;
 
 runId comes from the respective host call, not from a hard-coded example value. Path segments are single names; no absolute paths, slashes, or parent directories.
 
+profileRoot shares caches and preferences across local VS Code workspaces of a profile. Several hosts may write there concurrently.
+
 Plugin files do not replace journaled domain state. Cleanup belongs in the plugin lifecycle.
 
-Contract fields: host.manifest, host.storage, storage.sessionsRoot, storage.modes, storage.root, storage.session.
+Contract fields: host.manifest, host.storage, storage.sessionsRoot, storage.modes, storage.root, storage.profileRoot, storage.session.
 
 ### Configuration and browser values
 
@@ -2691,6 +2694,7 @@ export interface PluginStorage {
   readonly sessionsRoot: string;
   readonly modes: PluginStorageModes;
   root: (...segments: string[]) => string;
+  profileRoot: (...segments: string[]) => string;
   session: (runId: string, ...segments: string[]) => string;
 }
 ```

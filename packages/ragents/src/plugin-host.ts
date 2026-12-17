@@ -1254,10 +1254,12 @@ const joinSafe = (base: string, segments: readonly string[]): string => {
 
 export class StorageRegistry {
   readonly #dataDirectory: string;
+  readonly #profileDirectory: string;
   readonly #modes: PluginStorageModes;
   readonly #scopes = new Map<string, PluginStorage>();
 
-  constructor(dataDirectory: string, modes: PluginStorageModes) {
+  constructor(dataDirectory: string, modes: PluginStorageModes, profileDirectory = dataDirectory) {
+    this.#profileDirectory = profileDirectory;
     this.#dataDirectory = dataDirectory;
     this.#modes = Object.freeze({ ...modes });
   }
@@ -1268,6 +1270,7 @@ export class StorageRegistry {
     const scope: PluginStorage = Object.freeze({
       sessionsRoot: path.join(this.#dataDirectory, "sessions"),
       modes: this.#modes,
+      profileRoot: (...segments: string[]) => joinSafe(path.join(this.#profileDirectory, pluginDirectory), segments),
       root: (...segments: string[]) => joinSafe(path.join(this.#dataDirectory, pluginDirectory), segments),
       session: (runId: string, ...segments: string[]) => {
         if (!RUN_ID.test(runId)) throw new Error(`Invalid run id: ${runId}`);
@@ -1326,6 +1329,7 @@ class ServiceRegistry {
 export interface PluginHostOptions {
   product: ProductDescriptor;
   dataDirectory: string;
+  profileDirectory?: string;
   storageModes: PluginStorageModes;
   /** The entry a new run takes by default; must be registered by a plugin of the profile. */
   defaultStartEntry?: string;
@@ -1364,7 +1368,7 @@ export class PluginHost {
   constructor(options: PluginHostOptions) {
     this.#product = Object.freeze({ ...options.product });
     this.#defaultStartEntry = options.defaultStartEntry;
-    this.storage = new StorageRegistry(options.dataDirectory, options.storageModes);
+    this.storage = new StorageRegistry(options.dataDirectory, options.storageModes, options.profileDirectory);
   }
 
   provideHost<T>(token: ServiceToken<T>, service: T): void {

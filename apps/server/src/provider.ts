@@ -135,7 +135,7 @@ export class RunSessionProvider implements ChatSessionProvider {
   }
 
   async init(): Promise<void> {
-    this.titleSettings = await TitleSettingsStore.create(path.join(config.dataDir, "title-settings.json"), await this.getModelRuntime(), config.titleModel);
+    this.titleSettings = await TitleSettingsStore.create(path.join(config.profileDir, "title-settings.json"), await this.getModelRuntime(), config.titleModel);
     this.readMarkers = await RunReadMarkers.load(layout.readMarkersFile);
     await mkdir(layout.sessionsDir, { recursive: true, mode: SESSIONS_MODE });
     await chmod(layout.sessionsDir, SESSIONS_MODE);
@@ -344,6 +344,7 @@ export class RunSessionProvider implements ChatSessionProvider {
         const running = [...state.actors.values()].some((actor) => actor.kind !== "human" && engine.scheduler.isRunning(runId, actor.id))
           || (this.sessions.get(runId)?.running ?? false);
         return { agent: state.agent, title: state.title, createdAt: state.createdAt, revision: state.revision, ownerUserId: state.ownerUserId,
+          runningTurns: [...state.actors.values()].filter((actor) => actor.kind !== "human" && actor.lifecycle.kind === "running").length,
           sharing: state.sharing, firstInputContent: firstInput?.content, running, ...runListStateOf(state, running) };
       });
       if (!state) return undefined;
@@ -363,6 +364,7 @@ export class RunSessionProvider implements ChatSessionProvider {
         updatedAt: Date.parse(engine.journal.updatedAt(runId) ?? state.createdAt),
         revision: state.revision,
         running: state.running,
+        runningTurns: state.runningTurns,
         state: state.state,
         pendingActions: state.pendingActions,
         workspaceAccessible: workspace,

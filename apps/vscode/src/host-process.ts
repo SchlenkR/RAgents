@@ -18,6 +18,7 @@ export interface RunningHost extends HostAnnouncement {
   readonly exited: Promise<number | null>;
   /** Started by another window; its end means starting an own host, not closing the connection. */
   readonly joined?: boolean;
+  readonly workspaceId?: string;
   stop: () => Promise<void>;
 }
 
@@ -97,6 +98,7 @@ export const startHost = (options: HostStartOptions): Promise<RunningHost> => ne
     ...(options.rg === undefined ? {} : { RAGENTS_RG: options.rg }),
     // The host watches this process and ends itself when a reload or crash of VS Code takes it down.
     RAGENTS_PARENT_PID: String(process.pid),
+    RAGENTS_HOST_KIND: "vscode",
   };
   const child = spawn(options.command.file, [...options.command.args], { cwd: options.command.cwd, env: environment, stdio: ["ignore", "pipe", "pipe"] });
   const recent: string[] = [];
@@ -135,7 +137,7 @@ export const startHost = (options: HostStartOptions): Promise<RunningHost> => ne
       ...announcement,
       exited,
       stop: async () => {
-        if (child.exitCode !== null) return;
+        if (child.exitCode !== null || child.signalCode !== null) return;
         terminate(child);
         const timeout = new Promise<void>((settle) => setTimeout(settle, STOP_TIMEOUT_MS));
         await Promise.race([exited, timeout]);

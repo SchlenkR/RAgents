@@ -984,7 +984,10 @@ locked run (`locked`, `core.md`) receives no contributions.
 
 Storage paths are pure convention and cannot be declared: `host.storage.root(...)` lies under
 `${DATA_DIR}/plugins/<plugin-id>/`, `host.storage.session(runId, ...)` under
-`${DATA_DIR}/sessions/<runId>/plugins/<plugin-id>/`. A plugin receives these paths only through
+`${DATA_DIR}/sessions/<runId>/plugins/<plugin-id>/`. `host.storage.profileRoot(...)` uses the
+profile's plugin folder across VS Code workspaces. It holds shared model settings, the actor
+program build cache and the unrestricted NuGet cache. Concurrent hosts use distinct temporary
+files for settings. A plugin receives these paths only through
 `host.storage` and knows no raw `DATA_DIR`. A workspace plugin stores beneath it, for example,
 UID mapping and Git infrastructure, a build plugin its caches and access configuration -
 each under its own root directory, without a shared folder and without cross-references.
@@ -4456,8 +4459,8 @@ SIGINT/SIGTERM still stop it. It does not fork a daemon or redirect standard str
 
 Launcher-only differences preserve the same workspace effect: VS Code's loopback pre-check
 anticipates the server's identical registration rule; folder changes rebind through `update`,
-while CLI folders remain those supplied at startup; IDs are stable per VS Code window or per CLI
-machine and folder set. None changes tool availability or execution.
+while CLI folders remain those supplied at startup. IDs are stable per VS Code window for remote
+servers, per workspace data path for local profiles and per CLI machine and folder set. None changes tool availability or execution.
 
 A client belongs to the user who signed it in (without sign-in to nobody, `null`), and
 the registry keeps it under owner and ID. Two users with the same ID have two
@@ -6490,6 +6493,13 @@ newest first by `metadata.modified` or file modification time.
 Memory lookup uses the discovered files inside the selected directory. A link escaping that
 directory is refused. Extra metadata is allowed. Disabling writes removes the function and
 its prompt guidance.
+
+## Local host discovery
+
+The workspace plugin contributes `ragents_hosts`. The owner of the run must have administrator
+access. The tool excludes its host and returns workspace names, profile, kind, version and up
+to ten recent visible runs for each of up to twenty other hosts. Each run has a title, state and
+last activity. A null list means unavailable. The result omits credentials and RPC addresses.
 
 ## Open limits
 

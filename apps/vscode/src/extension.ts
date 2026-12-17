@@ -1,6 +1,7 @@
 import { hostname } from "node:os";
 import * as vscode from "vscode";
 import { workstationFullAccessOptions } from "./workstation-access";
+import { discoverHosts } from "../../server/src/host-registry";
 import { defaultDataDirectory } from "../../server/src/data-directory";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { RunPanelHostMessage, RunPanelTheme, HostRunPanelMessage, RunService } from "../../web/src/run-panel/host-contract";
@@ -14,7 +15,7 @@ import { connectedCount, connectionView, newRunChoices, panelState, pendingActio
 import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
-import { joinedHost, readSharedHost, removeSharedHost, writeSharedHost } from "./shared-host";
+import { startOrJoin, workspaceDirectory } from "./shared-host";
 import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "../../web/src/appearance-options";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
@@ -98,6 +99,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   let page: PanelPage = "start";
   let configProblem: string | undefined;
   let pickedProfileFile: string | undefined;
+  let otherHosts: PanelState["otherHosts"];
   let missingSecrets: readonly string[] = [];
   let sharing: PanelSharing | undefined;
   let revoking: PanelSharing | undefined;
@@ -105,8 +107,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const pendingNewRun = new Map<string, Extract<HostRunPanelMessage, { type: "newRun" }>>();
   /** The start options of the new run a frame is opening; the selection keeps them until the frame starts it, also across a reload. */
   const startingOptions = new Map<string, Record<string, unknown>>();
-  const identity = () => ({
-    id: windowClientId(context.workspaceState),
+  const identity = (id = windowClientId(context.workspaceState)) => ({
+    id,
     label: vscode.workspace.name ? `${hostname()} (${vscode.workspace.name})` : hostname(),
     hostname: hostname(),
     platform: process.platform,
@@ -134,6 +136,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       connections: snapshots().filter((snapshot) => page === "connections" || selection === undefined || snapshot.connection.name === selection.connection),
       profileSuggestions: profileFilesIn(knownHost()),
       missingSecrets,
+      otherHosts,
       problem: configProblem,
       pickedProfileFile,
       sharing,
@@ -418,18 +421,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   };
 
   /** Starts the local host from a profile file; for local profiles and for profiles a server distributes. */
-  const startLocalHost = async (hostPath: string, profileFile: string, dataDirectory: string, environment: NodeJS.ProcessEnv, report: (detail: string) => void): Promise<RunningHost> => {
-    ensureHostLinks(hostPath);
-    report("Provisioning tools ...");
-    await provisionTools(hostPath, profileFile, { ...environment, PRODUCT_PROFILE: profileNameOf(profileFile), PRODUCT_PROFILE_FILE: profileFile, DATA_DIR: dataDirectory }, log);
-    report("Starting host ...");
-    const host = await startHost({
-      profile: profileNameOf(profileFile), profileFile, dataDirectory, environment, log, command: hostCommand(hostPath, environment),
-      bash: bundledBash(context.extensionPath),
-      rg: bundledRipgrep(context.extensionPath),
+  const startLocalHost = async (version: string, profileFile: string, profileDirectory: string, report: (detail: string) => void,
+    prepared?: { hostPath: string; environment: NodeJS.ProcessEnv }): Promise<RunningHost> => {
+    const folders = workspaceFolders();
+    const dataDirectory = workspaceDirectory(profileDirectory, folders, vscode.workspace.workspaceFile?.fsPath);
+    report("Checking for another window ...");
+    const host = await startOrJoin(dataDirectory, version, async () => {
+      const hostPath = prepared?.hostPath ?? await ensureHost(version, report);
+      const environment = prepared?.environment ?? await hostEnvironment();
+      const profile = profileNameOf(profileFile);
+      ensureHostLinks(hostPath);
+      report("Provisioning tools ...");
+      await provisionTools(hostPath, profileFile, { ...environment, PRODUCT_PROFILE: profile, PRODUCT_PROFILE_FILE: profileFile, DATA_DIR: profileDirectory }, log);
+      await context.globalState.update(HOST_PATH_KEY, hostPath);
+      report("Starting host ...");
+      return startHost({
+        profile, profileFile, dataDirectory, log, command: hostCommand(hostPath, environment),
+        environment: { ...environment, RAGENTS_PROFILE_DATA_DIR: profileDirectory, RAGENTS_HOST_FOLDERS: JSON.stringify(folders), BIND_ADDRESS: "127.0.0.1" },
+        bash: bundledBash(context.extensionPath), rg: bundledRipgrep(context.extensionPath),
+      });
     });
-    log(`== Host running at ${host.url} (PID ${host.pid}, profile ${profileFile}, data ${dataDirectory})`);
-    await context.globalState.update(HOST_PATH_KEY, hostPath);
+    log(`== ${host.joined ? "Joined" : "Started"} host at ${host.url} (PID ${host.pid}, profile ${profileFile}, data ${dataDirectory})`);
     return host;
   };
 
@@ -443,15 +455,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       const detail = (text: string) => { progress.report({ message: text }); report(text); };
       const version = packagedHostVersion(context.extensionPath);
       const dataDirectory = defaultDataDirectory(profileNameOf(connection.profileFile));
-      const shared = await readSharedHost(dataDirectory, version);
-      if (shared) {
-        log(`== ${connection.name} joins the host of another window at ${shared.url} (PID ${shared.pid})`);
-        return { url: shared.url, token: shared.token, host: joinedHost(shared) };
-      }
-      const hostPath = await ensureHost(version, detail);
-      const host = await startLocalHost(hostPath, connection.profileFile, dataDirectory, await hostEnvironment(), detail);
-      writeSharedHost(dataDirectory, { url: host.url, token: host.token, pid: host.pid, version });
-      void host.exited.then(() => removeSharedHost(dataDirectory, host.pid));
+      const host = await startLocalHost(version, connection.profileFile, dataDirectory, detail);
       return { url: host.url, token: host.token, host };
     });
   };
@@ -477,7 +481,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       const prepared = await prepareProfile({ serverUrl, token, hostPath });
       log(`== Profile ${prepared.description.profile} from server ${serverUrl}, version ${prepared.description.version.slice(0, 12)} (${prepared.downloaded ? "fetched" : "cached"})`);
       detail("Starting local host ...");
-      const host = await startLocalHost(hostPath, prepared.profileFile, prepared.dataDirectory, environment, detail);
+      const host = await startLocalHost(described.packageVersion, prepared.profileFile, prepared.dataDirectory, detail, { hostPath, environment });
       if (sessions.get(session.name) !== session) { await host.stop(); return; }
       await session.attach({ url: host.url, token: host.token, host });
     });
@@ -499,7 +503,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   const services: SessionServices = {
     version: packagedHostVersion(context.extensionPath),
-    workspaceClient: (transport) => new WorkspaceClient(transport, identity(), {
+    workspaceClient: (transport, workspaceId) => new WorkspaceClient(transport, identity(workspaceId), {
       hostRoot: () => checkout,
       ...workstationFullAccessOptions(context.globalStorageUri.fsPath),
       prepareHost: async (report) => {
@@ -521,13 +525,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       void vscode.window.showErrorMessage(`RAgents: ${message(cause)}`, "Show output").then((choice) => { if (choice) output.show(); });
     }),
     onHostExit: (session, code) => {
-      if (session.host?.joined) {
-        log(`== The host of another window for ${session.name} has ended; this window starts its own`);
-        void session.retry();
-        return;
-      }
-      void vscode.window.showErrorMessage(`The local RAgents host for ${session.name} has ended (code ${code}). Output in the RAgents channel.`);
-      void closeConnection(session.name);
+      panels.closeConnection(session.name);
+      void vscode.window.showErrorMessage(`The local RAgents host for ${session.name} has ended${code === null ? " unexpectedly" : ` (code ${code})`}. See the RAgents output.`, "Retry")
+        .then((choice) => { if (choice && sessions.get(session.name) === session) void session.retry(); });
     },
   };
 
@@ -613,6 +613,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const runPanelAction = async (incoming: PanelActionMessage): Promise<void> => {
     switch (incoming.action) {
       case "page": showPage(incoming.page, { focusPanel: false }); return;
+      case "refreshHosts": {
+        const hosts = await discoverHosts([...sessions.values()].flatMap(({ host }) => host ? [host.pid] : []));
+        otherHosts = hosts.map(({ pid, folders, profile, kind, version, runningTurns }) => ({ pid, folders, profile, kind, version, runningTurns }));
+        panel.render();
+        return;
+      }
       case "settingsFile": await openConnectionsSetting(); return;
       case "setSecret": await setSecret(incoming.name, incoming.connection); return;
       case "pickProfile": await pickProfileFile(); return;

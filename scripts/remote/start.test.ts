@@ -8,9 +8,8 @@ process.env.PRODUCT_PROFILE = "core";
 process.env.PRODUCT_ID = "ragents";
 process.env.PRODUCT_TITLE = "RAgents";
 const { cachedProfiles, parseArguments, selectCachedProfile } = await import("./start.ts");
-const { noteHost } = await import("./connect.ts");
 const { localProfile } = await import("../../apps/server/src/profile-target.ts");
-const { readHostRecord } = await import("../../apps/server/src/host-record.ts");
+const { noteHost, readHostRecord } = await import("../../apps/server/src/host-record.ts");
 const { PACKAGED_PROFILES } = await import("../package/build-package.ts");
 
 const temporary = async (t: TestContext): Promise<string> => {

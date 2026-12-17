@@ -22,8 +22,7 @@ const hostWeb = (): Plugin => ({
   apply: "build",
   // Parallel web builds wait for each other; an aborted build releases the lock with its process.
   async config() {
-    await acquireLock(buildLock);
-    process.once("exit", () => rmSync(buildLock, { force: true }));
+    process.once("exit", await acquireLock(buildLock));
   },
   generateBundle: { order: "post", handler(_options, bundle) {
     const page = bundle["index.html"];

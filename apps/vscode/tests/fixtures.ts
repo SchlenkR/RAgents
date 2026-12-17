@@ -190,6 +190,7 @@ export const startStubServer = async (options: {
       }
       return servedView(view);
     }),
+    implement(workspaceContracts.clients.list, () => [...workspaceClients].map(([id, description]) => ({ id, ...description }))),
     implement(workspaceContracts.clients.contributions, () => (options.contributions ?? []).map((entry) => ({ ...entry }))),
     implement(workspaceContracts.clients.register, (input, { connection }) => {
       if (options.refuseRegistration) throw new DomainError(options.refuseRegistration.code, options.refuseRegistration.message, 409);

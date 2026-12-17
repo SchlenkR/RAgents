@@ -74,9 +74,9 @@ export class OverseerModelSettings {
 
   private async persist(selected: OverseerModelSelection): Promise<void> {
     await mkdir(path.dirname(this.file), { recursive: true });
-    await writeFile(`${this.file}.tmp`, JSON.stringify(selected), { mode: 0o600 });
+    await writeFile(`${this.file}.${process.pid}.tmp`, JSON.stringify(selected), { mode: 0o600 });
     this.validate(selected);
-    renameSync(`${this.file}.tmp`, this.file);
+    renameSync(`${this.file}.${process.pid}.tmp`, this.file);
     this.current = selected;
   }
 

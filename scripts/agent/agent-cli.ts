@@ -5,7 +5,9 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
-import { hostRecordFile, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
+import { processAlive as alive } from "../../packages/ragents/src/runtime/owner-lock.ts";
+import { discoverHosts } from "../../apps/server/src/host-registry.ts";
+import { hostPidAt, hostRecordFile, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
 import { callerDirectory, type ProfileTarget } from "../../apps/server/src/profile-target.ts";
 import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
 import type { Action, RunShareAccess, RunSharing, RunView, Turn, TurnToolCall } from "../../packages/ragents/src/domain/model.ts";
@@ -14,7 +16,7 @@ import { RpcError } from "../../packages/ragents/src/rpc/protocol.ts";
 import { askPayloadOf, ASK_PLUGIN_ID } from "../../plugins/ragents.ask/ask-payload.ts";
 import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, WORKSPACE_CLIENT_ID_PATTERN, type WorkspaceBindingPresentation } from "../../plugins/ragents.workspace/contract.ts";
 import { interruptPrimaryTurn, stopWholeRun } from "./turn-control.ts";
-import { DEFAULT_PROFILE, HEALTH_TIMEOUT_MS, LOGIN_REQUIRED, addressOf, defaultProfile, delay, ensureHost, healthy, hostClient as client, loadProfile, note, withLoginHint } from "./host.ts";
+import { DEFAULT_PROFILE, LOGIN_REQUIRED, addressOf, defaultProfile, delay, ensureHost, healthy, hostClient as client, loadProfile, note, withLoginHint } from "./host.ts";
 export { addressOf, defaultProfile, loadProfile, LOGIN_REQUIRED, withLoginHint } from "./host.ts";
 import { journalLines, questionLine, readJournal, RUN_ID_PATTERN, type JournalEvent } from "./journal.ts";
 import { callCommand, type CallCommand } from "./call.ts";
@@ -24,6 +26,8 @@ const POLL_INTERVAL_MS = 400;
 const CHAT_READY_TIMEOUT_MS = 60_000;
 export const usage = (): string => `Usage: ragents <command> [arguments]
 
+  hosts [--json]
+      List local RAgents hosts and their running turn counts.
   call <method> [<json-params>|-] [--profile <p>] [--raw]
       Call one method of the running host. Params default to {}; - reads a JSON object from
       stdin. Print the result as pretty JSON, or one line with --raw. Errors go to stderr.
@@ -525,7 +529,7 @@ const runCommand = async (command: Extract<AgentCommand, { kind: "run" }>, write
     ? command.folder : path.resolve(callerDirectory(), command.folder);
   if (folder !== undefined && !command.workstation && !statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${folder}`);
   const target = await loadProfile(command.profile);
-  const baseUrl = await ensureHost(target);
+  const baseUrl = await ensureHost(target, command.workstation ? undefined : folder);
   const rpc = client(baseUrl);
   const runId = randomUUID();
   if (folder !== undefined) await bindFolder(rpc, runId, folder, command, target.profile, baseUrl);
@@ -632,38 +636,18 @@ const shareCommand = async (command: Extract<AgentCommand, { kind: "share" }>, w
   return 0;
 };
 
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-/** The PID the host at this address reports itself; undefined if no host responds there. */
-const hostPidAt = async (baseUrl: string): Promise<number | undefined> => {
-  try {
-    const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
-    const body = response.ok ? await response.json() as { pid?: unknown } : undefined;
-    return typeof body?.pid === "number" ? body.pid : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 const stopHostCommand = async (command: Extract<AgentCommand, { kind: "stop-host" }>): Promise<number> => {
   const target = await loadProfile(command.profile);
   const noted = readHostRecord(target.dataDirectory);
   if (!noted) throw new Error(`No host is remembered for the profile ${command.profile} (${hostRecordFile(target.dataDirectory)} is missing).`);
   if (!alive(noted.pid)) {
-    removeHostRecord(target.dataDirectory);
+    removeHostRecord(target.dataDirectory, noted.pid);
     note(`== The remembered host (PID ${noted.pid}) is no longer running; the record is removed.`);
     return 0;
   }
   const answering = await hostPidAt(noted.url);
   if (answering !== noted.pid) {
-    removeHostRecord(target.dataDirectory);
+    removeHostRecord(target.dataDirectory, noted.pid);
     const found = answering === undefined ? "no host that reports its PID" : `another host (PID ${answering})`;
     throw new Error(`Found at ${noted.url}: ${found}; the remembered PID ${noted.pid} does not provably belong to the host and is not stopped. The record is removed.`);
   }
@@ -674,7 +658,7 @@ const stopHostCommand = async (command: Extract<AgentCommand, { kind: "stop-host
     process.kill(noted.pid, "SIGKILL");
     await delay(500);
   }
-  removeHostRecord(target.dataDirectory);
+  removeHostRecord(target.dataDirectory, noted.pid);
   note(`== Host ${noted.url} (PID ${noted.pid}) stopped`);
   return 0;
 };
@@ -699,6 +683,17 @@ const main = async (): Promise<number> => {
   if (argv.length === 0) {
     console.error(usage());
     return 1;
+  }
+  if (argv[0] === "hosts") {
+    if (argv.length > 2 || argv[1] !== undefined && argv[1] !== "--json") throw new Error("Usage: ragents hosts [--json]");
+    const hosts = (await discoverHosts()).map(({ pid, kind, profile, folders, url, version, runningTurns, startedAt, dataDirectory }) =>
+      ({ pid, kind, profile, folders, url, version, runningTurns, startedAt, dataDirectory }));
+    if (argv[1]) console.log(JSON.stringify(hosts));
+    else {
+      console.log("PID\tKIND\tPROFILE\tWORKSPACE\tURL\tVERSION\tTURNS");
+      for (const host of hosts) console.log([host.pid, host.kind, host.profile, host.folders.join(", ") || "-", host.url, host.version, host.runningTurns ?? "-"].join("\t"));
+    }
+    return 0;
   }
   if (argv[0] === "acp") { await (await import("../acp/acp-cli.ts")).main(argv.slice(1)); return 0; }
   if (argv[0] === "plugin") return (await import("../plugin/plugin-cli.ts")).main(argv.slice(1));

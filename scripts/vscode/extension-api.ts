@@ -19,6 +19,7 @@ export const extensionApi = {
     runContracts.events,
     profileDistributionContracts.describe,
     processesContracts.tunnel,
+    workspaceContracts.clients.list,
     workspaceContracts.clients.contributions,
     workspaceContracts.clients.register,
     workspaceContracts.clients.unregister,

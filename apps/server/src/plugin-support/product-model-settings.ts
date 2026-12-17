@@ -88,8 +88,8 @@ export class ProductModelSettingsStore {
     const selected = this.#validate(value);
     const operation = this.#pending.then(async () => {
       await mkdir(path.dirname(this.#file), { recursive: true, mode: 0o700 });
-      await writeFile(`${this.#file}.tmp`, JSON.stringify(selected), { mode: 0o600 });
-      renameSync(`${this.#file}.tmp`, this.#file);
+      await writeFile(`${this.#file}.${process.pid}.tmp`, JSON.stringify(selected), { mode: 0o600 });
+      renameSync(`${this.#file}.${process.pid}.tmp`, this.#file);
       this.#stored = selected;
       return this.get();
     });

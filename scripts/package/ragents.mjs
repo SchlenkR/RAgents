@@ -15,6 +15,7 @@ export const commands = {
   provision: "scripts/provision/run-provision.ts",
   "workspace-client": "scripts/workspace-client/run-workspace-client.ts",
   plugin: "scripts/plugin/plugin-cli.ts",
+  hosts: AGENT_CLI,
   run: AGENT_CLI,
   send: AGENT_CLI,
   journal: AGENT_CLI,
@@ -27,6 +28,7 @@ export const commands = {
 const usage = `Usage: ragents <command> [arguments]
 
   acp [--profile <p>]             serve Agent Client Protocol v1 over stdio for an editor
+  hosts [--json]                   list local RAgents hosts
   run <folder> "<task>"            start the host without UI, create a run and wait for the end
                                    (--entry <template> [--parameters <json>],
                                    --access full, --share <user>[:read|:write], --share-all <read|write>)

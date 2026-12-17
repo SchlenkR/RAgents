@@ -527,6 +527,7 @@ export interface PluginStorage {
   readonly sessionsRoot: string;
   readonly modes: PluginStorageModes;
   root: (...segments: string[]) => string;
+  profileRoot: (...segments: string[]) => string;
   session: (runId: string, ...segments: string[]) => string;
 }
 

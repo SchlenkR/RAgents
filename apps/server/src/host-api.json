@@ -86,6 +86,9 @@
       "resolveProfileUsers",
       "resolveStructuredConfig"
     ],
+    "@ragents/host/host-registry": [
+      "discoverHosts"
+    ],
     "@ragents/host/host-version": [
       "readHostApiVersion",
       "readHostVersion",
@@ -332,6 +335,7 @@
       "languageServerOpenOperation",
       "languageServerSolutionsOperation",
       "listDirectory",
+      "ragentsDataRoot",
       "readTextFile",
       "resolvedWorkspacePath",
       "ripgrepAvailable",

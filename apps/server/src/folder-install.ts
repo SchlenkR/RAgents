@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { mkdir, rename, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
+import { LockBusy, ownerLock, processAlive } from "@ragents/engine/src/runtime/owner-lock.ts";
 
 const LOCK_POLL_MS = 100;
 const LOCK_TIMEOUT_MS = 10 * 60_000;
@@ -14,40 +15,28 @@ export const filesBelow = (folder: string, prefix = ""): readonly string[] =>
     return entry.isDirectory() ? filesBelow(path.join(folder, entry.name), relative) : [relative];
   });
 
-const isAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
+/** Older builds left a plain PID file at the lock path. */
+const legacyOwner = (file: string): boolean => {
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile()) return false;
+  let pid;
+  try { pid = Number(readFileSync(file, "utf8")); } catch { pid = 0; }
+  const age = Date.now() - stat.mtimeMs;
+  if (pid > 0 ? processAlive(pid) && age < LOCK_TIMEOUT_MS : age < EMPTY_LOCK_LEFTOVER_MS) return true;
+  unlinkSync(file);
+  return false;
 };
 
-const isLeftover = (file: string, owner: string): boolean => {
-  const pid = Number(owner);
-  if (owner !== "" && Number.isInteger(pid) && pid > 0) return !isAlive(pid);
-  const stats = statSync(file, { throwIfNoEntry: false });
-  return stats !== undefined && Date.now() - stats.mtimeMs > EMPTY_LOCK_LEFTOVER_MS;
-};
-
-/** Takes the lock file for this process, waiting while another live process holds it; a lock of a dead process is taken over. Returns the release. */
-export const acquireLock = async (file: string): Promise<() => Promise<void>> => {
+export const acquireLock = async (file: string): Promise<() => void> => {
   await mkdir(path.dirname(file), { recursive: true });
   const started = Date.now();
   for (;;) {
     try {
-      await writeFile(file, `${process.pid}\n`, { flag: "wx" });
-      return () => rm(file, { force: true });
+      if (legacyOwner(file)) throw new LockBusy(`A previous build owns ${file}.`);
+      return ownerLock(file).release;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const owner = (await readFile(file, "utf8").catch(() => "")).trim();
-      if (isLeftover(file, owner)) {
-        await rm(file, { force: true });
-        continue;
-      }
-      if (Date.now() - started > LOCK_TIMEOUT_MS) {
-        throw new Error(`${file} has been held by process ${owner || "?"} for ${Math.round(LOCK_TIMEOUT_MS / 60_000)} minutes; is a build still running there?`);
-      }
+      if (!(error instanceof LockBusy) && !["ENOENT", "EISDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      if (Date.now() - started > LOCK_TIMEOUT_MS) throw error;
       await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
     }
   }
@@ -59,7 +48,7 @@ export const withLock = async <T>(file: string, action: () => Promise<T>): Promi
   try {
     return await action();
   } finally {
-    await release();
+    release();
   }
 };
 

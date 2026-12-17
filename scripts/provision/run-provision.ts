@@ -42,8 +42,8 @@ const forProfile = async (selection: string): Promise<readonly PluginProvisionRe
   await loadConfigFile();
   const { config } = await import("../../apps/server/src/config.ts");
   console.log(`== Provisioning profile ${profile} (${file})`);
-  console.log(`== Tools under ${path.join(config.dataDir, "tools")}`);
-  return provisionPlugins(resolvePluginEntries(config.plugins), config.dataDir, (line) => console.log(line));
+  console.log(`== Tools under ${path.join(config.profileDir, "tools")}`);
+  return provisionPlugins(resolvePluginEntries(config.plugins), config.profileDir, (line) => console.log(line));
 };
 
 const forWorkspace = (): Promise<readonly PluginProvisionReport[]> => {

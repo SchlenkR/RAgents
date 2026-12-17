@@ -12,9 +12,8 @@ import {
     rmdirSync,
     unlinkSync,
     writeFileSync,
-    writeSync,
 } from "node:fs";
-import { hostname } from "node:os";
+import { ownerLock } from "./owner-lock.ts";
 import { join } from "node:path";
 
 import { eventSemanticContext, type EventSemanticContext } from "../domain/event-semantics.ts";
@@ -70,14 +69,6 @@ type JournalOptions = {
     writerStaleAfterMs?: number;
 };
 
-type WriterLockOwner = {
-    token: string;
-    pid: number;
-    hostname: string;
-    startedAt: string;
-    heartbeatAt: string;
-};
-
 const clone = <Value>(value: Value): Value => structuredClone(value);
 
 const deepFreeze = <Value>(value: Value): Value => {
@@ -125,80 +116,6 @@ const assertExactKeys = (
 };
 
 const writerLockDirectory = ".writer.lock";
-const writerHeartbeatIntervalMs = 5_000;
-const writerStaleAfterMs = 30_000;
-
-const createLockDirectory = (lockPath: string) => {
-    try {
-        mkdirSync(lockPath);
-
-        return true;
-    } catch (error) {
-        if (errorCode(error) !== "EEXIST")
-            throw error;
-
-        return false;
-    }
-};
-
-const removeLock = (lockPath: string) => {
-    for (const entry of readdirSync(lockPath))
-        unlinkSync(join(lockPath, entry));
-
-    rmdirSync(lockPath);
-};
-
-const processAlive = (pid: number) => {
-    try {
-        process.kill(pid, 0);
-
-        return true;
-    } catch (error) {
-        return errorCode(error) !== "ESRCH";
-    }
-};
-
-const writeOwner = (descriptor: number, owner: WriterLockOwner) => {
-    ftruncateSync(descriptor, 0);
-    writeSync(descriptor, JSON.stringify(owner) + "\n", 0, "utf8");
-};
-
-/** Why an existing lock may be taken over, or null while a living writer may still hold it. */
-const staleLockReason = (lockPath: string, staleAfterMs: number): string | null => {
-    const owners = readdirSync(lockPath).filter((name) => name.startsWith("owner-") && name.endsWith(".json"));
-
-    if (owners.length === 0)
-        return "no owner recorded";
-
-    if (owners.length > 1)
-        return null;
-
-    let owner: Record<string, unknown>;
-
-    try {
-        owner = objectOf(JSON.parse(readFileSync(join(lockPath, owners[0]!), "utf8")), "writer lock owner");
-    } catch {
-        return null;
-    }
-
-    const pid = typeof owner.pid === "number" ? owner.pid : null;
-    const sameHost = typeof owner.hostname !== "string" || owner.hostname === hostname();
-
-    if (sameHost && pid !== null && !processAlive(pid))
-        return `process ${pid} is no longer alive`;
-
-    const lastSeen = typeof owner.heartbeatAt === "string"
-        ? owner.heartbeatAt
-        : typeof owner.startedAt === "string" ? owner.startedAt : null;
-    const age = lastSeen === null ? Number.NaN : Date.now() - Date.parse(lastSeen);
-
-    if (!Number.isFinite(age) || age <= staleAfterMs)
-        return null;
-
-    const who = sameHost ? `process ${pid ?? "?"}` : `process ${pid ?? "?"} on ${String(owner.hostname)}`;
-
-    return `${who} without heartbeat for ${Math.round(age / 1000)} s`;
-};
 
 const assertRunId = (runId: string) => {
     if (!isRunId(runId))
@@ -274,14 +191,7 @@ export class Journal {
     readonly #onLoadError: (failure: JournalLoadFailure) => void;
     readonly #creationCommands = new Map<string, CommandRecord>();
     readonly #eventIds = new Set<string>();
-    readonly #onStaleLock: (message: string) => void;
-    readonly #heartbeatIntervalMs: number;
-    readonly #staleAfterMs: number;
-    #lockDescriptor: number | null = null;
-    #lockOwnerPath: string | null = null;
-    #lockOwner: WriterLockOwner | null = null;
-    #heartbeat: NodeJS.Timeout | null = null;
-    #lockLost = false;
+    readonly #writer?: ReturnType<typeof ownerLock>;
     readonly #writeFailures = new Map<RunId, Error>();
     #publishing = false;
     #closed = false;
@@ -292,18 +202,15 @@ export class Journal {
         this.#validateRecord = options.validateRecord;
         this.#onListenerError = options.onListenerError ?? ((error) => console.error("Journal listener failed:", error));
         this.#onLoadError = options.onLoadError ?? ((failure) => console.error(`Journal ${failure.runId} (${failure.path}) is not available: ${failure.message}`));
-        this.#onStaleLock = options.onStaleLock ?? ((message) => console.warn(message));
-        this.#heartbeatIntervalMs = options.writerHeartbeatIntervalMs ?? writerHeartbeatIntervalMs;
-        this.#staleAfterMs = options.writerStaleAfterMs ?? writerStaleAfterMs;
-
         if (this.#path) {
             mkdirSync(this.#path, { recursive: true });
-            this.#acquireWriterLock();
+            this.#writer = ownerLock(join(this.#path, writerLockDirectory), options.onStaleLock,
+                options.writerHeartbeatIntervalMs, options.writerStaleAfterMs);
 
             try {
                 this.#loadFiles();
             } catch (error) {
-                this.#releaseWriterLock();
+                this.#writer?.release();
                 throw error;
             }
         }
@@ -314,7 +221,7 @@ export class Journal {
             return;
 
         this.#closed = true;
-        this.#releaseWriterLock();
+        this.#writer?.release();
     }
 
     subscribe(listener: (events: JournalEvent[]) => void) {
@@ -880,122 +787,7 @@ export class Journal {
     }
 
     #assertLockHeld() {
-        if (this.#lockLost)
+        if (this.#writer && !this.#writer.held())
             throw new Error("The journal lock was removed from outside; this journal no longer accepts writes.");
-    }
-
-    #releaseWriterLock() {
-        if (this.#heartbeat !== null) {
-            clearInterval(this.#heartbeat);
-            this.#heartbeat = null;
-        }
-
-        if (this.#lockDescriptor !== null) {
-            closeSync(this.#lockDescriptor);
-            this.#lockDescriptor = null;
-        }
-
-        const ownerPath = this.#lockOwnerPath;
-        this.#lockOwnerPath = null;
-        this.#lockOwner = null;
-
-        if (!ownerPath)
-            return;
-
-        try {
-            unlinkSync(ownerPath);
-        } catch (error) {
-            if (errorCode(error) === "ENOENT")
-                return;
-
-            throw error;
-        }
-
-        try {
-            rmdirSync(join(ownerPath, ".."));
-        } catch (error) {
-            if (errorCode(error) !== "ENOENT" && errorCode(error) !== "ENOTEMPTY")
-                throw error;
-        }
-    }
-
-    #acquireWriterLock() {
-        if (!this.#path)
-            return;
-
-        const lockPath = join(this.#path, writerLockDirectory);
-
-        if (!createLockDirectory(lockPath)) {
-            const reason = staleLockReason(lockPath, this.#staleAfterMs);
-
-            if (reason === null)
-                throw new Error(
-                    `Another runtime process already owns ${lockPath}. Stop every runtime process, then remove this lock manually if it is stale.`,
-                );
-
-            removeLock(lockPath);
-            this.#onStaleLock(`Took over orphaned journal lock ${lockPath}: ${reason}.`);
-
-            if (!createLockDirectory(lockPath))
-                throw new Error(`Another runtime process took ${lockPath} while its stale lock was being replaced.`);
-        }
-
-        const token = randomUUID();
-        const ownerPath = join(lockPath, `owner-${token}.json`);
-        const startedAt = new Date().toISOString();
-        const owner: WriterLockOwner = { token, pid: process.pid, hostname: hostname(), startedAt, heartbeatAt: startedAt };
-        let descriptor: number | null = null;
-
-        try {
-            descriptor = openSync(ownerPath, "wx", 0o600);
-            writeOwner(descriptor, owner);
-            fsyncSync(descriptor);
-            syncDirectory(lockPath);
-            syncDirectory(this.#path);
-            this.#lockDescriptor = descriptor;
-            this.#lockOwnerPath = ownerPath;
-            this.#lockOwner = owner;
-        } catch (error) {
-            if (descriptor !== null)
-                closeSync(descriptor);
-
-            if (existsSync(ownerPath))
-                unlinkSync(ownerPath);
-
-            try {
-                rmdirSync(lockPath);
-            } catch {
-            }
-
-            throw error;
-        }
-
-        this.#heartbeat = setInterval(() => this.#beat(), this.#heartbeatIntervalMs);
-        this.#heartbeat.unref();
-    }
-
-    /** Refreshes the owner file; a vanished owner file means someone else took the lock. */
-    #beat() {
-        const ownerPath = this.#lockOwnerPath;
-        const owner = this.#lockOwner;
-
-        if (ownerPath === null || owner === null || this.#lockDescriptor === null)
-            return;
-
-        if (!existsSync(ownerPath)) {
-            this.#lockLost = true;
-
-            if (this.#heartbeat !== null) {
-                clearInterval(this.#heartbeat);
-                this.#heartbeat = null;
-            }
-
-            this.#onStaleLock(`The journal lock ${ownerPath} was removed from outside; this journal no longer accepts writes.`);
-
-            return;
-        }
-
-        this.#lockOwner = { ...owner, heartbeatAt: new Date().toISOString() };
-        writeOwner(this.#lockDescriptor, this.#lockOwner);
     }
 }

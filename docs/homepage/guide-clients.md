@@ -414,7 +414,15 @@ for sign-in when needed) or a local profile (`name` and `profileFile`, the path 
 the background with `--port 0`. The environment shows "starting" and then "ready", so its interface and
 templates are immediately available; a stopped local profile can be started again from Server. The
 host runs until the VS Code session ends and terminates with it, even if the window reloads, VS
-Code crashes, or it is forcibly closed. Before starting, the extension provisions the profile's
+Code crashes, or it is forcibly closed. Each workspace has its own local runs. Reopen the same
+folder or saved workspace to continue them. Windows without a folder share one set of runs.
+Opening the same workspace twice joins the first host. When its window closes, a remaining
+window starts a replacement. If the host crashes, choose **Retry** in the owning window.
+When versions differ, close or update the window named by the message and retry.
+
+On **Server**, **Other RAgents hosts on this machine** lists the other local hosts with their
+workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
+a new snapshot. This list is read-only. Before starting, the extension provisions the profile's
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build
 command. If a server distributes a client profile, the extension
@@ -806,6 +814,12 @@ scope. Unknown methods, validation failures, domain errors and connection failur
 code 1 and put the error message on stderr. `call` never starts a host, creates a run or opens
 an event stream. It uses the same `--profile`, `RAGENTS_PROFILE`, remembered host, `RAGENTS_URL`,
 `PORT` and `RAGENTS_TOKEN` resolution described below; the default request deadline is 30 seconds.
+
+Use `ragents hosts` to find local host PIDs, addresses and active turn counts.
+`ragents hosts --json` also includes the data directory and start time. Neither form prints
+tokens. A host that needs sign-in can show up without a turn count. Agents with the workspace
+plugin and administrator access can call `ragents_hosts` to see other hosts and the titles,
+states and last activity of their recent visible runs. This tool cannot change those runs.
 
 `run` checks `GET <address>/health` to see whether the profile host is already running. If not,
 it starts a detached process with its log at `<data-directory>/host.log`, then records the

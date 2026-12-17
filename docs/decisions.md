@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-17: Keep local runs per VS Code workspace and discover nearby hosts
+
+Chapters `spec/core.md`, `spec/profiles.md`, `spec/plugins.md`, `usage.md` and `operations.md`.
+
+A window owns its local child so closing one project leaves other projects running. Only
+duplicate windows need to join. A shared start lock prevents concurrent launches, and the
+journal owner rules also recover interrupted starts and provisioning. Profile storage keeps
+large caches and preferences shared. The CLI still reaches existing profile runs in place.
+
+A private per-user registry lets the CLI, extension and workspace plugin discover loopback
+hosts without a service. The workspace plugin already checks machine access for the run owner.
+Discovery uses the existing run list so each host enforces its own read permissions.
+
 ## 2026-12-17: VS Code windows share one local host per profile
 
 Chapter `usage.md` (VS Code).

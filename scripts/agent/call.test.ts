@@ -38,7 +38,7 @@ const fixture = async (t: TestContext) => {
     id: "acme.health",
     isApiPath: (pathname) => pathname === "/health",
     matches: (_request, url) => url.pathname === "/health",
-    handle: ({ response }) => { response.writeHead(200); response.end("{}"); },
+    handle: ({ response }) => { response.writeHead(200); response.end(JSON.stringify({ pid: process.pid })); },
   }], accessFor: (request) => {
     requests.push(request.headers);
     return request.headers.authorization === "Bearer demo-token" ? unrestrictedAccess : createAccessContext({ enabled: true, user: { id: "alice", label: "Alice", rights: [] } });

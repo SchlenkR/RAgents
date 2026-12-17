@@ -58,6 +58,7 @@ export interface PanelInput {
   profileSuggestions: readonly string[];
   /** Names from ragents.hostEnvironment without a value in the SecretStorage. */
   missingSecrets: readonly string[];
+  otherHosts?: PanelState["otherHosts"];
   problem: string | undefined;
   pickedProfileFile: string | undefined;
   /** The open sharing panel of a run, with what the server returned or refused. */
@@ -72,6 +73,7 @@ export const panelState = (input: PanelInput): PanelState => ({
   theme: input.theme,
   looks: input.looks,
   page: input.page,
+  otherHosts: input.otherHosts,
   connections: input.connections.map(connectionView),
   profileSuggestions: [...input.profileSuggestions],
   ...(input.missingSecrets.length > 0 ? { missingSecrets: [...input.missingSecrets] } : {}),

@@ -176,7 +176,7 @@ const dataDirectoryOf = (source: string, raw: RAgentsConfig): string => {
   const fromFile = isEnvironmentReference(configured) ? process.env[configured.name] : typeof configured === "string" ? configured : undefined;
   const profile = process.env.PRODUCT_PROFILE;
   if (!profile) throw new Error(`${source}: without PRODUCT_PROFILE there is no data folder and therefore no tool folder`);
-  return path.resolve(process.env.DATA_DIR ?? fromFile ?? defaultDataDirectory(profile));
+  return path.resolve(process.env.RAGENTS_PROFILE_DATA_DIR ?? process.env.DATA_DIR ?? fromFile ?? defaultDataDirectory(profile));
 };
 
 const entryFor = (source: string, section: string, key: string, value: ConfigValue, dataDirectory: () => string): ConfigFileEntry => {
