@@ -31,7 +31,7 @@ import { createBrowseChannel, createBrowseMethods } from "./browse-route.js";
 import { clientMethods, WorkspaceClientRegistry } from "./clients.js";
 import { hostsTool } from "./hosts-tool.js";
 import { createCopyTool } from "./copy-tool.js";
-import { bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors } from "./config.js";
+import { bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors, workstationAccessDefault } from "./config.js";
 import { RunWorkspaceRuntime } from "./runtime.js";
 import { accessStartOption, accessDescription, accessNoteContribution, assertAccessBinding, securityPolicyFor } from "./security.js";
 
@@ -248,7 +248,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       const results = await Promise.allSettled([orchestration().stopNativeProcesses(runId), runtime.accessChanged(runId)]);
       const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failed) throw failed.reason;
-    }, platformFor));
+    }, platformFor, workstationAccessDefault()));
     host.sessionMetadata({
       id: WORKSPACE_METADATA_ID,
       describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution()),

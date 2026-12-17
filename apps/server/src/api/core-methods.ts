@@ -23,7 +23,7 @@ export interface CoreMethodSources {
     /** Replaces the sharing for this user, who may change it; before the start it waits for the run's creation. */
     share: (runId: string, sharing: RunSharing, userId: string) => RunSharingResult;
     subscribeRun: (runId: string, listener: () => void) => () => void;
-    startOptions: (runId: string, userId: string | null) => readonly StartOptionState[];
+    startOptions: (runId: string, userId: string | null, entry?: string) => readonly StartOptionState[];
     selectStartOption: (runId: string, optionId: string, value: unknown, userId: string | null) => Promise<StartOptionState>;
     prepareRunMessage: (runId: string, request: unknown, signal: AbortSignal, userId: string | null) => Promise<RunPreparationResponse>;
     exportRun: (runId: string) => Promise<RunTransferExport>;
@@ -193,8 +193,9 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
       if (!current.actorConversations) throw new DomainError("actor-history-unavailable", "Actor histories are not available", 404);
       return accessibleActorConversations(current.actorConversations(), access, sources.plugins);
     }),
-    implement(coreContracts.startOptions.list, ({ runId }, { access }) =>
-      sessions.startOptions(runId, userIdOf(access)).filter((option) => sources.plugins.startOptions.missingRight(option.id, access) === undefined)),
+    implement(coreContracts.startOptions.list, ({ runId, entry }, { access }) =>
+      sessions.startOptions(runId, userIdOf(access), entry === undefined ? undefined : startableEntry(access, entry, undefined))
+        .filter((option) => sources.plugins.startOptions.missingRight(option.id, access) === undefined)),
     implement(coreContracts.startOptions.select, ({ runId, optionId, value }, { access }) => {
       sources.plugins.startOptions.assertRights(optionId, access);
       return sessions.selectStartOption(runId, optionId, value, userIdOf(access));

@@ -21,7 +21,7 @@ import {
   type WorkspaceBinding,
 } from "../../../plugins/ragents.workspace/contract.ts";
 import { runSecurityPolicyToken } from "../../../plugins/ragents.workspace/server/contract.ts";
-import { processSandboxSetting } from "../../../plugins/ragents.workspace/server/config.ts";
+import { processSandboxSetting, workstationAccessDefault } from "../../../plugins/ragents.workspace/server/config.ts";
 import { plugin as workspacePlugin } from "../../../plugins/ragents.workspace/server/index.ts";
 import type { RunWorkspaceRuntime } from "../../../plugins/ragents.workspace/server/runtime.ts";
 import { NodeTypeScriptExecutor } from "../src/plugin-support/native-typescript-executor.ts";
@@ -48,18 +48,18 @@ const accessFor = (userId: string | null) => createAccessContext({
   },
 });
 
-const withMode = <T>(mode: string | undefined, action: () => T): T => {
-  const previous = process.env.PROCESS_SANDBOX;
-  if (mode === undefined) delete process.env.PROCESS_SANDBOX;
-  else process.env.PROCESS_SANDBOX = mode;
+const withSetting = <T>(key: string, value: string | undefined, action: () => T): T => {
+  const previous = process.env[key];
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
   try { return action(); }
   finally {
-    if (previous === undefined) delete process.env.PROCESS_SANDBOX;
-    else process.env.PROCESS_SANDBOX = previous;
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
   }
 };
 
-const fixture = async (t: TestContext, mode?: string) => {
+const fixture = async (t: TestContext, mode?: string, workstationDefault?: string) => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-workspace-security-")));
   const services = testServices();
   const journal = new Journal(":memory:", services);
@@ -94,7 +94,8 @@ const fixture = async (t: TestContext, mode?: string) => {
   host.provideHost(runGuardToken, (runId) => { orchestration.state(runId); });
   host.provideHost(workspaceGuardToken, () => undefined);
   host.provideHost(skillFoldersToken, () => Promise.resolve([]));
-  withMode(mode, () => host.register(workspacePlugin.create(host)));
+  withSetting("PROCESS_SANDBOX", mode, () =>
+    withSetting("WORKSTATION_ACCESS_DEFAULT", workstationDefault, () => host.register(workspacePlugin.create(host))));
   host.seal();
   runtime = host.service(workspaceRuntimeToken) as RunWorkspaceRuntime;
   t.after(async () => {
@@ -112,6 +113,30 @@ const fixture = async (t: TestContext, mode?: string) => {
   };
   return { root, host, runtime, orchestration, starts, folders, launches, sandboxes, createRun };
 };
+
+test("WORKSTATION_ACCESS_DEFAULT accepts only isolated and full", () => {
+  const parse = (value?: string) => withSetting("WORKSTATION_ACCESS_DEFAULT", value, workstationAccessDefault);
+  assert.equal(parse(), "isolated");
+  assert.equal(parse("isolated"), "isolated");
+  assert.equal(parse("full"), "full");
+  for (const value of ["", "Full", "allow"]) {
+    assert.throws(() => parse(value), /WORKSTATION_ACCESS_DEFAULT in the ragents\.workspace section is "isolated" or "full"/);
+  }
+});
+
+test("the workstation access default applies only to workstation bindings", async (t) => {
+  for (const setting of [undefined, "isolated", "full"]) {
+    await t.test(setting ?? "absent", async (context) => {
+      const { host } = await fixture(context, "on", setting);
+      const option = host.startOptions.entry(WORKSPACE_ACCESS_OPTION_ID)!.option;
+      const start = { runId: "acme", userId: "employee" };
+      const workstation = { machine: { client: "client-one", label: "acme" }, folder: { path: "/home/user/project" } };
+      assert.equal(option.defaultValue(start), "isolated");
+      assert.equal(option.defaultValue({ ...start, values: { [WORKSPACE_BINDING_OPTION_ID]: { machine: "server", folder: "fresh" } } }), "isolated");
+      assert.equal(option.defaultValue({ ...start, values: { [WORKSPACE_BINDING_OPTION_ID]: workstation } }), setting ?? "isolated");
+    });
+  }
+});
 
 test("every owner defaults to isolated in every process sandbox mode", async (t) => {
   for (const mode of [undefined, "auto", "off", "on"]) {
@@ -168,7 +193,7 @@ test("full server access removes the process and file boundaries only for an aut
 });
 
 test("an invalid mode, malformed stored access or unauthorized full access fails closed", async (t) => {
-  assert.throws(() => withMode("invalid", processSandboxSetting), /PROCESS_SANDBOX/);
+  assert.throws(() => withSetting("PROCESS_SANDBOX", "invalid", processSandboxSetting), /PROCESS_SANDBOX/);
   const f = await fixture(t);
   for (const [index, value] of [false, true, "unrestricted", 0, null, {}, []].entries()) {
     const runId = `invalid-${index}`;

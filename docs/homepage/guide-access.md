@@ -89,9 +89,10 @@ journals, source code, tools, and general technical views. Language-server views
 With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
 entirely, even for administrators.
 
-Every run starts with "Isolated", including runs owned by administrators. Only the owner can
-change the composer control to "Full access". The composer hides this control when "Isolated"
-is the only choice. For a workspace on the server, full access requires `*`
+Server workspaces default to "Isolated" for every owner. A profile can set "Full access" as
+the default for workstation folders. Only the owner can change the access level in the
+composer. The composer hides this control when "Isolated" is the only choice.
+For a workspace on the server, full access requires `*`
 and is forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
 the owner can choose it with any server permissions, but that machine must confirm locally.
 A run with full access is `ownerOnly`; sharing never permits changing its access.

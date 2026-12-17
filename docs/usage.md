@@ -34,10 +34,10 @@ The controls below the message stay on one line in the browser and VS Code. In n
 the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
 focus it with Tab to read its message.
 
-Every run starts with "Isolated", including an administrator's run. When this is the only
-option, the chat input omits the shield. Otherwise the owner can use it to choose "Full access"
-before or during the run. On the server this needs administrator access and a server that
-permits it. On a workstation the run's owner can choose it with any server permissions, and
+The default is "Isolated". For workstation folders, a profile can default to "Full access".
+When "Isolated" is the only option, the chat input omits the shield. Otherwise the owner can
+change the level before or during the run. On the server, "Full access" needs administrator
+access and a server that permits it. On a workstation the owner can choose it with any server permissions, and
 that machine confirms locally. A shared user cannot change the level. Only the owner can
 operate a run with full access. Run details explain the selected level on its machine and list
 approved paths under "Grants".
@@ -1752,8 +1752,9 @@ even if it looks like a path; with two values the first is the folder. If the te
 `ragents.workspace.binding` (`fixed-start-options`) and a folder is given anyway, the command fails
 with that cause before it creates anything on the server. `--workstation` requires a folder.
 
-`--access full` explicitly requests full access; without it, the run is isolated. The same
-ownership, server permissions, and workstation confirmation rules as in the composer apply.
+Use `--access isolated` or `--access full` to choose a level. Otherwise the template or profile
+supplies the default, normally "Isolated". The same ownership, server permissions, and
+workstation confirmation rules as in the composer apply.
 
 `--workstation <id>` binds the folder on the workstation registered at the host under that ID
 instead of the server (binding `{ machine: { client, label }, folder: { path } }`, the label taken

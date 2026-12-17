@@ -4,6 +4,7 @@ import { PROCESS_SANDBOX_DEFAULT_NETWORK } from "@ragents/host/plugin-support/pr
 export const workspaceConfigDescriptors = [
   { key: "PROCESS_SANDBOX", source: "environment" },
   { key: "PROCESS_SANDBOX_NETWORK", source: "environment" },
+  { key: "WORKSTATION_ACCESS_DEFAULT", source: "environment" },
   { key: "RAGENTS_BASH", source: "environment" },
   { key: "RAGENTS_RG", source: "environment" },
   { key: "RAGENTS_BASH_TIMEOUT_SECONDS", source: "environment" },
@@ -28,6 +29,14 @@ export const processSandboxSetting = (): ProcessSandboxSetting => {
     ? PROCESS_SANDBOX_DEFAULT_NETWORK
     : env.list("PROCESS_SANDBOX_NETWORK");
   return { mode, enabled: mode === "on", network };
+};
+
+export const workstationAccessDefault = (): "isolated" | "full" => {
+  const level = env.optional("WORKSTATION_ACCESS_DEFAULT") ?? "isolated";
+  if (level !== "isolated" && level !== "full") {
+    throw new Error(`WORKSTATION_ACCESS_DEFAULT in the ragents.workspace section is "isolated" or "full", not "${level}"`);
+  }
+  return level;
 };
 
 /** The bash with which the executor of this server starts the bash tool; on Windows the VS Code extension sets it for its local host. */

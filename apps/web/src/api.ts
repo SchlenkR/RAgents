@@ -88,8 +88,8 @@ export const getRunView = async (sessionId: string, client: RpcClient = rpc): Pr
 export const getActorConversations = async (sessionId: string, client: RpcClient = rpc): Promise<Record<string, Message[]>> =>
   (await client.call(coreContracts.chat.actorHistory, { runId: sessionId })).actors;
 
-export const getStartOptions = async (sessionId: string, signal?: AbortSignal, client: RpcClient = rpc): Promise<readonly StartOptionState[]> =>
-  (await client.call(coreContracts.startOptions.list, { runId: sessionId }, { signal })).map(startOptionStateFrom);
+export const getStartOptions = async (sessionId: string, signal?: AbortSignal, entry?: string, client: RpcClient = rpc): Promise<readonly StartOptionState[]> =>
+  (await client.call(coreContracts.startOptions.list, { runId: sessionId, entry }, { signal })).map(startOptionStateFrom);
 
 export const setStartOption = async (sessionId: string, optionId: string, value: unknown, client: RpcClient = rpc): Promise<StartOptionState> =>
   startOptionStateFrom(await client.call(coreContracts.startOptions.select, { runId: sessionId, optionId, value }));

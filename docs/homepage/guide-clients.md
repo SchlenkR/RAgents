@@ -847,8 +847,9 @@ even if it looks like a path; with two values the first is the folder. If the te
 `ragents.workspace.binding` (`fixed-start-options`) and a folder is given anyway, the command fails
 with that cause before it creates anything on the server. `--workstation` requires a folder.
 
-`--access full` explicitly requests full access; without it, the run is isolated. The same
-ownership, server permissions, and workstation confirmation rules as in the composer apply.
+Use `--access isolated` or `--access full` to choose a level. Otherwise the template or profile
+supplies the default, normally "Isolated". The same ownership, server permissions, and
+workstation confirmation rules as in the composer apply.
 
 `--workstation <id>` binds the folder on the workstation registered at the host under that ID
 instead of the server (binding `{ machine: { client, label }, folder: { path } }`, the label taken
