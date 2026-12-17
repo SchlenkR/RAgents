@@ -67,7 +67,7 @@ export function AccessRequestView({ action, session }: ActionViewContext) {
       setPending(false);
     }
   };
-  return <Card aria-label="Access request" className="min-w-0 gap-1.5 bg-background px-3.5 py-2.5 text-base [overflow-wrap:anywhere]" role="group" size="sm">
+  return <Card aria-label="Access request" className="min-w-0 gap-1 bg-background px-3 py-2 text-base [overflow-wrap:anywhere]" role="group" size="sm">
     <strong>Access request</strong>
     <p>{request.reason}</p>
     <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5">
