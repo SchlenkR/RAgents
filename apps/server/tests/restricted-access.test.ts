@@ -97,6 +97,24 @@ test("direct requests allow only released setups and messages to existing runs",
   assert.deepEqual((await server.call(coreContracts.chat.capabilities.id, { runId: "existing" })).result, { input: ["text"], model: "" });
 });
 
+test("start option previews only use templates available to the caller", async (t) => {
+  const creator = (rights: string[]) => createAccessContext({ enabled: true, user: {
+    id: "acme", label: "acme", rights: ["runs.read", "runs.create", ...rights],
+  } });
+  const server = await startRpcServer(t, {
+    methods: coreMethods(coreSources({
+      startOptions: (_runId, _userId, entry) => {
+        assert.equal(entry, "example.allowed");
+        return [];
+      },
+    })),
+    accessFor: (request) => creator(request.headers["x-test-write"] ? ["runs.write"] : []),
+  });
+  const preview = { runId: "draft", entry: "example.allowed" };
+  assert.deepEqual((await server.call(coreContracts.startOptions.list.id, preview, { "x-test-write": "yes" })).result, []);
+  assert.match((await server.call(coreContracts.startOptions.list.id, preview)).error!.message, /not enabled/);
+});
+
 test("start options chosen with a script start need runs.create and the rights of each option; the parameters reach the session unchanged", async (t) => {
   const requests: unknown[] = [];
   const provider = {

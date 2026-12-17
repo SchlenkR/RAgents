@@ -1501,8 +1501,9 @@ profile&#39;s default or the template&#39;s fixed start options apply. A single 
 even if it looks like a path; with two values the first is the folder. If the template fixes
 <code>ragents.workspace.binding</code> (<code>fixed-start-options</code>) and a folder is given anyway, the command fails
 with that cause before it creates anything on the server. <code>--workstation</code> requires a folder.</p>
-<p><code>--access full</code> explicitly requests full access; without it, the run is isolated. The same
-ownership, server permissions, and workstation confirmation rules as in the composer apply.</p>
+<p>Use <code>--access isolated</code> or <code>--access full</code> to choose a level. Otherwise the template or profile
+supplies the default, normally &quot;Isolated&quot;. The same ownership, server permissions, and
+workstation confirmation rules as in the composer apply.</p>
 <p><code>--workstation &lt;id&gt;</code> binds the folder on the workstation registered at the host under that ID
 instead of the server (binding <code>{ machine: { client, label }, folder: { path } }</code>, the label taken
 from the registered workstations); <code>&lt;folder&gt;</code> is then the path on that workstation. The

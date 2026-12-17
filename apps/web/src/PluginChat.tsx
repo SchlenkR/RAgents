@@ -236,6 +236,7 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     <ChatStepsProvider policy={registry.chatDisplayPolicy}>
       <StartOptionsProvider
         connected={connected}
+        entry={startDialog?.entry.action === "skill" && startDialog.entry.fixedStartOptions ? startDialog.entry.id : undefined}
         initialValues={initialStartOptions}
         messageCount={messages.length}
         sessionId={session.id}

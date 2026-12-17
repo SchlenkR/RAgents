@@ -40,12 +40,13 @@ export const accessStartOption = (
   stateFor: (runId: string) => WorkspaceRunState | null,
   changed?: (runId: string) => Promise<void>,
   platformFor: (binding: WorkspaceBinding, owner: string | null) => string | undefined = () => undefined,
+  workstationDefault: RunSecurityPolicy["level"] = "isolated",
 ): StartOptionContribution => ({
   id: WORKSPACE_ACCESS_OPTION_ID,
   schema: Type.Union([Type.Literal("isolated"), Type.Literal("full")]),
   selectable: () => true,
   changeable: true,
-  defaultValue: () => "isolated",
+  defaultValue: (context) => bindingFor(context, null).machine === "server" ? "isolated" : workstationDefault,
   accept: (value, context) => {
     if (value !== "isolated" && value !== "full") throw new DomainError("workspace-access-invalid", "Access must be isolated or full.", 400);
     const state = stateFor(context.runId);

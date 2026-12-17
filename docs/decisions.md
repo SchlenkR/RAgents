@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-17: Let profiles choose the default access for workstation folders
+
+Chapters `spec/profiles.md`, `spec/plugins.md`, `usage.md` and `operations.md`.
+
+A profile for trusted workstation projects can spare the owner a repeated access choice.
+`WORKSTATION_ACCESS_DEFAULT` applies only to new workstation runs, so server workspaces
+still default to isolation. The composer includes the skill template ID when previewing
+defaults so a folder fixed by the template gives the same level at preview and start.
+
+The workstation checks local approval when an operation arrives.
+By then the journal holds the same access level for a default and an explicit choice.
+A refusal blocks the operation and leaves the owner in control of changing the level.
+
 ## 2026-12-17: Switch runs from the open panel
 
 Chapters `spec/plugins.md` and `usage.md`.

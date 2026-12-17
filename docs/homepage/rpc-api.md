@@ -5691,6 +5691,11 @@ Default client deadline: 30000 ms; callers may override it.
       "minLength": 1,
       "maxLength": 64,
       "description": "Id of the run"
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Skill template whose fixed options inform the defaults and presentation before start"
     }
   },
   "additionalProperties": false

@@ -294,8 +294,8 @@ export class RunSessionProvider implements ChatSessionProvider {
     return session;
   }
 
-  startOptions(id: string, userId: string | null): readonly StartOptionState[] {
-    return this.openSession(id).startOptions(userId);
+  startOptions(id: string, userId: string | null, entry?: string): readonly StartOptionState[] {
+    return this.openSession(id).startOptions(userId, entry);
   }
 
   selectStartOption(id: string, optionId: string, value: unknown, userId: string | null): Promise<StartOptionState> {

@@ -315,7 +315,11 @@ The server-side `PluginHost` has registries for:
   call receives in `StartOptionContext`, besides the run, the candidate option values (`values`)
   and the acting user (`userId`, from the request's access, `null` without sign-in): list and choice the user of the request, the defaults
   written at the start the user who creates the run; it is not remembered anywhere.
-  The host revalidates chosen values against the complete candidate values at start. An optional
+  Before start, `ragents.startOptions.list` accepts an optional skill template ID in `entry`.
+  The composer uses it to preview defaults and presentations with the template's fixed values
+  in context. This leaves existing choices visible for conflict detection. At start, defaults
+  see both selected and fixed values. The host revalidates chosen values against the complete
+  candidate values. An optional
   `changed(value, context)` hook is awaited after storing a choice, also when retrying the same
   value, so a contribution can finish or retry cleanup before acknowledging an access downgrade.
   Optionally `ownerOnly(value)` declares that a run with this stored value is operated only by its
@@ -4301,8 +4305,9 @@ binding as the run metadatum `ragents.workspace` (`binding`, `summary`) for
 the run header, and through `listDetail` the list line "Workspace" with the summary, which stays
 away for the new folder on the server.
 
-The changeable option `ragents.workspace.access` stores `"isolated"` or `"full"`; its default is
-`"isolated"` for every owner, and the removed sandbox option's stored values are not read.
+The changeable option `ragents.workspace.access` stores `"isolated"` or `"full"`. It defaults to
+`"isolated"` unless the binding is on a workstation and the profile sets
+`WORKSTATION_ACCESS_DEFAULT` to `"full"`. The removed sandbox option's stored values are not read.
 Only the owner can change it. Full access makes the run `ownerOnly`. The composer omits
 the shield and the reason when isolated access is the only choice. A run already using
 full access keeps its warning-colored shield so the owner can return to isolated access.
@@ -5203,7 +5208,7 @@ launch, not to the shared run environment. The browser check follows the machine
 
 Access follows the journaled `ragents.workspace.access` and the run's owner, obtained from the
 profile's current access configuration through `host.run-owner-access`, never from whoever sends
-the current message. Isolated access is the default, including for an administrator or unrestricted
+the current message. Server workspaces default to isolated access, including for an administrator or unrestricted
 local user. Full access for a server workspace requires the owner's `*` and is forbidden when
 `PROCESS_SANDBOX` is `"on"`; `"auto"` and `"off"` permit it only by explicit choice. A run bound
 to a workstation always retains isolated server-side execution, even while its workstation has

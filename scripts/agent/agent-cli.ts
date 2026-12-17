@@ -47,8 +47,9 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       with a user of the profile (repeatable, read without a level), --share-all with every
       user; a refusal aborts before the task is sent. --parameters (needs --entry) is the JSON
       object of the template's parameters by name; the host refuses missing, unknown or wrongly
-      typed ones before the run changes. Access defaults to isolated; --access full requests
-      full access under the server's permissions and the workstation's local confirmation.
+      typed ones before the run changes. Access defaults to isolated unless the profile sets
+      full access for workstation folders or a template fixes the level. Full access requires
+      server permission on the server and local confirmation on a workstation.
   send <run> "<text>" [--profile <p>] [--json]
       Follow-up message in the same run, same waiting. In a stopped run it continues the run: the
       primary actor gets what waited together with the text in one turn.

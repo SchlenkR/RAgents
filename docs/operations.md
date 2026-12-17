@@ -763,8 +763,8 @@ provisioned from the selected host. If neither source works, registration report
 Different executor versions or contribution states still fail with their cause.
 
 Full access is refused unless this client was started with `--allow-full-access`. This flag
-permits the full inherited environment and file access as the workstation account for runs whose
-owner chooses "Full access". Without it, switch the run back to "Isolated" or restart the
+permits the full inherited environment and file access as the workstation account for runs
+using "Full access". Without it, switch the run back to "Isolated" or restart the
 workstation with the flag before retrying. Confirmed runs are remembered in the workstation's
 data folder beside its runs folder; deleting a run removes its confirmation. Sign-in reconciles
 these confirmations after an offline deletion, including after a server restart. Full-access
@@ -950,8 +950,8 @@ details explain this limit. Full access keeps the developer's home and inherited
 Work executed on the server for a workstation run, such as a Bash in `@actors`, stays isolated
 even when that run has full access on its workstation.
 
-Every run defaults to "Isolated", including administrator runs, and isolated server execution
-uses its own NuGet cache. The owner can change the level in the composer during a run.
+Server workspaces default to "Isolated" for every owner. Isolated server execution uses
+its own NuGet cache. The owner can change the level in the composer during a run.
 The shield is hidden when isolation is the only choice.
 For a workspace on the server, "Full access" requires `*` and is forbidden by
 `PROCESS_SANDBOX: "on"`; `"auto"` and `"off"` permit an explicit choice. A workstation's owner
@@ -959,6 +959,13 @@ can choose full access with any server permissions, subject to that workstation'
 confirmation. Returning to "Isolated" stops the run's background commands, managed services,
 and language servers on its machine. Existing server folders can only be bound by
 administrators; other users use a new folder per run or their own workstation.
+
+To start new runs on workstation folders with "Full access", set
+`WORKSTATION_ACCESS_DEFAULT: "full"` in the profile's `ragents.workspace` section.
+The default is `"isolated"`. VS Code still applies `ragents.workstation.fullAccess`
+("ask", "allow" or "deny"), and a workspace client still requires `--allow-full-access`.
+The workstation checks access when it receives an operation. If it refuses, the operation
+fails and the run keeps "Full access". Switch to "Isolated" in the composer and retry.
 
 An isolated Linux operation fails if bubblewrap, socat, ripgrep, or required user-namespace support
 is missing. The run only learns that an administrator has to set up the sandbox; the server log names

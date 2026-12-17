@@ -97,11 +97,13 @@ const noneFixed: Readonly<Record<string, unknown>> = Object.freeze({});
 export function StartOptionsProvider({
   children,
   connected,
+  entry,
   initialValues,
   messageCount,
   sessionId,
 }: PropsWithChildren<{
   connected: boolean;
+  entry?: string;
   initialValues?: Readonly<Record<string, unknown>>;
   messageCount: number;
   sessionId: string;
@@ -137,7 +139,7 @@ export function StartOptionsProvider({
       try {
         if (saving.current?.sessionId === sessionId) await saving.current.done;
         if (controller.signal.aborted) return;
-        const options = await getStartOptions(sessionId, controller.signal);
+        const options = await getStartOptions(sessionId, controller.signal, entry);
         if (controller.signal.aborted) return;
         setState((current) => {
           const errors = new Map(current.errors);
@@ -154,7 +156,7 @@ export function StartOptionsProvider({
       controller.abort();
       if (active.current === operation) active.current = null;
     };
-  }, [allowed, connected, sessionId, started, defaultsRevision]);
+  }, [allowed, connected, sessionId, started, defaultsRevision, entry]);
 
   const set = useCallback(async (optionId: string, value: unknown) => {
     const operation = active.current;
@@ -175,7 +177,7 @@ export function StartOptionsProvider({
         await setStartOption(sessionId, optionId, value);
         saved = true;
         if (active.current !== operation) return;
-        const options = await getStartOptions(sessionId, operation.controller.signal);
+        const options = await getStartOptions(sessionId, operation.controller.signal, entry);
         if (active.current === operation) setState((current) => ({ ...current, options }));
       } catch (cause) {
         if (active.current?.sessionId === sessionId && (!saved || active.current === operation)) {
@@ -192,7 +194,7 @@ export function StartOptionsProvider({
     saving.current = save;
     try { await done; }
     finally { if (saving.current === save) saving.current = null; }
-  }, [sessionId]);
+  }, [sessionId, entry]);
 
   useEffect(() => {
     const initial = outstanding.current;

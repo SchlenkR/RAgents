@@ -473,10 +473,10 @@ The controls below the message stay on one line in the browser and VS Code. In n
 the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
 focus it with Tab to read its message.
 
-Every run starts with "Isolated", including an administrator's run. When this is the only
-option, the chat input omits the shield. Otherwise the owner can use it to choose "Full access"
-before or during the run. On the server this needs administrator access and a server that
-permits it. On a workstation the run's owner can choose it with any server permissions, and
+The default is "Isolated". For workstation folders, a profile can default to "Full access".
+When "Isolated" is the only option, the chat input omits the shield. Otherwise the owner can
+change the level before or during the run. On the server, "Full access" needs administrator
+access and a server that permits it. On a workstation the owner can choose it with any server permissions, and
 that machine confirms locally. A shared user cannot change the level. Only the owner can
 operate a run with full access. Run details explain the selected level on its machine and list
 approved paths under "Grants".

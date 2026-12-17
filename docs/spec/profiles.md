@@ -158,6 +158,15 @@ mandatory contracts `ProductRuntime` and `WorkspaceRuntime`. A profile with its 
 workspace does not replace `ragents.workspace` but contributes it through `workspaceResolverToken`
 (section Ownership per facet in `plugins.md`); the workspace thus still has exactly one owner.
 
+The `ragents.workspace` section accepts these optional settings.
+
+- `PROCESS_SANDBOX` and `PROCESS_SANDBOX_NETWORK` control the
+  [server process sandbox](../operations.md#server-process-sandbox).
+- `WORKSTATION_ACCESS_DEFAULT` sets the initial access for new runs bound to a workstation
+  folder. It accepts `"isolated"` (default) or `"full"`. Any other value stops server startup.
+- `RAGENTS_BASH` and `RAGENTS_RG` select Bash and ripgrep on the server.
+- `RAGENTS_BASH_TIMEOUT_SECONDS` sets the default timeout for Bash calls.
+
 None of the three profiles enables `ragents.project-context`. Add it after `ragents.workspace`
 in a trusted profile to read instructions, rules and memory on the folder's machine. Its optional
 section uses the [project context settings](plugins.md#project-context), all prefixed with
@@ -972,9 +981,10 @@ journals, source code, tools, and general technical views. Language-server views
 With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
 entirely, even for administrators.
 
-Every run starts with "Isolated", including runs owned by administrators. Only the owner can
-change the composer control to "Full access". The composer hides this control when "Isolated"
-is the only choice. For a workspace on the server, full access requires `*`
+Server workspaces default to "Isolated" for every owner. A profile can set "Full access" as
+the default for workstation folders. Only the owner can change the access level in the
+composer. The composer hides this control when "Isolated" is the only choice.
+For a workspace on the server, full access requires `*`
 and is forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
 the owner can choose it with any server permissions, but that machine must confirm locally.
 A run with full access is `ownerOnly`; sharing never permits changing its access.
@@ -1118,9 +1128,12 @@ arguments, source, results, and reasoning texts. This keeps the current working 
 without revealing technical details. With `CHAT_THINKING_VISIBLE: false`, only tool markers remain.
 
 Settings and the global coordinator keep their own permissions. The changeable start option
-`ragents.workspace.access` stores `"isolated"` or `"full"`, with `"isolated"` as the default for
-every owner. Stored values of the removed sandbox option are ignored. Only the run's owner can
-change the level, including while it is isolated and shared. `accept` enforces this and validates
+`ragents.workspace.access` stores `"isolated"` or `"full"`. Unless the owner or a template
+chooses a level, a new run uses `ragents.workspace.WORKSTATION_ACCESS_DEFAULT` for a
+workstation binding and `"isolated"` for a server binding. The setting defaults to `"isolated"`
+and leaves existing runs unchanged. Stored values of the removed sandbox option are ignored.
+Only the run's owner can change the level, including while it is isolated and shared.
+`accept` enforces this and validates
 full access against the current binding; `describe` reports why it is unavailable. A server
 binding requires the owner's `*` and `ragents.workspace.PROCESS_SANDBOX` other than `"on"`;
 `"auto"` and `"off"` permit an explicit full choice. A workstation binding requires ownership,

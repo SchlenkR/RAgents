@@ -59,7 +59,8 @@ and blocks until the turn is over. `--profile <profile|path>` selects a differen
 `--entry <template>` additionally starts the run via a skill or script template, and
 `--parameters <json>` passes a script template's declared parameters as a JSON object; the host
 refuses missing, unknown, or wrongly typed parameters before it creates the run and names them.
-`--access full` explicitly requests full access; the default is isolated for every owner.
+Use `--access isolated` or `--access full` to choose a level. Server folders default to isolated.
+For workstation folders the profile can default to full access.
 A server workspace requires administrator access and a server that permits full access.
 A workstation workspace requires the run's owner and local confirmation: confirm in VS Code,
 or start the headless workstation with `--allow-full-access`. Without confirmation, switch back

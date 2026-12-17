@@ -177,8 +177,10 @@ export class RunChatSession implements ChatSessionLike {
     return this.#engine.journal.hasRun(this.id);
   }
 
-  startOptions(userId: string | null): readonly StartOptionState[] {
-    return this.#engine.startOptions.entries().map((entry) => this.#startOptionState(entry, userId));
+  startOptions(userId: string | null, entryId?: string): readonly StartOptionState[] {
+    const fixed = entryId === undefined ? undefined : this.#skillEntry(entryId).fixedStartOptions;
+    const context = this.#startContext(userId, undefined, fixed);
+    return this.#engine.startOptions.entries().map((entry) => this.#startOptionState(entry, context));
   }
 
   /** Before the start the run remembers the choice; afterwards it writes a changeable option to the journal. */
@@ -194,7 +196,7 @@ export class RunChatSession implements ChatSessionLike {
     const accepted = this.#engine.startOptions.accept(optionId, value, this.#startContext(userId, agent));
     if (!this.startLocked) {
       this.#startValues.set(optionId, accepted);
-      return this.#startOptionState(entry, userId, agent);
+      return this.#startOptionState(entry, this.#startContext(userId, agent));
     }
     if (!isDeepStrictEqual(storedStartOption(this.#engine.journal.stateOf(this.id), optionId), accepted)) {
       if (optionId === modelStartOptionId) await this.#assertAgentCanRead(accepted as { model?: string; thinking?: string });
@@ -206,7 +208,7 @@ export class RunChatSession implements ChatSessionLike {
       );
     }
     await entry.option.changed?.(accepted, this.#startContext(userId, agent));
-    return this.#startOptionState(entry, userId, agent);
+    return this.#startOptionState(entry, this.#startContext(userId, agent));
   }
 
   /** The sharing this user chose before the start; nobody until they choose. */
@@ -254,15 +256,21 @@ export class RunChatSession implements ChatSessionLike {
       throw new DomainError("agent-locked", "The agent a run starts with is fixed at creation.", 409);
   }
 
-  #startContext(userId: string | null, agent?: string | false): StartOptionContext {
-    return { runId: this.id, userId, agent: this.#agentName(agent), ...(!this.startLocked ? { values: Object.fromEntries(this.#startValues) } : {}) };
+  #startContext(userId: string | null, agent?: string | false, fixed?: PublicStartEntry["fixedStartOptions"]): StartOptionContext {
+    const context = { runId: this.id, userId, agent: this.#agentName(agent) };
+    if (this.startLocked) return context;
+    return { ...context, values: { ...Object.fromEntries(this.#startValues), ...fixed } };
   }
 
-  #startValueOf(entry: RegisteredStartOption, choice: StartChoice): JsonValue {
+  #choiceContext(choice: StartChoice): StartOptionContext {
+    return this.#startContext(choice.userId, choice.agent, Object.fromEntries(choice.fixed));
+  }
+
+  #startValueOf(entry: RegisteredStartOption, context: StartOptionContext): JsonValue {
     const chosen = this.startLocked
       ? this.#engine.journal.select(this.id, (state) => storedStartOption(state, entry.option.id)) ?? undefined
-      : choice.fixed.get(entry.option.id) ?? this.#startValues.get(entry.option.id);
-    return chosen ?? this.#engine.startOptions.defaultValue(entry.option.id, this.#startContext(choice.userId, choice.agent));
+      : context.values?.[entry.option.id];
+    return chosen ?? this.#engine.startOptions.defaultValue(entry.option.id, context);
   }
 
   /** The one place where a template fixes start options: accepted with the acting user; a different earlier value is an error. */
@@ -288,16 +296,17 @@ export class RunChatSession implements ChatSessionLike {
     return entry;
   }
 
-  #startOptionState(entry: RegisteredStartOption, userId: string | null, agent?: string | false): StartOptionState {
-    const value = this.#startValueOf(entry, freeChoice(userId, agent));
+  #startOptionState(entry: RegisteredStartOption, context: StartOptionContext): StartOptionState {
+    const chosen = !this.startLocked && this.#startValues.has(entry.option.id);
+    const value = chosen ? this.#startValues.get(entry.option.id)! : this.#startValueOf(entry, context);
     return {
       id: entry.option.id,
       owner: entry.owner,
       value,
-      presentation: entry.option.describe(value, this.#startContext(userId, agent)),
+      presentation: entry.option.describe(value, context),
       selectable: entry.option.selectable(),
       locked: this.startLocked && !entry.option.changeable,
-      chosen: !this.startLocked && this.#startValues.has(entry.option.id),
+      chosen,
     };
   }
 
@@ -668,7 +677,7 @@ export class RunChatSession implements ChatSessionLike {
   #agentExecution(choice: StartChoice): AgentExecution {
     const choiceInRun = this.#engine.journal.select(this.id, (state) => storedModelChoice(state));
     const selected = this.#engine.startOptions.entry(modelStartOptionId);
-    const modelChoice = selected ? this.#startValueOf(selected, choice) as { model?: string; thinking?: string } : undefined;
+    const modelChoice = selected ? this.#startValueOf(selected, this.#choiceContext(choice)) as { model?: string; thinking?: string } : undefined;
     const name = this.#agentName(choice.agent);
     const profile = this.#engine.catalog.profiles().find((profile) => profile.name === name);
     const selectedModel = profile?.driver === "agent" ? this.#modelSelection?.() : undefined;
@@ -923,8 +932,9 @@ export class RunChatSession implements ChatSessionLike {
 
   #enqueueStart(installed: ActivatedActorProgram, parameters: Readonly<Record<string, JsonValue>>, choice: StartChoice, embedded: boolean, startedBy?: string): StartedScript {
     const ownerId = this.#engine.runtime.state(this.id).ownerId;
+    const context = this.#choiceContext(choice);
     const options = Object.fromEntries(this.#engine.startOptions.entries()
-      .map((option) => [option.option.id, this.#startValueOf(option, choice)]));
+      .map((option) => [option.option.id, this.#startValueOf(option, context)]));
     const { count } = this.#actorPrograms.enqueueStart(
       {actorId: ownerId, commandId: `run-script-input:${this.id}:${installed.name}:${randomUUID()}`},
       this.id, installed.name, {content: JSON.stringify({ parameters, options }), embedded, startedBy: startedBy ?? ownerId},
@@ -1009,8 +1019,9 @@ export class RunChatSession implements ChatSessionLike {
 
   #startupPluginStates(choice: StartChoice): readonly { pluginId: string; state: JsonValue }[] {
     const entries = this.#engine.startOptions.entries();
-    const values = Object.fromEntries(entries.map((entry) => [entry.option.id, this.#startValueOf(entry, choice)]));
-    const context = { ...this.#startContext(choice.userId, choice.agent), values };
+    const selected = this.#choiceContext(choice);
+    const values = Object.fromEntries(entries.map((entry) => [entry.option.id, this.#startValueOf(entry, selected)]));
+    const context = { ...selected, values };
     return entries.map((entry) => ({
       pluginId: entry.option.id,
       state: choice.fixed.has(entry.option.id) || this.#startValues.has(entry.option.id)
@@ -1021,12 +1032,13 @@ export class RunChatSession implements ChatSessionLike {
 
   #persistStartupSelections(choice: StartChoice): void {
     const state = this.#engine.runtime.state(this.id);
+    const context = this.#choiceContext(choice);
     for (const entry of this.#engine.startOptions.entries()) {
       if (this.#engine.journal.select(this.id, (state) => storedStartOption(state, entry.option.id)) !== undefined) continue;
       this.#engine.runtime.replacePluginState(
         { actorId: state.ownerId, commandId: `start-option:${entry.option.id}:${this.id}` },
         this.id,
-        { pluginId: entry.option.id, scope: startOptionScope, state: this.#startValueOf(entry, choice) },
+        { pluginId: entry.option.id, scope: startOptionScope, state: this.#startValueOf(entry, context) },
       );
     }
   }

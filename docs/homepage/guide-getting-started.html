@@ -1131,10 +1131,10 @@ this off for the run. A profile can disable continuation for all its runs.</p>
 <p>The controls below the message stay on one line in the browser and VS Code. In narrow panels,
 the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
 focus it with Tab to read its message.</p>
-<p>Every run starts with &quot;Isolated&quot;, including an administrator&#39;s run. When this is the only
-option, the chat input omits the shield. Otherwise the owner can use it to choose &quot;Full access&quot;
-before or during the run. On the server this needs administrator access and a server that
-permits it. On a workstation the run&#39;s owner can choose it with any server permissions, and
+<p>The default is &quot;Isolated&quot;. For workstation folders, a profile can default to &quot;Full access&quot;.
+When &quot;Isolated&quot; is the only option, the chat input omits the shield. Otherwise the owner can
+change the level before or during the run. On the server, &quot;Full access&quot; needs administrator
+access and a server that permits it. On a workstation the owner can choose it with any server permissions, and
 that machine confirms locally. A shared user cannot change the level. Only the owner can
 operate a run with full access. Run details explain the selected level on its machine and list
 approved paths under &quot;Grants&quot;.</p>

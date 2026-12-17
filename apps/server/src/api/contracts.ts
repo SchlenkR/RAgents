@@ -237,7 +237,10 @@ export const coreContracts = {
       id: "ragents.startOptions.list",
       description: "The start options of a run with value and presentation, only those whose own rights the caller has; the model choice, for example, requires runs.inspect. After the start, all except the changeable ones are locked. Rights: runs.read, runs.create.",
       rights: ["runs.read", "runs.create"],
-      input: Type.Object({ runId }, { additionalProperties: false }),
+      input: Type.Object({
+        runId,
+        entry: Type.Optional(Type.String({ minLength: 1, description: "Skill template whose fixed options inform the defaults and presentation before start" })),
+      }, { additionalProperties: false }),
       result: Type.Array(openJson<StartOptionState>("StartOptionState")),
     }),
     select: defineOperation({

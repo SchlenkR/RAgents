@@ -325,7 +325,10 @@ const accessFor = (userId: string | null) => createAccessContext({
 
 const workstationBinding = { machine: { client: "client-one", label: "Development" }, folder: { path: "/home/user/project" } };
 
-const accessFixture = (runId: string, force: boolean, changed?: (runId: string) => Promise<void>, entries: readonly PublicStartEntry[] = []) => {
+const accessFixture = (
+  runId: string, force: boolean, changed?: (runId: string) => Promise<void>,
+  entries: readonly PublicStartEntry[] = [], workstationDefault?: "isolated" | "full",
+) => {
   const setup = fixture(runId, [], entries);
   setup.startOptions.register("ragents.workspace", [{
     id: WORKSPACE_BINDING_OPTION_ID,
@@ -334,7 +337,7 @@ const accessFixture = (runId: string, force: boolean, changed?: (runId: string) 
     defaultValue: () => ({ machine: "server", folder: "fresh" }),
     accept: (value) => value,
     describe: () => ({}),
-  }, accessStartOption(force, accessFor, (id) => setup.journal.stateOf(id), changed)]);
+  }, accessStartOption(force, accessFor, (id) => setup.journal.stateOf(id), changed, undefined, workstationDefault)]);
   return setup;
 };
 
@@ -370,6 +373,24 @@ test("every owner defaults to isolated and only an administrator may request ful
       } finally { journal.close(); }
     }
   }
+});
+
+test("the composer follows the selected binding until the owner chooses access", async () => {
+  const runId = "access-default";
+  const { journal, session } = accessFixture(runId, true, undefined, [], "full");
+  try {
+    const level = () => accessOptionOf(session, alice.id).value;
+    assert.equal(level(), "isolated");
+    await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, alice.id);
+    assert.equal(level(), "full");
+    await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, { machine: "server", folder: "fresh" }, alice.id);
+    assert.equal(level(), "isolated");
+    await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, alice.id);
+    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", alice.id);
+    await session.send("Start", undefined, undefined, alice);
+    await session.settle();
+    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "isolated");
+  } finally { journal.close(); }
 });
 
 test("a workstation owner may request full access regardless of server permissions and forced server isolation", async () => {
@@ -431,20 +452,27 @@ test("access chosen for a workstation is revalidated if the binding changes to t
   } finally { journal.close(); }
 });
 
-test("a fixed workstation binding validates full access against the complete candidate values", async () => {
+test("a fixed workstation binding supplies the access default and permits explicit full access", async () => {
   const runId = "access-fixed-binding";
   const entry: PublicStartEntry = {
     id: "test.workstation", owner: "test.plugin", action: "skill", skill: "demo", category: "Examples",
     title: "Local work", description: "Works on the workstation.", prompt: "Go",
-    fixedStartOptions: { [WORKSPACE_ACCESS_OPTION_ID]: "full", [WORKSPACE_BINDING_OPTION_ID]: workstationBinding },
+    fixedStartOptions: { [WORKSPACE_BINDING_OPTION_ID]: workstationBinding },
   };
-  const setup = accessFixture(runId, true, undefined, [entry]);
-  try {
-    await setup.session.send("Start", undefined, undefined, alice, entry.id);
-    await setup.session.settle();
-    assert.equal(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "full");
-    assert.deepEqual(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_BINDING_OPTION_ID), workstationBinding);
-  } finally { setup.journal.close(); }
+  const explicit = { ...entry, fixedStartOptions: { [WORKSPACE_ACCESS_OPTION_ID]: "full", [WORKSPACE_BINDING_OPTION_ID]: workstationBinding } };
+  for (const [template, level] of [[entry, "full"], [explicit, "isolated"]] as const) {
+    const setup = accessFixture(runId, true, undefined, [template], level);
+    try {
+      const preview = setup.session.startOptions(alice.id, template.id).find((option) => option.id === WORKSPACE_ACCESS_OPTION_ID)!;
+      assert.equal(preview.chosen, false);
+      assert.equal(preview.value, "full");
+      assert.equal(accessOptionOf(setup.session, alice.id).value, "isolated");
+      await setup.session.send("Start", undefined, undefined, alice, entry.id);
+      await setup.session.settle();
+      assert.equal(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "full");
+      assert.deepEqual(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_BINDING_OPTION_ID), workstationBinding);
+    } finally { setup.journal.close(); }
+  }
 });
 
 test("missing access is isolated for restored runs and invalid stored access fails clearly", () => {
@@ -589,6 +617,9 @@ test("a different choice before the start is a hard error with its cause, the sa
   const conflicting = fixture("fixed-conflict", [workspaceChoice, modelStartOption(modelChoice(), "off")], [cloningSkill]);
   try {
     await conflicting.session.selectStartOption("test.workspace.source", "empty", "alice");
+    const preview = conflicting.session.startOptions(alice.id, cloningSkill.id).find((option) => option.id === "test.workspace.source")!;
+    assert.equal(preview.value, "empty");
+    assert.equal(preview.chosen, true);
     await assert.rejects(conflicting.session.send("Go", undefined, undefined, alice, cloningSkill.id), (error: unknown) =>
       error instanceof DomainError && error.code === "start-option-fixed" && error.status === 409
       && error.message.includes("Clone") && error.message.includes("test.workspace.source"));
