@@ -252,12 +252,12 @@
           "enum": ["ask", "allow", "deny"],
           "default": "ask",
           "scope": "machine",
-          "description": "Full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Full access includes every accessible file and the inherited environment with credentials."
+          "description": "Full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Full access includes every accessible file, the inherited environment and secrets listed in ragents.hostEnvironment."
         },
         "ragents.hostEnvironment": {
           "type": "array",
           "default": [],
-          "markdownDescription": "Names of environment variables for host fetching, provisioning, and locally started hosts, in addition to the inherited environment. Only names go here; the command `RAgents: Set secret` stores the values in the VS Code SecretStorage, never in a settings file.",
+          "markdownDescription": "Names of environment variables for host fetching, provisioning, locally started hosts and workstation commands with Full access. Use `RAgents: Set secret` to store values in VS Code SecretStorage. Stored values override inherited ones. Isolated commands receive no stored secrets.",
           "items": {
             "type": "string",
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",

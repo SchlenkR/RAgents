@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-17: Use VS Code secrets in workstation commands with Full access
+
+Chapters `spec/plugins.md`, `usage.md` and `operations.md`.
+
+A developer can now use a personal token in a workstation command even when a remote server
+coordinates the run. VS Code reads `ragents.hostEnvironment` and SecretStorage for each command
+with Full access so a changed value takes effect immediately. Isolated commands skip the lookup.
+The extension excludes server and relay tokens from these additions.
+
 ## 2026-12-17: Allow Git in linked worktrees
 
 Chapters `spec/plugins.md` and `operations.md` (server process sandbox).

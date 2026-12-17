@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession } from "../src/settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "../src/settings";
 
 /** The guided way with a log: the order of the steps is what matters. */
 const guided = (configured: readonly string[], answer: (name: string) => string | undefined) => {
@@ -42,6 +42,16 @@ test("the environment of a host: the values from the SecretStorage override the 
   assert.equal(lines.length, 0);
   assert.deepEqual(await withHostEnvironmentSecrets({ PATH: "/usr/bin" }, [], secrets, (line) => lines.push(line)), { PATH: "/usr/bin" });
   assert.equal(lines.length, 0, "without configured names, the inherited environment stays as it is");
+});
+
+test("workstation secrets exclude server and relay tokens even when configured", async () => {
+  const secrets = secretsOf({
+    [hostEnvironmentSecretKey("EXAMPLE_TOKEN")]: "stored",
+    [hostEnvironmentSecretKey("RAGENTS_TOKEN")]: "server",
+    [hostEnvironmentSecretKey("RAGENTS_RELAY_TOKEN")]: "relay",
+  });
+  const names = ["EXAMPLE_TOKEN", "RAGENTS_TOKEN", "RAGENTS_RELAY_TOKEN"];
+  assert.deepEqual(await workstationSecretEnvironment(names, secrets), { EXAMPLE_TOKEN: "stored" });
 });
 
 test("a missing value appears with its name in the log and allows the start", async () => {

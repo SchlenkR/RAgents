@@ -14,7 +14,8 @@ export const workstationFullAccessOptions = (globalStorageDirectory?: string) =>
   confirmFullAccess: async ({ name, runId }: { readonly name: string; readonly runId: string }) => await vscode.window.showWarningMessage(
     `Allow full access for the run "${name}" (${runId})?`,
     { modal: true, detail: "The run can read and change every file this account can access, run commands without an OS sandbox, "
-      + "and use the full inherited environment, including credentials. This decision is remembered on this machine for this run." },
+      + "and use the full inherited environment, including credentials, plus secrets listed in ragents.hostEnvironment. "
+      + "This decision is remembered on this machine for this run." },
     "Allow full access",
   ) === "Allow full access",
 });

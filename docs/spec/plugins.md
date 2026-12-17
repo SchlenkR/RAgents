@@ -4454,7 +4454,7 @@ Every `ragents.workspace.client.execute` request carries the run's access as an 
 support the shared rule and workstation process isolation. Before executing with full access, the
 workstation requires its own host's confirmation; the server cannot grant this locally.
 `WorkspaceClient` delegates confirmation through a host option. VS Code uses a modal dialog that
-names the run and explains unrestricted files, commands, and inherited environment, once per run.
+names the run and explains unrestricted files, commands, inherited credentials and configured secrets once per run.
 `ragents.workstation.fullAccess` selects `"ask"` (default), `"allow"`, or `"deny"`. The headless
 workstation refuses unless started with `--allow-full-access`. Confirmations persist beside the
 workstation's runs folder and are removed with a deleted run. A refused operation fails with a
@@ -4554,7 +4554,11 @@ and the variables of its roots. The caller chooses the base explicitly
 (`safe-environment.ts`) and applies without a value, that is, in the server's executor, whose environment
 carries secrets of other users. `"inherited"` is the whole environment of the process without
 `VSCODE_*`, `ELECTRON_*`, `BASH_ENV`, and `ENV` (`inheritedProcessEnvironment`); full workstation
-access uses this base. Isolated workstation access keeps only an allowlist of that base
+access uses this base. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
+provider for each Full access operation. VS Code reads the current `ragents.hostEnvironment` names
+and their SecretStorage values, skipping `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. Stored values
+override inherited variables before the usual command environment filters and run additions apply.
+Isolated workstation access skips the provider and keeps only an allowlist of the inherited base
 (`isolatedWorkstationEnvironment`): the safe names, shell, user, locale, terminal, editor, proxy,
 and toolchain variables such as `JAVA_HOME`, `ANDROID_HOME`, `GOPATH`, `CARGO_HOME`, or `NVM_DIR`,
 and the prefixes `LC_`, `DOTNET_`, `FNM_`, `HOMEBREW_`, `COREPACK_`, and `XDG_`, because a secret's name
@@ -4596,7 +4600,8 @@ The storage is `run-storage/<run-id>/` beside the workstation's runs folder, wit
 `tmp/` below it. Deleting the run removes this storage and its logs, while an offered external
 project folder is retained. Git identity continues
 through the existing environment additions. Full access retains the developer's home and inherited
-environment after local confirmation. macOS and Linux workstation processes use the shared OS
+environment after local confirmation, including configured VS Code secrets for commands.
+macOS and Linux workstation processes use the shared OS
 sandbox; Windows has no OS sandbox and explicitly says "Commands are not isolated on this machine".
 The prompt describes the actual platform and applies the same file rule; network access on
 workstations is unrestricted, including loopback and the local network. The `HOME` redirection on

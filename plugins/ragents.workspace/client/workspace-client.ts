@@ -82,6 +82,7 @@ export interface WorkspaceClientOptions extends FullAccessOptions {
   rg?: string | undefined;
   readonly platform?: NodeJS.Platform;
   readonly protectedPaths?: () => readonly string[];
+  readonly secretEnvironment?: () => Promise<NodeJS.ProcessEnv>;
   onExecuted?: (execution: WorkspaceClientExecution) => void;
 }
 
@@ -462,7 +463,9 @@ export class WorkspaceClient {
     const platform = this.options.platform ?? process.platform;
     const storage = storageFolderOf(attachment.runsDirectory, input.runId);
     const folders = level === "isolated" ? await prepareWorkstationFolders(storage) : undefined;
-    const inherited = level === "isolated" ? withoutProcessStartupHooks(isolatedWorkstationEnvironment(process.env)) : process.env;
+    const inherited = level === "isolated"
+      ? withoutProcessStartupHooks(isolatedWorkstationEnvironment(process.env))
+      : { ...process.env, ...await this.options.secretEnvironment?.() };
     const source = this.options.rg ? { ...inherited, PATH: [dirname(this.options.rg), inherited.PATH].filter(Boolean).join(delimiter) } : inherited;
     const additions = { ...input.env, ...gitEnvironment };
     const accessRule = folders ? await workstationAccessRule({

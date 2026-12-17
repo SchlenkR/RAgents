@@ -114,10 +114,13 @@ export const withHostEnvironmentSecrets = async (
   inherited: NodeJS.ProcessEnv,
   names: readonly string[],
   secrets: SecretReader,
-  log: (line: string) => void,
+  log?: (line: string) => void,
 ): Promise<NodeJS.ProcessEnv> => {
   const read = await readSecrets(names, secrets);
   const missing = read.filter(([, value]) => value === undefined).map(([name]) => name);
-  if (missing.length > 0) log(`== ragents.hostEnvironment: no value in the SecretStorage for ${missing.join(", ")}; command "RAgents: Set secret"`);
+  if (missing.length > 0) log?.(`== ragents.hostEnvironment: no value in the SecretStorage for ${missing.join(", ")}; command "RAgents: Set secret"`);
   return { ...inherited, ...Object.fromEntries(read.filter((entry): entry is readonly [string, string] => entry[1] !== undefined)) };
 };
+
+export const workstationSecretEnvironment = (names: readonly string[], secrets: SecretReader): Promise<NodeJS.ProcessEnv> =>
+  withHostEnvironmentSecrets({}, names.filter((name) => !/^RAGENTS_(RELAY_)?TOKEN$/i.test(name)), secrets);

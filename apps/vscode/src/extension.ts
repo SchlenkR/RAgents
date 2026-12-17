@@ -16,7 +16,7 @@ import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
 import { startOrJoin, workspaceDirectory } from "./shared-host";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession } from "./settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "../../web/src/appearance-options";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
 import { connectionStateWord } from "../../web/src/ui/state-vocabulary";
@@ -417,11 +417,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     if (value === undefined) return;
     await store(value);
     if (configuredHostEnvironment().includes(name)) {
-      void vscode.window.showInformationMessage(`The value for ${name} is ready; it applies from the next start of a server.`);
+      void vscode.window.showInformationMessage(`Stored ${name} in VS Code SecretStorage. Local servers read it at startup.`);
       return;
     }
     const choice = await vscode.window.showInformationMessage(
-      `${name} is not in ragents.hostEnvironment; without the entry, the host does not get the value.`, "Add");
+      `Add ${name} to ragents.hostEnvironment for local hosts and workstation commands with Full access?`, "Add");
     if (choice) await writeHostEnvironment([...configuredHostEnvironment(), name]);
   };
 
@@ -532,6 +532,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     version: packagedHostVersion(context.extensionPath),
     workspaceClient: (transport, workspaceId) => new WorkspaceClient(transport, identity(workspaceId), {
       hostRoot: () => checkout,
+      secretEnvironment: () => workstationSecretEnvironment(configuredHostEnvironment(), context.secrets),
       ...workstationFullAccessOptions(context.globalStorageUri.fsPath),
       prepareHost: async (report) => {
         const server = await transport.rpc.call(coreContracts.plugins.bootstrap, {});

@@ -20,6 +20,7 @@ import { workspaceClientContracts } from "../../../plugins/ragents.workspace/con
 import { type WorkspaceClientOptions, WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client";
 import { typescriptLanguageServer } from "../../../plugins/ragents.lsp-typescript/executor";
 import { ServerClient } from "../src/server-client";
+import { hostEnvironmentSecretKey, workstationSecretEnvironment } from "../src/settings";
 import { startStubServer, waitFor, type StubServer } from "./fixtures";
 
 const CLIENT_ID = "vscode-notebook";
@@ -212,6 +213,36 @@ test("isolated workstation commands remove secrets and full access uses the loca
   assert.deepEqual(confirmed, [{ runId: RUN, name: "Review project" }]);
   assert.equal(textOf((await execute("bash", { command })).value).trim(), "empty");
   await assert.rejects(execute("read", { file_path: join(outside, "note.txt") }), /outside the working directory/);
+});
+
+test("only full access commands read current VS Code secrets and override inherited values", async (t) => {
+  const server = await startStubServer();
+  const key = hostEnvironmentSecretKey("EXAMPLE_TOKEN");
+  const stored = new Map([[key, "first"]]);
+  const secrets = { get: t.mock.fn(async (name: string) => stored.get(name)) };
+  const fixture = await started(server, undefined, {
+    fullAccess: () => "allow",
+    secretEnvironment: () => workstationSecretEnvironment(["EXAMPLE_TOKEN"], secrets),
+  });
+  const previous = process.env.EXAMPLE_TOKEN;
+  process.env.EXAMPLE_TOKEN = "inherited";
+  t.after(async () => {
+    if (previous === undefined) delete process.env.EXAMPLE_TOKEN;
+    else process.env.EXAMPLE_TOKEN = previous;
+    await fixture.workspace.unregister();
+    fixture.client.rpc.close();
+    await server.close();
+    await Promise.all([fixture.directory, fixture.storage].map((directory) => rm(directory, { recursive: true, force: true })));
+  });
+  const check = async (access: "full" | "isolated", command: string) =>
+    assert.equal(textOf((await fixture.execute("bash", { command }, { access })).value).trim(), "ok");
+  await check("isolated", 'test -z "${EXAMPLE_TOKEN+x}" && echo ok');
+  assert.equal(secrets.get.mock.callCount(), 0);
+  await check("full", 'test "$EXAMPLE_TOKEN" = first && echo ok');
+  stored.set(key, "second");
+  await check("full", 'test "$EXAMPLE_TOKEN" = second && echo ok');
+  stored.delete(key);
+  await check("full", 'test "$EXAMPLE_TOKEN" = inherited && echo ok');
 });
 
 test("a workstation refuses full access before any tool side effect without a local decision", async (t) => {

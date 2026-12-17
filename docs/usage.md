@@ -51,8 +51,9 @@ without secrets; network access includes loopback and the local network. On Wind
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
 warning icon beside the shield and run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
-"Full access" permits every path available to that machine's account and unrestricted commands;
-a workstation also passes its inherited environment. The server keeps its safe environment
+"Full access" permits every path available to that machine's account and unrestricted commands.
+Workstation commands inherit the environment. On a VS Code workstation they also receive
+the secrets listed in `ragents.hostEnvironment`. The server keeps its safe environment
 allowlist in both levels. Returning to "Isolated" stops the run's background commands, managed
 services, and language servers; language servers start again when needed. The agent receives the
 new level before its next model call. Embedded and multi-user servers require server process
@@ -1496,7 +1497,9 @@ Keys already handled by the chat or mini-app are not also executed as VS Code co
 In a regular browser, native keyboard and clipboard behavior remains in use.
 
 For "Full access" on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands, and the inherited environment. The setting
+the run and explains access to files, commands and the inherited environment. Commands with
+"Full access" also receive the secrets you store with "RAgents: Set secret" and list in
+`ragents.hostEnvironment`. Changes apply to the next command. The setting
 `ragents.workstation.fullAccess` is `"ask"` by default; `"allow"` permits it without a dialog,
 and `"deny"` refuses it. Confirmation is stored in the workstation's data folder and survives
 restarts; deleting the run removes it. After a refusal, switch the run back to "Isolated" or
@@ -1572,13 +1575,14 @@ available to you."
   Distances are in pixels.
 - `ragents.zoom` (50 to 200 percent, default 100) scales the entire interface including
    mini-apps immediately, without reloading pages. VS Code's window zoom stays unchanged.
-- `ragents.hostEnvironment` lists the names of the environment variables that a locally started
-   host receives in addition to the inherited environment. The setting holds only names; the
-   command "RAgents: Set secret" puts the values into VS Code's SecretStorage, "RAgents: Delete
-   secret" removes them again. When a host starts, the stored values take precedence over
-   the inherited environment; if one is missing, the `RAgents` channel names only its name, never a value.
-   That way a profile that resolves values through `env("NAME")` also starts in a VS Code that
-   comes from the Dock without the shell's variables.
+- `ragents.hostEnvironment` lists environment variable names for locally started hosts and
+   commands that run on this VS Code workstation with "Full access". For example, add
+   `EXAMPLE_TOKEN` to the list and use "RAgents: Set secret" to save its value in VS Code
+   SecretStorage. Use "RAgents: Delete secret" to remove it. Stored values override inherited
+   ones. Each workstation command reads the current values, so changes apply to the next
+   command without reloading the window. "Isolated" commands receive no stored secrets.
+   The extension skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN` for workstation commands.
+   Local hosts read the values at startup. The `RAgents` channel lists missing names only.
 
 If a server is unreachable, its row on the Server page and the local fallback shell show the
 cause and "Retry", and the

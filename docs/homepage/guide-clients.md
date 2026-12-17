@@ -625,7 +625,9 @@ Keys already handled by the chat or mini-app are not also executed as VS Code co
 In a regular browser, native keyboard and clipboard behavior remains in use.
 
 For "Full access" on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands, and the inherited environment. The setting
+the run and explains access to files, commands and the inherited environment. Commands with
+"Full access" also receive the secrets you store with "RAgents: Set secret" and list in
+`ragents.hostEnvironment`. Changes apply to the next command. The setting
 `ragents.workstation.fullAccess` is `"ask"` by default; `"allow"` permits it without a dialog,
 and `"deny"` refuses it. Confirmation is stored in the workstation's data folder and survives
 restarts; deleting the run removes it. After a refusal, switch the run back to "Isolated" or

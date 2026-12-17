@@ -1147,8 +1147,9 @@ without secrets; network access includes loopback and the local network. On Wind
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
 warning icon beside the shield and run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host&#39;s process resources.
-&quot;Full access&quot; permits every path available to that machine&#39;s account and unrestricted commands;
-a workstation also passes its inherited environment. The server keeps its safe environment
+&quot;Full access&quot; permits every path available to that machine&#39;s account and unrestricted commands.
+Workstation commands inherit the environment. On a VS Code workstation they also receive
+the secrets listed in <code>ragents.hostEnvironment</code>. The server keeps its safe environment
 allowlist in both levels. Returning to &quot;Isolated&quot; stops the run&#39;s background commands, managed
 services, and language servers; language servers start again when needed. The agent receives the
 new level before its next model call. Embedded and multi-user servers require server process
