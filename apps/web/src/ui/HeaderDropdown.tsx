@@ -18,7 +18,7 @@ export function HeaderDropdown({ open, onOpenChange, label, trigger, anchor, chi
   initialFocus?: ComponentProps<typeof PopoverContent>["initialFocus"];
   keepMounted?: boolean;
   role?: "dialog" | "region";
-  variant?: "default" | "chat";
+  variant?: "default" | "chat" | "search";
   ref?: Ref<HTMLDivElement>;
 }) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
@@ -28,36 +28,39 @@ export function HeaderDropdown({ open, onOpenChange, label, trigger, anchor, chi
   };
   const boundary = () => {
     const target = anchor?.() ?? button;
-    if (variant === "chat") return target;
+    if (variant !== "default") return target;
     return target && "contextElement" in target ? target : target?.closest("header") ?? target;
   };
   const header = element()?.closest("header") ?? undefined;
   const side = (): "start" | "end" => {
-    if (variant === "chat") return "start";
+    if (variant !== "default") return "start";
     const target = button ?? element();
     if (!target) return "end";
     const bounds = target.getBoundingClientRect();
     const frame = target.closest("header")?.getBoundingClientRect();
     return bounds.left + bounds.width / 2 < (frame?.left ?? 0) + (frame?.width ?? window.innerWidth) / 2 ? "start" : "end";
   };
+  const width = variant === "search" ? "w-[min(36rem,var(--available-width))]"
+    : variant === "chat" ? "w-[min(800px,var(--available-width))]"
+    : "w-[min(800px,max(320px,calc(var(--anchor-width)-16px)),var(--available-width))]";
   return <Popover modal={false} onOpenChange={(next, details) => {
     const target = anchor?.();
     if (!trigger && target instanceof HTMLElement && details.reason === "outside-press" && details.event.target instanceof Node && target.contains(details.event.target)) return;
     onOpenChange(next);
   }} open={open}>
     {trigger && <PopoverTrigger ref={setButton} render={trigger} />}
-    <PopoverContent align={side()} alignOffset={variant === "chat" ? 0 : 8} anchor={boundary} aria-label={label}
-      className={`@container/header-dropdown min-h-0 min-w-0 max-h-(--header-dropdown-height) gap-2 overflow-hidden rounded-none p-2 [--popout-body-width:100cqw] [--popout-body-height:calc(var(--header-dropdown-height)_-_3.25rem)] ${variant === "chat"
-        ? "h-(--header-dropdown-height) w-[min(800px,var(--available-width))] [--header-dropdown-height:min(max(calc(var(--ragents-viewport-height,100dvh)*0.8),320px),var(--available-height))]"
-        : "w-[min(800px,max(320px,calc(var(--anchor-width)-16px)),var(--available-width))] [--header-dropdown-height:min(calc(var(--ragents-viewport-height,100dvh)*0.7),560px,var(--available-height))]"}`}
+    <PopoverContent align={side()} alignOffset={variant === "default" ? 8 : 0} anchor={boundary} aria-label={label}
+      className={`@container/header-dropdown min-h-0 min-w-0 max-h-(--header-dropdown-height) gap-2 overflow-hidden rounded-none p-2 [--popout-body-width:100cqw] [--popout-body-height:calc(var(--header-dropdown-height)_-_3.25rem)] ${width} ${variant === "chat"
+        ? "h-(--header-dropdown-height) [--header-dropdown-height:min(max(calc(var(--ragents-viewport-height,100dvh)*0.8),320px),var(--available-height))]"
+        : "[--header-dropdown-height:min(calc(var(--ragents-viewport-height,100dvh)*0.7),560px,var(--available-height))]"}`}
       collisionAvoidance={variant === "chat" ? { side: "none", align: "shift" } : undefined}
       backdropClassName={header ? belowHeader : undefined} collisionPadding={8} container={header} data-slot="header-dropdown" dim
       finalFocus={trigger ? undefined : () => element() ?? true}
       id={id} initialFocus={initialFocus} keepMounted={keepMounted} ref={ref} role={role} side="bottom">
-      <div className="flex h-7 flex-none items-center justify-between gap-2">
+      {variant !== "search" && <div className="flex h-7 flex-none items-center justify-between gap-2">
         <strong className="min-w-0 truncate type-item">{label}</strong>
         <Button aria-label={`Close ${label.toLowerCase()}`} onClick={() => onOpenChange(false)} size="icon-sm" variant="ghost"><XIcon /></Button>
-      </div>
+      </div>}
       <div className={`flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto [overflow-wrap:anywhere] ${variant === "chat" ? "flex-1" : ""}`}>
         {children}
       </div>

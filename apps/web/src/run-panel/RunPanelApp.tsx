@@ -26,6 +26,7 @@ import { WorkspaceModalContext } from "../ui/dialog";
 import { SettingsModal } from "../SettingsModal";
 import { Alert, Button, HeaderLabel, RunStateIcon, StartupNotice, StopButton, type StartupNoticeState } from "../ui";
 import type { RunPanelLocation } from "./run-panel-location";
+import { RunSwitcher } from "./RunSwitcher";
 import { RunPanelActions } from "./RunPanelActions";
 import { SERVER_SHARING } from "./RunShareButton";
 import { useRunPanelHost } from "./host";
@@ -249,6 +250,8 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
   const activePage = launch === undefined ? pages.find((entry) => entry.id === currentPageId) : undefined;
   const viewingPage = launch === undefined && (activePage !== undefined || currentPageId === "runs");
   const hasRunTitle = readRuns && !viewingPage && Boolean(runId || launch);
+  const switching = readRuns && !viewingPage && !launch && runId !== undefined;
+  const runs = useMemo(() => readRuns ? sessions.map(connectionRunOf) : [], [readRuns, sessions]);
   const listed = sessions.find((entry) => entry.id === runId);
   const session = useRetainedSession(sessions, runId);
   const shareableBeforeStart = access.enabled && access.user !== null && writeRuns && runId !== undefined && runId === freshRunId;
@@ -294,7 +297,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
         canDelete: access.can("runs.delete"),
         defaultEntry: registry.startEntries.some((entry) => entry.id === registry.defaultStartEntry && canStartEntry(access, entry.id)) ? registry.defaultStartEntry : undefined,
         entries: connectionEntriesOf(registry, access),
-        runs: readRuns ? sessions.map(connectionRunOf) : [],
+        runs,
       }],
     };
     const navigate = (action: PanelAction) => {
@@ -306,7 +309,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           if (action.page === "start") leaveToHome(undefined);
           else openPage("runs");
           return;
-        case "openRun": setRunTitle(undefined); openRun(action.runId); return;
+        case "openRun": openPageRun(action.runId); return;
         case "newRun": {
           if (newRunFromHost(action.entryId)) return;
           const refused = newRunRefusal(action.entryId);
@@ -381,7 +384,9 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           <BrandLogo className="text-foreground" title={registry.brand.title} />
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
-          <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={[runsPage, ...pages]} />
+          <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching ? pages : [runsPage, ...pages]}>
+            {switching && <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />}
+          </PageButtons>
           <PanelContributions registry={registry} userLocation={chatUserLocation(viewingPage ? undefined : runId, false, runLocation)} />
         </div>
       </div>

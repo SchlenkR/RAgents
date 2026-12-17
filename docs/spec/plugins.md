@@ -1770,7 +1770,9 @@ otherwise the right edge); outside a header it follows the calling row or action
 Its width is `min(800px, max(320px, anchor width - 16px), available width)`, so narrow action
 anchors still give a readable panel and the viewport always limits its width. Run details keep
 one column of labelled rows at every width, with actions in a separate footer. Height is limited
-to 70 percent of the viewport, 560 px, and the available space. With `variant="chat"`, it opens
+to 70 percent of the viewport, 560 px, and the available space. The run switcher uses
+`variant="search"` to put the search field first, align with the trigger and limit the width
+to 36 rem or the available space. With `variant="chat"`, it opens
 directly below the calling field, aligned with its left edge and with 8 px collision padding.
 Its width is `min(800px, available width)` and its height is
 `min(max(80vh, 320px), available height)`; the body fills the panel and keeps the composer at
@@ -3702,8 +3704,11 @@ including its installed web plugins before a run is opened. A mini-app adds an e
 `PanelAction`, retains connection management and the status, sign-in, and retry controls when
 the selected environment is not connected. That fallback Server page shows only the selected
 environment; the gear opens management of all configured connections.
-The commands (Home, Runs, Switch environment, Server, New run, Refresh) stay in the view's
-`view/title` menu. The shared server header additionally exposes the logo and view entries.
+The first action in the view's `view/title` menu is "Runs" (`ragents.switchRun`, history icon).
+Its native Quick Pick reads the selected environment's existing `RunStore` and matches titles
+and folder paths. It marks the current run and opens a choice through `selectRun`.
+Switch environment, Home, All runs (`ragents.showRuns`), Server, New run and Refresh remain available.
+The shared server header additionally exposes the logo and view entries.
 `panel/PanelHeader.tsx` gives local Server management a back arrow and title; Runs needs no back
 arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` also
 work while the server's iframe is shown. The server-environment
@@ -3826,7 +3831,12 @@ stays full width. The Runs search field and run rows share the same bounded colu
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the
 document and moving focus scrolls only the page.
 
-**Runs** is the first header entry (`page=runs`) even when a plugin page is home.
+**Runs** is the first header entry even when a plugin page is home. In an open run it anchors
+a popover with a focused search field, a scrollable list and "All runs" (`page=runs`).
+`RunSwitcher` filters the current connection's runs with `matchesRun` and displays `RunLine`
+rows with the latest activity first. A check marks the current run. Arrow keys move focus.
+Enter opens a choice through the same navigation as the full list. Escape dismisses the popover.
+On other pages the entry opens Runs directly.
 Below 1200 pixels of panel content width, `RunsPage` places `StartMenu` beside the view tabs
 and omits the start heading. The Runs H1 remains available to screen readers. The primary button starts the listed default template
 or, if there is none and `canCreateFree` allows it, "New chat". The "Templates" dropdown

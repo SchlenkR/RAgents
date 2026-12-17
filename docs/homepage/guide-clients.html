@@ -1173,9 +1173,12 @@ needs no checkout; it fetches the host from <code>@schlenkr/ragents</code> when 
 or local profile.</p>
 <p>The extension shows the selected server&#39;s home, Runs, plugin views, and run panel, plus its own
 &quot;Server&quot; configuration page. All appear in the RAgents panel of VS Code&#39;s secondary sidebar.
-Navigation and commands live in the view title bar: Home, Runs, &quot;Switch environment&quot;
-(server-environment icon), Server (gear), &quot;New run&quot;, and &quot;Refresh&quot;. They remain available while
-showing a run. Home and the logo open the resolved home; Runs always opens the fixed run view.
+The first title bar button, &quot;Runs&quot; (history icon), opens a Quick Pick for the selected environment.
+Type part of a title or folder to narrow the list. Each entry shows its status and last activity.
+&quot;Current run&quot; marks the open run. Press Enter to switch in place or Escape to cancel.
+&quot;All runs&quot; (list icon) opens the complete Runs page.</p>
+<p>The view title bar also offers &quot;Switch environment&quot; (server-environment icon), Home, Server
+(gear), &quot;New run&quot;, and &quot;Refresh&quot;. Home and the logo open the resolved home.
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.</p>
 <p>&quot;Switch environment&quot; opens VS Code&#39;s native Quick Pick for configured servers and local profiles.
@@ -1197,6 +1200,10 @@ without a separate toolbar row. Mini-app buttons use the remaining width between
 then continue over the full width in further rows. VS Code opens mini-apps in editor tabs; the
 browser opens them in its workspace. A narrow panel shows labelled buttons as icons before it
 wraps anything, in the same order as in the browser.</p>
+<p>In an open run, &quot;Runs&quot; beside the logo opens a search field above the current server&#39;s runs,
+most recent first. A check marks the open run. Type to filter, move with the Up and Down keys,
+and press Enter to open a run in the same panel. Escape closes the list. Choose &quot;All runs&quot;
+at the bottom to see the full page with templates and sharing controls.</p>
 <p>Runs is always the first view beside the logo. A plugin can add further views with an icon and
 title; the open entry is highlighted, and a tight header shows only the icons. A plugin view
 replaces Runs or the open run as plain content on the normal background, and the main area scrolls

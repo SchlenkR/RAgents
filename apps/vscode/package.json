@@ -72,8 +72,14 @@
         "icon": "$(home)"
       },
       {
-        "command": "ragents.showRuns",
+        "command": "ragents.switchRun",
         "title": "Runs",
+        "category": "RAgents",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ragents.showRuns",
+        "title": "All runs",
         "category": "RAgents",
         "icon": "$(list-unordered)"
       },
@@ -152,24 +158,29 @@
     "menus": {
       "view/title": [
         {
-          "command": "ragents.selectEnvironment",
+          "command": "ragents.switchRun",
           "when": "view == ragents.runPanel",
           "group": "navigation@0"
         },
         {
-          "command": "ragents.showStart",
+          "command": "ragents.selectEnvironment",
           "when": "view == ragents.runPanel",
           "group": "navigation@1"
         },
         {
-          "command": "ragents.showRuns",
+          "command": "ragents.showStart",
           "when": "view == ragents.runPanel",
           "group": "navigation@2"
         },
         {
-          "command": "ragents.showConnections",
+          "command": "ragents.showRuns",
           "when": "view == ragents.runPanel",
           "group": "navigation@3"
+        },
+        {
+          "command": "ragents.showConnections",
+          "when": "view == ragents.runPanel",
+          "group": "navigation@4"
         },
         {
           "command": "ragents.newRun",

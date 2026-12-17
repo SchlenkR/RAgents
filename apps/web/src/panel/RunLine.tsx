@@ -1,6 +1,7 @@
 import { cn } from "cn";
-import { EyeIcon, FolderIcon, LockIcon, Share2Icon, Trash2Icon, UsersIcon } from "lucide-react";
+import { CheckIcon, EyeIcon, FolderIcon, LockIcon, Share2Icon, Trash2Icon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { folderOf } from "../run-overview";
 import { sharedWithYouLabel } from "../run-sharing";
 import { Button, Checkbox, InteractiveItem, RunStateIcon, shortTime, Tooltip, TooltipContent, TooltipTrigger } from "../ui";
 import { runStateLabel } from "../ui/state-icon";
@@ -9,7 +10,6 @@ import { ConfirmDialog } from "./PanelDialogs";
 
 export const canDeleteRun = (connection: ConnectionView, run: ConnectionRun): boolean => connection.canDelete !== false && run.sharedAccess === undefined;
 
-const folderOf = (run: ConnectionRun) => run.details?.find((detail) => detail.icon === "folder");
 const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) || path;
 
 const matches = (value: string, query: string) => value.toLocaleLowerCase("en-US").includes(query);
@@ -25,10 +25,11 @@ interface RunRow {
   inline: string;
 }
 
-export function RunList({ label, runs, query, selecting = false, children }: {
+export function RunList({ label, runs, query, compact = false, selecting = false, children }: {
   label: string;
   runs: readonly ConnectionRun[];
   query: string;
+  compact?: boolean;
   selecting?: boolean;
   children: (row: RunRow) => ReactNode;
 }) {
@@ -56,13 +57,13 @@ export function RunList({ label, runs, query, selecting = false, children }: {
     : "grid-cols-[auto_minmax(0,1fr)_fit-content(min(30%,11em))_max(3.5rem,4em)]";
   return <ul aria-label={label} className={cn("grid min-w-0 gap-x-2", columns)}>
     {rows.map(({ run, group, details, day }, index) => {
-      const time = day === today ? shortTime(run.updatedAt, now.getTime()) : clock.format(run.updatedAt);
+      const time = compact || day === today ? shortTime(run.updatedAt, now.getTime()) : clock.format(run.updatedAt);
       const hits = query ? details.filter((value) => matches(value, query)) : [];
       const differences = group.count > 1 ? details.filter((value) => !group.common.has(value)) : [];
       const context = differences.length ? differences : details;
       const inline = hits.length ? hits : query || group.count > 1 ? context : [];
       return <Fragment key={run.id}>
-        {day !== rows[index - 1]?.day && <li className="col-span-full" role="presentation">
+        {!compact && day !== rows[index - 1]?.day && <li className="col-span-full" role="presentation">
           <h3 className="type-meta mt-3 mb-1 px-2 font-semibold text-muted-foreground">
             {day === today ? "Today" : day === yesterday ? "Yesterday" : date.format(run.updatedAt)}
           </h3>
@@ -73,8 +74,9 @@ export function RunList({ label, runs, query, selecting = false, children }: {
   </ul>;
 }
 
-export function RunLine({ run, time, inline, selecting = false, selectable = true, selected, onOpen, onToggle, onShare, sharingOpen = false, onDelete, children }: RunRow & {
+export function RunLine({ run, time, inline, current, selecting = false, selectable = true, selected, onOpen, onToggle, onShare, sharingOpen = false, onDelete, children }: RunRow & {
   selecting?: boolean;
+  current?: boolean;
   selectable?: boolean;
   selected?: boolean;
   onOpen: () => void;
@@ -98,7 +100,7 @@ export function RunLine({ run, time, inline, selecting = false, selectable = tru
     date.format(run.updatedAt), clock.format(run.updatedAt),
   ].filter(Boolean).join(" / ");
   // The tooltip exposes the full title, folder and metadata even when the row truncates them.
-  return <li className={cn("group/run col-span-full grid min-w-0 grid-cols-subgrid items-center rounded-md px-2",
+  return <li aria-current={current || undefined} className={cn("group/run col-span-full grid min-w-0 grid-cols-subgrid items-center rounded-md px-2",
     selected ? "bg-selected" : "hover:bg-hover focus-within:bg-hover")}>
     {selecting && (selectable
       ? <Checkbox aria-label={`Select ${run.title}`} checked={selected === true} onCheckedChange={() => onToggle?.()} />
@@ -113,6 +115,7 @@ export function RunLine({ run, time, inline, selecting = false, selectable = tru
           : <RunStateIcon notice={run.notice} open={run.pendingActions} state={run.state} />}
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate type-body">{run.title}</span>
+          {current && <CheckIcon aria-hidden className="size-4 flex-none text-primary" />}
           {share && <span className="flex flex-none text-muted-foreground" aria-label={share}><ShareIcon aria-hidden className="size-3.5" /><span className="sr-only">{share}</span></span>}
           {inline && <span data-cell="details" className="type-meta max-w-[45%] shrink-0 truncate text-muted-foreground">{inline}</span>}
         </span>

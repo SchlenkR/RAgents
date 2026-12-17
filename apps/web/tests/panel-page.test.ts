@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { RunSwitcher, RunSwitcherContent } from "../src/run-panel/RunSwitcher";
 import { PanelPage } from "../src/panel/PanelPage";
 import { canDeleteRun, matchesRun, RunLine, RunList } from "../src/panel/RunLine";
 import { isPanelActionMessage, isPanelStateMessage, type PanelState, type ConnectionView } from "../src/panel/contract";
@@ -295,6 +296,28 @@ test("one grid groups local days, with full metadata in the row description and 
     label: "Runs", query: "main", runs: [review], children: (row) => createElement(RunLine, { ...row, onOpen: () => {} }),
   }));
   assert.match(result, /data-cell="details"[^>]*>main</);
+});
+
+test("run history keeps the Runs trigger and lists compact rows before All runs", () => {
+  const runs = [
+    { ...connection().runs[0]!, id: "older", title: "Review", updatedAt: Date.now() - 172_800_000,
+      details: [{ label: "Workspace", text: "/work/project", icon: "folder" as const }] },
+    ...connection().runs,
+  ];
+  const props = { current: "older", runs, onOpen: () => {}, onAll: () => {} };
+  const button = renderToStaticMarkup(createElement(RunSwitcher, props));
+  assert.match(button, /aria-label="Runs"/);
+  assert.match(button, /aria-expanded="false"/);
+  assert.match(button, /data-header-label="pages"/);
+  const html = renderToStaticMarkup(createElement(RunSwitcherContent, { ...props, inputRef: null, onClose: () => {} }));
+  assert.match(html, /aria-label="Search runs".*>Night bus round<.*aria-current="true".*>Review<.*lucide-check.*>project<.*>2d<.*>All runs</s);
+  assert.equal(html.match(/aria-current="true"/g)?.length, 1);
+  assert.equal(html.match(/data-cell="time"/g)?.length, 2);
+  assert.match(html, /aria-label="running"/);
+  assert.doesNotMatch(html, /<h3|Delete run|Share \.\.\.|New chat/);
+  assert.equal(runs[0]!.id, "older");
+  const empty = renderToStaticMarkup(createElement(RunSwitcherContent, { ...props, runs: [], inputRef: null, onClose: () => {} }));
+  assert.match(empty, /No runs\..*>All runs</s);
 });
 
 const sharedRuns: ConnectionView["runs"] = [

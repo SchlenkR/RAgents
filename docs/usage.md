@@ -160,7 +160,8 @@ in the run's tool popout.
 
 ## Switch runs
 
-Click Runs beside the logo to see the permitted templates and complete run list. The logo
+In an open run, click Runs beside the logo to search the current server's runs. Choose a run
+to open it in the same panel, or choose "All runs" for the templates and complete list. The logo
 ("Home") opens the home view. A plugin may make its own view the home; Runs always remains reachable
 as the first header entry. If several visible plugin views claim the home, the one with the lowest
 order wins, then its ID in case-sensitive lexical string order, independent of browser locale.
@@ -1338,9 +1339,13 @@ or local profile.
 
 The extension shows the selected server's home, Runs, plugin views, and run panel, plus its own
 "Server" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
-Navigation and commands live in the view title bar: Home, Runs, "Switch environment"
-(server-environment icon), Server (gear), "New run", and "Refresh". They remain available while
-showing a run. Home and the logo open the resolved home; Runs always opens the fixed run view.
+The first title bar button, "Runs" (history icon), opens a Quick Pick for the selected environment.
+Type part of a title or folder to narrow the list. Each entry shows its status and last activity.
+"Current run" marks the open run. Press Enter to switch in place or Escape to cancel.
+"All runs" (list icon) opens the complete Runs page.
+
+The view title bar also offers "Switch environment" (server-environment icon), Home, Server
+(gear), "New run", and "Refresh". Home and the logo open the resolved home.
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.
 
@@ -1364,6 +1369,11 @@ without a separate toolbar row. Mini-app buttons use the remaining width between
 then continue over the full width in further rows. VS Code opens mini-apps in editor tabs; the
 browser opens them in its workspace. A narrow panel shows labelled buttons as icons before it
 wraps anything, in the same order as in the browser.
+
+In an open run, "Runs" beside the logo opens a search field above the current server's runs,
+most recent first. A check marks the open run. Type to filter, move with the Up and Down keys,
+and press Enter to open a run in the same panel. Escape closes the list. Choose "All runs"
+at the bottom to see the full page with templates and sharing controls.
 
 Runs is always the first view beside the logo. A plugin can add further views with an icon and
 title; the open entry is highlighted, and a tight header shows only the icons. A plugin view

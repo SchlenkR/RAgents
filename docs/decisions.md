@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-17: Switch runs from the open panel
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+Searching for another run should leave the current conversation in place until the user
+chooses one. The header popover and the VS Code history picker use the current server's
+existing list and navigation so they need no extra polling. "All runs" keeps templates,
+sharing and deletion reachable.
+
 ## 2026-12-17: Keep local runs per VS Code workspace and discover nearby hosts
 
 Chapters `spec/core.md`, `spec/profiles.md`, `spec/plugins.md`, `usage.md` and `operations.md`.

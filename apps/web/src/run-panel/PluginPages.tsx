@@ -1,17 +1,20 @@
+import type { ReactNode } from "react";
 import { RenderBoundary } from "../RenderBoundary";
 import type { PageContribution } from "../PluginRegistry";
 import { Button, HeaderLabel } from "../ui";
 import { headerGroupClass } from "./RunHeader";
 
 /** One button per plugin page in the top bar, with its icon and title; the titles are the first labels the header collapses. The open page's button is highlighted. */
-export function PageButtons({ active, onOpen, pages }: {
+export function PageButtons({ active, children, onOpen, pages }: {
   active: string | undefined;
+  children?: ReactNode;
   onOpen: (pageId: string) => void;
   pages: readonly Pick<PageContribution, "id" | "Icon" | "title">[];
 }) {
-  if (pages.length === 0) return null;
+  if (!children && pages.length === 0) return null;
   return (
     <nav aria-label="Pages" className={headerGroupClass}>
+      {children}
       {pages.map(({ id, Icon, title }) => (
         <Button aria-current={id === active ? "page" : undefined} aria-label={title} key={id}
           onClick={() => { if (id !== active) onOpen(id); }} variant="ghost">

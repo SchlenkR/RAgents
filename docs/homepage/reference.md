@@ -9110,7 +9110,7 @@ export declare function HeaderDropdown({ open, onOpenChange, label, trigger, anc
     initialFocus?: ComponentProps<typeof PopoverContent>["initialFocus"];
     keepMounted?: boolean;
     role?: "dialog" | "region";
-    variant?: "default" | "chat";
+    variant?: "default" | "chat" | "search";
     ref?: Ref<HTMLDivElement>;
 }): import("react").JSX.Element;
 export {};

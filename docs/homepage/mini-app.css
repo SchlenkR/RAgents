@@ -886,6 +886,9 @@
   .w-\[min\(24rem\,var\(--available-width\)\)\] {
     width: min(24rem, var(--available-width));
   }
+  .w-\[min\(36rem\,var\(--available-width\)\)\] {
+    width: min(36rem, var(--available-width));
+  }
   .w-\[min\(100\%\,380px\)\] {
     width: min(100%, 380px);
   }
