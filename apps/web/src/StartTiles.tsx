@@ -2,7 +2,7 @@ import { ChevronDownIcon, PlayIcon, PlusIcon, SlidersHorizontalIcon } from "luci
 import { canStartEntry, type AccessContext } from "../../../packages/ragents/src/access";
 import type { ConnectionEntry } from "./panel/contract";
 import type { PluginRegistry } from "./PluginRegistry";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "./ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Spinner } from "./ui";
 import { focusRing } from "./ui/interaction";
 
 const NEW_CHAT = { title: "New chat", description: "Empty run; the task takes shape in the chat." };
@@ -95,15 +95,11 @@ export function StartMenu(props: StartProps) {
   const disabled = props.disabled || busy;
   const Icon = primary && startIcons[primary.action];
   if (!primary && !others.length) return null;
-  // A truncated default still needs its full template title and description.
   return <div className="flex min-w-0 max-w-[48%] shrink-0 items-center gap-0.5">
-    {primary && Icon && <Tooltip>
-      <TooltipTrigger aria-busy={busy || undefined} aria-description={primary.description} aria-label={startLabel(primary.action, primary.title)}
-        disabled={disabled} onClick={primary.onClick} render={<Button disabled={disabled} className="min-w-0 shrink" size="sm" />}>
-        {busy ? <><Spinner />Starting ...</> : <><Icon aria-hidden /><span className="truncate">{primary.title}</span></>}
-      </TooltipTrigger>
-      <TooltipContent className="pointer-events-none block [overflow-wrap:anywhere]">{startLabel(primary.action, primary.title)} - {primary.description}</TooltipContent>
-    </Tooltip>}
+    {primary && Icon && <Button aria-busy={busy || undefined} aria-description={primary.description} aria-label={startLabel(primary.action, primary.title)}
+      className="min-w-0 shrink" disabled={disabled} onClick={primary.onClick} size="sm">
+      {busy ? <><Spinner />Starting ...</> : <><Icon aria-hidden /><span className="truncate">{primary.title}</span></>}
+    </Button>}
     {others.length > 0 && <DropdownMenu>
       <DropdownMenuTrigger aria-busy={!primary && busy || undefined} aria-label="Templates" disabled={disabled}
         render={<Button className="min-w-0" size={primary ? "icon-sm" : "sm"} />}>
