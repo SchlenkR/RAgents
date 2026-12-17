@@ -1,7 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { ZoomInIcon } from "lucide-react";
-import { createNativeTitleRemover } from "./native-title";
+import { useNoNativeTitles } from "./native-title";
 import { ImageViewer } from "./image-viewer";
 
 const ImageGroupContext = createContext(false);
@@ -22,18 +20,16 @@ export function ImagePreviewGroup({ children }: { children: ReactNode }) {
 }
 
 function ImageGroup({ children }: { children: ReactNode }) {
+  useNoNativeTitles();
   const root = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const [opened, setOpened] = useState<{ src: string; alt: string; fileName: string }>();
-  const [hint, setHint] = useState<{ x: number; y: number }>();
 
   useLayoutEffect(() => {
     const element = root.current!;
-    const removeTitles = createNativeTitleRemover();
     const originals = new Map<HTMLElement, { role: string | null; label: string | null; tabIndex: string | null }>();
     const images = () => [...element.querySelectorAll<HTMLImageElement>("img")].filter((image) => !image.closest('[data-slot="image-preview"], [data-slot="image-viewer"]'));
     const enhance = () => {
-      removeTitles(element);
       for (const image of images()) {
         const trigger = image.closest<HTMLAnchorElement>("a") ?? image;
         if (!originals.has(trigger)) originals.set(trigger, { role: trigger.getAttribute("role"), label: trigger.getAttribute("aria-label"), tabIndex: trigger.getAttribute("tabindex") });
@@ -44,7 +40,7 @@ function ImageGroup({ children }: { children: ReactNode }) {
     };
     enhance();
     const observer = new MutationObserver(enhance);
-    observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "alt", "title"] });
+    observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "alt"] });
     return () => {
       observer.disconnect();
       for (const [image, original] of originals) {
@@ -62,7 +58,6 @@ function ImageGroup({ children }: { children: ReactNode }) {
   };
   const open = (image: HTMLImageElement) => {
     returnFocus.current = image.closest<HTMLAnchorElement>("a") ?? image;
-    setHint(undefined);
     setOpened({ src: image.currentSrc || image.src, alt: image.alt, fileName: fileNameOf(image) });
   };
   return <>
@@ -82,23 +77,8 @@ function ImageGroup({ children }: { children: ReactNode }) {
         event.stopPropagation();
         open(image);
       }}
-      onPointerOver={(event) => {
-        const image = imageOf(event.target);
-        if (!image) return;
-        const bounds = image.getBoundingClientRect();
-        setHint({ x: bounds.right - 28, y: bounds.top + 6 });
-      }}
-      onPointerOut={() => setHint(undefined)}
-      onFocusCapture={(event) => {
-        const image = imageOf(event.target);
-        if (!image) return;
-        const bounds = image.getBoundingClientRect();
-        setHint({ x: bounds.right - 28, y: bounds.top + 6 });
-      }}
-      onBlurCapture={() => setHint(undefined)}
       ref={root}
     >{children}</div>
-    {hint && createPortal(<span aria-hidden className="pointer-events-none fixed z-[110] bg-background/90 p-1 text-foreground" style={{ left: hint.x, top: hint.y }}><ZoomInIcon className="size-4" /></span>, document.body)}
     {opened && <ImageViewer {...opened} onClose={() => setOpened(undefined)} returnFocus={returnFocus} />}
   </>;
 }

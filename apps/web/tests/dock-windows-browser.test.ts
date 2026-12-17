@@ -18,7 +18,7 @@ test("browser tab grips split and move only their window from a group", options,
   assert.equal(await groups.count(), 1);
   await tab("Notes").click();
   await panel("Notes").getByRole("textbox", { name: "App draft" }).fill("Keep the notes draft");
-  const notesFrame = panel("Notes").locator('iframe[title="App frame"]');
+  const notesFrame = panel("Notes").locator('iframe[aria-label="App frame"]');
   const frame = await notesFrame.elementHandle();
   const frameIdentity = await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity"));
   const grip = groups.first().getByRole("button").filter({ has: page.locator("[data-dock-grip]") });
@@ -830,8 +830,8 @@ test("browser context menus move buttons in both directions by keyboard and poin
   await page.keyboard.press("Enter");
   const notes = panel("Notes");
   await notes.getByRole("textbox", { name: "App draft", exact: true }).fill("App draft survives");
-  await notes.frameLocator('iframe[title="App frame"]').getByRole("textbox", { name: "Frame draft", exact: true }).fill("Frame draft survives");
-  const frame = await notes.locator('iframe[title="App frame"]').elementHandle();
+  await notes.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft", exact: true }).fill("Frame draft survives");
+  const frame = await notes.locator('iframe[aria-label="App frame"]').elementHandle();
   await page.waitForFunction((element) => typeof Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity") === "number", frame);
   const identity = await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity"));
   const mounts = await page.evaluate(() => window.dockingFixture.mounts.notes);
@@ -839,8 +839,8 @@ test("browser context menus move buttons in both directions by keyboard and poin
   assert.equal(await notes.isVisible(), true);
   await menuMove(button("Notes"), "header");
   assert.equal(await notes.getByRole("textbox", { name: "App draft", exact: true }).inputValue(), "App draft survives");
-  assert.equal(await notes.frameLocator('iframe[title="App frame"]').getByRole("textbox", { name: "Frame draft", exact: true }).inputValue(), "Frame draft survives");
-  assert.equal(await notes.locator('iframe[title="App frame"]').evaluate((element, original) => element === original, frame), true);
+  assert.equal(await notes.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft", exact: true }).inputValue(), "Frame draft survives");
+  assert.equal(await notes.locator('iframe[aria-label="App frame"]').evaluate((element, original) => element === original, frame), true);
   assert.equal(await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity")), identity);
   assert.equal(await page.evaluate(() => window.dockingFixture.mounts.notes), mounts);
 

@@ -75,13 +75,13 @@ test("opening, selecting again and closing write the tab per run to browser stor
   assert.equal(values.has(runPanelWorkspaceStorageKey("run-b")), false);
 });
 
-test("the sidebar shows the available tabs in their order, the open one pressed, one dot for a badge or new items, tooltip instead of title", () => {
+test("the sidebar shows the available tabs in their order, the open one pressed, and one dot for a badge or new items", () => {
   const ordered = [...tabs].sort((left, right) => left.order - right.order);
   const html = renderToStaticMarkup(createElement(RunPanelRail, { navigation: navigationFor("documents"), onClose: () => {}, open: true, pendingTabIds: ["files"], session, tabs: ordered }));
   assert.deepEqual(attribute(html, "aria-label"), ["Sidebar tabs", "Executions", "Documents", "Files"]);
   assert.deepEqual(attribute(html, "aria-pressed"), ["false", "true", "false"]);
   assert.deepEqual(attribute(html, "title"), []);
-  assert.deepEqual(attribute(html, "data-slot").filter((slot) => slot === "tooltip-trigger").length, 3);
+  assert.deepEqual(attribute(html, "aria-description"), ["New activity"]);
   assert.match(html, /data-slot="badge"[^>]*><span class="sr-only">3<\/span>/);
   assert.match(html, /<span class="sr-only">New activity<\/span>/);
   assert.equal((html.match(/rounded-full bg-info/g) ?? []).length, 2, "Documents with its count and Files with new activity each show one dot");

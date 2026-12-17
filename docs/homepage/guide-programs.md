@@ -104,7 +104,7 @@ state; `context.capabilities.call(functionName, input)` invokes a declared funct
 state. An actor chat can use this handle to show exactly that actor's conversation.
 
 The view runs in a host iframe with restricted browser permissions. Its accessible name comes
-from `aria-label`; an empty `title` prevents a browser tooltip over the content. Forms, including
+from `aria-label`. Forms, including
 `Form`, may use `onSubmit`; the handler prevents the default action, because a native submission
 to a URL stays blocked. In a search interface, a form with a `type="submit"` button lets Enter and
 the button share one handler. Test this interaction in the host frame, not only in a standalone
@@ -248,8 +248,8 @@ changing card dimensions.
 Cards clip their content at the outer rounded corners while shadows and connections remain
 visible outside. Active cards and work indicators animate subtly only with `running=true`; a
 missing or false value suppresses animation without changing the reported status. The system's
-reduced-motion preference also disables animation. Hovering a title or item reveals complete
-labels, status, and details. `detailLevel="full"` instead shows all text and status rows in the
+reduced-motion preference also disables animation. Accessible names include complete labels,
+status, and details. `detailLevel="full"` shows all text and status rows in the
 cards. Edges can have labels, and `direction` chooses a rightward or downward layout. Automatic
 layout reserves at least 52 layout pixels between adjacent cards and 94 between levels, with
 labels allowed to require more. An edge with `kind: "return"` draws a return path outside the

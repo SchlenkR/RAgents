@@ -1129,8 +1129,8 @@ A plugin view or a caller that knows the template ID can still start it with the
 server stopped receive a continuation on its next start. Choose &quot;Stay interrupted&quot; to turn
 this off for the run. A profile can disable continuation for all its runs.</p>
 <p>The controls below the message stay on one line in the browser and VS Code. In narrow panels,
-the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
-focus it with Tab to read its message.</p>
+the agent, model, reasoning level, and access menus use icons. Warnings and errors appear
+above the input.</p>
 <p>The default is &quot;Isolated&quot;. For workstation folders, a profile can default to &quot;Full access&quot;.
 When &quot;Isolated&quot; is the only option, the chat input omits the shield. Otherwise the owner can
 change the level before or during the run. On the server, &quot;Full access&quot; needs administrator
@@ -1145,7 +1145,7 @@ Server commands use the server process sandbox and network policy. On macOS and 
 commands use the workstation OS sandbox, their own home and temporary folder, and an environment
 without secrets; network access includes loopback and the local network. On Windows the file tools
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
-warning icon beside the shield and run details explain this limit. Inspect process and device
+warning above the input and the run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host&#39;s process resources.
 &quot;Full access&quot; permits every path available to that machine&#39;s account and unrestricted commands.
 Workstation commands inherit the environment. VS Code also adds the workstation secrets
@@ -1212,7 +1212,7 @@ it shows a mini-app that lives elsewhere, one of your global apps or an app of a
 as a read-only window of this run: it always shows the app&#39;s current state, runs nothing, and
 &quot;Remove&quot; in the window takes it away again. You can also ask the agent to show a global app by its
 name. Window buttons keep their names and continue on another row when needed.
-Header actions such as &quot;Show app...&quot; use icons. Hover or focus a button to see its action.
+Header actions such as &quot;Show app...&quot; use icons.
 Drag a button between the sidebar rail and header to choose where it lives, or right-click it
 and choose &quot;Move to header&quot; or &quot;Move to sidebar&quot;. Shift+F10 opens the same menu from the keyboard.
 Moving a button keeps its panel&#39;s open state; &quot;Reset layout&quot; restores the plugin defaults.

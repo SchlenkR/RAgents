@@ -80,6 +80,7 @@ test("a stopped run shows a compact status without a continuation button, also w
   const notice = (view: RunView, operable = true) => renderToStaticMarkup(createElement(RunAccessScope, { operable, stoppable: operable }, createElement(StoppedRunNotice, { runId: "run-a", view })));
   const stoppedView = viewOf({ runStoppedState: true, inputs: [input("a", "coordinator"), input("b", "worker"), input("c", "worker")] });
   assert.match(notice(stoppedView), /aria-label="Stopped - 3 inputs waiting"/);
+  assert.match(notice(stoppedView), />Stopped - 3 inputs waiting<\/span>/);
   assert.match(notice(stoppedView, false), /aria-label="Stopped - 3 inputs waiting"/);
   assert.doesNotMatch(notice(stoppedView), /<button|<h\d/);
   assert.equal(notice(viewOf({})), "");

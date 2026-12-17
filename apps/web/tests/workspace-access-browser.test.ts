@@ -82,20 +82,22 @@ test("forced isolation hides the picker and its reason while a full run can retu
   assert.equal(await control.isDisabled(), true);
 });
 
-test("workstation command isolation limits appear in a tooltip and in details", browserOnly, async (context) => {
+test("workstation command isolation limits appear above the input and in details", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
   await page.goto(url + "?workstation&windows");
   const control = page.getByRole("combobox", { name: "Run access" });
   await control.waitFor();
   assert.match(await control.textContent() ?? "", /Isolated/);
   const notice = "Commands are not isolated on this machine.";
-  await page.getByRole("status", { name: notice }).hover();
-  await page.getByRole("tooltip").filter({ hasText: notice }).waitFor();
+  const warning = page.getByRole("status", { name: notice }).filter({ hasText: notice });
+  await warning.waitFor();
+  const bounds = await warning.boundingBox();
+  const input = await page.getByRole("textbox").boundingBox();
+  assert.ok(bounds && input && bounds.y + bounds.height <= input.y);
   await page.getByText("Reads follow the machine's blocked and allowed areas; writes stay in the run's writable folders and write grants. Secrets are removed from the environment. Commands are not isolated on this machine; the file rule applies to file tools only. Network access is unrestricted.", { exact: true }).waitFor();
   assert.equal(await page.locator("[title]").count(), 0);
   await page.goto(url + "?workstation&disconnected");
-  await page.getByRole("status", { name: /Command isolation is unknown/ }).focus();
-  await page.getByRole("tooltip").filter({ hasText: /until the workstation reconnects/ }).waitFor();
+  await page.getByRole("status", { name: /Command isolation is unknown/ }).filter({ hasText: /until the workstation reconnects/ }).waitFor();
 });
 
 test("the full composer keeps its controls on one line at each panel width", browserOnly, async (context) => {
@@ -111,7 +113,7 @@ test("the full composer keeps its controls on one line at each panel width", bro
       await page.locator("main").evaluate((element, width) => { element.style.width = width + "px"; }, width);
       const layout = await bar.evaluate((el) => {
         const row = el.getBoundingClientRect();
-        const controls = [...el.querySelectorAll("button, [data-slot=tooltip-trigger]")].map((control) => control.getBoundingClientRect());
+        const controls = [...el.querySelectorAll("button")].map((control) => control.getBoundingClientRect());
         return {
           height: row.height, overflow: el.scrollWidth - el.clientWidth,
           aligned: controls.every((box, index) => box.width > 0 && box.height > 0 && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 1

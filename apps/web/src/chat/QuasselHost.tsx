@@ -2,13 +2,11 @@ import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
 import { appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceValues } from "../appearance-options";
 import type { RunUrlResolver } from "../PluginRegistry";
-import { useNoNativeTitles } from "../ui/native-title";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
 
 /** quassel's pop-outs (tool call details) keep its own marker, so ui/quassel.css can style their contents. */
 function QuasselPopoverContent({ portalContainer, ...props }: QuasselPopoverContentProps) {
-  const root = useNoNativeTitles();
-  return <PopoverContent container={portalContainer} data-quassel-popover="" ref={root} {...props} />;
+  return <PopoverContent container={portalContainer} data-quassel-popover="" {...props} />;
 }
 
 function QuasselButton({ title, ...props }: QuasselButtonProps) {

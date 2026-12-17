@@ -1,8 +1,9 @@
+import { ComposerToolbar } from "./chat/ComposerNotice";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "cn";
 import type { RunPreparationMessage } from "../../server/src/run-preparation-contract";
 import { Button } from "./ui";
-import { ChatInputToolbar, type ChatInputHandle, ChatMessages, ChatPanel, type ChatAttachmentInput, type Message } from "@schlenkr/quassel";
+import { type ChatInputHandle, ChatMessages, ChatPanel, type ChatAttachmentInput, type Message } from "@schlenkr/quassel";
 import { chatCodeBlocks } from "./chat/QuasselHost";
 import { useAttachmentCapabilities } from "./chat/useAttachmentCapabilities";
 import type { PluginRegistry, SessionContext, SkillStartEntry } from "./PluginRegistry";
@@ -99,7 +100,7 @@ export function RunPreparationChat({ initialPrompt, entry, registry, sessionRef 
 
   return <section aria-label="Discuss task" className={cn(composerPlacement, messages.length === 0 && emptyComposerPlacement)}>
     <ChatPanel composer={<div>
-      <ChatInputToolbar {...attachments} disabled={operation === "starting"} sendDisabled={busy || attachments.sendDisabled}
+      <ComposerToolbar {...attachments} disabled={operation === "starting"} sendDisabled={busy || attachments.sendDisabled}
         initialValue={initialPrompt} onDraftChange={setDraft} onAttachmentsChange={(active) => {
           setHasAttachments(active);
           attachments.onAttachmentsChange(active);

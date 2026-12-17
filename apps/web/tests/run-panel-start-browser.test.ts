@@ -898,11 +898,8 @@ for (const host of ["browser", "vscode"] as const) {
       const share = await button("Share").boundingBox();
       const settings = await button("Settings").boundingBox();
       assert.ok(share && settings && Math.abs(share.width - settings.width) < 1, "A collapsed item is as wide as an icon button.");
-      const hint = page.locator('[data-slot="tooltip-content"]');
       await button("Share").hover();
-      await hint.filter({ hasText: /^Share$/ }).waitFor();
-      await page.mouse.move(400, 600);
-      await hint.waitFor({ state: "hidden" });
+      assert.equal(await page.getByRole("tooltip").count(), 0);
       assert.equal(await header.locator("[title]").count(), 0, "The header sets no native tooltips.");
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }

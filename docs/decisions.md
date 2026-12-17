@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-17: Remove tooltips from web views
+
+Chapters `spec/plugins.md`, `spec/actor-programs.md`, `usage.md` and `operations.md`.
+
+Hover hints can cover controls and are hard to reach on touch screens. The web panel and
+plugins keep accessible names and descriptions. Composer warnings and run lock reasons
+appear where users can act on them.
+
 ## 2026-12-17: Keep VS Code workstation secrets per connection
 
 Chapters `spec/plugins.md`, `usage.md` and `operations.md`.

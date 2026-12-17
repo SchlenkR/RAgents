@@ -470,8 +470,8 @@ server stopped receive a continuation on its next start. Choose "Stay interrupte
 this off for the run. A profile can disable continuation for all its runs.
 
 The controls below the message stay on one line in the browser and VS Code. In narrow panels,
-the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
-focus it with Tab to read its message.
+the agent, model, reasoning level, and access menus use icons. Warnings and errors appear
+above the input.
 
 The default is "Isolated". For workstation folders, a profile can default to "Full access".
 When "Isolated" is the only option, the chat input omits the shield. Otherwise the owner can
@@ -488,7 +488,7 @@ Server commands use the server process sandbox and network policy. On macOS and 
 commands use the workstation OS sandbox, their own home and temporary folder, and an environment
 without secrets; network access includes loopback and the local network. On Windows the file tools
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
-warning icon beside the shield and run details explain this limit. Inspect process and device
+warning above the input and the run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
 "Full access" permits every path available to that machine's account and unrestricted commands.
 Workstation commands inherit the environment. VS Code also adds the workstation secrets
@@ -568,7 +568,7 @@ it shows a mini-app that lives elsewhere, one of your global apps or an app of a
 as a read-only window of this run: it always shows the app's current state, runs nothing, and
 "Remove" in the window takes it away again. You can also ask the agent to show a global app by its
 name. Window buttons keep their names and continue on another row when needed.
-Header actions such as "Show app..." use icons. Hover or focus a button to see its action.
+Header actions such as "Show app..." use icons.
 Drag a button between the sidebar rail and header to choose where it lives, or right-click it
 and choose "Move to header" or "Move to sidebar". Shift+F10 opens the same menu from the keyboard.
 Moving a button keeps its panel's open state; "Reset layout" restores the plugin defaults.

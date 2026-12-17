@@ -31,8 +31,8 @@ server stopped receive a continuation on its next start. Choose "Stay interrupte
 this off for the run. A profile can disable continuation for all its runs.
 
 The controls below the message stay on one line in the browser and VS Code. In narrow panels,
-the agent, model, reasoning level, and access menus use icons. Hover over a warning icon or
-focus it with Tab to read its message.
+the agent, model, reasoning level, and access menus use icons. Warnings and errors appear
+above the input.
 
 The default is "Isolated". For workstation folders, a profile can default to "Full access".
 When "Isolated" is the only option, the chat input omits the shield. Otherwise the owner can
@@ -49,7 +49,7 @@ Server commands use the server process sandbox and network policy. On macOS and 
 commands use the workstation OS sandbox, their own home and temporary folder, and an environment
 without secrets; network access includes loopback and the local network. On Windows the file tools
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
-warning icon beside the shield and run details explain this limit. Inspect process and device
+warning above the input and the run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
 "Full access" permits every path available to that machine's account and unrestricted commands.
 Workstation commands inherit the environment. VS Code also adds the workstation secrets
@@ -129,7 +129,7 @@ it shows a mini-app that lives elsewhere, one of your global apps or an app of a
 as a read-only window of this run: it always shows the app's current state, runs nothing, and
 "Remove" in the window takes it away again. You can also ask the agent to show a global app by its
 name. Window buttons keep their names and continue on another row when needed.
-Header actions such as "Show app..." use icons. Hover or focus a button to see its action.
+Header actions such as "Show app..." use icons.
 Drag a button between the sidebar rail and header to choose where it lives, or right-click it
 and choose "Move to header" or "Move to sidebar". Shift+F10 opens the same menu from the keyboard.
 Moving a button keeps its panel's open state; "Reset layout" restores the plugin defaults.
@@ -183,8 +183,7 @@ errors remain visible. Locked runs show the cause and cannot be opened, but can 
 for deletion. If background deletion fails, the run returns as locked with the deletion cause;
 its delete action retries the cleanup. Other runs stay usable.
 Runs are grouped by the local day of their last activity, newest first. Each row shows the
-state, any open input count, title, folder when available, and time. Hover over the row or
-focus it to see the full title, owner, workspace, branch, and other available details.
+state, any open input count, title, folder when available, and time.
 Click the row to open the run. A dot beside the state marks activity you have not viewed yet.
 The read state belongs to your user on the server: a run you viewed in the browser
 also counts as read in VS Code and on your other devices, and other users learn nothing of it.
@@ -261,7 +260,7 @@ links and image addresses in this Markdown preview stay as written.
 and retains loaded content; Refresh retries it, and hiding the panel retains a loaded preview.
 
 Click an image in Documents, a Markdown report, or the chat's attachments to open it across
-the window. The preview shows a magnifier on hover. The viewer shows the file name; use the
+the window. The viewer shows the file name; use the
 wheel or trackpad pinch to zoom around the pointer and drag to pan when enlarged. + and -
 zoom, 0 fits, and the Fit/100 % button or double click switches size. Escape, Close, or a click
 outside the image closes the viewer and returns focus to the preview.
@@ -284,7 +283,7 @@ an error symbol and color.
 
 A local date separates days in all chats, including the inspector and mini-apps. With timestamps
 on, the time appears above the first entry of a turn, after a pause of at least five minutes
-and at a change of day. Hover over an entry or move keyboard focus into it to see its time.
+and at a change of day.
 The time switch applies to this chat. Settings under Appearance control placement across chats.
 Image attachments appear as compact
 thumbnails that open in the image viewer. Opening a chat loads its history in one update;
@@ -628,7 +627,6 @@ floating panels are clearly separated steps.
 Lavender marks the main actor, clay color other AI actors, mustard yellow
 TypeScript actors, and blue-gray the mini-apps. The fronts stay straight and even.
 Round buttons with an X close dialogs; a round arrow leads back to the previous view.
-The hints on the button name the respective action.
 Selected cards, rows, options, and tabs use a clearly tinted surface; hover stays subtler, and an
 open dropdown shows only a light fill. An expanded group row is not painted as selected.
 Maximize actions show selection through their icon and a subtle background, without a border
@@ -673,7 +671,7 @@ immediately to open chats and mini-apps. Each chat keeps its own visibility swit
 | Timestamp indent | 0, 4, 8 or 12 px from the chosen edge | 0 px | `ragents.timestampIndent` |
 
 The time appears above the first entry of a turn, after five minutes of inactivity and
-at the start of a new day. Hover or keyboard focus reveals the time of individual entries.
+at the start of a new day.
 
 ### Text size and zoom
 
@@ -1126,7 +1124,7 @@ needed.
 
 The overview and the open run share a compact header. The run title uses the same text size
 as the controls and appears in semibold. Actions such as "Share", "Run script" and "Show app..."
-always use icons. Hover over an icon or focus it with the keyboard to see its label.
+always use icons.
 
 When space gets short, a long title shortens to a few words. Page labels then give way from
 left to right, including "Global coordinator", followed by the environment and finally the
@@ -1180,8 +1178,7 @@ accessible names. The conversation has no separate bottom toolbar.
 
 The inspection rail on the right contains files, documents, functions, executions, and
 language-server diagnostics according to the run and your permissions. A small blue dot at the
-top right of a rail button means the view has content or new activity. Hover or focus a button
-to see its tooltip immediately to the left, above the flyout and workspace panels. Hover a button to
+top right of a rail button means the view has content or new activity. Hover a button to
 preview its view in a flyout; move away from both flyout and rail to hide it.
 Click a rail button to open or focus its flyout. X hides it. The flyout is 630 pixels wide,
 limited by the available space. Its keyboard-accessible "Move into layout" button restores the
@@ -1413,8 +1410,7 @@ visible chat input when it becomes writable, including a remembered chat partner
 Today's times show how recently a run changed. Earlier days show local clock times.
 Search matches the title, owner, full folder, branch, and other run details. "Hide ended"
 filters out finished runs. The search and actions stay visible as you scroll.
-Each row shows the state, title, folder name if available, and time. Hover over the row or
-focus it to see the full values, including the owner and branch. Search results and runs
+Each row shows the state, title, folder name if available, and time. Search results and runs
 with the same title and folder name show extra details beside the title. Sharing and
 deletion actions replace the time on hover or keyboard focus. They stay visible on touch
 devices. "Delete run ..." asks for confirmation. Locked runs show their cause and stay
@@ -1471,8 +1467,8 @@ turn for the actor. Other actors' work shows in the working-agent count below th
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
-active actor remains available, but no turn starts on its own. The status icon in the input bar
-shows "Stopped" or the number of waiting inputs on hover or focus. Your next message
+active actor remains available, but no turn starts on its own. Above the input, "Stopped"
+appears with the number of waiting inputs, if any. Your next message
 continues the run and reaches the primary actor together with everything that waited, your
 message last; other actors wait until directly addressed again.
 To stop a single actor for good, use "Stop" on its actor card. If a chat's actor has

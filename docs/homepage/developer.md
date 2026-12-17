@@ -962,7 +962,7 @@ OverflowTabs takes the controlled value and onValueChange; OverflowTabsList meas
 
 Choosing a hidden tab selects it and moves it to the end of the row. Arrow keys move between the visible tabs, Tab reaches the button, and the menu works with arrows, Enter, and Escape.
 
-iconOnly shows only each tab's icon and uses its label as accessible name and tooltip. id and controls link tabs to panels that are not TabsContent.
+iconOnly shows only each tab's icon and uses its label as accessible name. id and controls link tabs to panels that are not TabsContent.
 
 Contract fields: overflowTab.value, overflowTab.label, overflowTab.count, overflowTab.icon, overflowTab.id, overflowTab.controls.
 

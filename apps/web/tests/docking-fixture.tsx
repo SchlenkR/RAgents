@@ -57,7 +57,7 @@ const frameApi = { ...createActorProgramsApi("/fixture"), frameUrl: () => `data:
 function App(props: SurfaceElementContext) {
   useState(() => { mounts.notes = (mounts.notes ?? 0) + 1; return undefined; });
   if (withLiveState) return <ActorProgramSurfaceElement {...props} />;
-  return <><input aria-label="App draft" /><iframe className="min-h-0 flex-1" title="App frame" srcDoc={'<!doctype html><input aria-label="Frame draft"><script>window.identity = Math.random()</script>'} /></>;
+  return <><input aria-label="App draft" /><iframe className="min-h-0 flex-1" aria-label="App frame" srcDoc={'<!doctype html><input aria-label="Frame draft"><script>window.identity = Math.random()</script>'} /></>;
 }
 function LiveState({ session }: { session: SessionContext }) {
   const count = (session.runView as RunView).revision;

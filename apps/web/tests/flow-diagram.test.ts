@@ -136,6 +136,7 @@ createRoot(document.getElementById('root')).render(<App />);` },
   assert.equal(await flow.locator('.react-flow__edge-path').count(), 1);
   assert.match(await flow.locator('.react-flow__edge-path').getAttribute('marker-end') ?? '', /url/);
   assert.equal(await flow.getByRole('button', {name: 'Zoom in'}).count(), 1);
+  assert.equal(await flow.locator('[title]').count(), 0);
   await page.waitForFunction(() => document.querySelector('[aria-label="Task flow"] .react-flow__viewport')!.getAttribute('style')!.includes('scale(0.8)'));
   assert.ok(await flow.locator('.react-flow__node').first().evaluate(element => Math.abs(element.getBoundingClientRect().width - (element as HTMLElement).offsetWidth * 0.8) < 0.01), 'Interactive cards initially display at 80 percent of natural width');
   await flow.getByRole('button', {name: 'Zoom in'}).click();

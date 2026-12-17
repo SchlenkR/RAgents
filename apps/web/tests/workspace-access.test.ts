@@ -75,20 +75,20 @@ test("available access choices stay compact on a failed change or invalid presen
   const markup = renderControl(option("isolated", "server"), "The access change failed.");
   assert.match(markup, /aria-label="Run access"/);
   assert.match(markup, /role="alert"[^>]+aria-label="The access change failed\."/);
-  assert.doesNotMatch(markup, />The access change failed|\stitle=/);
+  assert.match(markup, />The access change failed\.<\/span>/);
   const invalid = renderControl(option(true, "server"));
   assert.match(invalid, /aria-label="Run access is unavailable\."/);
   assert.doesNotMatch(invalid, /aria-label="Run access"/);
 });
 
-test("workstation command isolation limits use a tooltip with an accessible label", () => {
+test("workstation command isolation limits are visible and have an accessible label", () => {
   for (const commandIsolation of ["unsupported", "unknown"] as const) {
     const markup = renderControl({
       ...option("isolated", "workstation"),
       presentation: { kind: "workspace-access", machine: "workstation", commandIsolation, fullAccessDisabledReason: null },
     });
     assert.match(markup, commandIsolation === "unsupported" ? /aria-label="Commands are not isolated on this machine/ : /aria-label="Command isolation is unknown until the workstation reconnects/);
-    assert.match(markup, /data-slot="tooltip-trigger"/);
-    assert.doesNotMatch(markup, />Command|\stitle=/);
+    assert.match(markup, /role="status"[^>]*>Command/);
+    assert.doesNotMatch(markup, /tooltip|\stitle=/);
   }
 });

@@ -83,6 +83,7 @@ test("a run line names the cause of a locked run with a lock icon and opens noth
     { id: "run-b", title: "Balcony", state: "idle", pendingActions: 0, updatedAt: Date.now() },
   ] })] }));
   assert.match(html, /aria-label="Locked: unsupported journal format 6"><svg[^>]*lucide-lock/);
+  assert.match(html, />Locked: unsupported journal format 6<\/span>/);
   assert.equal(html.match(/aria-description="Locked:/g)?.length, 1, "only the affected run carries the cause");
   assert.match(html, /<button\b(?=[^>]*aria-disabled="true")(?=[^>]*aria-label="Night bus round")[^>]*>/);
 });

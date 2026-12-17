@@ -344,15 +344,15 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   assert.ok(Math.abs(chatWidth - (await box(tab("Notes").locator(".."))).width) < 1, "tabs share the strip equally");
   await tab("Notes").click();
   await page.getByRole("textbox", { name: "App draft" }).fill("Unsent app");
-  await page.frameLocator('iframe[title="App frame"]').getByRole("textbox", { name: "Frame draft" }).fill("Inside frame");
-  const frame = await page.locator('iframe[title="App frame"]').elementHandle();
+  await page.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft" }).fill("Inside frame");
+  const frame = await page.locator('iframe[aria-label="App frame"]').elementHandle();
   const frameIdentity = await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity"));
   await startDrag(tab("Notes"), groups.first());
   await dropGuide("group-right");
   assert.equal(await groups.count(), 2);
   assert.equal(await page.getByRole("textbox", { name: "Chat draft" }).inputValue(), "Unsent chat");
   assert.equal(await page.getByRole("textbox", { name: "App draft" }).inputValue(), "Unsent app");
-  assert.equal(await page.locator('iframe[title="App frame"]').evaluate((element, original) => element === original, frame), true);
+  assert.equal(await page.locator('iframe[aria-label="App frame"]').evaluate((element, original) => element === original, frame), true);
   assert.equal(await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity")), frameIdentity);
   const notesGroup = groups.filter({ has: tab("Notes") });
   await notesGroup.getByRole("button", { name: "Maximize area", exact: true }).click();
@@ -401,34 +401,17 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   await page.getByRole("button", { name: "Close Notes", exact: true }).click();
   assert.equal(await groups.count(), 1);
   await view("Notes").click();
-  assert.equal(await page.frameLocator('iframe[title="App frame"]').getByRole("textbox", { name: "Frame draft" }).inputValue(), "Inside frame");
+  assert.equal(await page.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft" }).inputValue(), "Inside frame");
   assert.equal(await page.evaluate(() => window.dockingFixture.mounts.notes), 1);
 
   await rail.getByRole("button", { name: "Files", exact: true }).hover();
-  const railTooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Files$/ });
-  await railTooltip.waitFor({ timeout: 300 });
+  assert.equal(await page.getByRole("tooltip").count(), 0);
   assert.equal(await rail.getByRole("button", { name: "Files", exact: true }).getAttribute("title"), null);
   await sidebar.waitFor();
   assert.equal(Math.round((await box(page.locator("[data-dock-frame]"))).width), defaultSideWidth);
   const cornerRadius = await page.evaluate(() => `${parseFloat(getComputedStyle(document.documentElement).fontSize) / 2}px`);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
-    const tooltip = await railTooltip.evaluate(async (element) => {
-      await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
-      const bounds = element.getBoundingClientRect();
-      const pointerEvents = getComputedStyle(element).pointerEvents;
-      const previous = element.style.pointerEvents;
-      element.style.pointerEvents = "auto";
-      const uncovered = element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
-      element.style.pointerEvents = previous;
-      return { bounds: bounds.toJSON(), side: element.getAttribute("data-side"), pointerEvents, uncovered };
-    });
-    const buttonBox = await box(rail.getByRole("button", { name: "Files", exact: true }));
-    assert.equal(tooltip.side, "left");
-    assert.ok(Math.abs(buttonBox.x - tooltip.bounds.right - 8) < 1, "the tooltip appears 8px to the left of the rail button");
-    assert.ok(Math.abs(tooltip.bounds.y + tooltip.bounds.height / 2 - buttonBox.y - buttonBox.height / 2) < 2, "the tooltip is vertically centered on the rail button");
-    assert.equal(tooltip.pointerEvents, "none", "the tooltip leaves sidebar controls reachable");
-    assert.equal(tooltip.uncovered, true, `the tooltip is above the open flyout in the ${theme} theme`);
     for (const card of [page.locator("[data-dock-card]").first(), rail, page.locator("[data-dock-frame]")]) {
       const style = await card.evaluate((element) => {
         const computed = getComputedStyle(element);

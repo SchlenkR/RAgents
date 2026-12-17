@@ -159,7 +159,7 @@ immediately to open chats and mini-apps. Each chat keeps its own visibility swit
 | Timestamp indent | 0, 4, 8 or 12 px from the chosen edge | 0 px | `ragents.timestampIndent` |
 
 The time appears above the first entry of a turn, after five minutes of inactivity and
-at the start of a new day. Hover or keyboard focus reveals the time of individual entries.
+at the start of a new day.
 
 ### Text size and zoom
 
@@ -254,7 +254,7 @@ needed.
 
 The overview and the open run share a compact header. The run title uses the same text size
 as the controls and appears in semibold. Actions such as "Share", "Run script" and "Show app..."
-always use icons. Hover over an icon or focus it with the keyboard to see its label.
+always use icons.
 
 When space gets short, a long title shortens to a few words. Page labels then give way from
 left to right, including "Global coordinator", followed by the environment and finally the
@@ -308,8 +308,7 @@ accessible names. The conversation has no separate bottom toolbar.
 
 The inspection rail on the right contains files, documents, functions, executions, and
 language-server diagnostics according to the run and your permissions. A small blue dot at the
-top right of a rail button means the view has content or new activity. Hover or focus a button
-to see its tooltip immediately to the left, above the flyout and workspace panels. Hover a button to
+top right of a rail button means the view has content or new activity. Hover a button to
 preview its view in a flyout; move away from both flyout and rail to hide it.
 Click a rail button to open or focus its flyout. X hides it. The flyout is 630 pixels wide,
 limited by the available space. Its keyboard-accessible "Move into layout" button restores the
@@ -541,8 +540,7 @@ visible chat input when it becomes writable, including a remembered chat partner
 Today's times show how recently a run changed. Earlier days show local clock times.
 Search matches the title, owner, full folder, branch, and other run details. "Hide ended"
 filters out finished runs. The search and actions stay visible as you scroll.
-Each row shows the state, title, folder name if available, and time. Hover over the row or
-focus it to see the full values, including the owner and branch. Search results and runs
+Each row shows the state, title, folder name if available, and time. Search results and runs
 with the same title and folder name show extra details beside the title. Sharing and
 deletion actions replace the time on hover or keyboard focus. They stay visible on touch
 devices. "Delete run ..." asks for confirmation. Locked runs show their cause and stay
@@ -599,8 +597,8 @@ turn for the actor. Other actors' work shows in the working-agent count below th
 Every turn that no message of yours started carries a line about its trigger in the chat, such as
 "New turn, triggered by turn.finished of @implementer"; a message from another actor shows quoted below its line. "Stop run" stops all running turns, a
 running start, processes, and other external work, without confirmation. Every
-active actor remains available, but no turn starts on its own. The status icon in the input bar
-shows "Stopped" or the number of waiting inputs on hover or focus. Your next message
+active actor remains available, but no turn starts on its own. Above the input, "Stopped"
+appears with the number of waiting inputs, if any. Your next message
 continues the run and reaches the primary actor together with everything that waited, your
 message last; other actors wait until directly addressed again.
 To stop a single actor for good, use "Stop" on its actor card. If a chat's actor has

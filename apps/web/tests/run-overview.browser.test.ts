@@ -39,7 +39,7 @@ function App(){const[view,setView]=useState('runs');const now=new Date();const[s
     assert.ok(before);
     assert.equal(await actions.evaluate((node)=>getComputedStyle(node).opacity),'0');
     await workspace.hover();
-    await page.getByRole('tooltip').filter({hasText:'Branch: main'}).waitFor();
+    assert.equal(await page.getByRole('tooltip').count(),0);
     assert.equal(await time.isVisible(),false);
     assert.equal(await actions.evaluate((node)=>getComputedStyle(node).opacity),'1');
     assert.deepEqual(await workspace.boundingBox(),before);

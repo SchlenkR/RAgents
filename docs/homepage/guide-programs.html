@@ -813,7 +813,7 @@ state; <code>context.capabilities.call(functionName, input)</code> invokes a dec
 <code>context.actor</code> identifies the view&#39;s actor. Local drafts, selection, and focus stay in React
 state. An actor chat can use this handle to show exactly that actor&#39;s conversation.</p>
 <p>The view runs in a host iframe with restricted browser permissions. Its accessible name comes
-from <code>aria-label</code>; an empty <code>title</code> prevents a browser tooltip over the content. Forms, including
+from <code>aria-label</code>. Forms, including
 <code>Form</code>, may use <code>onSubmit</code>; the handler prevents the default action, because a native submission
 to a URL stays blocked. In a search interface, a form with a <code>type=&quot;submit&quot;</code> button lets Enter and
 the button share one handler. Test this interaction in the host frame, not only in a standalone
@@ -937,8 +937,8 @@ changing card dimensions.</p>
 <p>Cards clip their content at the outer rounded corners while shadows and connections remain
 visible outside. Active cards and work indicators animate subtly only with <code>running=true</code>; a
 missing or false value suppresses animation without changing the reported status. The system&#39;s
-reduced-motion preference also disables animation. Hovering a title or item reveals complete
-labels, status, and details. <code>detailLevel=&quot;full&quot;</code> instead shows all text and status rows in the
+reduced-motion preference also disables animation. Accessible names include complete labels,
+status, and details. <code>detailLevel=&quot;full&quot;</code> shows all text and status rows in the
 cards. Edges can have labels, and <code>direction</code> chooses a rightward or downward layout. Automatic
 layout reserves at least 52 layout pixels between adjacent cards and 94 between levels, with
 labels allowed to require more. An edge with <code>kind: &quot;return&quot;</code> draws a return path outside the

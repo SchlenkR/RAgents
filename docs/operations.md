@@ -951,7 +951,7 @@ inner sandbox is disabled at the initial launch because macOS does not support n
 there is no unrestricted retry. The profile and temporary data stay in the run's own folders.
 Server and Full-access browser launches retain their existing Chromium sandbox behavior.
 Windows has no OS sandbox: file tools apply the workstation rule and command environments keep
-only toolchain, locale, and terminal variables. The shield's warning tooltip, prompt, and run
+only toolchain, locale, and terminal variables. The warning above the input, prompt, and run
 details explain this limit. Full access keeps the developer's home and inherited environment after local approval.
 On a VS Code workstation, each Full access command also reads the workstation secrets
 saved for its connection in VS Code SecretStorage. Stored values override inherited ones.

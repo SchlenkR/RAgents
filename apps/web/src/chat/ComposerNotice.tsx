@@ -1,13 +1,20 @@
-import { CircleAlertIcon } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui";
+import { ChatInputToolbar } from "@schlenkr/quassel";
+import { createContext, useContext, useState, type ComponentProps } from "react";
+import { createPortal } from "react-dom";
 
-/** Composer notices need a tooltip so a long message never adds a row to the controls. */
+const NoticeArea = createContext<HTMLDivElement | null>(null);
+
+export function ComposerToolbar(props: ComponentProps<typeof ChatInputToolbar>) {
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
+  return <NoticeArea value={area}>
+    <div className="mb-1 empty:hidden" ref={setArea} />
+    <ChatInputToolbar {...props} />
+  </NoticeArea>;
+}
+
 export function ComposerNotice({ message, error = false }: { message: string; error?: boolean }) {
-  return <Tooltip>
-    <TooltipTrigger aria-label={message} className={error ? "text-destructive" : "text-warning"}
-      render={<span className="flex flex-none cursor-help items-center" role={error ? "alert" : "status"} tabIndex={0} />}>
-      <CircleAlertIcon aria-hidden className="size-4" />
-    </TooltipTrigger>
-    <TooltipContent role="tooltip">{message}</TooltipContent>
-  </Tooltip>;
+  const area = useContext(NoticeArea);
+  const notice = <span role={error ? "alert" : "status"} aria-label={message} data-slot="composer-notice"
+    className={`block type-meta whitespace-normal wrap-anywhere ${error ? "text-destructive" : "text-warning"}`}>{message}</span>;
+  return area ? createPortal(notice, area) : notice;
 }

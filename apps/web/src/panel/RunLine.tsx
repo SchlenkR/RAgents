@@ -3,7 +3,7 @@ import { CheckIcon, EyeIcon, FolderIcon, LockIcon, Share2Icon, Trash2Icon, Users
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { folderOf } from "../run-overview";
 import { sharedWithYouLabel } from "../run-sharing";
-import { Button, Checkbox, InteractiveItem, RunStateIcon, shortTime, Tooltip, TooltipContent, TooltipTrigger } from "../ui";
+import { Button, Checkbox, InteractiveItem, RunStateIcon, shortTime } from "../ui";
 import { runStateLabel } from "../ui/state-icon";
 import type { ConnectionRun, ConnectionView } from "./contract";
 import { ConfirmDialog } from "./PanelDialogs";
@@ -99,34 +99,33 @@ export function RunLine({ run, time, inline, current, selecting = false, selecta
     run.owner && `Owner: ${run.owner}`, ...(run.details ?? []).map((detail) => `${detail.label}: ${detail.text}`),
     date.format(run.updatedAt), clock.format(run.updatedAt),
   ].filter(Boolean).join(" / ");
-  // The tooltip exposes the full title, folder and metadata even when the row truncates them.
   return <li aria-current={current || undefined} className={cn("group/run col-span-full grid min-w-0 grid-cols-subgrid items-center rounded-md px-2",
     selected ? "bg-selected" : "hover:bg-hover focus-within:bg-hover")}>
     {selecting && (selectable
       ? <Checkbox aria-label={`Select ${run.title}`} checked={selected === true} onCheckedChange={() => onToggle?.()} />
       : <span aria-hidden />)}
-    <Tooltip>
-      <TooltipTrigger aria-pressed={toggling ? selected === true : undefined} aria-disabled={disabled}
-        aria-description={description} aria-label={run.title} render={<InteractiveItem />}
-        className={cn("row-start-1 grid min-h-[28px] min-w-0 grid-cols-subgrid items-center rounded-md border-0 py-0.5 text-left hover:bg-transparent",
-          selecting ? "col-[2/-1]" : "col-span-full", locked && "*:opacity-50 aria-disabled:pointer-events-auto aria-disabled:opacity-100")}
-        onClick={toggling ? onToggle : disabled ? undefined : onOpen}>
-        {locked ? <span className="flex text-destructive" aria-label={locked}><LockIcon aria-hidden className="size-3.5" /></span>
-          : <RunStateIcon notice={run.notice} open={run.pendingActions} state={run.state} />}
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate type-body">{run.title}</span>
-          {current && <CheckIcon aria-hidden className="size-4 flex-none text-primary" />}
-          {share && <span className="flex flex-none text-muted-foreground" aria-label={share}><ShareIcon aria-hidden className="size-3.5" /><span className="sr-only">{share}</span></span>}
-          {inline && <span data-cell="details" className="type-meta max-w-[45%] shrink-0 truncate text-muted-foreground">{inline}</span>}
+    <InteractiveItem aria-pressed={toggling ? selected === true : undefined} aria-disabled={disabled}
+      aria-description={description} aria-label={run.title}
+      className={cn("row-start-1 grid min-h-[28px] min-w-0 grid-cols-subgrid items-center rounded-md border-0 py-0.5 text-left hover:bg-transparent",
+        selecting ? "col-[2/-1]" : "col-span-full", locked && "*:opacity-50 aria-disabled:pointer-events-auto aria-disabled:opacity-100")}
+      onClick={toggling ? onToggle : disabled ? undefined : onOpen}>
+      {locked ? <span className="flex text-destructive" aria-label={locked}><LockIcon aria-hidden className="size-3.5" /></span>
+        : <RunStateIcon notice={run.notice} open={run.pendingActions} state={run.state} />}
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0">
+          <span className="block truncate type-body">{run.title}</span>
+          {locked && <span className="block type-meta wrap-anywhere text-destructive">{locked}</span>}
         </span>
-        <span data-cell="folder" className="type-meta flex min-w-0 items-center gap-1 text-muted-foreground" aria-label={folder && `${folder.label}: ${folder.text}`}>
-          {folder && <><FolderIcon aria-hidden className="size-3 flex-none" /><span className="truncate">{folderName(folder.text)}</span></>}
-        </span>
-        <span data-cell="time" className={cn("type-meta text-right whitespace-nowrap text-muted-foreground tabular-nums",
-          actions && "group-hover/run:invisible group-focus-within/run:invisible pointer-coarse:invisible", actions && sharingOpen && "invisible")}>{time}</span>
-      </TooltipTrigger>
-      <TooltipContent className="pointer-events-none block [overflow-wrap:anywhere]">{run.title} - {description}</TooltipContent>
-    </Tooltip>
+        {current && <CheckIcon aria-hidden className="size-4 flex-none text-primary" />}
+        {share && <span className="flex flex-none text-muted-foreground" aria-label={share}><ShareIcon aria-hidden className="size-3.5" /><span className="sr-only">{share}</span></span>}
+        {inline && <span data-cell="details" className="type-meta max-w-[45%] shrink-0 truncate text-muted-foreground">{inline}</span>}
+      </span>
+      <span data-cell="folder" className="type-meta flex min-w-0 items-center gap-1 text-muted-foreground" aria-label={folder && `${folder.label}: ${folder.text}`}>
+        {folder && <><FolderIcon aria-hidden className="size-3 flex-none" /><span className="truncate">{folderName(folder.text)}</span></>}
+      </span>
+      <span data-cell="time" className={cn("type-meta text-right whitespace-nowrap text-muted-foreground tabular-nums",
+        actions && "group-hover/run:invisible group-focus-within/run:invisible pointer-coarse:invisible", actions && sharingOpen && "invisible")}>{time}</span>
+    </InteractiveItem>
     {actions && <span className={cn("col-[-2/-1] row-start-1 flex justify-end", !sharingOpen &&
       "pointer-events-none opacity-0 group-hover/run:pointer-events-auto group-hover/run:opacity-100 group-focus-within/run:pointer-events-auto group-focus-within/run:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100")} data-cell="share">
       {onShare && <Button aria-controls={sharingOpen ? "run-sharing-dropdown" : undefined} aria-expanded={sharingOpen} aria-haspopup="dialog" aria-label={`Share ${run.title}`} className={cn("text-muted-foreground", sharingOpen && "relative z-[110]")} data-share-run={run.id} onClick={onShare} size="icon-sm" aria-description="Share ..." type="button" variant="ghost"><Share2Icon /></Button>}

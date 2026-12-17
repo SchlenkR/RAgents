@@ -1784,12 +1784,11 @@ the header's window buttons compares client coordinates with client rectangles. 
 
 Menus, actor popouts, chat step details, and journal use `Popover` and `Select` from the UI
 library. Base UI follows their anchors, scrolling, and layout changes. Host and plugin web
-elements never set native browser `title` attributes. SVG `<title>` elements and the document
-title remain available for accessibility and page naming. A tooltip needs a stated reason at
-its usage and the shared `Tooltip` component; visible labels are preferred. The web source
-check enforces the attribute rule, with only the shared tooltip implementation allowlisted.
-Shared chat and Markdown boundaries remove native titles supplied by foreign markup and
-keep their hints as accessible descriptions, including chat popovers rendered in a portal.
+views use no tooltips or hover-only hints. Controls keep accessible names and descriptions,
+and important messages appear as visible text. The web source check rejects native `title`
+attributes and tooltip imports. SVG `<title>` elements and the document title remain available
+for accessibility and page naming. The host converts titles from third-party markup into
+accessible descriptions, including chat popovers in portals and diagram controls.
 Header dropdowns share `HeaderDropdown`, exported through `@ragents/web/ui`: Run details,
 Run script, Share, and the global coordinator use the same square panel, labeled
 heading, close button, 8 px padding, and theme dimming. By default, the panel opens below the nearest
@@ -2319,7 +2318,7 @@ Controls are not a registry slot: the host provides them as a UI library under
 is the shadcn/ui components on Base UI (`components.json` in `apps/web`, style `base-nova`),
 copied into the source tree by CLI and styled with Tailwind: `Button`, `Badge`, `Toggle`,
 `ToggleGroup`, `Tabs`, `Select`, `ChoiceSelect`, `Combobox`, `FilterSelect`, `Dialog`, `Popover`,
-`Tooltip`, `DropdownMenu`, `Input`,
+`DropdownMenu`, `Input`,
 `Textarea`, `Checkbox`, `Switch`, `RadioGroup`, `Field`, `Label`, `Table`, `Card`, `Alert`,
 `Progress`, `Separator`, `Skeleton`, `Spinner`, `Empty` with their parts (`SelectTrigger`,
 `DialogContent`, `TabsList`, and so on), plus `cn` and icons from `lucide-react`. Props, variants, and
@@ -2692,7 +2691,7 @@ the Back actions in narrow `ListDetail` views; otherwise the shared
 host API names; the version remains 12. `ImagePreview` takes an image source and file name;
 `ImagePreviewGroup` enhances images in rendered Markdown and chat attachments without changing
 their resolved addresses. The host's `QuasselHost` applies the group to its chats. Previews
-have a zoom-in cursor, a small magnifier on hover, and a keyboard opening action.
+have a zoom-in cursor and a keyboard opening action.
 `ImageViewer` uses a page dialog with the file name, focus trapping and restored trigger focus.
 Wheel and trackpad pinch zoom around the pointer; + and - zoom, 0 fits, and dragging pans an
 image that exceeds the viewport. The Fit/100 % control and double click switch between fitted
@@ -2795,9 +2794,9 @@ a label that can be hidden when space is short.
 The card composer's control bar stays on one line in the browser and VS Code, including
 during resizing. Container queries use the card width to shorten long labels and switch
 pickers to icons. The row can scroll when even the icons exceed the available width. Accessible names and menu
-entries remain available. Contributions keep hints, reasons, and status
-text out of the row. The shared `@ragents/web/chat/ComposerNotice` shows a focusable
-icon with a warning or error tooltip on hover and keyboard focus. Loading and saving
+entries remain available. The shared `@ragents/web/chat/ComposerNotice` module exports
+`ComposerToolbar`, which displays each contribution's `ComposerNotice` above the input.
+Warnings and errors wrap without widening the controls. Loading and saving
 use compact progress indicators. Pending attachment checks disable sending without
 adding a status line.
 
@@ -2826,8 +2825,8 @@ placement in regular and compact views.
 - `chatTimestampOptions` sets `position` to `above`, translates left/right into start/end,
   converts gap and indent to pixels and uses `navigator.language`. Changes to the root
   attributes reach open chats and frames without remounting. The default `show` policy
-  places times at turn starts, after five minutes and at day changes. Hover or focus reveals
-  individual times. Local day separators remain when timestamps are off. Missing or invalid
+  places times at turn starts, after five minutes and at day changes. Other entry times
+  remain available to screen readers. Local day separators remain when timestamps are off. Missing or invalid
   dates produce neither a separator nor a time label.
 - A system line without `tone` is neutral. Producers set `tone: "error"` for session errors,
   marked runtime failures, error stops, failed interruptions and unavailable restart recovery. A failed
@@ -2986,7 +2985,7 @@ that turn through `ragents.runs.interruptTurn` (`interruptActorTurn` from `@rage
 actor, its sub-agents, and the run stay active, and work of other actors offers no stop in this
 chat. The global coordinator uses the same `interruptActorTurn` helper for its own actor,
 whose identifier comes from the server's coordinator view. While `RunView.stopped` is set,
-`StoppedRunNotice` shows a status icon in the input bar. Its tooltip reads
+`StoppedRunNotice` displays the status above the input as
 "Stopped", "Stopped - 1 input waiting", or
 "Stopped - 3 inputs waiting" (the waiting inputs of all actors that are not individually stopped).
 It offers no continuation button: the next human message continues the run. With text or
@@ -3399,12 +3398,8 @@ The sidebar tabs (`workspaceTabs`, `workspaceTabsFor`) appear as a vertical rail
 right, with each contribution's icon and accessible name; in the browser a tab with
 `placement: "window"` defaults to the run's windows in the header. Browser layout overrides also
 allow apps and Chat in the rail or default sidebar tabs in the header. The rail is left out
-when no sidebar button remains, except as a drop target during a button drag. Hovering or
-focusing a rail button immediately shows
-the shared ui tooltip centered to its left, with an 8 px gap; no native `title` tooltip is set.
-The tooltip names the tab and adds " - new activity" for pending activity. Its label does not
-capture pointer events, so it cannot block the sidebar's header controls. Its portal is layered
-above the flyout and docked panels.
+when no sidebar button remains, except as a drop target during a button drag. A button with pending
+activity has the accessible description "New activity".
 A rail button has exactly one marker:
 a small `bg-info` dot at its top right when the contribution's `Badge` renders or the tab has
 pending activity. The rail renders the badge inside `BadgeDisplayProvider value="dot"`, so the
@@ -3488,9 +3483,8 @@ then, when they do not fit even with every label collapsed, for the controls alo
 windows continuing below; labels give way only when that brings everything into the row. Only
 when the fully collapsed controls do not fit does the row wrap (`data-wrap` on the header). When
 it changed sizes itself, it observes again from the next frame, so the browser reports no
-observer loop. Window buttons keep their titles, because apps share one icon. A collapsed label
-appears in one shared tooltip below its item on mouse hover or keyboard focus, for host and
-plugin items alike; an open dropdown's trigger shows none. Only the title text truncates inside its trigger. `RunPanelHeader` supplies the title and portals its
+observer loop. Window buttons keep their titles, because apps share one icon. Collapsed labels
+remain available to screen readers. Only the title text truncates inside its trigger. `RunPanelHeader` supplies the title and portals its
 controls and window target to these shared slots.
 Both hosts put `DockWindowActions` in the same window slot; VS Code opens a mini-app in an editor
 when its button is clicked. The slot measures the fixed groups and actual button sizes, fills
@@ -3899,14 +3893,14 @@ shows the same single `StartTile`.
 **The run list** in `panel/RunLine.tsx` orders visible runs by descending last activity.
 `RunList` inserts headings for local calendar days ("Today", "Yesterday", then dates) in
 one grid. A minute timer refreshes the groups and times. Each `RunLine` and its button use
-column subgrids. Rows are single lines at least 28 pixels high with state, flexible title,
+column subgrids. Rows are at least 28 pixels high with a single line for state, flexible title,
 folder and a fixed right-aligned time in the UI font with tabular digits. A checkbox column
 precedes the state in selection mode. The first folder detail supplies its last path component.
 The longest name sizes the shared column up to the smaller of 30 percent and 11 em.
 Longer names truncate with an ellipsis. Missing folders leave the cell empty.
 
-The button's accessible name is the title. Its accessible description and shared tooltip
-include state or lock reason, sharing, owner, all full detail values and local date and time.
+The button's accessible name is the title. Its accessible description includes
+state or lock reason, sharing, owner, all full detail values and local date and time.
 Search results and duplicate title and folder name pairs across visible days show additional
 values alongside the title. Matches come first, then values that differ within the group. Hover, focus and click cover the
 row, with selection toggling on click for selectable runs.
@@ -3914,7 +3908,8 @@ State and pending actions come from `ragents.runs.list`, which
 derives them from the journal: running while an actor has a running turn or the session works,
 otherwise waiting with pending actions, ended when every non-human actor has stopped, otherwise
 idle (`run-list-state.ts`). The extension loads no run view for the list; its
-badge sums `pendingActions` of the selected environment. A locked run shows a lock in the destructive tone and is dimmed without dimming the focus ring.
+badge sums `pendingActions` of the selected environment. A locked run shows a lock and the reason
+below the title. The row dims while its focus ring stays visible.
 The sharing comes from the same list (`connectionRunOf` in `run-overview.ts`): next to the title a
 run with `ConnectionRun.shared` shows `UsersIcon` with the accessible name "Shared", one with
 `sharedAccess` `EyeIcon` ("Shared with you - view only") or `UsersIcon` ("Shared with you - can
@@ -4340,7 +4335,7 @@ binding: a server workspace needs the owner's `*` and `PROCESS_SANDBOX` other th
 whereas a workstation workspace needs ownership regardless of server permissions. `describe`
 returns the reason when full access is unavailable and a command-isolation status derived from the
 bound workstation's reported platform: isolated on macOS and Linux, unsupported on Windows, or
-unknown while the platform is unavailable. A warning tooltip beside the shield and the run
+unknown while the platform is unavailable. A warning above the input and the run
 details explain unsupported or unknown command isolation. Neither infers a workstation
 platform from the server. The host revalidates the stored choice when
 starting, so a binding changed after the choice cannot bypass these checks.
@@ -5416,7 +5411,7 @@ headless npm workstation. A packaged extension loads its client without a checko
 bubblewrap needs; they exercise blocked reads, denied writes, read grants, and loopback access.
 
 Windows still applies the local file rule and secret-environment filter, while commands retain
-the account's filesystem permissions. Its prompt, composer warning tooltip, and details state that
+the account's filesystem permissions. Its prompt, composer warning, and details state that
 commands are not isolated on this machine. ACP adapter processes and permission-controlled ACP
 terminals retain the developer's full environment outside the workstation run sandbox; MCP servers
 follow the run's access level even when their definitions are passed to that external adapter.

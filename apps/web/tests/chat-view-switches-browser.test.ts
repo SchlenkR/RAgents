@@ -97,6 +97,9 @@ test("every chat shows the timestamp switch and it toggles only its own message 
   await chat({ kind: "replay-end", conversationId: null });
   const main = panel.locator("section[aria-label=Chat] [data-chat=panel]:visible");
   await expectSwitch(main);
+  await main.getByText("The status is checked.", { exact: true }).hover();
+  const entryTime = main.locator('time[data-timestamp="reveal"]').first();
+  assert.ok(await entryTime.evaluate((time) => time.getBoundingClientRect().width <= 1));
   if (screenshots) await panel.screenshot({ path: `${screenshots}/main-chat.png` });
   await panel.locator("button[aria-label^=\"Addressee: @coordinator\"]:visible").click();
   await panel.getByRole("dialog", { name: "Addressee" }).getByText("@reviewer").click();

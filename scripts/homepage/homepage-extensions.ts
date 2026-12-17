@@ -663,7 +663,7 @@ export function ExampleTools() {
 }`, ["overflowTab.value", "overflowTab.label", "overflowTab.count", "overflowTab.icon", "overflowTab.id", "overflowTab.controls"], [
     "OverflowTabs takes the controlled value and onValueChange; OverflowTabsList measures its own width, keeps the leading tabs that fit beside the More tabs button, and lists exactly the others in its menu.",
     "Choosing a hidden tab selects it and moves it to the end of the row. Arrow keys move between the visible tabs, Tab reaches the button, and the menu works with arrows, Enter, and Escape.",
-    "iconOnly shows only each tab's icon and uses its label as accessible name and tooltip. id and controls link tabs to panels that are not TabsContent.",
+    "iconOnly shows only each tab's icon and uses its label as accessible name. id and controls link tabs to panels that are not TabsContent.",
   ], "tsx"),
   entry("web-ui-data-grid", "Web contributions", "Virtualized lists on the page", "DataGrid fills the page canvas and keeps its header visible as the page scrolls. The shared implementation supplies adjustable columns, sorting, expandable groups, optional selection, and measured row virtualization.", "A React component in a plugin's web half; the grid ID and row keys stay stable across renders.", `
 import { useState } from "react";

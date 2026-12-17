@@ -804,7 +804,8 @@
       "ChatContextUsage"
     ],
     "@ragents/web/chat/ComposerNotice": [
-      "ComposerNotice"
+      "ComposerNotice",
+      "ComposerToolbar"
     ],
     "@ragents/web/chat/StoppedRunNotice": [
       "StoppedRunNotice"

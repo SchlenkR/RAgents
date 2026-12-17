@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
-import { MinusIcon, PlusIcon, XIcon, ZoomInIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
@@ -144,9 +144,8 @@ export function ImagePreview({ fileName, className, alt = fileName, ...props }: 
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return <>
-    <button aria-label={`Open image ${fileName}`} className="group/image relative block max-w-full cursor-zoom-in outline-offset-4" data-slot="image-preview" onClick={() => setOpen(true)} ref={trigger} type="button">
+    <button aria-label={`Open image ${fileName}`} className="block max-w-full cursor-zoom-in outline-offset-4" data-slot="image-preview" onClick={() => setOpen(true)} ref={trigger} type="button">
       <img {...props} alt={alt} className={className} />
-      <span aria-hidden className="pointer-events-none absolute top-2 right-2 bg-background/90 p-1 text-foreground opacity-0 group-hover/image:opacity-100 group-focus-visible/image:opacity-100"><ZoomInIcon className="size-4" /></span>
     </button>
     {open && <ImageViewer alt={alt} fileName={fileName} onClose={() => setOpen(false)} returnFocus={trigger} src={props.src} />}
   </>;

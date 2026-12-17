@@ -1,10 +1,10 @@
 import { useAccess } from "@ragents/web/AccessContext";
 import { BotMessageSquareIcon, RotateCcwIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, HeaderDropdown, HeaderLabel, Spinner } from "@ragents/web/ui";
-import { ComposerNotice } from "@ragents/web/chat/ComposerNotice";
+import { ComposerNotice, ComposerToolbar } from "@ragents/web/chat/ComposerNotice";
 import { RunModalContext } from "@ragents/web/ui/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChatMessages, ChatInputToolbar, ChatPanel, type ChatInputHandle, type ChatEvent } from "@schlenkr/quassel";
+import { ChatMessages, ChatPanel, type ChatInputHandle, type ChatEvent } from "@schlenkr/quassel";
 import { useChat } from "@ragents/web/chat/useChat";
 import { ChatContextUsage } from "@ragents/web/chat/ChatContextUsage";
 import { useAttachmentCapabilities } from "@ragents/web/chat/useAttachmentCapabilities";
@@ -143,7 +143,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
           </Dialog>
         </RunModalContext.Provider>}
         <ChatPanel className="flex-1" composer={<div className="[--qsl-input-card-radius:var(--radius-lg)]">
-          <ChatInputToolbar {...input} handleRef={composer}
+          <ComposerToolbar {...input} handleRef={composer}
             disabled={!writable || resetting || confirmReset} sendDisabled={input.sendDisabled || !chat.connected || modelState.status === "saving" || resetting}
             maxRows={4} rows={1} onErrorChange={setComposerError} onSend={(text, attachments) => chat.send(text, attachments, userLocation)}
             onStop={writable && chat.running ? () => { if (!resetPending.current) perform(async () => {

@@ -120,6 +120,10 @@
     &::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
 }
 
+[data-quassel-transcript] time[data-timestamp="reveal"] {
+    @apply sr-only;
+}
+
 /* Arguments and result of a tool call read as code blocks, like code in an answer (the marker comes from chat/QuasselHost.tsx). */
 [data-quassel-popover] pre {
   border: 1px solid var(--code-border);

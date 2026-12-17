@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatInputToolbar } from "@schlenkr/quassel";
+import { ComposerToolbar } from "../src/chat/ComposerNotice";
 import { AddresseeControl } from "../../../plugins/ragents.orchestration/web/run-panel/AddresseeControl";
 import { AccessBadge, AccessControl } from "../../../plugins/ragents.workspace/web/AccessOption";
 import { WORKSPACE_ACCESS_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
@@ -49,7 +49,7 @@ function Fixture() {
   };
   return <main className="flex min-h-screen flex-col gap-4 bg-background p-6 text-foreground">
     <div className="mt-auto" aria-label="Composer toolbar">
-      <QuasselHost><ChatInputToolbar onSend={() => {}} running onStop={() => {}} rows={1}
+      <QuasselHost><ComposerToolbar onSend={() => {}} running onStop={() => {}} rows={1}
         toolbarLeft={<>
           <AddresseeControl actors={view.actors} selected={primary} view={view} onSelect={() => {}} />
           <ChatViewSwitches settings={{ ...settings, detailSelectable: true }} />

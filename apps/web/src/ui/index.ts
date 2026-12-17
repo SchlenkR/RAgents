@@ -49,7 +49,6 @@ export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "./ta
 export { Textarea } from "./textarea";
 export { Toggle, toggleVariants } from "./toggle";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group";
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 export { ListDetail, type ListDetailItem, type ListDetailProps } from "./ListDetail";
 export { longTime, shortTime } from "./relative-time";
 export { SearchInput } from "./search-input";

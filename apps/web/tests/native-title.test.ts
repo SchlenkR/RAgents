@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -32,7 +34,12 @@ export const view = <><svg role="img"><title>Diagram</title></svg><BrandLogo tit
 <SectionHeading title="Workspace" /><RenderBoundary title="The view failed"><span aria-label="Full text">Text</span></RenderBoundary></>;`), []);
 });
 
-test("only the shared tooltip implementation is excluded from the native title rule", async () => {
-  assert.deepEqual(await messages('export const view = <span title="Tooltip" />;', "apps/web/src/ui/tooltip.tsx"), []);
-  assert.equal((await messages('export const view = <span title="Tooltip" />;', "plugins/example/web/tooltip.tsx")).length, 1);
+test("web and plugin views use no native titles or tooltips", async () => {
+  const files = globSync(["apps/web/src/**/*.tsx", "plugins/*/{web,client}/**/*.tsx"], { cwd: root });
+  assert.ok(files.length > 100 && files.some((path) => path.startsWith("plugins")));
+  for (const path of files) {
+    const source = readFileSync(join(root, path), "utf8");
+    assert.doesNotMatch(source, /\bTooltip\w*|\/tooltip\b|role=["']tooltip["']/, path);
+    if (/\btitle\b/.test(source)) assert.deepEqual(await messages(source, path), [], path);
+  }
 });

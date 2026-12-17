@@ -2,7 +2,7 @@ import { useAccess } from "@ragents/web/AccessContext";
 import { useState, type ReactNode } from "react";
 import { interruptActorTurn, sendActorMessage } from "@ragents/web/api";
 import { ChatViewSwitches, useChatViewSettings } from "@ragents/web/chat-view-settings";
-import { ChatInputToolbar } from "@schlenkr/quassel";
+import { ComposerToolbar } from "@ragents/web/chat/ComposerNotice";
 import { ChatContextUsage } from "@ragents/web/chat/ChatContextUsage";
 import { StoppedRunNotice } from "@ragents/web/chat/StoppedRunNotice";
 import { StoppedActorNotice } from "@ragents/web/chat/StoppedActorNotice";
@@ -43,7 +43,7 @@ export function ActorChatControls({ actor, view, composerVisible = true, present
     <StoppedActorNotice actor={actor} runId={view.id} toolbar={<>{toolbarLeft}{switches}</>} />
   </div>;
   return <div className={placement}>
-    <ChatInputToolbar
+    <ComposerToolbar
       {...attachments}
       {...input}
       disabled={disabledReason !== undefined}

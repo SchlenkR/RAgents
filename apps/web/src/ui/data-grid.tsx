@@ -224,7 +224,6 @@ function GridLayout<T>({ stored, onRetry, columns, rows, rowKey, grouping, ...pr
       if (!content) continue;
       const sample = content.cloneNode(true) as HTMLElement;
       Object.assign(sample.style, { position: "absolute", visibility: "hidden", width: "max-content", maxWidth: "none", whiteSpace: "nowrap" });
-      for (const hint of sample.querySelectorAll<HTMLElement>("[data-sort-hint]")) hint.style.display = "block";
       cell.append(sample);
       const padding = cell.ownerDocument.defaultView!.getComputedStyle(cell);
       width = Math.max(width, sample.getBoundingClientRect().width + parseFloat(padding.paddingLeft) + parseFloat(padding.paddingRight) + 8);
@@ -260,9 +259,9 @@ function GridLayout<T>({ stored, onRetry, columns, rows, rowKey, grouping, ...pr
             const sorted = head.column.getIsSorted();
             return <div role="columnheader" aria-sort={sorted ? sorted === "asc" ? "ascending" : "descending" : undefined} data-grid-column={column.id} className={cn("group/column relative flex min-w-0 items-center", tableHeadStyle)} key={head.id}>
               <div data-slot="data-grid-cell-content" className={cn("min-w-0 flex-1", !head.column.getCanSort() && "truncate")} aria-label={column.label}>
-                {head.column.getCanSort() ? <button type="button" className={cn("group/sort flex w-full min-w-0 items-center gap-1 rounded-sm text-left hover:text-foreground", focusRing)} onClick={head.column.getToggleSortingHandler()}>
+                {head.column.getCanSort() ? <button type="button" className={cn("flex w-full min-w-0 items-center gap-1 rounded-sm text-left hover:text-foreground", focusRing)} onClick={head.column.getToggleSortingHandler()}>
                   <span className="truncate">{column.label}</span>
-                  {sorted === "asc" ? <ArrowUpIcon className="size-3.5 shrink-0" /> : sorted === "desc" ? <ArrowDownIcon className="size-3.5 shrink-0" /> : <ArrowUpIcon data-sort-hint className="hidden size-3.5 shrink-0 opacity-60 group-hover/sort:block group-focus-visible/sort:block" />}
+                  {sorted === "asc" ? <ArrowUpIcon className="size-3.5 shrink-0" /> : sorted === "desc" ? <ArrowDownIcon className="size-3.5 shrink-0" /> : null}
                 </button> : column.label}
               </div>
               {head.column.getCanResize() && <GridResize column={head.column} preview={(id, width) => setDraftWidths((current) => { const next = { ...current }; if (width === undefined) delete next[id]; else next[id] = width; return next; })} label={column.label} width={widths[column.id]} disabled={Boolean(stored.error)} save={saveWidth} fit={() => fit(column)} />}

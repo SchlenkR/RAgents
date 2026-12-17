@@ -9,7 +9,8 @@ const render = (messages: Message[], running = true) => renderToStaticMarkup(cre
 
 function assertCurrentChip(html: string, label: string, expandable = true) {
   assert.match(html, /data-step="row"/);
-  assert.deepEqual([...html.matchAll(/data-step="chip"[^>]*title="([^"]*)"/g)].map((match) => match[1]), [label]);
+  assert.equal(html.match(/data-step="chip"/g)?.length, 1);
+  assert.ok(html.includes(`>${label}</span>`));
   assert.match(html, /qsl:text-wave/);
   assert.doesNotMatch(html, /data-chat="working"/);
   assert.doesNotMatch(html, /data-step="line"|data-step="detail"/);
@@ -94,7 +95,6 @@ test("non-expandable current mode shows a generic step chip without technical co
   const tool = applyEvent(thinking, { kind: "tool", id: "browser", name: "browser_check", label: "Private source path", arguments: "Hidden arguments" });
   const html = show(tool);
   assertCurrentChip(html, "Tool running", false);
-  assert.match(html, /title="Tool running"/);
   assert.doesNotMatch(html, /browser_check|Private source path|Hidden arguments|Hidden thought|Thinking/);
   assert.doesNotMatch(show(tool, false), /Tool running|data-step="chip"|data-chat="working"/);
   const completed = applyEvent(tool, { kind: "tool-result", id: "browser", result: "Hidden screenshot" });

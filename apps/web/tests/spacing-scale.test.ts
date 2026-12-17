@@ -7,7 +7,7 @@ import test from "node:test";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const scale = new Set(["0", "0.5", "1", "2", "3", "4", "6", "8", "12", "px"]);
 const spacing = /(?<![\w-])((?:[a-z0-9@[\]\-_/:&>*()=.]+:)*)(gap(?:-[xy])?|p[xytblrse]?|m[xytblrse]?|space-[xy])-(\[[^\]\s]+\]|\d+(?:\.\d+)?|px)(?![\w.[-])/g;
-const controls = /\/ui\/(button|toggle|toggle-group|input|textarea|select|combobox|checkbox|switch|radio-group|badge|tabs|tooltip|dropdown-menu|search-input)\.tsx$/;
+const controls = /\/ui\/(button|toggle|toggle-group|input|textarea|select|combobox|checkbox|switch|radio-group|badge|tabs|dropdown-menu|search-input)\.tsx$/;
 const pending = /(FlowDiagramRenderer|RunHeader|RunPanelApp)\.tsx$/;
 
 const sources = (directory: string): string[] => readdirSync(directory).flatMap((name) => {

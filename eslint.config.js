@@ -53,8 +53,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/web/src/**/*.{ts,tsx}", "plugins/*/web/**/*.{ts,tsx}"],
-    ignores: ["apps/web/src/ui/tooltip.tsx"],
+    files: ["apps/web/src/**/*.{ts,tsx}", "plugins/*/{web,client}/**/*.{ts,tsx}"],
     plugins: { "ragents-ui": { rules: { "no-native-title": nativeTitle } } },
     rules: { "ragents-ui/no-native-title": "error" },
   },

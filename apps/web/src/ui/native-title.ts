@@ -1,30 +1,45 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 
-export function createNativeTitleRemover() {
-  const descriptions = new WeakMap<Element, string>();
-  return (root: Element) => {
-    for (const element of [root, ...root.querySelectorAll("[title]")]) {
-      const description = element.getAttribute("title");
-      if (description === null) continue;
-      const current = element.getAttribute("aria-description");
-      if (description && (current === null || current === descriptions.get(element))) {
-        element.setAttribute("aria-description", description);
-        descriptions.set(element, description);
-      }
-      element.removeAttribute("title");
-    }
-  };
+const descriptions = new WeakMap<Element, string>();
+
+function removeTitle(element: Element) {
+  const title = element.getAttribute("title");
+  if (title === null) return;
+  const current = element.getAttribute("aria-description");
+  if (title && (current === null || current === descriptions.get(element))) {
+    element.setAttribute("aria-description", title);
+    descriptions.set(element, title);
+  }
+  element.removeAttribute("title");
 }
 
+function removeTitles(root: Element) {
+  removeTitle(root);
+  root.querySelectorAll("[title]").forEach(removeTitle);
+}
+
+// Foreign controls can render into portals anywhere in the same document.
+let observer: MutationObserver | undefined;
+let users = 0;
+
 export function useNoNativeTitles() {
-  const [element, setElement] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (!element) return;
-    const removeTitles = createNativeTitleRemover();
-    removeTitles(element);
-    const observer = new MutationObserver(() => removeTitles(element));
-    observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
-    return () => observer.disconnect();
-  }, [element]);
-  return setElement;
+    if (!observer) {
+      removeTitles(document.body);
+      observer = new MutationObserver((changes) => {
+        for (const change of changes) {
+          if (change.target instanceof Element && change.type === "attributes") removeTitle(change.target);
+          for (const node of change.addedNodes) if (node instanceof Element) removeTitles(node);
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
+    }
+    users++;
+    return () => {
+      if (--users === 0) {
+        observer?.disconnect();
+        observer = undefined;
+      }
+    };
+  }, []);
 }

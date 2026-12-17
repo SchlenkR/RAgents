@@ -1,3 +1,4 @@
+import { ComposerToolbar } from "./chat/ComposerNotice";
 import { appendPluginEvent } from "./lib/append-plugin-event";
 import { runAppAdditions, runApps, selectedRunApp, RunAppView } from "./run-apps";
 import { isRecord } from "./lib/guards";
@@ -15,7 +16,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChatInputToolbar, ChatMessages, ChatPanel, type ChatAttachmentInput, type ChatEvent, type ToolInfo } from "@schlenkr/quassel";
+import { ChatMessages, ChatPanel, type ChatAttachmentInput, type ChatEvent, type ToolInfo } from "@schlenkr/quassel";
 import { primaryChatState, primaryIsProgram, programChatNotice } from "./chat/chat-target";
 import { StoppedRunNotice } from "./chat/StoppedRunNotice";
 import { RunUrls, chatCodeBlocks } from "./chat/QuasselHost";
@@ -503,7 +504,7 @@ function ChatSurface({
         : <div className="[--qsl-input-card-radius:var(--radius-lg)]">
           {sendError && <p className="text-base text-destructive" role="alert">{sendError}</p>}
           <StartOptionPresetErrors className="text-base text-destructive" />
-          <ChatInputToolbar
+          <ComposerToolbar
             {...attachments}
             autoFocus={autoFocus}
             onAutoFocusSettled={onAutoFocusSettled}

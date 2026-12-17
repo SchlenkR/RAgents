@@ -1,6 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Tooltip, TooltipContent } from "../ui";
 import { headerCollapse, headerCollapseOrder, type HeaderCollapse, type HeaderCollapseGroup } from "./header-collapse";
 import { headerWindowLayout, type HeaderWindowBounds } from "./header-window-layout";
 
@@ -39,22 +38,6 @@ export function HeaderControls({ children }: { children: ReactNode }) {
   return container && createPortal(children, container);
 }
 
-interface HeaderHint {
-  readonly anchor: HTMLElement;
-  readonly text: string;
-}
-
-/** Icon buttons and collapsed status labels share a hint unless their dropdown is open. */
-const headerHint = (row: HTMLElement, target: EventTarget): HeaderHint | undefined => {
-  const item = target instanceof Element ? target.closest<HTMLElement>(":has(> [data-header-label][data-collapsed]), button[aria-label]") : null;
-  if (!item || !row.contains(item) || item.closest("[aria-expanded='true']")) return;
-  const label = item.querySelector<HTMLElement>(":scope > [data-header-label]");
-  const text = label?.hasAttribute("data-collapsed") ? label.textContent
-    : item.querySelector("[data-header-label][data-collapsed]") ? item.getAttribute("aria-description")
-    : !item.textContent?.trim() ? item.getAttribute("aria-label") : undefined;
-  return text ? { anchor: item, text } : undefined;
-};
-
 const labelsOf = (row: HTMLElement) => headerCollapseOrder([...row.querySelectorAll<HTMLElement>("[data-header-label]")],
   (label) => label.dataset.headerLabel as HeaderCollapseGroup);
 
@@ -69,7 +52,6 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
   const [windows, setWindows] = useState<HTMLDivElement | null>(null);
   const [bounds, setBounds] = useState<HeaderWindowBounds>({ width: 0, height: 0, start: 0, end: 0, gap: 0 });
   const [windowsHeight, setWindowsHeight] = useState(0);
-  const [hint, setHint] = useState<HeaderHint>();
   const windowsChanged = useRef(() => {});
   const onWindowsChange = useCallback(() => windowsChanged.current(), []);
   useLayoutEffect(() => {
@@ -119,7 +101,6 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
       const after = shape();
       delete header.dataset.measuring;
       setBounds((current) => (Object.keys(measured) as (keyof HeaderWindowBounds)[]).every((key) => current[key] === measured[key]) ? current : measured);
-      if (after !== before) setHint(undefined);
       return after !== before;
     };
     let frame = 0;
@@ -153,24 +134,6 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
       windowsChanged.current = () => {};
     };
   }, [header, fixed, start, reserve, end, windows]);
-  // Native listeners, because the run's controls are portaled in from outside the header's React tree.
-  useEffect(() => {
-    if (!header || !fixed) return;
-    const show = (target: EventTarget | null) => {
-      const next = target ? headerHint(fixed, target) : undefined;
-      setHint((current) => current?.anchor === next?.anchor && current?.text === next?.text ? current : next);
-    };
-    const listeners: readonly [string, (event: Event) => void][] = [
-      ["pointerover", (event) => show((event as PointerEvent).pointerType === "mouse" ? event.target : null)],
-      ["pointerleave", () => show(null)],
-      ["pointerdown", () => show(null)],
-      ["focusin", (event) => show(event.target instanceof Element && event.target.matches(":focus-visible") ? event.target : null)],
-      ["focusout", () => show(null)],
-      ["keydown", (event) => { if ((event as KeyboardEvent).key === "Escape") show(null); }],
-    ];
-    for (const [type, listener] of listeners) header.addEventListener(type, listener);
-    return () => { for (const [type, listener] of listeners) header.removeEventListener(type, listener); };
-  }, [header, fixed]);
   const context = useMemo(() => ({ controls, windows, bounds, onWindowsHeight: setWindowsHeight, onWindowsChange }), [controls, windows, bounds, onWindowsChange]);
   return <RunHeaderContext.Provider value={context}>
     <header className="group/run-header panel-header relative z-[80] flex-none border-b border-border data-measuring:**:transition-none" ref={setHeader}>
@@ -184,9 +147,6 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
         </div>
       </div>
       <div aria-hidden style={{ height: Math.max(0, windowsHeight - bounds.height) }} />
-      <Tooltip onOpenChange={(open) => { if (!open) setHint(undefined); }} open={hint !== undefined}>
-        <TooltipContent anchor={hint?.anchor} className="pointer-events-none" side="bottom" sideOffset={6}>{hint?.text}</TooltipContent>
-      </Tooltip>
     </header>
     {children}
   </RunHeaderContext.Provider>;

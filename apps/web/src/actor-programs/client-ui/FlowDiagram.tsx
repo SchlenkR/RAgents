@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { cn } from "../../ui";
+import { useNoNativeTitles } from "../../ui/native-title";
 import type { Edge, Node } from "@xyflow/react";
 import type { ElkNode } from "elkjs/lib/elk-api";
 import type { FlowDiagramProps } from "./flow-diagram-contracts";
@@ -204,6 +205,7 @@ const FlowDiagramRenderer = lazy(() => import("./FlowDiagramRenderer"));
 const flowSurface = "w-full min-w-0 overflow-hidden bg-transparent text-lg text-foreground [&>p]:p-4 [&_[role=alert]]:text-destructive data-[viewport=fit-width]:flex-none data-[viewport=fit]:h-full data-[viewport=fit]:min-h-0 data-[viewport=fit]:flex-auto";
 
 export function FlowDiagram(props: FlowDiagramProps) {
+  useNoNativeTitles();
   const inputKey = JSON.stringify([props.nodes, props.edges, props.direction, props.height, props.viewport, props.detailLevel, props.layout]);
   const prepared = useMemo(() => {
     try { return { graph: prepare(props) }; }

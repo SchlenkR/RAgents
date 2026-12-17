@@ -9184,7 +9184,6 @@ export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "./ta
 export { Textarea } from "./textarea";
 export { Toggle, toggleVariants } from "./toggle";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group";
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 export { ListDetail, type ListDetailItem, type ListDetailProps } from "./ListDetail";
 export { longTime, shortTime } from "./relative-time";
 export { SearchInput } from "./search-input";
@@ -9611,18 +9610,6 @@ declare const toggleVariants: (props?: ({
 } & import("class-variance-authority/types").ClassProp) | undefined) => string;
 declare function Toggle({ className, variant, size, ...props }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>): import("react").JSX.Element;
 export { Toggle, toggleVariants };
-```
-
-#### apps/web/src/ui/tooltip.d.ts
-
-```typescript
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-declare function TooltipProvider({ delay, ...props }: TooltipPrimitive.Provider.Props): import("react").JSX.Element;
-/** Closes when the page loses focus or visibility, because the pointer can leave into another webview or window without a leave event. */
-declare function Tooltip({ open, onOpenChange, ...props }: TooltipPrimitive.Root.Props): import("react").JSX.Element;
-declare function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props): import("react").JSX.Element;
-declare function TooltipContent({ className, side, sideOffset, align, alignOffset, anchor, children, ...props }: TooltipPrimitive.Popup.Props & Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset">): import("react").JSX.Element;
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
 ```
 
 #### apps/web/src/ui/useFileInput.d.ts

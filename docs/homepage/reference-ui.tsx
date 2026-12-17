@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AppLayout, Stack, Grid, Chat, ChatInput, ChatMessages, MessageList, Markdown, Form, DataTable, FilePicker, TaskProgress, DocumentViewer, DiffViewer, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, ToggleGroup, ToggleGroupItem, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, ListDetail, SvgEdge, FlowDiagram, WorkflowDiagram } from "../../apps/web/src/actor-programs/client-ui/index";
+import { AppLayout, Stack, Grid, Chat, ChatInput, ChatMessages, MessageList, Markdown, Form, DataTable, FilePicker, TaskProgress, DocumentViewer, DiffViewer, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, ToggleGroup, ToggleGroupItem, ListDetail, SvgEdge, FlowDiagram, WorkflowDiagram } from "../../apps/web/src/actor-programs/client-ui/index";
 import { learningWorkflow } from "../../plugins/ragents.reference/run-scripts/learning-afternoon/src/workflow";
 import { DataGrid, type DataGridColumn } from "../../apps/web/src/ui";
 import { ArrowLeftIcon, CheckIcon, SparklesIcon, Trash2Icon, WrenchIcon, XIcon } from "lucide-react";
@@ -154,7 +154,7 @@ function ControlsShowcase() {
   ]);
   const rows = [{ id: "one", name: "Analysis", count: 12 }, { id: "two", name: "Review", count: 4 }, { id: "three", name: "Documentation", count: 8 }];
   return <>
-    <section data-component="Button Badge Toggle ToggleGroup Tooltip" className="reference-ui-example">
+    <section data-component="Button Badge Toggle ToggleGroup" className="reference-ui-example">
       <h3>Buttons, badges, and toggles</h3>
       <p>These building blocks are shadcn/ui components built on Base UI with Tailwind. Variant and size names follow shadcn: <code>default</code> is the primary action, <code>outline</code> is the framed secondary action, <code>ghost</code> is unobtrusive, and <code>destructive</code> indicates deletion; sizes are <code>sm</code>, <code>lg</code>, and <code>icon</code>.</p>
       <div className="reference-ui-controls">
@@ -166,10 +166,8 @@ function ControlsShowcase() {
         <Button disabled>Disabled</Button>
         <Button size="sm" variant="outline">Small</Button>
         <Button size="lg" variant="outline">Large</Button>
-        <TooltipProvider>
-          <Tooltip><TooltipTrigger render={<Button aria-label="Close" shape="round" size="icon" variant="outline" />}><XIcon /></TooltipTrigger><TooltipContent>Close</TooltipContent></Tooltip>
-          <Tooltip><TooltipTrigger render={<Button aria-label="Back" size="icon" variant="ghost" />}><ArrowLeftIcon /></TooltipTrigger><TooltipContent>Back</TooltipContent></Tooltip>
-        </TooltipProvider>
+        <Button aria-label="Close" shape="round" size="icon" variant="outline"><XIcon /></Button>
+        <Button aria-label="Back" size="icon" variant="ghost"><ArrowLeftIcon /></Button>
         <Button size="sm" variant="ghost"><Trash2Icon />With icon</Button>
       </div>
       <div className="reference-ui-controls">

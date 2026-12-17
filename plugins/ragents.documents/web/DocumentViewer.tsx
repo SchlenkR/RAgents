@@ -394,7 +394,7 @@ export function DocumentPanel({ activeId, sections, truncated, onSelect }: Docum
                     {section.documents.map((document) => (
                       <li key={document.id}>
                         <button
-                          className="group/entry mt-2 grid w-full grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors duration-100 hover:border-primary/55 hover:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))]"
+                          className="mt-2 grid w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors duration-100 hover:border-primary/55 hover:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))]"
                           onClick={() => onSelect(document.id)}
                           type="button"
                         >
@@ -410,7 +410,6 @@ export function DocumentPanel({ activeId, sections, truncated, onSelect }: Docum
                               ].filter(Boolean).join(" · ")}
                             </small>
                           </span>
-                          <span aria-hidden className="flex text-muted-foreground opacity-0 transition-opacity duration-100 group-hover/entry:opacity-100"><IconOpen /></span>
                         </button>
                       </li>
                     ))}

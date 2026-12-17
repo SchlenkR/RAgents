@@ -63,7 +63,7 @@ test("restricted chat keeps messages and waiting actions while suppressing techn
   assert.match(html, /Please start/);
   assert.match(html, /I am syncing the projects/);
   assert.match(html, /Which change to keep/);
-  assert.match(html, /data-state="running"[^>]*title="Tool running"/);
+  assert.match(html, /data-state="running"[^>]*data-step="chip"/);
   assert.ok(html.includes(">Tool running</span>"));
   assert.match(html, /qsl:text-wave/);
   assert.doesNotMatch(html, /data-chat="working"/);

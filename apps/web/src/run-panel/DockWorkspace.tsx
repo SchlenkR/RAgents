@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, LayoutGridIcon, MaximizeIcon, MinimizeIcon, PanelRightCloseIcon, PanelRightOpenIcon, PlusIcon, SquareDashedIcon, SquareIcon, UsersIcon, XIcon } from "lucide-react";
 import type { SessionContext, SessionNavigation, WorkspaceTabContribution } from "../PluginRegistry";
 import { RunAppView, useRunAppAddition, type RunApp, type RunAppAddition } from "../run-apps";
-import { Badge, InteractiveItem, Button, cn, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui";
+import { Badge, InteractiveItem, Button, cn } from "../ui";
 import { activateAvailableDockTabs, activeDockTool, addDockEmptyPane, addDockView, appPanelId, closeDockPanels, dockButtonPlacement, dockGroups, dockWindowOrder, emptyPanelId, focusedDockWindow, initialDockState, isEmptyPanel, isToolPanel, moveDockButton, moveDockPanels, moveDockWindow, reconcileDockState, resizeDockSplit, returnDockTool, revealDockPanel, transitionDockSide, selectDockPanel, tabWindowId, toolPanelId, viewPanelId, visibleDockState, workspaceTabPanelId, type DockGroup, type DockButtonPlacement, type DockPlacement, type DockState } from "./dock-state";
 import { DOCK_DIVIDER_SIZE, DOCK_HEADER_HEIGHT, containsPoint, dockGeometry, dockHitTest, dockWorkspaceRect, type DockPoint, type DockRect } from "./dock-geometry";
 import { usePointerDrag } from "../lib/pointer-drag";
@@ -402,27 +402,23 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
           <Button aria-label="Close sidebar" onClick={hideSide} size="icon-xs" variant="ghost"><XIcon /></Button>
         </div>
       </>}
-      {railWidth > 0 && <TooltipProvider><nav data-dock-rail aria-label="Sidebar tabs" className={cn("absolute z-40 flex flex-col items-center gap-1 rounded-lg border border-border bg-card py-1", (railDrop || hit?.target?.kind === "bar") && "bg-primary/20 ring-2 ring-inset ring-primary")} style={railRect} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
+      {railWidth > 0 && <nav data-dock-rail aria-label="Sidebar tabs" className={cn("absolute z-40 flex flex-col items-center gap-1 rounded-lg border border-border bg-card py-1", (railDrop || hit?.target?.kind === "bar") && "bg-primary/20 ring-2 ring-inset ring-primary")} style={railRect} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
         {sideButtons.map((id) => {
           const tab = tabFor(id);
           const active = visible.includes(id);
           const pending = tab && pendingTabIds.includes(tab.id);
-          // The icon-only rail needs visible tab names on hover and focus.
-          return <Tooltip disableHoverablePopup key={id}>
-            <div className="relative flex">
-              <DockButtonMenu destination="header" onMove={() => moveButton(id, "window")}>
-                <TooltipTrigger id={sideVisible && sideTab === id ? `dock-tab-${encodeURIComponent(id)}` : undefined} aria-controls={`dock-panel-${encodeURIComponent(id)}`} aria-label={title(id)} aria-pressed={active} className="touch-none" data-dock-rail-button={id}
-                  onClick={(event) => { if (event.detail === 0) sideClick(id); }} onPointerDown={(event) => startDrag(event, [id], () => sideClick(id), true)}
-                  onPointerEnter={() => { holdSide(); if (!drag && !sidePressed.current) update((current) => transitionDockSide(current, { type: "hover", id })); }} render={<Button size="icon" variant="ghost" />}>
-                  {icon(id)}
-                </TooltipTrigger>
-              </DockButtonMenu>
-              {tab && <RailBadge>{marker(tab, active)}</RailBadge>}
-            </div>
-            <TooltipContent className="pointer-events-none" side="left" sideOffset={8}>{pending ? `${title(id)} - new activity` : title(id)}</TooltipContent>
-          </Tooltip>;
+          return <div className="relative flex" key={id}>
+            <DockButtonMenu destination="header" onMove={() => moveButton(id, "window")}>
+              <Button id={sideVisible && sideTab === id ? `dock-tab-${encodeURIComponent(id)}` : undefined} aria-controls={`dock-panel-${encodeURIComponent(id)}`} aria-label={title(id)} aria-description={pending ? "New activity" : undefined} aria-pressed={active} className="touch-none" data-dock-rail-button={id}
+                onClick={(event) => { if (event.detail === 0) sideClick(id); }} onPointerDown={(event) => startDrag(event, [id], () => sideClick(id), true)}
+                onPointerEnter={() => { holdSide(); if (!drag && !sidePressed.current) update((current) => transitionDockSide(current, { type: "hover", id })); }} size="icon" variant="ghost">
+                {icon(id)}
+              </Button>
+            </DockButtonMenu>
+            {tab && <RailBadge>{marker(tab, active)}</RailBadge>}
+          </div>;
         })}
-      </nav></TooltipProvider>}
+      </nav>}
       {(drag || resizing) && <div className={cn("absolute inset-0 z-[90] touch-none", resizing ? (geometry.dividers.find(({ split }) => split.id === resizing)?.split.axis === "horizontal" ? "cursor-col-resize" : "cursor-row-resize") : "cursor-grabbing")} />}
       {drag && hit && <div aria-label="Docking guides" className="pointer-events-none absolute inset-0 z-[91]">
         {(railDrop || hit.preview) && <div className="absolute rounded-lg border-2 border-primary bg-primary/20" data-dock-preview style={railDrop ? railRect : hit.target?.kind === "bar" ? (sideVisible && containsPoint(sideRect, drag.point) ? sideRect : railRect) : hit.preview} />}
