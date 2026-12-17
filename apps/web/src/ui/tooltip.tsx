@@ -1,5 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { cn } from "cn"
+import { useEffect, useState } from "react"
 
 function TooltipProvider({
   delay = 0,
@@ -14,8 +15,26 @@ function TooltipProvider({
   )
 }
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+/** Closes when the page loses focus or visibility, because the pointer can leave into another webview or window without a leave event. */
+function Tooltip({ open, onOpenChange, ...props }: TooltipPrimitive.Root.Props) {
+  const [own, setOwn] = useState(false)
+  const controlled = open !== undefined
+  const shown = controlled ? open : own
+  useEffect(() => {
+    if (controlled || !shown) return
+    const close = () => setOwn(false)
+    const hidden = () => { if (document.visibilityState === "hidden") close() }
+    window.addEventListener("blur", close)
+    document.addEventListener("visibilitychange", hidden)
+    return () => {
+      window.removeEventListener("blur", close)
+      document.removeEventListener("visibilitychange", hidden)
+    }
+  }, [controlled, shown])
+  return <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={(next, details) => {
+    if (!controlled) setOwn(next)
+    onOpenChange?.(next, details)
+  }} {...props} />
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {

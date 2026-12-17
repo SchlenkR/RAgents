@@ -34,7 +34,7 @@ import { viewedReporter } from "./viewed-runs";
 import { BrandLogo } from "../ui/brand-logo";
 import { headerGroupClass, RunHeader } from "./RunHeader";
 
-const headerClass = "relative z-[80] panel-header panel-header-row flex flex-none flex-wrap items-center border-b border-border bg-shell shadow-bar";
+const headerClass = "relative z-[80] panel-header panel-header-row flex flex-none flex-wrap items-center border-b border-border";
 // The run title is the one header item that shrinks; the header measures how far (RunHeader).
 const runBarClass = "flex min-w-0 max-w-[22rem] flex-[0_1_auto] items-stretch group-data-wrap/run-header:max-w-full group-data-wrap/run-header:shrink-0";
 const connectionClass = "flex min-w-4 flex-none items-center justify-center text-muted-foreground [&>svg]:hidden has-[[data-collapsed]]:[&>svg]:block";
