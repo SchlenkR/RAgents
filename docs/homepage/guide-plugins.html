@@ -1063,7 +1063,8 @@ profile names such bundles relative to itself (<code>./</code> or <code>../</cod
 <code>~/</code> path on its own machine, so the server refuses it.</p>
 <h2 id="skills-and-starting-tasks">Skills and starting tasks</h2>
 <p>Skills belong to their plugin under <code>skills/&lt;name&gt;/SKILL.md</code>, with supporting files in the same
-folder. <code>SKILLS_DIR</code> adds local skills outside the repository. Every skill has a <code>name</code>,
+folder. <code>SKILLS_DIR</code> adds local skills outside the repository; a symbolic link to a skill folder counts as
+a skill folder, so a skill kept in a project can be offered without copying it. Every skill has a <code>name</code>,
 <code>description</code>, and non-empty instructional body. Without <code>start</code>, it is available only while
 working. <code>start: true</code> also makes it selectable and requires a <code>title</code> and one non-empty
 <code>category</code>; <code>order</code>, <code>tags</code>, and <code>guide</code> are optional. <code>prompt</code> can provide a short starting task,

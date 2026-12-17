@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { defineRunFunction, type RunFunction } from "@ragents/engine";
 import { facesOperator } from "@ragents/host/plugin-support/tool-availability.js";
-import { HEADER_MAX_LENGTH, SUPERSEDED_ANSWER } from "../ask-payload.js";
+import { SUPERSEDED_ANSWER } from "../ask-payload.js";
 import type { AskService } from "./contract.js";
 
 /** What ask_user returns at once; the turn ends with it, and the answers follow as one new input. */
@@ -30,8 +30,7 @@ const questionSchema = Type.Object({
     description: "The complete question, clear and specific, ending with a question mark, e.g. \"Which library should we use for date formatting?\"",
   }),
   header: Type.String({
-    maxLength: HEADER_MAX_LENGTH,
-    description: `Very short label shown as a chip, at most ${HEADER_MAX_LENGTH} characters, e.g. "Library" or "Approach"`,
+    description: "Very short label shown as a chip, e.g. \"Library\" or \"Approach\"",
   }),
   options: Type.Array(optionSchema, {
     minItems: 2,

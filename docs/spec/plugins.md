@@ -2849,13 +2849,13 @@ inspector's history projection and uses the existing run connection. The input b
 waits for the send action and keeps the draft on errors. Questions without an answer callback
 are shown as text with options.
 
-`ask_user` takes the shape of the question tools of common agent harnesses: `questions` with 1 to
-4 entries, each with `question` (the complete question), `header` (a topic of at most 12
-characters), `options` (2 to 4 entries of `label` and `description`), and `multiSelect`. There is no
-"Other" option; the user can always answer any question freely instead. One call is one action
-whose title is the questions, one per line. The service checks the same rules for every caller
-before it shows anything: non-empty texts, distinct questions, distinct labels per question, at
-least two options; a violation names every path and reason. The limits of four questions and four
+`ask_user` takes the shape of the question tools of common agent harnesses: `questions` with 1 to 4
+entries, each with `question` (the complete question), `header` (a short topic shown as a chip,
+without a length limit), `options` (2 to 4 entries of `label` and `description`), and `multiSelect`.
+There is no "Other" option; the user can always answer any question freely instead. One call is one
+action whose title is the questions, one per line. The service checks the same rules for every
+caller before it shows anything: non-empty texts, distinct questions, distinct labels per question,
+at least two options; a violation names every path and reason. The limits of four questions and four
 options are the tool's; internal callers may list more options, as the start question of
 `ragents.lsp-roslyn` does with every solution. The former single question with `options` as a list
 of texts and `multi` is not accepted; journals that still hold one lock their run

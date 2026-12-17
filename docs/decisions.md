@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-17: Question headers without a length limit
+
+Chapter `spec/plugins.md` (ask).
+
+`ask_user` rejected a `header` longer than 12 characters. Models regularly wrote slightly longer
+topics, the call failed, and the run showed failed question steps before the retry that worked.
+The limit protected only the width of a chip, which the card can wrap. The schema and the shared
+rules no longer limit the length; the description still asks for a very short label.
+
 ## 2026-12-17: Keep local runs per VS Code workspace and discover nearby hosts
 
 Chapters `spec/core.md`, `spec/profiles.md`, `spec/plugins.md`, `usage.md` and `operations.md`.

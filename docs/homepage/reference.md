@@ -2277,8 +2277,7 @@ Available in every turn; the question always goes to the user of the run.
           },
           "header": {
             "type": "string",
-            "maxLength": 12,
-            "description": "Very short label shown as a chip, at most 12 characters, e.g. \"Library\" or \"Approach\""
+            "description": "Very short label shown as a chip, e.g. \"Library\" or \"Approach\""
           },
           "options": {
             "type": "array",

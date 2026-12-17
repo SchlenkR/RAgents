@@ -355,7 +355,8 @@ profile names such bundles relative to itself (`./` or `../`); the client resolv
 ## Skills and starting tasks
 
 Skills belong to their plugin under `skills/<name>/SKILL.md`, with supporting files in the same
-folder. `SKILLS_DIR` adds local skills outside the repository. Every skill has a `name`,
+folder. `SKILLS_DIR` adds local skills outside the repository; a symbolic link to a skill folder counts as
+a skill folder, so a skill kept in a project can be offered without copying it. Every skill has a `name`,
 `description`, and non-empty instructional body. Without `start`, it is available only while
 working. `start: true` also makes it selectable and requires a `title` and one non-empty
 `category`; `order`, `tags`, and `guide` are optional. `prompt` can provide a short starting task,

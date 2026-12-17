@@ -73,7 +73,7 @@ test("the tool schema takes the questions of the common harnesses and describes 
   assert.equal(Value.Check(schema, { question: "Which next step?", options: ["Continue", "Pause"] }), false, "the former shape is not accepted");
   assert.equal(Value.Check(schema, { questions: [] }), false);
   assert.equal(Value.Check(schema, { questions: [nextStep, checks, nextStep, checks, nextStep] }), false, "at most four questions");
-  assert.equal(Value.Check(schema, { questions: [{ ...nextStep, header: "A header too long" }] }), false, "the chip has at most twelve characters");
+  assert.equal(Value.Check(schema, { questions: [{ ...nextStep, header: "A header longer than twelve characters" }] }), true, "the chip has no length limit");
   assert.equal(Value.Check(schema, { questions: [{ ...nextStep, options: [nextStep.options[0]] }] }), false, "at least two options");
   assert.equal(Value.Check(schema, { questions: [{ ...checks, options: [...checks.options, ...nextStep.options] }] }), false, "at most four options");
   const { multiSelect: _, ...withoutMultiSelect } = nextStep;

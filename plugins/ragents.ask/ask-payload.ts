@@ -9,9 +9,6 @@ export const DISMISSED_ANSWER = "Dismissed by the user without an answer.";
 /** The record of questions closed without the user: their asker or run stopped, the run was deleted, or their wait was cancelled. */
 export const WITHDRAWN_ANSWER = "Withdrawn without an answer.";
 
-/** The chip of a question shows at most this many characters. */
-export const HEADER_MAX_LENGTH = 12;
-
 export interface AskOption {
   readonly label: string;
   readonly description: string;
@@ -63,8 +60,6 @@ const questionComplaints = (question: unknown, path: string): readonly string[] 
     ...unknownFields(question, ["question", "header", "options", "multiSelect"], path),
     ...textComplaints(question.question, `${path}.question`),
     ...textComplaints(question.header, `${path}.header`),
-    ...typeof question.header === "string" && question.header.length > HEADER_MAX_LENGTH
-      ? [`${path}.header must have at most ${HEADER_MAX_LENGTH} characters, got ${quoted(question.header)}`] : [],
     ...Array.isArray(question.options) && question.options.length >= 2 ? [] : [`${path}.options must list at least 2 options`],
     ...options.flatMap((option, index) => optionComplaints(option, `${path}.options.${index}`)),
     ...duplicatesOf(labels).map((label) => `${path}.options name the label ${quoted(label)} more than once; labels must differ`),
