@@ -110,11 +110,11 @@ test("an empty catalog only fails the start with a configured title model, other
 test("failed title settings writes preserve the active selection and later serialized writes still succeed", async (t) => {
   const { store, file } = await fixture(t);
   await store.save({ selection: initial });
-  await mkdir(`${file}.tmp`);
+  await mkdir(`${file}.${process.pid}.tmp`);
   await assert.rejects(store.save({ selection: next }), /EISDIR/);
   assert.deepEqual(store.selection(), initial);
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { selection: initial });
-  await rm(`${file}.tmp`, { recursive: true });
+  await rm(`${file}.${process.pid}.tmp`, { recursive: true });
   const saved = await Promise.all([
     store.save({ selection: next }), store.save({ selection: null }), store.save({ selection: initial }),
   ]);
