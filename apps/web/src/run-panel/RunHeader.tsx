@@ -173,7 +173,7 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
   }, [header, fixed]);
   const context = useMemo(() => ({ controls, windows, bounds, onWindowsHeight: setWindowsHeight, onWindowsChange }), [controls, windows, bounds, onWindowsChange]);
   return <RunHeaderContext.Provider value={context}>
-    <header className="group/run-header panel-header relative z-[80] flex-none border-b border-border bg-shell shadow-bar data-measuring:**:transition-none" ref={setHeader}>
+    <header className="group/run-header panel-header relative z-[80] flex-none border-b border-border data-measuring:**:transition-none" ref={setHeader}>
       <div className={`panel-header-row flex min-h-[27px] min-w-0 items-center gap-0.5 ${wraps}`} ref={setFixed}>
         <div className={`flex min-w-0 flex-[0_1_auto] items-center gap-0.5 ${wraps}`} data-header-fixed ref={setStart}>{leading}</div>
         <div aria-hidden className="flex-none" ref={setReserve} />

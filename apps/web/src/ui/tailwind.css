@@ -45,6 +45,20 @@
         padding-left: 11px;
     }
 
+    /* Window toggles stay quiet; an open window shows with full text and an accent underline instead of a filled pill. */
+    & [data-header-window] {
+        color: var(--color-muted-foreground);
+    }
+
+    & [data-header-window][aria-pressed="true"] {
+        color: var(--color-foreground);
+        box-shadow: inset 0 -2px var(--color-ring);
+    }
+
+    & [data-header-window][aria-pressed="true"]:not(:hover, :focus-visible) {
+        background: transparent;
+    }
+
     & svg:not([data-dock-window-grip] svg) {
         width: 16px;
         height: 16px;
