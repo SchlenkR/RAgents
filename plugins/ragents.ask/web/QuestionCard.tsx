@@ -1,6 +1,6 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { Button, Checkbox, Input } from "@ragents/web/ui";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { AskQuestion, QuestionAnswer } from "../ask-payload";
 
 export type QuestionRecord = { readonly answers: readonly QuestionAnswer[] } | { readonly closed: string };
@@ -44,7 +44,6 @@ export function QuestionCard({
   error?: string;
 }) {
   const groupId = useId();
-  const navigating = useRef(false);
   const [drafts, setDrafts] = useState<readonly Draft[]>(() => questions.map(() => ({ selected: [], text: "" })));
 
   if (record) {
@@ -71,7 +70,6 @@ export function QuestionCard({
   const submit = () => {
     if (complete) onAnswer?.(answers);
   };
-  const instant = questions.length === 1 && !questions[0]!.multiSelect;
   const update = (index: number, draft: Draft) =>
     setDrafts((previous) => previous.map((entry, at) => at === index ? draft : entry));
 
@@ -93,13 +91,7 @@ export function QuestionCard({
             ? <Checkbox aria-label={name} checked={selected} className="mt-0.5" onCheckedChange={choose} />
             : <input aria-label={name} checked={selected} name={`${groupId}-${index}`} onChange={choose} type="radio" value={label}
                 className="mt-0.5 size-4 flex-none cursor-pointer appearance-none rounded-full border border-border-strong bg-background checked:border-primary checked:bg-primary focus-visible:outline-none forced-colors:appearance-auto"
-                onClick={() => { if (instant && !navigating.current) onAnswer([{ selected: [label] }]); }}
-                onKeyDown={(event) => {
-                  // Native radio navigation clicks the next option without confirming it.
-                  navigating.current = event.key.startsWith("Arrow");
-                  if (event.key === "Enter" && !event.repeat) event.currentTarget.click();
-                }}
-                onKeyUp={() => { navigating.current = false; }} />}
+ />}
           {text}
         </label>;
       });
@@ -107,7 +99,7 @@ export function QuestionCard({
         <QuestionHead asker={index === 0 ? asker : undefined} question={question} />
         {!onAnswer ? <ul className="list-disc pl-6">{options}</ul>
           : question.multiSelect ? options
-          : <div aria-label={question.question} className={stack} onPointerDown={() => { navigating.current = false; }} role="radiogroup">{options}</div>}
+          : <div aria-label={question.question} className={stack} role="radiogroup">{options}</div>}
         {onAnswer && <Input
           aria-label={`Free answer: ${question.header}`}
           className="rounded-[4px]"

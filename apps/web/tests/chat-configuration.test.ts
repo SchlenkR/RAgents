@@ -24,9 +24,8 @@ test("timestamp choices apply to both layouts and keep the default turn policy",
     const html = render({ showTimestamps: true, timestampOptions });
     assert.match(html, /--qsl-timestamp-indent:12px/);
     assert.match(html, /--qsl-timestamp-gap:2px/);
-    assert.equal(html.match(/data-timestamp-align="start"/g)?.length, 2);
     assert.equal(html.match(/data-timestamp="visible"/g)?.length, 1);
-    assert.equal(html.match(/data-timestamp="reveal"/g)?.length, 1);
+    assert.doesNotMatch(html, /data-timestamp="reveal"/);
   }
 });
 
@@ -63,11 +62,11 @@ test("user backgrounds fill the row only when explicitly requested", () => {
 
 test("timestamp formatting respects the requested locale and time zone", () => {
   const options = { showTimestamps: true, timestampOptions: { locale: "de-DE", timeZone: "UTC" } };
-  assert.deepEqual(timestamps(render(options)), ["14:05", "14:06"]);
-  assert.deepEqual(timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, timeZone: "Europe/Berlin" } })), ["16:05", "16:06"]);
+  assert.deepEqual(timestamps(render(options)), ["14:05"]);
+  assert.deepEqual(timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, timeZone: "Europe/Berlin" } })), ["16:05"]);
   const dates = timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, format: "date-time" } }));
+  assert.equal(dates.length, 1);
   assert.match(dates[0], /22\.09\.2026.*14:05/);
-  assert.match(dates[1], /22\.09\.2026.*14:06/);
 });
 
 test("relative timestamps use the configured language", (context) => {

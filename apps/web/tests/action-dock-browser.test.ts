@@ -96,8 +96,10 @@ test("an open question in an actor chat is answered in the dock at its input and
   assert.ok(await period.isChecked());
   assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [], "Arrow keys only move the selection.");
   await period.press("Space");
+  assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [], "Choosing an option only selects it.");
+  await dock.getByRole("button", { name: "Submit answer" }).click();
   assert.deepEqual(await page.evaluate("window.dockFixture.calls"), [["ragents.ask.answer", { runId: "dock", actionId: "review-window", answers: [{ selected: ["14 days"] }] }]],
-    "A single question with one choice is answered by its option.");
+    "Submit answers the question with the chosen option.");
   await page.evaluate("window.dockFixture.resolve()");
   await settle(page);
   assert.equal(await dock.evaluate((element) => element.childElementCount), 0, "The dock is empty after the answer.");
@@ -179,6 +181,7 @@ test("the run panel keeps questions at the selected addressee input and retains 
     await active().locator("textarea").press("Enter");
     assert.ok((await page.evaluate(() => window.dockFixture.calls)).some((entry) => entry[1].actorId === "worker" && entry[1].text === "Reviewer draft"));
     await active().locator("[data-chat=actions]").getByRole("radio", { name: "14 days" }).click();
+    await active().locator("[data-chat=actions]").getByRole("button", { name: "Submit answer" }).click();
     assert.ok((await page.evaluate(() => window.dockFixture.calls)).some((entry) => entry[0] === "ragents.ask.answer" && entry[1].actionId === "review-window"));
     await page.getByRole("tab", { name: "Stage", exact: true }).click();
     assert.equal(await page.getByRole("textbox", { name: "App draft" }).inputValue(), "App input");
