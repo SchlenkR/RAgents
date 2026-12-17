@@ -625,25 +625,37 @@ Keys already handled by the chat or mini-app are not also executed as VS Code co
 In a regular browser, native keyboard and clipboard behavior remains in use.
 
 For "Full access" on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands and the inherited environment. Commands with
-"Full access" also receive the secrets you store with "RAgents: Set secret" and list in
-`ragents.hostEnvironment`. Changes apply to the next command. The setting
+the run and explains access to files, commands and the inherited environment. The setting
 `ragents.workstation.fullAccess` is `"ask"` by default; `"allow"` permits it without a dialog,
 and `"deny"` refuses it. Confirmation is stored in the workstation's data folder and survives
 restarts; deleting the run removes it. After a refusal, switch the run back to "Isolated" or
 confirm full access in VS Code before retrying the operation.
 
-When you connect by URL or start a profile, VS Code checks whether you have stored the
-secrets its plugins request. For each missing value, a notification names the server and
-explains what the plugin needs. If the plugin provides a link, "Open page" opens the
-token creation page. Choose "Set" to enter the value in a masked input. VS Code saves it
-in SecretStorage and adds the name to `ragents.hostEnvironment`. This makes the value
-available to locally started hosts and workstation commands with "Full access" across
-connections. Only enter secrets you want to share that way.
+VS Code stores workstation secrets in SecretStorage by server address or local profile
+file. Renaming a connection keeps its secrets. Changing its address or profile file selects
+the secrets for the new target. Each workstation command with "Full access" receives only
+the stored secrets for its connection. They override inherited values starting with the
+next command. VS Code skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. "Isolated" commands
+receive no stored secrets.
 
-VS Code asks once per server and name until you reload the window. To set a value later,
-open "Server" and choose "Set value" under "Missing values". The list combines names from
-your settings and connected plugins.
+When you connect, VS Code asks about missing secrets that plugins request. You see one
+notification per connection and name until you reload the window. Choose "Set" to enter
+the value in a masked input. If a host secret has the same name, VS Code offers
+"Copy host value" once for that connection and name. Choosing it makes a separate copy
+for that connection and leaves the host value in place.
+
+On "Server", each connection and its "Edit" dialog list the secrets requested by its
+plugins and any you added. Each row shows "set" or "missing". Use "Set" to enter or
+replace a value and "Remove" to delete it. If the plugin supplies a link, "Open page"
+opens the token creation page from the row or notification.
+
+To add a name such as `EXAMPLE_TOKEN`, use "RAgents: Set secret". Choose a connection
+if you have several, then select or enter a name. The names requested by that connection's
+plugins come first. Use "RAgents: Delete secret" to remove a value from a connection.
+
+For local hosts, use "RAgents: Set host secret" and "RAgents: Delete host secret".
+Only host package downloads, tool provisioning and local host startup use the names
+listed in `ragents.hostEnvironment`.
 
 To make RAgents smaller or larger independently of VS Code's window zoom, set `ragents.zoom`
 in VS Code Settings. The value is a percentage from 50 to 200, with 100 as the default;

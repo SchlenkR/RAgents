@@ -1,5 +1,5 @@
 import type { RunShareAccess, RunSharing } from "@ragents/engine/src/domain/model";
-import type { RunListDetail } from "@ragents/engine/src/plugin-types";
+import type { RunListDetail, WorkstationSecret } from "@ragents/engine/src/plugin-types";
 import type { RunShareTarget, RunSharingResult } from "@ragents/host/api/contracts";
 import type { RunPanelLooks, RunPanelTheme } from "../run-panel/host-contract";
 
@@ -84,6 +84,7 @@ export interface ConnectionView {
   readonly address: string;
   readonly route: ConnectionRoute;
   readonly state: ConnectionState;
+  readonly workstationSecrets?: readonly (Pick<WorkstationSecret, "name" | "label" | "url"> & { readonly set: boolean })[];
   readonly runs: readonly ConnectionRun[];
   readonly entries: readonly ConnectionEntry[];
   /** The template from entries that the plus on the chip uses and that comes first on Start; without it a new run is an empty chat. */
@@ -129,7 +130,7 @@ export interface PanelState {
   readonly problem?: string;
   /** The profile path most recently chosen in the file dialog; the dialog takes it over. */
   readonly pickedProfileFile?: string;
-  /** Configured or plugin-declared names without a value in SecretStorage; the setting applies to all servers, so the list appears once. */
+  /** Missing values for locally started hosts. */
   readonly missingSecrets?: readonly string[];
   readonly otherHosts?: readonly {
     pid: number; folders: readonly string[]; profile: string; kind: string; version: string; runningTurns?: number;
@@ -159,9 +160,9 @@ export type PanelAction =
   | { readonly action: "updateServer"; readonly name: string; readonly newName: string; readonly url: string }
   | { readonly action: "updateProfile"; readonly name: string; readonly newName: string; readonly profileFile: string }
   | { readonly action: "remove" | "connect" | "disconnect" | "logout" | "startProfile" | "stopProfile" | "retry"; readonly name: string }
-  /** The name of an environment variable, not of a server: the extension asks for the value and puts it into the SecretStorage.
-   * With connection the name first goes into ragents.hostEnvironment, and this server then restarts. */
+  /** Set a local host variable and retry the failed host if given. */
   | { readonly action: "setSecret"; readonly name: string; readonly connection?: string }
+  | { readonly action: "setWorkstationSecret" | "removeWorkstationSecret" | "openSecretPage"; readonly name: string; readonly connection: string }
   | { readonly action: "login"; readonly name: string; readonly user: string; readonly password: string }
   | { readonly action: "login"; readonly name: string; readonly token: string }
   | { readonly action: "openRun"; readonly name: string; readonly runId: string }
@@ -199,6 +200,7 @@ export const isPanelActionMessage = (value: unknown): value is PanelActionMessag
     case "updateServer": return text(value, "name") && text(value, "newName") && text(value, "url");
     case "updateProfile": return text(value, "name") && text(value, "newName") && text(value, "profileFile");
     case "remove": case "connect": case "disconnect": case "logout": case "startProfile": case "stopProfile": case "retry": return text(value, "name");
+    case "setWorkstationSecret": case "removeWorkstationSecret": case "openSecretPage": return text(value, "name") && text(value, "connection");
     case "setSecret": return text(value, "name") && ((value as { connection?: unknown }).connection === undefined || text(value, "connection"));
     case "login": return text(value, "name") && (text(value, "token") || (text(value, "user") && text(value, "password")));
     case "openRun": return text(value, "name") && text(value, "runId");

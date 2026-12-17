@@ -1,4 +1,4 @@
-import type { WorkstationSecret } from "../../../packages/ragents/src/plugin-types";
+import type { Connection } from "./connections";
 import { isEnvironmentName } from "../../../packages/ragents/src/workstation-secrets";
 import { allowedAppearanceValues, appearanceChoiceIds, appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceChoiceId, type AppearanceValue, type AppearanceValues } from "../../web/src/appearance-options";
 import type { RunPanelTheme } from "../../web/src/run-panel/host-contract";
@@ -78,20 +78,6 @@ const secretValue = async (secrets: SecretReader, name: string): Promise<string 
 const readSecrets = (names: readonly string[], secrets: SecretReader): Promise<(readonly [string, string | undefined])[]> =>
   Promise.all(names.map(async (name) => [name, await secretValue(secrets, name)] as const));
 
-export type ServerSecrets = ReadonlyMap<string, readonly WorkstationSecret[]>;
-
-export const secretNames = (configured: readonly string[], declared: ServerSecrets): string[] => {
-  const requested = [...declared.values()].flat().map(({ name }) => name);
-  return [...new Set([...configured, ...requested])];
-};
-
-export const missingSecretNotices = (declared: ServerSecrets, missing: readonly string[], shown: ReadonlySet<string>) =>
-  [...declared].flatMap(([server, secrets]) => missing.flatMap((name) => {
-    const key = `${server}:${name}`;
-    const secret = secrets.find((entry) => entry.name === name);
-    return secret && !shown.has(key) ? [{ key, server, secret }] : [];
-  }));
-
 /** The names without a value in the SecretStorage; the server page names them so the missing value does not only show up at start. */
 export const missingHostEnvironmentSecrets = async (names: readonly string[], secrets: SecretReader): Promise<string[]> =>
   (await readSecrets(names, secrets)).filter(([, value]) => value === undefined).map(([name]) => name);
@@ -132,9 +118,26 @@ export const withHostEnvironmentSecrets = async (
 ): Promise<NodeJS.ProcessEnv> => {
   const read = await readSecrets(names, secrets);
   const missing = read.filter(([, value]) => value === undefined).map(([name]) => name);
-  if (missing.length > 0) log?.(`== ragents.hostEnvironment: no value in the SecretStorage for ${missing.join(", ")}; command "RAgents: Set secret"`);
+  if (missing.length > 0) log?.(`== ragents.hostEnvironment: no value in the SecretStorage for ${missing.join(", ")}; command "RAgents: Set host secret"`);
   return { ...inherited, ...Object.fromEntries(read.filter((entry): entry is readonly [string, string] => entry[1] !== undefined)) };
 };
 
-export const workstationSecretEnvironment = (names: readonly string[], secrets: SecretReader): Promise<NodeJS.ProcessEnv> =>
-  withHostEnvironmentSecrets({}, names.filter((name) => !/^RAGENTS_(RELAY_)?TOKEN$/i.test(name)), secrets);
+const workstationPrefix = (connection: Connection): string =>
+  `ragents.workstation-env:${connection.kind}:${JSON.stringify(connection.kind === "server" ? connection.url : connection.profileFile)}:`;
+
+export const workstationSecretKey = (connection: Connection, name: string): string =>
+  workstationPrefix(connection) + name;
+
+export const workstationSecretNames = (connection: Connection, keys: readonly string[]): string[] => {
+  const prefix = workstationPrefix(connection);
+  return keys.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)).filter(isEnvironmentName);
+};
+
+export const workstationSecretEnvironment = async (
+  connection: Connection,
+  secrets: SecretReader & { keys(): Thenable<string[]> },
+): Promise<NodeJS.ProcessEnv> => {
+  const names = workstationSecretNames(connection, await secrets.keys()).filter((name) => !/^RAGENTS_(RELAY_)?TOKEN$/i.test(name));
+  const entries = await Promise.all(names.map(async (name) => [name, await secrets.get(workstationSecretKey(connection, name))] as const));
+  return Object.fromEntries(entries.filter((entry) => entry[1] !== undefined));
+};

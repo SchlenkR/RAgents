@@ -11,7 +11,7 @@ import { DomainError } from "@ragents/engine";
 import type { RunSharing } from "../../../packages/ragents/src/domain/model";
 import type { RunSharingResult } from "../../server/src/api/contracts";
 import { session, SESSION_TOKEN, startStubServer, stubProfile, waitFor } from "./fixtures";
-import { hostEnvironmentSecretKey } from "../src/settings";
+import { hostEnvironmentSecretKey, workstationSecretKey } from "../src/settings";
 import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract.ts";
 
 const extensionRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -137,7 +137,7 @@ const context = {
   extension: { id: "purestate.ragents-vscode" },
   globalState: { get: () => undefined, update: () => Promise.resolve(undefined) },
   workspaceState: { get: (key) => workspaceState.get(key), update: (key, value) => { workspaceState.set(key, value); return Promise.resolve(undefined); } },
-  secrets: { get: (key) => Promise.resolve(secrets.get(key)), store: (key, value) => { secrets.set(key, value); return Promise.resolve(undefined); }, delete: (key) => { secrets.delete(key); return Promise.resolve(undefined); }, onDidChange: () => ({ dispose: () => undefined }) },
+  secrets: { keys: async () => [...secrets.keys()], get: (key) => Promise.resolve(secrets.get(key)), store: (key, value) => { secrets.set(key, value); return Promise.resolve(undefined); }, delete: (key) => { secrets.delete(key); return Promise.resolve(undefined); }, onDidChange: () => ({ dispose: () => undefined }) },
 };
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -684,7 +684,10 @@ test("the built bundle loads, activates without node_modules next to it, and run
 test("the extension asks once per missing workstation secret and sets it from the notification or Server page", async () => {
   const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
   const page = { name: "REPORT_KEY", label: "Report key", description: "Read reports.", url: "https://acme.example/tokens" };
-  const server = await startStubServer({ profile: stubProfile({ workstationSecrets: [token, page] }) });
+  const legacy = { name: "LEGACY_TOKEN", label: "Legacy token", description: "Read issues." };
+  const server = await startStubServer({ profile: stubProfile({ workstationSecrets: [token, page, legacy] }) });
+  const other = await startStubServer({ profile: stubProfile({ workstationSecrets: [legacy] }) });
+  const key = (name: string, url = server.url) => JSON.stringify(workstationSecretKey({ kind: "server", name: "acme", url }, name));
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-secrets-"));
   try {
     copyExtension(directory);
@@ -692,40 +695,78 @@ test("the extension asks once per missing workstation secret and sets it from th
     writeFileSync(path.join(directory, "vscode.cjs"), VSCODE_STUB);
     writeFileSync(path.join(directory, "check.cjs"), `${LOAD_EXTENSION}
 settings["ragents.connections"] = [{ name: "acme", url: "${server.url}" }];
+settings["ragents.hostEnvironment"] = ["LEGACY_TOKEN"];
+const remembered = new Map();
+context.globalState = { get: (key) => remembered.get(key), update: async (key, value) => remembered.set(key, value) };
+secrets.set("${hostEnvironmentSecretKey(legacy.name)}", "legacy");
 const prompts = [];
 const inputs = [];
 const opened = [];
 vscode.window.showInformationMessage = async (text, ...actions) => {
   prompts.push([text, ...actions]);
+  if (actions.includes("Copy host value")) return text.includes("${server.url}") ? "Copy host value" : undefined;
   return actions.includes("Open page") ? "Open page" : "Set";
 };
 vscode.window.showInputBox = async (options) => { inputs.push(options); return "example"; };
 vscode.env.openExternal = async (uri) => { opened.push(uri.toString()); return true; };
 const check = async () => {
   const api = await extension.activate(context);
-  await waitFor(() => settings["ragents.hostEnvironment"]?.includes("EXAMPLE_TOKEN") && opened.length);
-  assert.deepEqual(prompts, [
+  const rows = () => api.panel().connections[0].workstationSecrets;
+  await waitFor(() => rows().filter((row) => row.set).length === 2 && opened.length);
+  assert.deepEqual(prompts.slice(0, 2), [
     ["acme: Issue tracker token is missing. Read issues.", "Set"],
     ["acme: Report key is missing. Read reports.", "Set", "Open page"],
   ]);
+  assert.ok(prompts[2].includes("Copy host value"));
+  assert.equal(secrets.get(${key(legacy.name)}), "legacy");
+  assert.equal(secrets.get("${hostEnvironmentSecretKey(legacy.name)}"), "legacy");
   assert.deepEqual(opened, ["https://acme.example/tokens"]);
-  assert.equal(secrets.get("${hostEnvironmentSecretKey(token.name)}"), "example");
+  assert.equal(secrets.get(${key(token.name)}), "example");
+  assert.equal(secrets.has("${hostEnvironmentSecretKey(token.name)}"), false);
   await api.disconnect("acme");
-  await waitFor(() => !api.panel().missingSecrets);
   await api.connect("acme");
-  await waitFor(() => api.panel().missingSecrets?.includes("REPORT_KEY"));
-  assert.equal(prompts.length, 2);
-  assert.deepEqual(api.panel().missingSecrets, ["REPORT_KEY"]);
-  await api.panelAction({ action: "setSecret", name: "REPORT_KEY" });
-  assert.equal(api.panel().missingSecrets, undefined);
-  assert.deepEqual(settings["ragents.hostEnvironment"], ["EXAMPLE_TOKEN", "REPORT_KEY"]);
+  await waitFor(() => rows().some((row) => row.name === "REPORT_KEY"));
+  assert.equal(prompts.length, 3);
+  assert.deepEqual(rows().map((row) => row.set), [true, false, true]);
+  const report = { connection: "acme", name: "REPORT_KEY" };
+  await api.panelAction({ action: "openSecretPage", ...report });
+  assert.equal(opened[1], "https://acme.example/tokens");
+  await api.panelAction({ action: "setWorkstationSecret", ...report });
+  assert.equal(rows()[1].set, true);
+  await api.panelAction({ action: "removeWorkstationSecret", ...report });
+  assert.equal(rows()[1].set, false);
+  assert.deepEqual(settings["ragents.hostEnvironment"], ["LEGACY_TOKEN"]);
   assert.deepEqual(inputs.map((input) => input.password), [true, true]);
+  vscode.quickPicks.answers.push((items) => items[1]);
+  await vscode.commands.executeCommand("ragents.setSecret");
+  assert.equal(rows()[1].set, true, "one server skips the server picker");
+  await api.panelAction({ action: "addServer", name: "second", url: "${other.url}" });
+  await waitFor(() => prompts.length === 4);
+  assert.ok(prompts[3].includes("Copy host value"));
+  assert.equal(secrets.has(${key(legacy.name, other.url)}), false, "dismissal does not copy a host value");
+  vscode.quickPicks.answers.push((items) => {
+    assert.deepEqual(items.map((item) => item.label), ["acme", "second"]);
+    return items[1];
+  }, (items) => {
+    assert.deepEqual(items.map((item) => item.label), ["LEGACY_TOKEN", "Other name ..."]);
+    return items[0];
+  });
+  await vscode.commands.executeCommand("ragents.setSecret");
+  assert.equal(secrets.get(${key(legacy.name, other.url)}), "example");
+  assert.equal(secrets.get(${key(legacy.name)}), "legacy");
+  assert.equal(JSON.stringify(api.panel()).includes('"example"'), false);
+  await api.panelAction({ action: "removeWorkstationSecret", connection: "second", name: "LEGACY_TOKEN" });
+  await extension.deactivate();
+  await extension.activate(context);
+  await waitFor(() => prompts.length === 5);
+  assert.deepEqual(prompts[4], ["second: Legacy token is missing. Read issues.", "Set"]);
   await extension.deactivate();
 };
 check().then(() => process.exit(0), (cause) => { console.error(cause); process.exit(1); });
 `);
     await execute(process.execPath, ["check.cjs"], { cwd: directory, timeout: 30_000 });
   } finally {
+    await other.close();
     await server.close();
     rmSync(directory, { recursive: true, force: true });
   }
@@ -936,9 +977,14 @@ const CHECK_BUNDLED_SANDBOX = `${LOAD_EXTENSION}
 const fs = require("node:fs");
 const configuration = JSON.parse(process.env.RAGENTS_TEST_WORKSTATIONS);
 settings["ragents.connections"] = configuration.connections;
+settings["ragents.workstation.fullAccess"] = "allow";
+settings["ragents.hostEnvironment"] = ["EXAMPLE_TOKEN"];
+secrets.set("${hostEnvironmentSecretKey("EXAMPLE_TOKEN")}", "host");
+vscode.window.showInputBox = async () => "first";
 vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(path.join(process.cwd(), "workspace")) }];
 const check = async () => {
   const api = await extension.activate(context);
+  await api.panelAction({ action: "setWorkstationSecret", connection: "first", name: "EXAMPLE_TOKEN" });
   await waitFor(() => api.sessions().every((session) => session.workspaceClient?.status.kind === "registered"));
   await waitFor(() => fs.existsSync(path.join(process.cwd(), "complete")));
   await extension.deactivate();
@@ -946,7 +992,7 @@ const check = async () => {
 check().then(() => process.exit(0), (cause) => { console.error(cause.stack ?? cause); process.exit(1); });
 `;
 
-test("the extension carries sandbox runtime assets and launches an isolated command without node_modules", {
+test("the bundled extension isolates commands and scopes Full access secrets to the requesting server", {
   skip: process.platform !== "darwin" && process.platform !== "linux" ? "The OS sandbox is available on macOS and Linux." : false,
 }, async (t) => {
   if (process.platform === "linux" && spawnSync("sh", ["-c", "command -v bwrap && command -v socat && command -v rg"], { stdio: "ignore" }).status !== 0) {
@@ -959,6 +1005,8 @@ test("the extension carries sandbox runtime assets and launches an isolated comm
   const host = workstationHosts(directory, [manifest.version]);
   const server = await startStubServer({ version: manifest.version, contributions: host.contributions });
   t.after(() => server.close());
+  const other = await startStubServer({ version: manifest.version, contributions: host.contributions });
+  t.after(() => other.close());
   assert.equal(existsSync(path.join(directory, "node_modules")), false);
   for (const arch of ["arm64", "x64"]) {
     assert.ok(existsSync(path.join(directory, "vendor/seccomp", arch, "apply-seccomp")));
@@ -966,18 +1014,24 @@ test("the extension carries sandbox runtime assets and launches an isolated comm
   assert.ok(existsSync(path.join(directory, "vendor/java-proxy-agent/srt-proxy-agent.jar")));
   assert.match(readFileSync(path.join(extensionRoot, ".vscodeignore"), "utf8"), /^!dist\/vendor\/\*\*$/m);
   writeFileSync(path.join(directory, "check.cjs"), CHECK_BUNDLED_SANDBOX);
+  const connections = [{ name: "first", url: server.url }, { name: "second", url: other.url }];
   const child = execute(process.execPath, ["check.cjs"], {
     cwd: directory, timeout: 60_000,
-    env: { ...host.environment, HOME: directory, RAGENTS_TEST_WORKSTATIONS: JSON.stringify({ connections: [{ name: "remote", url: server.url }] }) },
+    env: { ...host.environment, HOME: directory, EXAMPLE_TOKEN: "inherited", RAGENTS_TEST_WORKSTATIONS: JSON.stringify({ connections }) },
   });
-  try {
-    await waitFor(() => server.workspaceClients().size === 1, 30_000);
-    const client = [...server.workspaceClients().keys()][0]!;
-    const result = await server.workspaceConnection(client)!.call(workspaceClientContracts.execute, {
-      runId: "bundle-isolation", access: { level: "isolated" }, operation: "bash",
-      cwd: path.join(directory, "workspace"), env: {}, input: { command: "printf bundle-sandbox" },
+  const check = async (target: typeof server, level: "isolated" | "full", expected: string) => {
+    await waitFor(() => target.workspaceClients().size === 1, 30_000);
+    const client = [...target.workspaceClients().keys()][0]!;
+    const result = await target.workspaceConnection(client)!.call(workspaceClientContracts.execute, {
+      runId: `bundle-${level}`, access: { level }, operation: "bash",
+      cwd: path.join(directory, "workspace"), env: {}, input: { command: 'printf "%s" "${EXAMPLE_TOKEN-unset}"' },
     });
-    assert.deepEqual((result.value as { content: unknown }).content, [{ type: "text", text: "bundle-sandbox" }]);
+    assert.deepEqual((result.value as { content: unknown }).content, [{ type: "text", text: expected }]);
+  };
+  try {
+    await check(server, "isolated", "unset");
+    await check(server, "full", "first");
+    await check(other, "full", "inherited");
   } finally {
     writeFileSync(path.join(directory, "complete"), "");
     await child;

@@ -7,6 +7,7 @@ import { busyState, connectionState, kindLabel, stateDetail } from "./connection
 import type { ConnectionView, PanelAction } from "./contract";
 import type { PanelPageProps } from "./page-props";
 import { ConfirmDialog, ConnectionDialog, LoginDialog } from "./PanelDialogs";
+import { WorkstationSecrets } from "./WorkstationSecrets";
 import { PanelHeader } from "./PanelHeader";
 
 const fileNameOf = (address: string): string => address.split(/[/\\]/).pop() ?? address;
@@ -69,6 +70,7 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
       <Button onClick={() => onEdit(connection.name)} size="xs" variant="ghost"><PencilIcon data-icon="inline-start" />Edit</Button>
       <Button aria-label={`Remove ${connection.name}`} className="ml-auto" onClick={() => onRemove(connection.name)} size="icon-sm" variant="ghost"><Trash2Icon /></Button>
     </span>
+    <WorkstationSecrets className="col-span-2" connection={connection} send={send} />
   </li>;
 }
 
@@ -77,7 +79,7 @@ function MissingSecrets({ names, send }: { names: readonly string[]; send: (acti
   return <section className="grid grid-cols-1 gap-3">
     <SectionHeading title="Missing values" />
     <p className="type-body text-muted-foreground">
-      These names come from ragents.hostEnvironment or plugins on connected servers. VS Code has no stored value for them.
+      VS Code has no stored value for these names in ragents.hostEnvironment for local hosts.
     </p>
     <ul className="grid grid-cols-1">
       {names.map((name) => <li className="flex items-center gap-2 border-b border-border-soft px-1 py-3 last:border-b-0" key={name}>
@@ -133,7 +135,7 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
     {loginConnection && <LoginDialog connection={loginConnection} onClose={() => setLogin(undefined)} send={send} />}
     {removing !== undefined && <ConfirmDialog confirmLabel="Remove" onClose={() => setRemoving(undefined)}
       onConfirm={() => { send({ action: "remove", name: removing }); setRemoving(undefined); }} title={`Remove ${removing}?`}>
-      The server is removed from ragents.connections. Saved credentials are lost. Runs on the server stay where they are.
+      The server is removed from ragents.connections. Saved credentials and workstation secrets are lost. Runs on the server stay where they are.
     </ConfirmDialog>}
   </div>;
 }

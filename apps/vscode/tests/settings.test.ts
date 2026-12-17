@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, missingSecretNotices, secretNames, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "../src/settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, provideMissingSecret, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment, workstationSecretKey } from "../src/settings";
 
 /** The guided way with a log: the order of the steps is what matters. */
 const guided = (configured: readonly string[], answer: (name: string) => string | undefined) => {
@@ -17,7 +17,7 @@ const guided = (configured: readonly string[], answer: (name: string) => string 
   return { steps, names, stored, provide };
 };
 
-const secretsOf = (values: Record<string, string>) => ({ get: (key: string) => Promise.resolve(values[key]) });
+const secretsOf = (values: Record<string, string>) => ({ keys: async () => Object.keys(values), get: (key: string) => Promise.resolve(values[key]) });
 
 test("ragents.hostEnvironment holds only validated names of environment variables, duplicates only once", () => {
   assert.deepEqual(parseHostEnvironment(["SERVICE_URL", " SERVICE_TOKEN ", "SERVICE_URL", "_X9"]), ["SERVICE_URL", "SERVICE_TOKEN", "_X9"]);
@@ -44,14 +44,21 @@ test("the environment of a host: the values from the SecretStorage override the 
   assert.equal(lines.length, 0, "without configured names, the inherited environment stays as it is");
 });
 
-test("workstation secrets exclude server and relay tokens even when configured", async () => {
+test("workstation keys follow the configured address or profile through renames", async () => {
+  const server = { kind: "server", name: "acme", url: "https://acme.example" } as const;
+  const profile = { kind: "profile", name: "local", profileFile: "/a/ragents.config.acme.ts" } as const;
+  const name = "EXAMPLE_TOKEN";
   const secrets = secretsOf({
-    [hostEnvironmentSecretKey("EXAMPLE_TOKEN")]: "stored",
-    [hostEnvironmentSecretKey("RAGENTS_TOKEN")]: "server",
-    [hostEnvironmentSecretKey("RAGENTS_RELAY_TOKEN")]: "relay",
+    [hostEnvironmentSecretKey(name)]: "host",
+    [workstationSecretKey(server, name)]: "remote",
+    [workstationSecretKey(profile, name)]: "local",
+    [workstationSecretKey(server, "RAGENTS_TOKEN")]: "server",
+    [workstationSecretKey(server, "RAGENTS_RELAY_TOKEN")]: "relay",
   });
-  const names = ["EXAMPLE_TOKEN", "RAGENTS_TOKEN", "RAGENTS_RELAY_TOKEN"];
-  assert.deepEqual(await workstationSecretEnvironment(names, secrets), { EXAMPLE_TOKEN: "stored" });
+  assert.deepEqual(await workstationSecretEnvironment({ ...server, name: "renamed" }, secrets), { EXAMPLE_TOKEN: "remote" });
+  assert.deepEqual(await workstationSecretEnvironment({ ...profile, name: "renamed" }, secrets), { EXAMPLE_TOKEN: "local" });
+  assert.deepEqual(await workstationSecretEnvironment({ ...server, url: "https://acme.example:8443" }, secrets), {});
+  assert.deepEqual(await workstationSecretEnvironment({ ...profile, profileFile: "/b/ragents.config.acme.ts" }, secrets), {});
 });
 
 test("a missing value appears with its name in the log and allows the start", async () => {
@@ -69,24 +76,6 @@ test("a SecretStorage that does not answer does not prevent the start", async ()
   const environment = await withHostEnvironmentSecrets({ PATH: "/usr/bin" }, ["SERVICE_TOKEN"], { get: () => Promise.reject(new Error("keychain locked")) }, (line) => lines.push(line));
   assert.deepEqual(environment, { PATH: "/usr/bin" });
   assert.match(lines.join("\n"), /SERVICE_TOKEN/);
-});
-
-test("the overview lists a shared missing name once and each server asks once per window", async () => {
-  const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
-  const stored = { ...token, name: "STORED" };
-  const other = { ...token, name: "OTHER" };
-  const declared = new Map([["acme", [token, stored, other]], ["local", [token]]]);
-  const names = secretNames(["CONFIGURED", token.name], declared);
-  assert.deepEqual(names, ["CONFIGURED", "EXAMPLE_TOKEN", "STORED", "OTHER"]);
-  const missing = await missingHostEnvironmentSecrets(names, secretsOf({ [hostEnvironmentSecretKey(stored.name)]: "saved" }));
-  assert.deepEqual(missing, ["CONFIGURED", "EXAMPLE_TOKEN", "OTHER"]);
-  const notices = missingSecretNotices(declared, missing, new Set());
-  assert.deepEqual(notices.map(({ server, secret }) => [server, secret.name]), [
-    ["acme", "EXAMPLE_TOKEN"], ["acme", "OTHER"], ["local", "EXAMPLE_TOKEN"],
-  ]);
-  assert.deepEqual(missingSecretNotices(declared, missing, new Set([notices[0]!.key])), notices.slice(1));
-  assert.deepEqual(missingSecretNotices(declared, missing, new Set(notices.map(({ key }) => key))), []);
-  assert.deepEqual(missingSecretNotices(declared, [], new Set()), []);
 });
 
 test("the server page gets exactly the names without a value, in the order of the setting", async () => {

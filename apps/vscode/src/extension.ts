@@ -12,12 +12,12 @@ import { ensureHostLinks } from "../../../scripts/package/host-links.mjs";
 import { connectionSecretKey, connectionSetting, connectionsLocation, describeConnection, isProfileFile, parseConnections, profileFilesIn, profileNameOf, extensionCheckout, type Connection, type ConnectionsLocation } from "./connections";
 import { DOCUMENT_SCHEME, journalUri, RunDocuments } from "./documents";
 import { bundledBash, bundledRipgrep, ensureHostPackage, hostCommand, inheritedEnvironment, matchingHostVersion, packagedHostVersion, provisionTools, startHost, type RunningHost } from "./host-process";
-import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, runChoices, type NewRunChoice } from "./overview-model";
+import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, runChoices, workstationSecretViews, type NewRunChoice } from "./overview-model";
 import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
 import { startOrJoin, workspaceDirectory } from "./shared-host";
-import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, missingSecretNotices, secretNames, type ServerSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment } from "./settings";
+import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment, workstationSecretKey, workstationSecretNames } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "../../web/src/appearance-options";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
 import { connectionStateWord } from "../../web/src/ui/state-vocabulary";
@@ -102,6 +102,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   let pickedProfileFile: string | undefined;
   let otherHosts: PanelState["otherHosts"];
   let missingSecrets: readonly string[] = [];
+  let secretKeys: readonly string[] | undefined;
   let sharing: PanelSharing | undefined;
   let revoking: PanelSharing | undefined;
   let startNotice: string | undefined;
@@ -137,6 +138,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       connections: snapshots().filter((snapshot) => page === "connections" || selection === undefined || snapshot.connection.name === selection.connection),
       profileSuggestions: profileFilesIn(knownHost()),
       missingSecrets,
+      secretKeys,
       otherHosts,
       problem: configProblem,
       pickedProfileFile,
@@ -354,19 +356,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     }
   };
 
-  let serverSecrets: ServerSecrets = new Map();
   const shownSecrets = new Set<string>();
-  let secretRefresh = 0;
-  const refreshMissingSecrets = async (): Promise<void> => {
-    const refresh = ++secretRefresh;
-    const names = await missingHostEnvironmentSecrets(secretNames(declaredHostEnvironment(), serverSecrets), context.secrets);
-    if (refresh !== secretRefresh) return;
-    for (const { key, server, secret } of missingSecretNotices(serverSecrets, names, shownSecrets)) {
-      shownSecrets.add(key);
-      void askForSecret(server, secret).catch((cause: unknown) => vscode.window.showErrorMessage(`RAgents: ${message(cause)}`));
+  const announceMissingSecrets = () => {
+    if (!secretKeys) return;
+    for (const { connection, status, store } of sessions.values()) {
+      if (status.kind !== "connected") continue;
+      for (const secret of store?.workstationSecrets ?? []) {
+        const key = workstationSecretKey(connection, secret.name);
+        if (shownSecrets.has(key)) continue;
+        shownSecrets.add(key);
+        if (secretKeys.includes(key)) continue;
+        void askForSecret(connection, secret).catch((cause: unknown) => vscode.window.showErrorMessage(`RAgents: ${message(cause)}`));
+      }
     }
-    if (names.length === missingSecrets.length && names.every((name, index) => missingSecrets[index] === name)) return;
+  };
+
+  let secretRefresh = 0;
+  const refreshSecrets = async (): Promise<void> => {
+    const refresh = ++secretRefresh;
+    const [names, keys] = await Promise.all([
+      missingHostEnvironmentSecrets(declaredHostEnvironment(), context.secrets),
+      context.secrets.keys(),
+    ]);
+    if (refresh !== secretRefresh) return;
     missingSecrets = names;
+    secretKeys = keys;
+    announceMissingSecrets();
     panel.render();
   };
 
@@ -376,12 +391,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     return configuration.update("hostEnvironment", names, workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
   };
 
-  /** Which environment variable this is about: one from ragents.hostEnvironment or a typed name; never a value. */
-  const chooseSecretName = async (title: string): Promise<string | undefined> => {
-    const configured = await Promise.all(configuredHostEnvironment().map(async (name) => ({
-      label: name,
-      description: (await context.secrets.get(hostEnvironmentSecretKey(name))) === undefined ? "no value stored" : "value stored",
-    })));
+  const chooseSecretName = async (title: string, snapshot?: ConnectionSnapshot): Promise<string | undefined> => {
+    const keys = await context.secrets.keys();
+    const names = snapshot ? workstationSecretViews(snapshot, keys)
+      : configuredHostEnvironment().map((name) => ({ name, set: keys.includes(hostEnvironmentSecretKey(name)) }));
+    const configured = names.map(({ name, set }) => ({ label: name, description: set ? "value stored" : "no value stored" }));
     const picked = await vscode.window.showQuickPick([...configured, { label: OTHER_NAME, description: "Enter a name" }],
       { title, placeHolder: "Environment variable" });
     if (picked === undefined) return undefined;
@@ -395,18 +409,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     return typed?.trim() || undefined;
   };
 
-  /** Stores the value of an environment variable in the SecretStorage; afterwards it is only there and in no setting.
-   * With a server, it is the guided way out of its error: name into the setting, value, new attempt. */
-  const setSecret = async (given?: string, connection?: string): Promise<void> => {
-    const name = given ?? await chooseSecretName("Set secret");
+  const setHostSecret = async (given?: string, connection?: string): Promise<void> => {
+    const name = given ?? await chooseSecretName("Set host secret");
     if (name === undefined) return;
-    const requested = given !== undefined && [...serverSecrets.values()].some((secrets) => secrets.some((secret) => secret.name === name));
-    const prompt = requested ? `Set ${name} for local hosts and workstation commands with Full access` : `Value for ${name}`;
-    const askValue = () => Promise.resolve(vscode.window.showInputBox({ title: "Set secret", prompt, password: true, ignoreFocusOut: true }));
+    const askValue = () => Promise.resolve(vscode.window.showInputBox({ title: "Set host secret", prompt: `Value for ${name} for local hosts`, password: true, ignoreFocusOut: true }));
     const store = async (value: string): Promise<void> => {
       await context.secrets.store(hostEnvironmentSecretKey(name), value);
       log(`== Value for ${name} stored in the SecretStorage`);
-      await refreshMissingSecrets();
+      await refreshSecrets();
     };
     if (connection !== undefined) {
       await provideMissingSecret(name, {
@@ -431,27 +441,71 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       void vscode.window.showInformationMessage(`Stored ${name} in VS Code SecretStorage. Local servers read it at startup.`);
       return;
     }
-    const choice = requested || await vscode.window.showInformationMessage(
-      `Add ${name} to ragents.hostEnvironment for local hosts and workstation commands with Full access?`, "Add");
+    const choice = await vscode.window.showInformationMessage(
+      `Add ${name} to ragents.hostEnvironment for local hosts?`, "Add");
     if (choice) await writeHostEnvironment([...configuredHostEnvironment(), name]);
   };
 
-  const askForSecret = async (server: string, secret: WorkstationSecret) => {
-    const text = `${server}: ${secret.label} is missing. ${secret.description}`;
-    const actions = secret.url ? ["Set", "Open page"] : ["Set"];
-    const choice = await vscode.window.showInformationMessage(text, ...actions);
-    if (choice === "Set") await setSecret(secret.name);
-    if (choice === "Open page" && secret.url) await vscode.env.openExternal(vscode.Uri.parse(secret.url));
+  const editWorkstationSecret = async (connection: Connection, name: string, action: "set" | "remove") => {
+    if (!isEnvironmentName(name)) throw new Error("Invalid environment variable name.");
+    const key = workstationSecretKey(connection, name);
+    if (action === "remove") {
+      await context.secrets.delete(key);
+    } else {
+      const value = await vscode.window.showInputBox({
+        title: `Set secret for ${connection.name}`,
+        prompt: `${name} for workstation commands with Full access (${describeConnection(connection)})`,
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (value === undefined || sessions.get(connection.name)?.connection !== connection) return;
+      await context.secrets.store(key, value);
+    }
+    await refreshSecrets();
   };
 
-  /** Removes the value of an environment variable from the SecretStorage; its name stays in the setting. */
-  const deleteSecret = async (): Promise<void> => {
-    const name = await chooseSecretName("Delete secret");
+  const secretCommand = async (action: "set" | "remove") => {
+    const title = action === "remove" ? "Delete secret" : "Set secret";
+    const choices = snapshots().map((snapshot) => ({
+      label: snapshot.connection.name, description: describeConnection(snapshot.connection), snapshot,
+    }));
+    if (!choices.length) return showPage("connections");
+    const picked = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, { title, placeHolder: "Server" });
+    if (!picked) return;
+    const { snapshot } = picked;
+    const name = await chooseSecretName(`${title} for ${snapshot.connection.name}`, snapshot);
+    if (name) await editWorkstationSecret(snapshot.connection, name, action);
+  };
+
+  const askForSecret = async (connection: Connection, secret: WorkstationSecret) => {
+    const key = workstationSecretKey(connection, secret.name);
+    const offered = `offered:${key}`;
+    const copy = !context.globalState.get(offered) && secretKeys?.includes(hostEnvironmentSecretKey(secret.name));
+    const text = `${connection.name}: ${secret.label} is missing. ${secret.description}`;
+    const actions = secret.url ? ["Set", "Open page"] : ["Set"];
+    const choice = copy
+      ? await vscode.window.showInformationMessage(
+        `Copy ${secret.name} from local hosts to ${describeConnection(connection)} for workstation commands with Full access? ${text}`,
+        ...actions, "Copy host value")
+      : await vscode.window.showInformationMessage(text, ...actions);
+    if (copy) await context.globalState.update(offered, true);
+    if (sessions.get(connection.name)?.connection !== connection) return;
+    if (choice === "Set") await editWorkstationSecret(connection, secret.name, "set");
+    if (choice === "Open page" && secret.url) await vscode.env.openExternal(vscode.Uri.parse(secret.url));
+    if (choice === "Copy host value" && copy && await context.secrets.get(key) === undefined) {
+      const value = await context.secrets.get(hostEnvironmentSecretKey(secret.name));
+      if (value === undefined) throw new Error(`The host value for ${secret.name} is no longer available.`);
+      await context.secrets.store(key, value);
+      await refreshSecrets();
+    }
+  };
+
+  const deleteHostSecret = async (): Promise<void> => {
+    const name = await chooseSecretName("Delete host secret");
     if (name === undefined) return;
     await context.secrets.delete(hostEnvironmentSecretKey(name));
-    log(`== Value for ${name} removed from the SecretStorage`);
-    await refreshMissingSecrets();
-    void vscode.window.showInformationMessage(`No value is stored for ${name} anymore.`);
+    await refreshSecrets();
+    void vscode.window.showInformationMessage(`Removed the host value for ${name}.`);
   };
 
   const checkout = extensionCheckout(context.extensionPath);
@@ -549,9 +603,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   const services: SessionServices = {
     version: packagedHostVersion(context.extensionPath),
-    workspaceClient: (transport, workspaceId) => new WorkspaceClient(transport, identity(workspaceId), {
+    workspaceClient: (transport, connection, workspaceId) => new WorkspaceClient(transport, identity(workspaceId), {
       hostRoot: () => checkout,
-      secretEnvironment: () => workstationSecretEnvironment(configuredHostEnvironment(), context.secrets),
+      secretEnvironment: () => workstationSecretEnvironment(connection, context.secrets),
       ...workstationFullAccessOptions(context.globalStorageUri.fsPath),
       prepareHost: async (report) => {
         const server = await transport.rpc.call(coreContracts.plugins.bootstrap, {});
@@ -604,12 +658,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     syncContext();
     panel.render();
     announceVersionNotices();
-    const declared = new Map([...sessions.values()].flatMap(({ name, status, store }) =>
-      status.kind === "connected" && store?.workstationSecrets.length ? [[name, store.workstationSecrets] as const] : []));
-    if (declared.size !== serverSecrets.size || [...declared].some(([name, secrets]) => secrets !== serverSecrets.get(name))) {
-      serverSecrets = declared;
-      void refreshMissingSecrets();
-    }
+    announceMissingSecrets();
   };
 
   const closeConnection = async (name: string) => {
@@ -673,7 +722,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         return;
       }
       case "settingsFile": await openConnectionsSetting(); return;
-      case "setSecret": await setSecret(incoming.name, incoming.connection); return;
+      case "setSecret": await setHostSecret(incoming.name, incoming.connection); return;
+      case "setWorkstationSecret": case "removeWorkstationSecret":
+        await editWorkstationSecret(requireSession(incoming.connection).connection, incoming.name, incoming.action === "removeWorkstationSecret" ? "remove" : "set");
+        return;
+      case "openSecretPage": {
+        const secret = requireSession(incoming.connection).store?.workstationSecrets.find(({ name }) => name === incoming.name);
+        if (secret?.url) await vscode.env.openExternal(vscode.Uri.parse(secret.url));
+        return;
+      }
       case "pickProfile": await pickProfileFile(); return;
       case "showOutput": output.show(true); return;
       case "addServer": await addConnection({ name: incoming.name.trim(), url: incoming.url.trim() }); return;
@@ -799,6 +856,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const removeConnection = async (name: string) => {
     const session = sessions.get(name);
     if (session) {
+      for (const variable of workstationSecretNames(session.connection, await context.secrets.keys())) {
+        await context.secrets.delete(workstationSecretKey(session.connection, variable));
+      }
       await session.forgetSecrets();
       await closeConnection(name);
     }
@@ -1034,7 +1094,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       if (appearanceSettings.some((setting) => event.affectsConfiguration(setting))) broadcastAppearance();
       if (event.affectsConfiguration("ragents.connections")) void syncConnections();
       if (event.affectsConfiguration("ragents.hostEnvironment")) {
-        void refreshMissingSecrets();
+        void refreshSecrets();
         if ([...sessions.values()].some((session) => session.host)) {
           void vscode.window.showInformationMessage("The host's environment variables have changed; they apply from the next start of a server.");
         }
@@ -1049,9 +1109,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     vscode.commands.registerCommand("ragents.showConnections", () => showPage("connections")),
     vscode.commands.registerCommand("ragents.selectEnvironment", () => chooseEnvironment()),
     vscode.commands.registerCommand("ragents.openConnectionsSetting", () => openConnectionsSetting()),
-    context.secrets.onDidChange(() => void refreshMissingSecrets()),
-    vscode.commands.registerCommand("ragents.setSecret", (name?: unknown) => setSecret(typeof name === "string" ? name : undefined)),
-    vscode.commands.registerCommand("ragents.deleteSecret", () => deleteSecret()),
+    context.secrets.onDidChange(() => void refreshSecrets()),
+    vscode.commands.registerCommand("ragents.setSecret", () => secretCommand("set")),
+    vscode.commands.registerCommand("ragents.deleteSecret", () => secretCommand("remove")),
+    vscode.commands.registerCommand("ragents.setHostSecret", () => setHostSecret()),
+    vscode.commands.registerCommand("ragents.deleteHostSecret", () => deleteHostSecret()),
     vscode.commands.registerCommand("ragents.connect", async (node?: string | { connection: string }) => {
       const given = typeof node === "string" ? node : node?.connection;
       const connection = await chooseConnection(given, "Connect server", (entry) => entry.status.kind !== "connected");
@@ -1087,7 +1149,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   syncContext();
   await syncConnections();
-  await refreshMissingSecrets();
+  await refreshSecrets();
   return {
     sessions: () => [...sessions.values()],
     session: (name) => sessions.get(name),

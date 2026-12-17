@@ -784,7 +784,7 @@ its global storage and user, profile, and Machine settings so isolated runs cann
 Full-access policy or cached host trust through a project or narrow grant. A new working folder created for
 this run inside the runs directory is allowed. VS Code uses its own local dialog and
 `ragents.workstation.fullAccess` setting instead of this flag. In VS Code, workstation commands
-with "Full access" also receive the secrets listed in `ragents.hostEnvironment`.
+with "Full access" also receive the workstation secrets saved for the run's server connection.
 
 Set `RAGENTS_TOKEN` for a personal or existing session token. For automatic sign-in and renewal,
 configure `RAGENTS_USER` and `RAGENTS_PASSWORD` in the process environment. Neither is a command-line
@@ -875,7 +875,7 @@ The local host and workspace also run on Windows. Requirements are:
   contains no git, so your login works as usual: Git Credential Manager, `~/.gitconfig` and
   `~/.ssh`. On your own machine Bash keeps only toolchain, locale, and terminal variables in "Isolated";
   "Full access" inherits the environment except VS Code variables and `BASH_ENV`/`ENV`.
-  In VS Code, it also includes the secrets listed in `ragents.hostEnvironment`.
+  VS Code also adds the workstation secrets saved for the run's server connection.
 - **CLI workstation** (`ragents workspace-client`) carries the same Bash and ripgrep as the
   extension. npm installs only the optional tools package for this machine; keep optional
   dependencies enabled. A checkout uses the extension build from `pnpm bundle:rg` and
@@ -953,8 +953,8 @@ Server and Full-access browser launches retain their existing Chromium sandbox b
 Windows has no OS sandbox: file tools apply the workstation rule and command environments keep
 only toolchain, locale, and terminal variables. The shield's warning tooltip, prompt, and run
 details explain this limit. Full access keeps the developer's home and inherited environment after local approval.
-On a VS Code workstation, each Full access command also reads the secrets listed in
-`ragents.hostEnvironment` from VS Code SecretStorage. Stored values override inherited ones.
+On a VS Code workstation, each Full access command also reads the workstation secrets
+saved for its connection in VS Code SecretStorage. Stored values override inherited ones.
 Work executed on the server for a workstation run, such as a Bash in `@actors`, stays isolated
 even when that run has full access on its workstation.
 
@@ -1004,7 +1004,7 @@ configuration containing references or declared secrets are absent. Allowlisted 
 operational settings may remain. That environment alone cannot protect unrestricted runs.
 Trusted MCP and ACP adapters receive only their explicitly configured credentials in addition
 to this environment. On a workstation, "Full access" retains the inherited environment and
-in VS Code adds the secrets listed in `ragents.hostEnvironment` to commands.
+in VS Code adds the workstation secrets saved for the run's server connection.
 "Isolated" skips stored secrets and removes variables whose underscore-separated names contain secret markers, as well
 as `GPG_AGENT_INFO` and credential-bearing URL values. This filter does not prevent a command
 without an OS sandbox from reading credential files. Details are in

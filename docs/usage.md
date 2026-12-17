@@ -52,8 +52,8 @@ apply the same rule and the environment filter remains, but commands have no OS 
 warning icon beside the shield and run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
 "Full access" permits every path available to that machine's account and unrestricted commands.
-Workstation commands inherit the environment. On a VS Code workstation they also receive
-the secrets listed in `ragents.hostEnvironment`. The server keeps its safe environment
+Workstation commands inherit the environment. VS Code also adds the workstation secrets
+saved for the run's server connection. The server keeps its safe environment
 allowlist in both levels. Returning to "Isolated" stops the run's background commands, managed
 services, and language servers; language servers start again when needed. The agent receives the
 new level before its next model call. Embedded and multi-user servers require server process
@@ -1497,25 +1497,37 @@ Keys already handled by the chat or mini-app are not also executed as VS Code co
 In a regular browser, native keyboard and clipboard behavior remains in use.
 
 For "Full access" on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands and the inherited environment. Commands with
-"Full access" also receive the secrets you store with "RAgents: Set secret" and list in
-`ragents.hostEnvironment`. Changes apply to the next command. The setting
+the run and explains access to files, commands and the inherited environment. The setting
 `ragents.workstation.fullAccess` is `"ask"` by default; `"allow"` permits it without a dialog,
 and `"deny"` refuses it. Confirmation is stored in the workstation's data folder and survives
 restarts; deleting the run removes it. After a refusal, switch the run back to "Isolated" or
 confirm full access in VS Code before retrying the operation.
 
-When you connect by URL or start a profile, VS Code checks whether you have stored the
-secrets its plugins request. For each missing value, a notification names the server and
-explains what the plugin needs. If the plugin provides a link, "Open page" opens the
-token creation page. Choose "Set" to enter the value in a masked input. VS Code saves it
-in SecretStorage and adds the name to `ragents.hostEnvironment`. This makes the value
-available to locally started hosts and workstation commands with "Full access" across
-connections. Only enter secrets you want to share that way.
+VS Code stores workstation secrets in SecretStorage by server address or local profile
+file. Renaming a connection keeps its secrets. Changing its address or profile file selects
+the secrets for the new target. Each workstation command with "Full access" receives only
+the stored secrets for its connection. They override inherited values starting with the
+next command. VS Code skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. "Isolated" commands
+receive no stored secrets.
 
-VS Code asks once per server and name until you reload the window. To set a value later,
-open "Server" and choose "Set value" under "Missing values". The list combines names from
-your settings and connected plugins.
+When you connect, VS Code asks about missing secrets that plugins request. You see one
+notification per connection and name until you reload the window. Choose "Set" to enter
+the value in a masked input. If a host secret has the same name, VS Code offers
+"Copy host value" once for that connection and name. Choosing it makes a separate copy
+for that connection and leaves the host value in place.
+
+On "Server", each connection and its "Edit" dialog list the secrets requested by its
+plugins and any you added. Each row shows "set" or "missing". Use "Set" to enter or
+replace a value and "Remove" to delete it. If the plugin supplies a link, "Open page"
+opens the token creation page from the row or notification.
+
+To add a name such as `EXAMPLE_TOKEN`, use "RAgents: Set secret". Choose a connection
+if you have several, then select or enter a name. The names requested by that connection's
+plugins come first. Use "RAgents: Delete secret" to remove a value from a connection.
+
+For local hosts, use "RAgents: Set host secret" and "RAgents: Delete host secret".
+Only host package downloads, tool provisioning and local host startup use the names
+listed in `ragents.hostEnvironment`.
 
 To make RAgents smaller or larger independently of VS Code's window zoom, set `ragents.zoom`
 in VS Code Settings. The value is a percentage from 50 to 200, with 100 as the default;
@@ -1587,14 +1599,12 @@ available to you."
   Distances are in pixels.
 - `ragents.zoom` (50 to 200 percent, default 100) scales the entire interface including
    mini-apps immediately, without reloading pages. VS Code's window zoom stays unchanged.
-- `ragents.hostEnvironment` lists environment variable names for locally started hosts and
-   commands that run on this VS Code workstation with "Full access". For example, add
-   `EXAMPLE_TOKEN` to the list and use "RAgents: Set secret" to save its value in VS Code
-   SecretStorage. Use "RAgents: Delete secret" to remove it. Stored values override inherited
-   ones. Each workstation command reads the current values, so changes apply to the next
-   command without reloading the window. "Isolated" commands receive no stored secrets.
-   The extension skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN` for workstation commands.
-   Local hosts read the values at startup. The `RAgents` channel lists missing names only.
+- `ragents.hostEnvironment` lists environment variable names for fetching host packages,
+  provisioning tools and starting local hosts. Use "RAgents: Set host secret" to save a
+  value in VS Code SecretStorage and "RAgents: Delete host secret" to remove it. Local
+  hosts read these values at startup, overriding inherited values. "Missing values" on
+  the Server page offers "Set value" for names without a stored value. The `RAgents`
+  channel lists missing names only. This setting does not supply workstation commands.
 
 If a server is unreachable, its row on the Server page and the local fallback shell show the
 cause and "Retry", and the

@@ -491,8 +491,8 @@ apply the same rule and the environment filter remains, but commands have no OS 
 warning icon beside the shield and run details explain this limit. Inspect process and device
 resources through a command; isolated file tools refuse the host's process resources.
 "Full access" permits every path available to that machine's account and unrestricted commands.
-Workstation commands inherit the environment. On a VS Code workstation they also receive
-the secrets listed in `ragents.hostEnvironment`. The server keeps its safe environment
+Workstation commands inherit the environment. VS Code also adds the workstation secrets
+saved for the run's server connection. The server keeps its safe environment
 allowlist in both levels. Returning to "Isolated" stops the run's background commands, managed
 services, and language servers; language servers start again when needed. The agent receives the
 new level before its next model call. Embedded and multi-user servers require server process

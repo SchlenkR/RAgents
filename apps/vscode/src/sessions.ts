@@ -33,7 +33,7 @@ export interface SessionServices {
   /** The RAgents version of this extension (ragents.packageVersion, equal to its own); a notice names it as the version to bring a server to. */
   version: string;
   /** The workspace of this window with the folders it currently offers. */
-  workspaceClient: (transport: Pick<ServerClient, "origin" | "rpc" | "fetch">, workspaceId?: string) => WorkspaceClient;
+  workspaceClient: (transport: Pick<ServerClient, "origin" | "rpc" | "fetch">, connection: Connection, workspaceId?: string) => WorkspaceClient;
   secrets: SecretStore;
   /** Address and token of the server: for an address the stored session, for a profile the freshly started host. */
   launch: (connection: Connection, report: (detail: string) => void) => Promise<LaunchedConnection>;
@@ -53,6 +53,7 @@ export interface ConnectionSnapshot {
   localHost: boolean;
   runs: readonly ListedSession[];
   entries: readonly StartEntrySummary[];
+  workstationSecrets?: RunStore["workstationSecrets"];
   /** The template the server's plus uses and that comes first on Start; without it, a new run is an empty chat. */
   defaultEntry: string | undefined;
   user: string | undefined;
@@ -217,7 +218,7 @@ export class ConnectionSession {
       },
     });
     const store = new RunStore(client);
-    const workspaceClient = this.services.workspaceClient(client, launched.host?.workspaceId);
+    const workspaceClient = this.services.workspaceClient(client, this.connection, launched.host?.workspaceId);
     const parts: SessionParts = { url: launched.url, client, store, workspaceClient, host: launched.host };
     this.#parts = parts;
     this.#releases.push(
@@ -432,6 +433,7 @@ export class ConnectionSession {
       localHost: parts?.host !== undefined,
       runs: store?.runs ?? [],
       entries: store?.startEntries ?? [],
+      workstationSecrets: store?.workstationSecrets ?? [],
       defaultEntry: store?.defaultEntry,
       user: store?.user?.label,
       canCreate: store?.canCreate ?? false,

@@ -4,6 +4,7 @@ import { Button, InteractiveItem, Dialog, DialogContent, DialogHeader, DialogTit
 import { busyState } from "./connection-state";
 import type { ConnectionKind, ConnectionView, PanelAction, PanelState } from "./contract";
 import { LoginForm } from "./LoginForm";
+import { WorkstationSecrets } from "./WorkstationSecrets";
 
 const PROFILE_FILE = /^ragents\.config\.([a-z0-9]+(?:-[a-z0-9]+)*)\.ts$/;
 
@@ -122,6 +123,7 @@ export function ConnectionDialog({ state, connection, onClose, send }: {
         <Input id="connection-name" onChange={(event) => setName(event.target.value)} placeholder={kind === "server" ? "Workshop" : "core"} value={name} />
         {kind === "profile" && <span className="type-meta text-muted-foreground">taken from the file name, can be changed</span>}
       </div>
+      {connection?.kind === kind && value.trim() === connection.address && <WorkstationSecrets connection={connection} send={send} />}
       {state.problem && <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{state.problem}</p>}
       <div className="mt-1 flex flex-wrap justify-end gap-2">
         <Button onClick={onClose} size="sm" type="button" variant="ghost">Cancel</Button>

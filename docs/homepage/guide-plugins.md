@@ -222,7 +222,10 @@ host.workstationSecrets({
 `[A-Za-z_][A-Za-z0-9_]*`. The label and description must be nonempty. The optional
 `url` points to an HTTPS page where the user can create the token. All four fields are
 public. The first declaration of a name in plugin order supplies its instructions.
-VS Code looks up the value locally in SecretStorage. The declaration grants no access
+VS Code looks up each name in SecretStorage under the connection's normalized server
+URL or resolved profile file path. A rename keeps the same key. If a declared value is
+missing and a host secret has the same name, VS Code offers to copy it once for that
+connection. Only an explicit choice creates the copy. The declaration grants no access
 and the user still controls which runs get Full access.
 
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`

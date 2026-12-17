@@ -5,6 +5,7 @@ import { longTime } from "../../web/src/ui/relative-time";
 import { runStateWord } from "../../web/src/ui/state-vocabulary";
 import { connectionAddress, profileNameOf, serverHost } from "./connections";
 import type { ConnectionSnapshot, SessionStatus } from "./sessions";
+import { workstationSecretNames } from "./settings";
 import type { StartEntrySummary } from "./store";
 
 const stateOf = (status: SessionStatus): ConnectionState => {
@@ -33,13 +34,24 @@ const routeOf = (snapshot: ConnectionSnapshot): ConnectionRoute => snapshot.conn
   ? { kind: "profile", profile: profileNameOf(snapshot.connection.profileFile) }
   : { kind: "server", host: serverHost(snapshot.connection.url), localHost: snapshot.localHost };
 
+export const workstationSecretViews = (snapshot: ConnectionSnapshot, keys: readonly string[]) => {
+  const stored = workstationSecretNames(snapshot.connection, keys);
+  const declared = snapshot.workstationSecrets ?? [];
+  const added = stored.filter((name) => !declared.some((secret) => secret.name === name));
+  return [
+    ...declared.map((secret) => ({ ...secret, set: stored.includes(secret.name) })),
+    ...added.map((name) => ({ name, label: name, set: true })),
+  ];
+};
+
 /** A server as the overview shows it: state, target line, its runs, and its templates. */
-export const connectionView = (snapshot: ConnectionSnapshot): ConnectionView => ({
+export const connectionView = (snapshot: ConnectionSnapshot, keys: readonly string[] = []): ConnectionView => ({
   name: snapshot.connection.name,
   kind: snapshot.connection.kind,
   address: connectionAddress(snapshot.connection),
   route: routeOf(snapshot),
   state: stateOf(snapshot.status),
+  workstationSecrets: workstationSecretViews(snapshot, keys),
   runs: snapshot.runs.map(connectionRunOf),
   entries: snapshot.entries.filter((entry) => entry.listed !== false).map(entryOf),
   ...(snapshot.defaultEntry !== undefined ? { defaultEntry: snapshot.defaultEntry } : {}),
@@ -58,7 +70,7 @@ export interface PanelInput {
   page: PanelPage;
   connections: readonly ConnectionSnapshot[];
   profileSuggestions: readonly string[];
-  /** Configured or plugin-declared names without a value in SecretStorage. */
+  secretKeys?: readonly string[];
   missingSecrets: readonly string[];
   otherHosts?: PanelState["otherHosts"];
   problem: string | undefined;
@@ -76,7 +88,7 @@ export const panelState = (input: PanelInput): PanelState => ({
   looks: input.looks,
   page: input.page,
   otherHosts: input.otherHosts,
-  connections: input.connections.map(connectionView),
+  connections: input.connections.map((snapshot) => connectionView(snapshot, input.secretKeys)),
   profileSuggestions: [...input.profileSuggestions],
   ...(input.missingSecrets.length > 0 ? { missingSecrets: [...input.missingSecrets] } : {}),
   ...(input.problem !== undefined ? { problem: input.problem } : {}),

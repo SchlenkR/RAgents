@@ -179,13 +179,32 @@ test("the Server page lists the rows with their actions, without Start and Stop"
   assert.match(empty, />No server yet.</);
 });
 
-test("the Server page offers to set missing configured and plugin secrets", () => {
+test("the Server page shows status and actions per workstation secret", () => {
+  const server = connection({ workstationSecrets: [
+    { name: "EXAMPLE_TOKEN", label: "Issue tracker", set: true, url: "https://acme.example/tokens" },
+    { name: "REPORT_KEY", label: "Reports", set: false },
+  ] });
+  const html = render(page({ page: "connections", connections: [server] }));
+  assert.match(html, />Issue tracker<.*>set<.*>Reports<.*>missing</);
+  assert.match(html, /aria-label="Set Issue tracker"/);
+  assert.match(html, /aria-label="Remove Issue tracker"/);
+  assert.match(html, /aria-label="Open page for Issue tracker"/);
+  assert.match(html, /aria-label="Set Reports"/);
+  assert.doesNotMatch(html, /Remove Reports|Open page for Reports|Missing values/);
+  for (const action of ["setWorkstationSecret", "removeWorkstationSecret", "openSecretPage"]) {
+    const message = { type: "ragents.panel", action, name: "EXAMPLE_TOKEN" };
+    assert.equal(isPanelActionMessage(message), false);
+    assert.equal(isPanelActionMessage({ ...message, connection: server.name }), true);
+  }
+});
+
+test("the Server page offers to set missing local host secrets", () => {
   assert.doesNotMatch(render(page({ page: "connections" })), /Missing values/, "without the field the page stays unchanged");
   assert.doesNotMatch(render(page({ page: "connections", missingSecrets: [] })), /Missing values/, "with nothing open, there is no empty box");
   const one = render(page({ page: "connections", missingSecrets: ["SERVICE_TOKEN"] }));
   assert.match(one, />Missing values</);
   assert.match(one, /ragents\.hostEnvironment/);
-  assert.match(one, /plugins on connected servers/);
+  assert.match(one, /local hosts/);
   assert.match(one, /no stored value/);
   assert.match(one, />SERVICE_TOKEN</);
   assert.match(one, /aria-label="Set value for SERVICE_TOKEN"/);

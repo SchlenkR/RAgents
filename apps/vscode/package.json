@@ -108,6 +108,18 @@
         "icon": "$(trash)"
       },
       {
+        "command": "ragents.setHostSecret",
+        "title": "Set host secret",
+        "category": "RAgents",
+        "icon": "$(key)"
+      },
+      {
+        "command": "ragents.deleteHostSecret",
+        "title": "Delete host secret",
+        "category": "RAgents",
+        "icon": "$(trash)"
+      },
+      {
         "command": "ragents.connect",
         "title": "Connect",
         "category": "RAgents",
@@ -252,12 +264,12 @@
           "enum": ["ask", "allow", "deny"],
           "default": "ask",
           "scope": "machine",
-          "description": "Full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Full access includes every accessible file, the inherited environment and secrets listed in ragents.hostEnvironment."
+          "description": "Full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Full access includes every accessible file, the inherited environment and workstation secrets saved for this server."
         },
         "ragents.hostEnvironment": {
           "type": "array",
           "default": [],
-          "markdownDescription": "Names of environment variables for host fetching, provisioning, locally started hosts and workstation commands with Full access. Use `RAgents: Set secret` to store values in VS Code SecretStorage. Stored values override inherited ones. Isolated commands receive no stored secrets.",
+          "markdownDescription": "Names of environment variables for host fetching, provisioning and locally started hosts. Use `RAgents: Set host secret` to store values in VS Code SecretStorage. Stored values override inherited ones.",
           "items": {
             "type": "string",
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",

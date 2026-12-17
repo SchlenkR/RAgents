@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
 import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection } from "../src/overview-model";
+import { workstationSecretKey } from "../src/settings";
 import type { ConnectionSnapshot, SessionStatus } from "../src/sessions";
 import { defaultAppearance } from "../../web/src/appearance-options";
 import { session } from "./fixtures";
@@ -44,6 +45,18 @@ test("Start and New run omit unlisted templates, including an unlisted default",
   assert.deepEqual(connectionView(source).entries.map((entry) => entry.id), [entries[0]!.id]);
   assert.deepEqual(newRunChoices([source])[0]?.choices.map((entry) => entry.entryId), [undefined, entries[0]!.id]);
   assert.equal(source.entries.find((entry) => entry.id === entries[1]!.id)?.listed, false);
+});
+
+test("the Server page shows each declaration with its own connection's state before custom names", () => {
+  const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker", description: "Read issues.", url: "https://acme.example/tokens" };
+  const server = snapshot({ workstationSecrets: [token] });
+  const profile = local({ workstationSecrets: [token] });
+  const keys = [workstationSecretKey(server.connection, "OTHER"), workstationSecretKey(server.connection, token.name)];
+  assert.deepEqual(connectionView(server, keys).workstationSecrets, [
+    { ...token, set: true },
+    { name: "OTHER", label: "OTHER", set: true },
+  ]);
+  assert.deepEqual(connectionView(profile, keys).workstationSecrets, [{ ...token, set: false }]);
 });
 
 test("connection management lists servers and local profiles with their own runs and templates", () => {

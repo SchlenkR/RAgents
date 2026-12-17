@@ -238,7 +238,10 @@ host.workstationSecrets({
 `[A-Za-z_][A-Za-z0-9_]*`. The label and description must be nonempty. The optional
 `url` points to an HTTPS page where the user can create the token. All four fields are
 public. The first declaration of a name in plugin order supplies its instructions.
-VS Code looks up the value locally in SecretStorage. The declaration grants no access
+VS Code looks up each name in SecretStorage under the connection's normalized server
+URL or resolved profile file path. A rename keeps the same key. If a declared value is
+missing and a host secret has the same name, VS Code offers to copy it once for that
+connection. Only an explicit choice creates the copy. The declaration grants no access
 and the user still controls which runs get Full access.
 
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`
@@ -4576,9 +4579,11 @@ and the variables of its roots. The caller chooses the base explicitly
 carries secrets of other users. `"inherited"` is the whole environment of the process without
 `VSCODE_*`, `ELECTRON_*`, `BASH_ENV`, and `ENV` (`inheritedProcessEnvironment`); full workstation
 access uses this base. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
-provider for each Full access operation. VS Code reads the current `ragents.hostEnvironment` names
-and their SecretStorage values, skipping `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. Stored values
-override inherited variables before the usual command environment filters and run additions apply.
+provider for each Full access operation. VS Code reads the workstation secrets saved for
+that client's connection, including names the user added, skipping `RAGENTS_TOKEN` and
+`RAGENTS_RELAY_TOKEN`. Stored values override inherited variables before the usual command
+environment filters and run additions apply. VS Code uses `ragents.hostEnvironment` only
+for fetching host packages, provisioning tools and starting local hosts.
 Isolated workstation access skips the provider and keeps only an allowlist of the inherited base
 (`isolatedWorkstationEnvironment`): the safe names, shell, user, locale, terminal, editor, proxy,
 and toolchain variables such as `JAVA_HOME`, `ANDROID_HOME`, `GOPATH`, `CARGO_HOME`, or `NVM_DIR`,

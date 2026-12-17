@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-17: Keep VS Code workstation secrets per connection
+
+Chapters `spec/plugins.md`, `usage.md` and `operations.md`.
+
+A Full access command on one connection could read a token saved for another.
+Using the configured server address or profile file as the key keeps workstation secrets
+with their target through a rename. Plugins can request the same name on different servers,
+so copying an existing host value requires the user's choice for each connection.
+
 ## 2026-12-17: Ask for missing workstation secrets on connection
 
 Chapters `spec/plugins.md` and `usage.md`.
