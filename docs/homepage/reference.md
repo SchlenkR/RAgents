@@ -8762,6 +8762,7 @@ export { Button, buttonVariants };
 
 ```typescript
 import * as React from "react";
+export declare const cardFrame = "rounded-lg border border-border bg-card";
 declare function Card({ className, size, ...props }: React.ComponentProps<"div"> & {
     size?: "default" | "sm";
 }): React.JSX.Element;
@@ -9216,7 +9217,9 @@ export { Input };
 
 ```typescript
 import { useRender } from "@base-ui/react/use-render";
-export declare function InteractiveItem({ className, render, ...props }: useRender.ComponentProps<"button">): import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;
+export declare function InteractiveItem({ className, framed, render, ...props }: useRender.ComponentProps<"button"> & {
+    framed?: boolean;
+}): import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;
 ```
 
 #### apps/web/src/ui/label.d.ts

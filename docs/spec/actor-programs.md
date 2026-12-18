@@ -619,7 +619,8 @@ and switching. When the area becomes wide again, list and details sit side by si
 the same implementation from `apps/web/src/ui` as the host; the generated control catalog and its
 demo contain the same type contract.
 
-Mini-apps use the shadcn/ui components of the shared library (see plugins) and Tailwind. The
+Mini-apps use the shared controls and Tailwind. For the host and plugin views that
+surround them, see the [interface style guide](interface.md). The
 mini-app compiler compiles `apps/web/src/ui/frame.css` per view with `@tailwindcss/node` across
 the host sources, the mini-app building blocks, and the sources of the mini-app and delivers the
 result in the frame; the styling lives as utility classes in the app code, and the bundled
@@ -720,9 +721,8 @@ own ordered list through the optional `suggestions` prop.
 detail display can be set through props. `UI.ChatMessages` and `UI.ChatInput` offer history and
 input separately. `UI.Markdown` renders its `text`; `UI.Select`, `UI.Button`, `UI.Toggle`,
 `UI.ToggleGroup`, `UI.ChoiceSelect`, `UI.FilterSelect`, `UI.Tabs`, `UI.Dialog`, and the other
-shadcn components are the same controls as in the main interface (see plugins); a mini-app
-builds no buttons or tabs of its own, and icons
-come from `lucide-react`. The binding props and message types are in the UI contracts in the code;
+shadcn components use the same controls as the [host interface](interface.md).
+Use them for buttons and tabs and import icons from `lucide-react`. The binding props and message types are in the UI contracts in the code;
 for the shadcn components, they are the ones documented by shadcn and Base UI. `UI.ChoiceSelect`
 and `UI.FilterSelect` choose joined segments for one to five values and dropdowns for longer
 lists, with the shared host sizes, colors, and keyboard behavior.

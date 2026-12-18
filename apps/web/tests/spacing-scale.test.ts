@@ -10,6 +10,13 @@ const spacing = /(?<![\w-])((?:[a-z0-9@[\]\-_/:&>*()=.]+:)*)(gap(?:-[xy])?|p[xyt
 const controls = /\/ui\/(button|toggle|toggle-group|input|textarea|select|combobox|checkbox|switch|radio-group|badge|tabs|dropdown-menu|search-input)\.tsx$/;
 const pending = /(FlowDiagramRenderer|RunHeader|RunPanelApp)\.tsx$/;
 
+test("buttons keep equal padding at both ends even with an inline icon", () => {
+  for (const control of ["button", "toggle", "tabs"]) {
+    const source = readFileSync(join(root, "apps/web/src/ui", control + ".tsx"), "utf8");
+    assert.doesNotMatch(source, /\bp[lrse]-/, control);
+  }
+});
+
 const sources = (directory: string): string[] => readdirSync(directory).flatMap((name) => {
   const path = join(directory, name);
   if (name === "node_modules" || name === "tests" || name === "dist") return [];

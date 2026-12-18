@@ -97,7 +97,7 @@ turn continues. Its original results and reasoning remain in the journal.
 
 ## Selection controls and tables
 
-Short option groups form one square segmented control, with dividers between choices and a
+Short option groups form one segmented control, with dividers between choices and a
 tinted fill on selected segments. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
@@ -241,7 +241,7 @@ there or use "Close area". Moving all windows into another area removes their em
 Each tab's X closes that window. Only empty areas have an additional X, when another area
 remains. Chat can be closed too. By default, the run header lists Chat, every plugin view shown as a
 window, and every app as buttons with their existing icons, whether shown or not; the button of a
-visible window has a filled background. Closed windows have no fill.
+visible window has bright text and an icon in the accent color. Closed windows are muted.
 Clicking a closed window restores it as a tab in its remembered group if that group still
 exists. If the group was removed, it splits the largest visible window by the same rule.
 Clicking a window that waits as a background tab brings that tab to the front.
@@ -416,8 +416,8 @@ Opening the same workspace twice joins the first host. When its window closes, a
 window starts a replacement. If the host crashes, choose **Retry** in the owning window.
 When versions differ, close or update the window named by the message and retry.
 
-On **Server**, **Other local hosts** lists the other local hosts with their
-workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
+On **Server**, **Other hosts running on this computer** lists hosts that other windows or
+commands started, with their workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
 a new snapshot. This list is read-only. Before starting, the extension provisions the profile's
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build

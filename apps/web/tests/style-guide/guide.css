@@ -1,0 +1,27 @@
+body { height: auto; overflow: visible; background: var(--background); }
+body > nav, main { max-width: 1680px; margin: auto; padding: 0 16px; }
+body > nav { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-block: 16px; }
+nav strong { margin-right: auto; }
+nav a { color: var(--primary); }
+nav a:hover { text-decoration: underline; }
+article { border-top: 1px solid var(--border); padding-block: 32px; }
+article > h1 { font-weight: 650; }
+article > p, figcaption { color: var(--muted-foreground); }
+.comparison { display: grid; grid-template-columns: minmax(640px, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+.samples { overflow-x: auto; }
+.pair { display: flex; flex-wrap: wrap; gap: 16px; }
+.pair + .pair { margin-top: 16px; }
+figcaption { margin-bottom: 4px; text-transform: capitalize; }
+.comparison > pre { align-self: start; position: sticky; top: 8px; padding: 12px; background: var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 1080px) {
+    .comparison { grid-template-columns: minmax(0, 1fr); }
+}
+.sample { contain: paint; background: var(--card); color: var(--foreground); padding: 8px; }
+.sample[data-theme="dark"] { color-scheme: dark; }
+.sample *, .sample *::before, .sample *::after { animation: none !important; }
+#tab .sample, #dialog .sample { padding: 0; }
+#dialog .sample { padding-block: 24px; }
+.sample [data-slot="dialog-content"] { position: relative; top: auto; left: auto; translate: none; margin: auto; }
+.sample [data-slot="popover-backdrop"] { top: 48px; }
+.sample [role="presentation"][data-side] { position: relative !important; opacity: 1 !important; margin-top: 16px; }
+.sample [data-slot="header-dropdown"] { --anchor-width: 100%; --available-width: 100%; width: 100%; }

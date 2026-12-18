@@ -4,6 +4,8 @@
 
 [Tool contracts](reference.md) | [Run script packages and API](run-setup.md) | [JSON-RPC-API](rpc-api.md) | [LLM index](llms.txt)
 
+For web contributions, use the [interface style guide](../spec/interface.md) and its tested examples.
+
 The examples are excerpts for the place of use named in each case. Run-local scripts are native TypeScript modules with an explicit context; plugin server code and web modules are built with the application.
 
 ## Plugin and profile

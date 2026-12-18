@@ -2,6 +2,9 @@
 
 The React frontend with plugin slots.
 
+Follow the [interface style guide](../../docs/spec/interface.md) for host and plugin views.
+Run `pnpm style-guide` at the repository root to preview its recipes offline.
+
 - The web is the same for every profile and knows no plugins at build time. The web halves of the
   plugins come as bundles from the server (`/plugins/<id>/web/...`); `ragents.plugins.bootstrap`
   names their addresses, `PluginActivation.ts` loads them with `import(url)`, `PluginRegistry.tsx`

@@ -8,7 +8,7 @@ import { ESLint } from "eslint";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const lint = new ESLint({ cwd: root });
 const messages = async (source: string, filePath = "apps/web/src/example.tsx") => (await lint.lintText(source, { filePath }))[0]!.messages
-  .filter((message) => message.ruleId === "ragents-ui/no-native-title");
+  .filter((message) => message.ruleId === "ragents-ui/controls");
 
 test("native title attributes fail for HTML and shared controls in host and plugin views", async () => {
   for (const filePath of ["apps/web/src/example.tsx", "plugins/example/web/index.tsx"]) {
@@ -34,12 +34,33 @@ export const view = <><svg role="img"><title>Diagram</title></svg><BrandLogo tit
 <SectionHeading title="Workspace" /><RenderBoundary title="The view failed"><span aria-label="Full text">Text</span></RenderBoundary></>;`), []);
 });
 
-test("web and plugin views use no native titles or tooltips", async () => {
+test("Cancel stays quiet and only the library draws popup and card frames", async () => {
+  const view = `import { Button as Action } from "@ragents/web/ui";
+    export const view = <>
+      <Action>Cancel</Action><Action variant="outline">{"Cancel"}</Action>
+      <Action variant="ghost">Cancel</Action>
+      <div className="rounded-lg selected:border-b-2" />
+      <div className="border-b rounded-t-lg" />
+      <div className="rounded-none border-b" />
+      <div className="rounded-lg border border-border bg-popover" />
+      <div className="bg-card rounded-md border" />
+      <div className="rounded-md border border-border-soft p-2" />
+      <div className="rounded-lg bg-popover shadow-md ring-1 ring-foreground/10" />
+      <div className="rounded-lg border border-dashed" />
+      <div className="rounded-lg border-b-0" />
+    </>;`;
+  for (const path of ["apps/web/src/example.tsx", "plugins/example/web/index.tsx"]) {
+    assert.deepEqual((await messages(view, path)).map((error) => error.messageId), ["cancel", "cancel", "edge", "frame", "frame", "frame", "frame"]);
+  }
+  assert.deepEqual((await messages(view, "apps/web/src/ui/example.tsx")).map((error) => error.messageId), ["cancel", "cancel", "edge"]);
+});
+
+test("host and plugin views use shared controls without native titles or tooltips", async () => {
   const files = globSync(["apps/web/src/**/*.tsx", "plugins/*/{web,client}/**/*.tsx"], { cwd: root });
   assert.ok(files.length > 100 && files.some((path) => path.startsWith("plugins")));
   for (const path of files) {
     const source = readFileSync(join(root, path), "utf8");
     assert.doesNotMatch(source, /\bTooltip\w*|\/tooltip\b|role=["']tooltip["']/, path);
-    if (/\btitle\b/.test(source)) assert.deepEqual(await messages(source, path), [], path);
+    if (/\btitle\b|rounded|Cancel/.test(source)) assert.deepEqual(await messages(source, path), [], path);
   }
 });

@@ -576,7 +576,7 @@ start option is in [typescript-platform.md](spec/typescript-platform.md) under
 <!-- guide:clients -->
 ## Selection controls and tables
 
-Short option groups form one square segmented control, with dividers between choices and a
+Short option groups form one segmented control, with dividers between choices and a
 tinted fill on selected segments. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
@@ -634,15 +634,16 @@ floating panels are clearly separated steps.
 Lavender marks the main actor, clay color other AI actors, mustard yellow
 TypeScript actors, and blue-gray the mini-apps. The fronts stay straight and even.
 The X closes a dialog. A back arrow returns to the previous view.
-Selected cards, rows, options, and tabs use a clearly tinted surface; hover stays subtler, and an
-open dropdown shows only a light fill. An expanded group row is not painted as selected.
+Selected cards, rows and tabs use a tinted surface. Hover stays subtler. A check marks a
+chosen option in a menu. An open dropdown lightly highlights its button. An expanded group row is not painted as selected.
 Maximize actions show selection through their icon and a subtle background, without a border
 or ring. Keyboard focus shows a two-pixel ring. Status labels are colored text on a tinted fill: muted green
 for completion, red for failure, amber for attention, blue for information, and violet for
 ongoing work, in both light and dark appearance.
 Buttons, selectors, toggles, tabs, and text inputs share one corner radius, and at the same size one
-height, so they align in a toolbar. Dialogs, popovers and menus share a thin border and
-a heading with a close button. Longer entries have a divider between them. The title
+height, so they align in a toolbar. Buttons have equal space on both sides. Dialogs and
+popovers share a thin border and a heading with a close button. Short menus show just the
+commands. Longer entries have a divider between them. The title
 stays close to its description, even when the description spans several lines.
 Option groups are segmented controls with one rounded outline and thin dividers; the selected
 segment is filled.

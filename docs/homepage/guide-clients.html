@@ -830,7 +830,7 @@ including reasoning, before requesting it.
 This also works within a long tool loop: completed work can move into the summary while the same
 turn continues. Its original results and reasoning remain in the journal.</p>
 <h2 id="selection-controls-and-tables">Selection controls and tables</h2>
-<p>Short option groups form one square segmented control, with dividers between choices and a
+<p>Short option groups form one segmented control, with dividers between choices and a
 tinted fill on selected segments. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
@@ -979,7 +979,7 @@ there or use &quot;Close area&quot;. Moving all windows into another area remove
 Each tab&#39;s X closes that window. Only empty areas have an additional X, when another area
 remains. Chat can be closed too. By default, the run header lists Chat, every plugin view shown as a
 window, and every app as buttons with their existing icons, whether shown or not; the button of a
-visible window has a filled background. Closed windows have no fill.
+visible window has bright text and an icon in the accent color. Closed windows are muted.
 Clicking a closed window restores it as a tab in its remembered group if that group still
 exists. If the group was removed, it splits the largest visible window by the same rule.
 Clicking a window that waits as a background tab brings that tab to the front.
@@ -1136,8 +1136,8 @@ folder or saved workspace to continue them. Windows without a folder share one s
 Opening the same workspace twice joins the first host. When its window closes, a remaining
 window starts a replacement. If the host crashes, choose <strong>Retry</strong> in the owning window.
 When versions differ, close or update the window named by the message and retry.</p>
-<p>On <strong>Server</strong>, <strong>Other local hosts</strong> lists the other local hosts with their
-workspace, profile, kind, version and active turn count when available. Choose <strong>Refresh</strong> for
+<p>On <strong>Server</strong>, <strong>Other hosts running on this computer</strong> lists hosts that other windows or
+commands started, with their workspace, profile, kind, version and active turn count when available. Choose <strong>Refresh</strong> for
 a new snapshot. This list is read-only. Before starting, the extension provisions the profile&#39;s
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build

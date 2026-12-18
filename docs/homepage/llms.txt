@@ -27,7 +27,7 @@ This reference describes the existing public building blocks of the showcase pro
 ## References
 
 - [Building blocks](reference.md): All static tools and operations with input and result schemas, actor program templates, and Start page templates.
-- [Develop](developer.md): Extension points, examples, and current contract surfaces.
+- [Develop](developer.md): Extension points, examples, and current contract surfaces. See docs/spec/interface.md for host and plugin views.
 
 ## External clients
 

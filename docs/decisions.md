@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-18: Keep interface examples in step with the shared controls
+
+Chapters `spec/interface.md`, `spec/plugins.md`, `spec/overview.md`, `spec/actor-programs.md`,
+`development.md` and `usage.md`.
+
+Developers and agents need the same starting point for a new view. The interface chapter
+collects the design decisions. Its TSX fixtures also render the local comparison page so
+changes to the controls show up in the examples. The inspection popout and actor views now
+reuse the shared frames and rows. Equal button insets keep labels centered beside icons.
+
 ## 2026-12-18: Share popup frames and separate multi-line entries
 
 Chapters `spec/plugins.md`, `spec/actor-programs.md`, `usage.md` and `development.md`.

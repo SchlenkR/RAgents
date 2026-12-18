@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, WrenchIcon } from "lucide-react";
 import { useAccess } from "@ragents/web/AccessContext";
-import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Input, OverflowTabs, OverflowTabsList, TabsContent } from "@ragents/web/ui";
+import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Input, InteractiveItem, OverflowTabs, OverflowTabsList, TabsContent } from "@ragents/web/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActorChat } from "./ActorChat";
 import { ChatViewSwitches, useChatViewSettings } from "@ragents/web/chat-view-settings";
@@ -58,11 +58,9 @@ const scrollClass = "min-h-0 flex-1 overflow-y-auto px-workspace-inset py-3";
 
 const sectionClass = "mb-4 [&>h3]:mb-2 [&>h3]:text-sm [&>h3]:font-semibold [&>h3]:uppercase [&>h3]:text-muted-foreground";
 
-const rowsClass = "flex flex-col gap-1 py-2";
+const rowClass = "flex w-full items-center gap-2 px-2 text-left [&_strong]:truncate [&_strong]:text-sm [&_small]:text-sm [&_small]:text-muted-foreground";
 
-const rowClass = "flex cursor-pointer items-center gap-2 rounded-lg border border-border-soft px-2 py-2 text-left hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] hover:bg-primary/6 [&_strong]:truncate [&_strong]:text-sm [&_small]:text-sm [&_small]:text-muted-foreground";
-
-const rowCopyClass = "flex min-w-0 flex-1 flex-col";
+const rowCopyClass = "flex min-w-0 flex-1 flex-col gap-0.5";
 
 const mutedClass = "text-sm text-muted-foreground";
 
@@ -277,7 +275,7 @@ function CapabilityList({ grants }: { grants: RunCapabilityGrant[] }) {
   );
 }
 
-const actionClass = "text-base my-2 rounded-lg border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-primary/5 px-3 py-2 [&>p]:my-1 [&>p]:text-muted-foreground";
+const actionClass = "text-base my-2 [&>p]:my-1 [&>p]:text-muted-foreground";
 
 function ActionCard({ action, runId, onError }: { action: RunAction; runId: string; onError: (message: string) => void }) {
   const writable = useAccess().can("runs.write");
@@ -413,12 +411,12 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
       icon: <SectionIcon kind="inputs" />,
       count: inputs.length,
       content: (
-        <div className={rowsClass}>
+        <div className="entry-list">
           {inputs.map((input) => (
-            <button className={rowClass} key={input.id} onClick={() => props.onNavigate({ type: "input", id: input.id })} type="button">
+            <InteractiveItem className={rowClass} key={input.id} onClick={() => props.onNavigate({ type: "input", id: input.id })} type="button">
               <span className={rowCopyClass}><strong>{input.content}</strong><small>{inputDeliveryLabel(index, input)} - {formatTime(input.enqueuedAt)}</small></span>
               <StatusPill status={input.lifecycle.kind === "discarded" ? "dismissed" : input.lifecycle.kind === "claimed" ? index.turnById.get(input.lifecycle.turnId)?.status ?? "completed" : "pending"} />
-            </button>
+            </InteractiveItem>
           ))}
         </div>
       ),
@@ -429,12 +427,12 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
       icon: <SectionIcon kind="turns" />,
       count: turns.length,
       content: (
-        <div className={rowsClass}>
+        <div className="entry-list">
           {turns.map((turn) => (
-            <button className={rowClass} key={turn.id} onClick={() => props.onNavigate({ type: "turn", id: turn.id })} type="button">
+            <InteractiveItem className={rowClass} key={turn.id} onClick={() => props.onNavigate({ type: "turn", id: turn.id })} type="button">
               <span className={rowCopyClass}><strong>{shortId(turn.id)}</strong><small>{formatTime(turn.startedAt)}</small></span>
               <StatusPill status={turn.status} />
-            </button>
+            </InteractiveItem>
           ))}
         </div>
       ),
@@ -445,12 +443,12 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
       icon: <SectionIcon kind="subscriptions" />,
       count: subscriptions.length,
       content: (
-        <div className={rowsClass}>
+        <div className="entry-list">
           {subscriptions.map((subscription) => (
-            <button className={rowClass} key={subscription.id} onClick={() => props.onNavigate({ type: "subscription", id: subscription.id })} type="button">
+            <InteractiveItem className={rowClass} key={subscription.id} onClick={() => props.onNavigate({ type: "subscription", id: subscription.id })} type="button">
               <span className={rowCopyClass}><strong>{subscription.eventTypes.join(", ")}</strong><small>{shortId(subscription.id)}</small></span>
               <StatusPill status={subscription.status} />
-            </button>
+            </InteractiveItem>
           ))}
         </div>
       ),
@@ -461,12 +459,12 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
       icon: <SectionIcon kind="actions" />,
       count: actions.length,
       content: (
-        <div className={rowsClass}>
+        <div className="entry-list">
           {actions.map((action) => (
-            <button className={rowClass} key={action.id} onClick={() => props.onNavigate({ type: "action", id: action.id })} type="button">
+            <InteractiveItem className={rowClass} key={action.id} onClick={() => props.onNavigate({ type: "action", id: action.id })} type="button">
               <span className={rowCopyClass}><strong>{action.title}</strong><small>{formatTime(action.proposedAt)}</small></span>
               <StatusPill status={action.status} />
-            </button>
+            </InteractiveItem>
           ))}
         </div>
       ),
@@ -477,11 +475,11 @@ function ActorView({ actor, index, ...props }: FlowInspectorProps & { actor: Run
       icon: <SectionIcon kind="artifacts" />,
       count: artifacts.length,
       content: (
-        <div className={rowsClass}>
+        <div className="entry-list">
           {artifacts.map((artifact) => (
-            <button className={rowClass} key={artifact.id} onClick={() => props.onNavigate({ type: "artifact", id: artifact.id })} type="button">
+            <InteractiveItem className={rowClass} key={artifact.id} onClick={() => props.onNavigate({ type: "artifact", id: artifact.id })} type="button">
               <span className={rowCopyClass}><strong>{artifact.title}</strong><small>{formatBytes(artifact.size)} - {artifact.mediaType}</small></span>
-            </button>
+            </InteractiveItem>
           ))}
         </div>
       ),
@@ -701,14 +699,14 @@ function ActorRows({ actorIds, index, onNavigate }: {
   onNavigate: (selection: FlowSelection) => void;
 }) {
   return (
-    <div className={rowsClass}>
+    <div className="entry-list">
       {actorIds.map((id) => {
         const actor = index.actorById.get(id);
         return (
-          <button className={rowClass} key={id} onClick={() => onNavigate({ type: "actor", id })} type="button">
+          <InteractiveItem className={rowClass} key={id} onClick={() => onNavigate({ type: "actor", id })} type="button">
             <span className={rowCopyClass}><strong>{actor?.displayName ?? shortId(id)}</strong><small>{actorLabel(index, id)}</small></span>
             {actor && <Badge className={pillClass}>{ACTOR_KIND_LABELS[actor.kind]}</Badge>}
-          </button>
+          </InteractiveItem>
         );
       })}
     </div>
@@ -719,11 +717,11 @@ function ArtifactRows({ artifacts, onNavigate }: { artifacts: RunArtifact[]; onN
   return (
     <section className={sectionClass}>
       <h3>Artifacts</h3>
-      <div className={rowsClass}>
+      <div className="entry-list">
         {artifacts.map((artifact) => (
-          <button className={rowClass} key={artifact.id} onClick={() => onNavigate({ type: "artifact", id: artifact.id })} type="button">
+          <InteractiveItem className={rowClass} key={artifact.id} onClick={() => onNavigate({ type: "artifact", id: artifact.id })} type="button">
             <span className={rowCopyClass}><strong>{artifact.title}</strong><small>{formatBytes(artifact.size)} - {artifact.mediaType}</small></span>
-          </button>
+          </InteractiveItem>
         ))}
       </div>
     </section>
@@ -879,11 +877,11 @@ function ArtifactView({ artifact, index, ...props }: FlowInspectorProps & { arti
         {carriedOn.length > 0 && (
           <section className={sectionClass}>
             <h3>Used in inputs</h3>
-            <div className={rowsClass}>
+            <div className="entry-list">
               {carriedOn.map((input) => (
-                <button className={rowClass} key={input.id} onClick={() => props.onNavigate({ type: "input", id: input.id })} type="button">
+                <InteractiveItem className={rowClass} key={input.id} onClick={() => props.onNavigate({ type: "input", id: input.id })} type="button">
                   <span className={rowCopyClass}><strong>{input.content}</strong><small>{inputDeliveryLabel(index, input)} - {formatTime(input.enqueuedAt)}</small></span>
-                </button>
+                </InteractiveItem>
               ))}
             </div>
           </section>

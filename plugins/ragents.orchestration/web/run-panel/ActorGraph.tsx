@@ -8,7 +8,7 @@ import { pendingInputCount } from "./run-panel-actors";
 import { addresseeNodeContains, addresseeStatusCounts, addresseeSummaries, addresseeTree, type AddresseeGroupNode, type AddresseeStatus } from "./addressee-tree";
 import { actorGraphLayout, clampGraphPan, GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, graphActorState, graphColumns, graphNodeStatus, graphPannable, graphPanTo, graphViewport, type GraphSize } from "./actor-graph";
 
-const cardClass = "flex size-full min-w-0 cursor-pointer flex-col justify-center gap-1 rounded-lg border border-border bg-card text-left text-sm text-card-foreground shadow-xs [&>span]:shrink-0";
+const cardClass = "flex size-full min-w-0 cursor-pointer flex-col justify-center gap-1 text-left text-sm text-card-foreground [&>span]:shrink-0";
 const stackClass = "shadow-[3px_3px_0_-1px_var(--color-card),3px_3px_0_0_var(--color-border)]";
 const lineClass = "flex min-w-0 items-center gap-2 text-sm";
 const iconClass: Readonly<Record<string, string>> = {
@@ -202,7 +202,7 @@ function ActorCard({ actor, current, onDragStart, onPick, summary, view }: {
   const facts = program ? `${program.functionCount} function${program.functionCount === 1 ? "" : "s"}, ${program.viewCount} view${program.viewCount === 1 ? "" : "s"}` : "Program definition unavailable";
   const state = graphActorState(view, actor);
   const label = actor.lifecycle?.kind === "stopped" ? "stopped" : state === "waiting" ? "waiting for input" : state;
-  return <InteractiveItem aria-current={current || undefined} aria-label={script ? `${label} @${actorAddress(actor)} ${actor.displayName} ${program?.name ?? ""} ${facts}` : undefined}
+  return <InteractiveItem framed aria-current={current || undefined} aria-label={script ? `${label} @${actorAddress(actor)} ${actor.displayName} ${program?.name ?? ""} ${facts}` : undefined}
     className={cn(cardClass, "p-2", script && "relative gap-0.5 rounded-none border-dashed border-border-strong pt-6", drag && "touch-none cursor-grab active:cursor-grabbing")}
     data-actor-handle={actorAddress(actor)} data-actor-kind={actor.kind}
     onClick={(event) => { if (!drag || event.detail === 0) onPick(actor); }}
@@ -229,7 +229,7 @@ function GroupCard({ node, onToggle, open, view }: { node: AddresseeGroupNode; o
   const counts = addresseeStatusCounts(view, actors);
   const running = actors.some((actor) => actor.lifecycle?.kind === "running");
   const pending = actors.reduce((sum, actor) => sum + pendingInputCount(view, actor.id), 0);
-  return <InteractiveItem aria-expanded={open} className={cn(cardClass, "px-3 py-2", !open && stackClass)} data-addressee-group={node.label} onClick={() => onToggle(node.key)}
+  return <InteractiveItem framed aria-expanded={open} className={cn(cardClass, "px-3 py-2", !open && stackClass)} data-addressee-group={node.label} onClick={() => onToggle(node.key)}
     aria-label={`${node.label}: ${actors.length} similar actors, ${counts}. Click ${open ? "collapses the group" : "shows all"}`} type="button">
     <span className="flex min-w-0 items-center gap-2">
       <span className="grid size-5 flex-none place-items-center rounded-full bg-muted text-foreground [&>svg]:size-3">{running ? <Spinner aria-hidden className="size-3" /> : <UsersIcon />}</span>

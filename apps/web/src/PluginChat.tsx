@@ -1,3 +1,4 @@
+import { cardFrame } from "./ui/card";
 import { ComposerToolbar } from "./chat/ComposerNotice";
 import { appendPluginEvent } from "./lib/append-plugin-event";
 import { runAppAdditions, runApps, selectedRunApp, RunAppView } from "./run-apps";
@@ -61,7 +62,7 @@ import {
 } from "./PluginRegistry";
 
 
-const chatElementClass = "flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border-soft/60 bg-card/55";
+const chatElementClass = cn(cardFrame, "flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden");
 
 /** The shared run panel or one mini-app in an editor. */
 export type ChatLayout = "panel" | { element: string };
