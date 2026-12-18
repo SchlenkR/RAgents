@@ -32,7 +32,7 @@ export function GlobalAppsPage() {
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   useEffect(() => rpc.subscribe(globalAppsContracts.changed, {}, setSnapshot,
     (problem) => setSnapshot({ runId: null, revision: 0, apps: [], errors: [], problem })), [attempt]);
-  return <div className="mx-auto grid w-full max-w-[1280px] min-w-0 gap-4">
+  return <div className="grid w-full min-w-0 gap-4">
     {(!snapshot || snapshot.apps.length + snapshot.errors.length > 0 || snapshot.problem) && <h1 className="flex items-center gap-2 font-semibold">
       <AppWindowIcon className="size-4" />Apps{snapshot && <span className="font-normal text-muted-foreground">{snapshot.apps.length}</span>}
     </h1>}

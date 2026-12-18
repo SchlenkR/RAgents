@@ -194,8 +194,7 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <OverflowTabs className="contents" onValueChange={openArea} value={activeArea}>
-    <DialogContent className="min-h-0 min-w-0 h-[calc(100%-16px)] w-[calc(100%-16px)] max-w-none"
-      initialFocus={closeRef} closeRef={closeRef} scope="page" size="full" heading="Settings"
+    <DialogContent initialFocus={closeRef} closeRef={closeRef} scope="page" size="wide" heading="Settings"
       headerActions={<OverflowTabsList aria-label="Settings areas" listClassName="h-8"
         items={settingsAreas.map((area) => ({ value: area.id, label: area.label }))} />}>
       {catalogVisible && <div className="flex flex-none flex-wrap items-center gap-1">

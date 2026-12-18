@@ -7,7 +7,6 @@
     --font-mono: var(--host-mono-family, ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, "Cascadia Mono", Consolas, "Liberation Mono", monospace);
     --spacing: 4px;
     --container-sm: 24rem;
-    --container-5xl: 64rem;
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -39,6 +38,7 @@
     --text-lg--line-height: 1.4;
     --text-xl: var(--text-base);
     --text-xl--line-height: 1.4;
+    --container-page: 1024px;
     --radius-panel: calc(var(--radius) * 2);
     --animate-fade-pulse: fade-pulse 1.9s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
     --animate-ring-pulse: ring-pulse 1.6s ease-in-out infinite;
@@ -707,11 +707,8 @@
   .h-\[calc\(100\%-3rem\)\] {
     height: calc(100% - 3rem);
   }
-  .h-\[calc\(100\%-16px\)\] {
-    height: calc(100% - 16px);
-  }
-  .h-\[min\(86\%\,900px\)\] {
-    height: min(86%, 900px);
+  .h-\[min\(calc\(100\%-1rem\)\,900px\)\] {
+    height: min(calc(100% - 1rem), 900px);
   }
   .h-auto {
     height: auto;
@@ -848,9 +845,6 @@
   .w-\[calc\(100\%-3rem\)\] {
     width: calc(100% - 3rem);
   }
-  .w-\[calc\(100\%-16px\)\] {
-    width: calc(100% - 16px);
-  }
   .w-\[calc\(var\(--source-digits\)\*1ch\)\] {
     width: calc(var(--source-digits) * 1ch);
   }
@@ -887,8 +881,8 @@
   .w-\[min\(860px\,calc\(100\%-1rem\)\)\] {
     width: min(860px, calc(100% - 1rem));
   }
-  .w-\[min\(1180px\,calc\(100\%-1rem\)\)\] {
-    width: min(1180px, calc(100% - 1rem));
+  .w-\[min\(var\(--container-page\)\,calc\(100\%-1rem\)\)\] {
+    width: min(var(--container-page), calc(100% - 1rem));
   }
   .w-auto {
     width: auto;
@@ -904,9 +898,6 @@
   }
   .max-w-\(--available-width\) {
     max-width: var(--available-width);
-  }
-  .max-w-5xl {
-    max-width: var(--container-5xl);
   }
   .max-w-28 {
     max-width: calc(var(--spacing) * 28);
@@ -944,9 +935,6 @@
   .max-w-\[560px\] {
     max-width: 560px;
   }
-  .max-w-\[1280px\] {
-    max-width: 1280px;
-  }
   .max-w-\[1440px\] {
     max-width: 1440px;
   }
@@ -967,6 +955,9 @@
   }
   .max-w-none {
     max-width: none;
+  }
+  .max-w-page {
+    max-width: var(--container-page);
   }
   .max-w-sm {
     max-width: var(--container-sm);

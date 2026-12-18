@@ -30,10 +30,12 @@ export function PageButtons({ active, children, onOpen, pages }: {
 export function PluginPage({ onOpenRun, page }: { onOpenRun: (runId: string) => void; page: PageContribution }) {
   return (
     <main aria-label={page.title} className="relative h-full min-w-0 overflow-y-auto px-2 pb-12 [scrollbar-gutter:stable]" data-plugin-page={page.id} tabIndex={-1}>
-      <div className="@container/panel mx-auto w-full min-w-0 pt-2">
-        <RenderBoundary resetKeys={[page]} title={`The page ${page.title} could not be displayed`}>
-          <page.Page onOpenRun={onOpenRun} />
-        </RenderBoundary>
+      <div className="@container/panel w-full min-w-0 pt-2">
+        <div className="mx-auto max-w-page">
+          <RenderBoundary resetKeys={[page]} title={`The page ${page.title} could not be displayed`}>
+            <page.Page onOpenRun={onOpenRun} />
+          </RenderBoundary>
+        </div>
       </div>
     </main>
   );

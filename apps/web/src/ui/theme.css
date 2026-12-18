@@ -22,6 +22,7 @@
     --text-lg--line-height: 1.4;
     --text-xl: var(--text-base);
     --text-xl--line-height: 1.4;
+    --container-page: 1024px;
     --radius-panel: calc(var(--radius) * 2);
     --animate-fade-pulse: fade-pulse 1.9s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
     --animate-working-pulse: working-pulse 1.6s ease-in-out infinite;
