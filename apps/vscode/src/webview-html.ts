@@ -8,6 +8,15 @@ export interface FrameOptions {
   nonce: string;
   title: string;
   zoom?: number;
+  /** The built page that draws the run history over the server's interface; loaded when the history first opens. */
+  page?: PageAssets;
+}
+
+/** The built page from dist/webview, as webview addresses, plus the CSP source of the webview. */
+export interface PageAssets {
+  scriptUri: string;
+  styleUri: string;
+  cspSource: string;
 }
 
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character]!);
@@ -78,15 +87,36 @@ const looksAttributes = (looks: PanelState["looks"]): string => !looks ? "" : [
 
 export const serverOrigin = (serverUrl: string): string => new URL(serverUrl).origin;
 
+const pageStyleSources = ({ cspSource }: PageAssets): string =>
+  `style-src ${cspSource} 'unsafe-inline'; font-src ${cspSource}; img-src ${cspSource} data:;`;
+
+const historyHtml = ({ scriptUri, styleUri }: PageAssets, nonce: string): string => `<div id="root"></div>
+<script nonce="${nonce}">
+(() => {
+  const vscode = window.ragentsHost;
+  window.acquireVsCodeApi = () => vscode;
+  const load = (event) => {
+    if (event.source === document.getElementById("frame").contentWindow || event.data?.type !== "ragents.history" || !event.data.history) return;
+    window.removeEventListener("message", load);
+    const style = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ${JSON.stringify(styleUri)} });
+    const script = Object.assign(document.createElement("script"), { type: "module", nonce: ${JSON.stringify(nonce)}, src: ${JSON.stringify(scriptUri)} });
+    style.addEventListener("load", () => document.body.append(script), { once: true });
+    document.head.append(style);
+  };
+  window.addEventListener("message", load);
+  vscode.postMessage({ type: "ragents.panel", action: "historyReady" });
+})();
+</script>`;
+
 /** The webview frames the shared web entry alias and bridges host messages and clipboard access. */
-export const frameHtml = ({ serverUrl, query, nonce, title, zoom = 100 }: FrameOptions): string => {
+export const frameHtml = ({ serverUrl, query, nonce, title, zoom = 100, page }: FrameOptions): string => {
   const origin = serverOrigin(serverUrl);
   const url = runPanelPageUrl(serverUrl, query);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${origin}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${origin}; script-src 'nonce-${nonce}'; ${page ? pageStyleSources(page) : `style-src 'nonce-${nonce}';`}">
 <title>${escapeHtml(title)}</title>
 <style nonce="${nonce}">html,body{background:transparent}iframe{display:block;height:100%;width:100%;border:0}</style>
 ${zoomHtml(nonce, zoom)}
@@ -96,7 +126,7 @@ ${typographyHtml(nonce)}
 <iframe id="frame" src="${escapeHtml(url)}" allow="clipboard-read; clipboard-write" title="${escapeHtml(title)}"></iframe>
 <script nonce="${nonce}">
 (() => {
-  const vscode = acquireVsCodeApi();
+  const vscode = window.ragentsHost = acquireVsCodeApi();
   const frame = document.getElementById("frame");
   const origin = ${JSON.stringify(origin)};
   const isKeyboardMessage = ${isRunPanelKeyboardMessage.toString()};
@@ -121,7 +151,7 @@ ${typographyHtml(nonce)}
   window.addEventListener("message", (event) => {
     if (event.source === frame.contentWindow) {
       if (event.origin !== origin) return;
-      if (event.data?.type === "ragents.typography.request") return;
+      if (event.data?.type === "ragents.typography.request" || event.data?.type === "ragents.panel") return;
       if (event.data && event.data.type === "clipboardRead") readClipboard(event.data.id);
       else if (event.data && event.data.type === "keyboardEvent") {
         if (isKeyboardMessage(event.data)) window.dispatchEvent(new KeyboardEvent(event.data.event.type, { ...event.data.event, bubbles: true, cancelable: true }));
@@ -129,23 +159,20 @@ ${typographyHtml(nonce)}
       else vscode.postMessage(event.data);
       return;
     }
-    if (event.data?.type !== "ragents.zoom" && frame.contentWindow) frame.contentWindow.postMessage(event.data, origin);
+    if (event.data?.type !== "ragents.zoom" && event.data?.type !== "ragents.history" && frame.contentWindow) frame.contentWindow.postMessage(event.data, origin);
   });
 })();
 </script>
+${page ? historyHtml(page, nonce) : ""}
 </body>
 </html>`;
 };
 
-export interface PanelPageOptions {
+export interface PanelPageOptions extends PageAssets {
   nonce: string;
   title: string;
   zoom?: number;
   state: PanelState;
-  /** The built page from dist/webview, as webview addresses, plus the CSP source of the webview. */
-  scriptUri: string;
-  styleUri: string;
-  cspSource: string;
 }
 
 /** Connection management stays local even when no server can deliver its interface. */

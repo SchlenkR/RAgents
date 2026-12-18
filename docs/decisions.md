@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-18: One history for all servers in VS Code
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+The history button listed only the selected server, so finding a run elsewhere took a switch of the
+environment first. A native Quick Pick has no tabs, so the extension's own page draws the list over
+the view. It does not use the server's interface, because that may be older and must not learn the
+runs of other servers.
+
+## 2026-12-18: Documents lists each document once
+
+Chapter `spec/plugins.md`.
+
+Every `show_document` call added an entry, so a report in the store that was shown twice appeared
+three times. The list now names documents instead of calls, and the cards in the chat keep the
+individual showings.
+
 ## 2026-12-17: Remove tooltips from web views
 
 Chapters `spec/plugins.md`, `spec/actor-programs.md`, `usage.md` and `operations.md`.

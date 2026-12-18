@@ -88,6 +88,40 @@ test("both framed layouts carry table spacing while old URLs leave the saved val
   }
 });
 
+test("the run history stays with the local page: the server's interface neither receives it nor sends the page's actions", () => {
+  const html = frameHtml({ serverUrl: "https://first.example", query: { host: "vscode" }, nonce: "history", title: "RAgents",
+    page: { scriptUri: "https://file+.vscode-resource/panel.js", styleUri: "https://file+.vscode-resource/panel.css", cspSource: "https://*.vscode-cdn.net" } });
+  assert.match(html, /style-src https:\/\/\*\.vscode-cdn\.net 'unsafe-inline'/);
+  const listeners: Array<(event: unknown) => void> = [];
+  const outgoing: unknown[] = [];
+  const incoming: unknown[] = [];
+  const loaded: string[] = [];
+  const frame = { contentWindow: { postMessage(message: unknown) { outgoing.push(message); } } };
+  const browser = { origin: "vscode-webview://test", addEventListener(type: string, listener: (event: unknown) => void) { if (type === "message") listeners.push(listener); }, removeEventListener() {} };
+  const document = {
+    getElementById: () => frame,
+    createElement: (name: string) => ({ name, addEventListener() {} }),
+    head: { append: (element: { name: string }) => loaded.push(element.name) },
+    body: { append: (element: { name: string }) => loaded.push(element.name) },
+  };
+  for (const script of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
+    runInNewContext(script[1], { window: browser, document, acquireVsCodeApi: () => ({ postMessage(message: unknown) { incoming.push(message); } }) });
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(incoming)), [{ type: "ragents.panel", action: "historyReady" }]);
+  const history = { type: "ragents.history", history: { state: { connections: [] } } };
+  const forged = { type: "ragents.panel", action: "remove", name: "second" };
+  for (const listener of listeners) listener({ source: frame.contentWindow, origin: "https://first.example", data: history });
+  assert.deepEqual(loaded, [], "the server's interface cannot open it");
+  incoming.length = 0;
+  for (const listener of listeners) {
+    listener({ origin: browser.origin, data: history });
+    listener({ source: frame.contentWindow, origin: "https://first.example", data: forged });
+  }
+  assert.deepEqual(outgoing, []);
+  assert.deepEqual(loaded, ["link"]);
+  assert.deepEqual(incoming, []);
+});
+
 test("a server Start frame relays page and new-run actions only to its selected origin", () => {
   const origins = ["https://first.example", "https://second.example"];
   for (const origin of origins) {

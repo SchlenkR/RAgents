@@ -13,6 +13,7 @@ import {
 import { rpc } from "@ragents/web/rpc";
 import { fetchRunFiles } from "./api";
 import { documentGrants, useRunGrantsSettled } from "./grants";
+import { documentLibrary, type DocumentLibrary } from "./library";
 import { documentBaseOf, documentUrlResolver } from "./links";
 import { DOCUMENTS_ALIAS, contentPathOf, documentsContracts, type RunFileEntry, type RunFilesListing } from "../contract";
 import { actorAddress, runArtifactContentUrl, runViewFrom, type RunView } from "@ragents/web/run-view";
@@ -73,18 +74,6 @@ const chatDocumentFrom = (tool: ToolInfo, routePrefix: string, runId: string): D
     text: tool.name,
     tool,
   }], routePrefix, runId)[0] ?? pathDocumentFrom(tool, routePrefix, runId);
-
-const pathDocumentsFromMessages = (
-  messages: SessionContext["messages"],
-  routePrefix: string,
-  runId: string,
-): Document[] =>
-  messages.flatMap((message) => {
-    const tool = message.tool;
-    if (!tool) return [];
-    const document = pathDocumentFrom(tool, routePrefix, runId);
-    return document ? [document] : [];
-  });
 
 interface RunFilesState {
   listing: RunFilesListing | undefined;
@@ -157,34 +146,35 @@ function DocumentsSessionProvider({ children, session }: SessionProviderProps) {
   return <RunFilesContext.Provider value={state}>{settled ? children : null}</RunFilesContext.Provider>;
 }
 
-const resultSection = (runId: string, view: RunView): DocumentSection => {
+const resultsFrom = (runId: string, view: RunView | undefined): { current: Document[]; superseded: Document[] } => {
+  if (!view) return { current: [], superseded: [] };
   const handles = new Map(view.actors.map((actor) => [actor.id, actorAddress(actor)]));
+  const replaced = new Set(view.artifacts.map((artifact) => artifact.previousVersionId));
+  const documents = view.artifacts.map((artifact): Document => {
+    const handle = handles.get(artifact.createdBy);
+    return {
+      id: artifact.id,
+      title: artifact.title,
+      format: formatOf(artifact.mediaType),
+      contentUrl: runArtifactContentUrl(runId, artifact.id),
+      createdAt: artifact.createdAt,
+      size: artifact.size,
+      ...(handle ? { meta: `@${handle}` } : {}),
+    };
+  });
   return {
-    id: "results",
-    label: "Results",
-    kind: "results",
-    documents: view.artifacts.map((artifact) => {
-      const handle = handles.get(artifact.createdBy);
-      return {
-        id: artifact.id,
-        title: artifact.title,
-        format: formatOf(artifact.mediaType),
-        contentUrl: runArtifactContentUrl(runId, artifact.id),
-        createdAt: artifact.createdAt,
-        size: artifact.size,
-        ...(handle ? { meta: `@${handle}` } : {}),
-      };
-    }),
+    current: documents.filter((document) => !replaced.has(document.id)),
+    superseded: documents.filter((document) => replaced.has(document.id)),
   };
 };
 
-const sectionsFrom = (
+export const libraryFrom = (
   routePrefix: string,
-  session: SessionContext,
+  session: Pick<SessionContext, "messages" | "actorConversations" | "runView" | "session">,
   listing: RunFilesListing | undefined,
-): { sections: DocumentSection[]; truncated: boolean } => {
+): DocumentLibrary & { truncated: boolean } => {
   const runId = session.session.id;
-  const view = runViewFrom(session.runView);
+  const results = resultsFrom(runId, runViewFrom(session.runView));
   const fileDocument = (directory: string | undefined, entry: RunFileEntry): Document => {
     const relative = directory ? `${directory}/${entry.path}` : entry.path;
     const reference = `${DOCUMENTS_ALIAS}/${relative}`;
@@ -199,6 +189,11 @@ const sectionsFrom = (
       size: entry.size,
     };
   };
+
+  const shown = documentMessagesFrom(session.messages, session.actorConversations).flatMap(({ tool }) => {
+    const document = tool && chatDocumentFrom(tool, routePrefix, runId);
+    return document ? [{ document, failed: tool.isError === true }] : [];
+  });
 
   const sections: DocumentSection[] = [
     ...(listing?.groups ?? []).map((group) => ({
@@ -215,22 +210,18 @@ const sectionsFrom = (
           documents: listing.loose.map((entry) => fileDocument(undefined, entry)),
         }]
       : []),
-    ...(view && view.artifacts.length > 0 ? [resultSection(runId, view)] : []),
+    { id: "results", label: "Results", kind: "results", documents: results.current },
+    { id: "chat", label: "Shown in chat", kind: "chat", documents: shown.filter(({ failed }) => !failed).map(({ document }) => document) },
   ];
-  const documentMessages = documentMessagesFrom(session.messages, session.actorConversations);
-  const chat = [
-    ...contentDocumentsFrom(documentMessages, routePrefix, session.session.id),
-    ...pathDocumentsFromMessages(documentMessages, routePrefix, session.session.id),
-  ];
-  if (chat.length > 0) sections.push({ id: "chat", label: "Shown in chat", kind: "chat", documents: chat });
-  return { sections, truncated: listing?.truncated ?? false };
+  const withheld = [...results.superseded, ...shown.filter(({ failed }) => failed).map(({ document }) => document)];
+  return { ...documentLibrary(sections, withheld), truncated: listing?.truncated ?? false };
 };
 
 const contribution = (routePrefix: string) => {
   function DocumentsPanelContribution({ navigation, selection, session }: WorkspaceTabContext) {
     const { listing, error } = useRunFilesContext();
-    const { sections, truncated } = useMemo(
-      () => sectionsFrom(routePrefix, session, listing),
+    const { sections, truncated, unlisted } = useMemo(
+      () => libraryFrom(routePrefix, session, listing),
       // eslint-disable-next-line react-hooks/exhaustive-deps -- session is rebuilt per render; only these parts matter
       [session.messages, session.actorConversations, session.runView, session.session.id, listing],
     );
@@ -245,6 +236,7 @@ const contribution = (routePrefix: string) => {
           activeId={typeof selection === "string" ? selection : undefined}
           sections={sections}
           truncated={truncated}
+          unlisted={unlisted}
           onSelect={(id) => navigation.openTab(DOCUMENTS_TAB_ID, id ?? null)}
         />
       </>
@@ -254,7 +246,7 @@ const contribution = (routePrefix: string) => {
   function DocumentsBadge({ session }: WorkspaceTabContext) {
     const { listing } = useRunFilesContext();
     const { sections } = useMemo(
-      () => sectionsFrom(routePrefix, session, listing),
+      () => libraryFrom(routePrefix, session, listing),
       // eslint-disable-next-line react-hooks/exhaustive-deps -- session is rebuilt per render; only these parts matter
       [session.messages, session.actorConversations, session.runView, session.session.id, listing],
     );

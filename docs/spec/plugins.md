@@ -891,6 +891,9 @@ again through the content route below. It is a native model tool, so that a
 display costs one round and not three. It publishes no core artifact: `RunView.artifacts` stays
 unchanged. Immutable, versionable run results are created through `artifact_publish`;
 the Documents view lists these results in addition to files and displays.
+It lists each document once: a file by its path, with the store before the chat, a text by its title
+with the newest showing, and a result without its replaced versions. A refused `show_document` call
+is not listed. A chat card still opens what it showed, also when the list leaves it out.
 The document buttons in the primary chat, in the actor conversations and inspector use the same registered tool presenter and open the Documents view.
 Its chat collection takes all loaded actor histories into account and lists the same
 tool call from the main history and an actor history only once.
@@ -3727,8 +3730,11 @@ including its installed web plugins before a run is opened. A mini-app adds an e
 the selected environment is not connected. That fallback Server page shows only the selected
 environment; the gear opens management of all configured connections.
 The first action in the view's `view/title` menu is "Runs" (`ragents.switchRun`, history icon).
-Its native Quick Pick reads the selected environment's existing `RunStore` and matches titles
-and folder paths. It marks the current run and opens a choice through `selectRun`.
+It opens the run history over the view, with one tab per entry of `ragents.connections`, read from
+the existing `RunStore` of each session, and opens a choice through `selectRun`, also on another
+server. The local page `panel.js` draws it, over a server's iframe as well; there it loads when the
+history first opens. Its `ragents.history` message names the runs of all servers and is never
+forwarded to the iframe, and the frame drops `ragents.panel` actions that come from the iframe.
 Switch environment, Home, All runs (`ragents.showRuns`), Server, New run and Refresh remain available.
 The shared server header additionally exposes the logo and view entries.
 `panel/PanelHeader.tsx` gives local Server management a back arrow and title; Runs needs no back

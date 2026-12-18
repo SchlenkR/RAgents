@@ -12,7 +12,7 @@ import { ensureHostLinks } from "../../../scripts/package/host-links.mjs";
 import { connectionSecretKey, connectionSetting, connectionsLocation, describeConnection, isProfileFile, parseConnections, profileFilesIn, profileNameOf, extensionCheckout, type Connection, type ConnectionsLocation } from "./connections";
 import { DOCUMENT_SCHEME, journalUri, RunDocuments } from "./documents";
 import { bundledBash, bundledRipgrep, ensureHostPackage, hostCommand, inheritedEnvironment, matchingHostVersion, packagedHostVersion, provisionTools, startHost, type RunningHost } from "./host-process";
-import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, runChoices, workstationSecretViews, type NewRunChoice } from "./overview-model";
+import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, workstationSecretViews, type NewRunChoice } from "./overview-model";
 import type { ServerClient } from "./server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
@@ -106,6 +106,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   let sharing: PanelSharing | undefined;
   let revoking: PanelSharing | undefined;
   let startNotice: string | undefined;
+  let historyOpen = false;
   const pendingNewRun = new Map<string, Extract<HostRunPanelMessage, { type: "newRun" }>>();
   /** The start options of the new run a frame is opening; the selection keeps them until the frame starts it, also across a reload. */
   const startingOptions = new Map<string, Record<string, unknown>>();
@@ -127,25 +128,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     return { serverUrl: session.client.baseUrl, theme: resolveTheme(configuredTheme(), editorTheme()), scheme: configuredTheme(), looks: configuredLooks(), accessToken: session.client.accessToken };
   };
 
+  const statePage = (connections: readonly ConnectionSnapshot[]): PanelState => panelState({
+    theme: resolveTheme(configuredTheme(), editorTheme()),
+    looks: configuredLooks(),
+    page: "connections",
+    connections,
+    profileSuggestions: profileFilesIn(knownHost()),
+    missingSecrets,
+    secretKeys,
+    otherHosts,
+    problem: configProblem,
+    pickedProfileFile,
+    sharing,
+    revoking,
+    notice: startNotice,
+  });
+
   const bridge = {
     zoom: configuredZoom,
     frame: frameFor,
     selection: () => page === "connections" ? undefined : selection,
-    panel: () => panelState({
-      theme: resolveTheme(configuredTheme(), editorTheme()),
-      looks: configuredLooks(),
-      page: "connections",
-      connections: snapshots().filter((snapshot) => page === "connections" || selection === undefined || snapshot.connection.name === selection.connection),
-      profileSuggestions: profileFilesIn(knownHost()),
-      missingSecrets,
-      secretKeys,
-      otherHosts,
-      problem: configProblem,
-      pickedProfileFile,
-      sharing,
-      revoking,
-      notice: startNotice,
-    }),
+    panel: () => statePage(snapshots().filter((snapshot) => page === "connections" || selection === undefined || snapshot.connection.name === selection.connection)),
     handle: (connection: string, incoming: RunPanelHostMessage, source: "panel" | "app") => {
       if (source === "panel" || incoming.type !== "ready") handleRunPanelMessage(connection, incoming);
       messages.fire({ connection, message: incoming });
@@ -249,6 +252,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const selectRun = (connection: string, runId: string | undefined, { focusPanel = false } = {}): PanelRendering => {
     const session = sessions.get(connection);
     if (!session) return "page";
+    closeHistory();
     const changed = selection?.connection !== connection || selection.runId !== runId;
     if (!changed && page !== "connections") {
       const rendering = panel.render();
@@ -274,6 +278,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   /** Server pages stay in the selected environment; connection management is local. */
   const showPage = (next: Exclude<PanelPage, "run">, { focusPanel = true, notice }: { focusPanel?: boolean; notice?: string } = {}) => {
+    closeHistory();
     page = next;
     startNotice = next === "start" ? notice : undefined;
     sharing = undefined;
@@ -296,31 +301,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     if (session.status.kind !== "connected") await session.connect();
   };
 
-  const switchRun = () => {
-    const connection = selection?.connection;
-    const store = connection && sessions.get(connection)?.store;
-    if (!store || store.status.kind !== "connected") {
-      void vscode.window.showInformationMessage("RAgents: Select a connected environment to switch runs.");
-      return;
-    }
-    const items = runChoices(store.runs, selection?.runId);
-    const picker = vscode.window.createQuickPick<typeof items[number]>();
-    picker.title = "Runs";
-    picker.placeholder = items.length ? "Search by title or folder" : "No runs in this environment.";
-    picker.matchOnDescription = true;
-    picker.items = items;
-    picker.onDidAccept(() => {
-      const picked = picker.selectedItems[0];
-      if (!picked) return;
-      picker.hide();
-      if (selection?.connection !== connection || sessions.get(connection)?.store !== store) return;
-      const run = store.run(picked.runId);
-      if (!run || store.status.kind !== "connected") void vscode.window.showInformationMessage("RAgents: This run is no longer available.");
-      else if (run.locked !== undefined) void vscode.window.showWarningMessage(`Locked: ${run.locked}`);
-      else selectRun(connection, run.id, { focusPanel: true });
-    });
-    picker.onDidHide(() => picker.dispose());
-    picker.show();
+  const renderHistory = () => {
+    if (historyOpen) panel.history({ state: statePage(snapshots()), ...(selection ? { current: { connection: selection.connection, ...(selection.runId === undefined ? {} : { runId: selection.runId }) } } : {}) });
+  };
+
+  const closeHistory = () => {
+    if (!historyOpen) return;
+    historyOpen = false;
+    panel.history(undefined);
+  };
+
+  /** The history opens over the view and closes with the same button. */
+  const toggleHistory = () => {
+    if (historyOpen) { closeHistory(); return; }
+    historyOpen = true;
+    panel.reveal({ focus: true });
+    renderHistory();
   };
 
   const chooseEnvironment = async () => {
@@ -657,6 +653,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     tunnels.retain((name) => sessions.get(name)?.client?.rpc);
     syncContext();
     panel.render();
+    renderHistory();
     announceVersionNotices();
     announceMissingSecrets();
   };
@@ -775,6 +772,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         await sessions.get(incoming.name)?.store?.refresh();
         return;
       case "closeSharing": sharingStore.set(undefined); return;
+      case "historyReady": renderHistory(); return;
+      case "closeHistory": historyOpen = false; return;
+      case "showRuns":
+        selectRun(incoming.name, undefined, { focusPanel: true });
+        showPage("runs");
+        return;
     }
   };
 
@@ -1104,7 +1107,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       for (const session of sessions.values()) await session.updateFolders(workspaceFolders());
     })()),
     vscode.commands.registerCommand("ragents.showStart", () => showPage("start")),
-    vscode.commands.registerCommand("ragents.switchRun", switchRun),
+    vscode.commands.registerCommand("ragents.switchRun", toggleHistory),
     vscode.commands.registerCommand("ragents.showRuns", () => showPage("runs")),
     vscode.commands.registerCommand("ragents.showConnections", () => showPage("connections")),
     vscode.commands.registerCommand("ragents.selectEnvironment", () => chooseEnvironment()),
