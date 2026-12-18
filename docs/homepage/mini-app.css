@@ -5041,6 +5041,9 @@
   .qsl\:pointer-events-none {
     pointer-events: none;
   }
+  .qsl\:invisible {
+    visibility: hidden;
+  }
   .qsl\:recording-dot {
     position: absolute;
     right: 7px;
@@ -5178,8 +5181,14 @@
   .qsl\:ms-\[var\(--qsl-timestamp-indent\,0px\)\] {
     margin-inline-start: var(--qsl-timestamp-indent,0px);
   }
+  .qsl\:ms-auto {
+    margin-inline-start: auto;
+  }
   .qsl\:me-\[var\(--qsl-timestamp-indent\,0px\)\] {
     margin-inline-end: var(--qsl-timestamp-indent,0px);
+  }
+  .qsl\:me-auto {
+    margin-inline-end: auto;
   }
   .qsl\:mt-0 {
     margin-top: 0px;
@@ -5202,14 +5211,17 @@
   .qsl\:mt-\[var\(--qsl-chat-dense-message-gap\,4px\)\] {
     margin-top: var(--qsl-chat-dense-message-gap,4px);
   }
-  .qsl\:mt-\[var\(--qsl-chat-message-gap\,8px\)\] {
-    margin-top: var(--qsl-chat-message-gap,8px);
+  .qsl\:mt-\[var\(--qsl-chat-message-gap\,12px\)\] {
+    margin-top: var(--qsl-chat-message-gap,12px);
   }
-  .qsl\:mt-\[var\(--qsl-chat-result-gap\,4px\)\] {
-    margin-top: var(--qsl-chat-result-gap,4px);
+  .qsl\:mt-\[var\(--qsl-chat-result-gap\,var\(--qsl-chat-message-gap\,12px\)\)\] {
+    margin-top: var(--qsl-chat-result-gap,var(--qsl-chat-message-gap,12px));
   }
   .qsl\:mt-\[var\(--qsl-chat-turn-gap\,16px\)\] {
     margin-top: var(--qsl-chat-turn-gap,16px);
+  }
+  .qsl\:mt-\[var\(--qsl-timestamp-gap\,4px\)\] {
+    margin-top: var(--qsl-timestamp-gap,4px);
   }
   .qsl\:mt-\[var\(--qsl-tool-group-gap\,4px\)\] {
     margin-top: var(--qsl-tool-group-gap,4px);
@@ -5624,8 +5636,8 @@
   .qsl\:gap-\[var\(--qsl-chat-answer-part-gap\,8px\)\] {
     gap: var(--qsl-chat-answer-part-gap,8px);
   }
-  .qsl\:gap-\[var\(--qsl-chat-message-gap\,8px\)\] {
-    gap: var(--qsl-chat-message-gap,8px);
+  .qsl\:gap-\[var\(--qsl-chat-message-gap\,12px\)\] {
+    gap: var(--qsl-chat-message-gap,12px);
   }
   .qsl\:gap-\[var\(--qsl-timestamp-gap\,4px\)\] {
     gap: var(--qsl-timestamp-gap,4px);
@@ -5876,8 +5888,8 @@
   .qsl\:bg-\[linear-gradient\(to_right\,var\(--qsl-scroll-cover\,var\(--qsl-background\)\)_50\%\,transparent\)_left\/20px_100\%_no-repeat_local\,linear-gradient\(to_left\,var\(--qsl-scroll-cover\,var\(--qsl-background\)\)_50\%\,transparent\)_right\/20px_100\%_no-repeat_local\,linear-gradient\(to_right\,\#00000047\,transparent\)_left\/14px_100\%_no-repeat_scroll\,linear-gradient\(to_left\,\#00000047\,transparent\)_right\/14px_100\%_no-repeat_scroll\] {
     background-image: linear-gradient(to right,var(--qsl-scroll-cover,var(--qsl-background)) 50%,transparent) left/20px 100% no-repeat local,linear-gradient(to left,var(--qsl-scroll-cover,var(--qsl-background)) 50%,transparent) right/20px 100% no-repeat local,linear-gradient(to right,#00000047,transparent) left/14px 100% no-repeat scroll,linear-gradient(to left,#00000047,transparent) right/14px 100% no-repeat scroll;
   }
-  .qsl\:\[mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,8px\)\)\,transparent\)\] {
-    mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,8px)),transparent);
+  .qsl\:\[mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,12px\)\)\,transparent\)\] {
+    mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,12px)),transparent);
   }
   .qsl\:\[mask-image\:linear-gradient\(to_bottom\,\#000_calc\(var\(--qsl-fade-edge\)_-_40px\)\,transparent_calc\(var\(--qsl-fade-edge\)_\+_var\(--qsl-fade-overlap\,16px\)\)\)\] {
     mask-image: linear-gradient(to bottom,#000 calc(var(--qsl-fade-edge) - 40px),transparent calc(var(--qsl-fade-edge) + var(--qsl-fade-overlap,16px)));
@@ -6005,8 +6017,8 @@
   .qsl\:pb-\[calc\(var\(--qsl-composer-height\,0px\)_\+_max\(3\.25em\,40px\)\)\] {
     padding-bottom: calc(var(--qsl-composer-height,0px) + max(3.25em, 40px));
   }
-  .qsl\:pb-\[var\(--qsl-chat-message-gap\,8px\)\] {
-    padding-bottom: var(--qsl-chat-message-gap,8px);
+  .qsl\:pb-\[var\(--qsl-chat-message-gap\,12px\)\] {
+    padding-bottom: var(--qsl-chat-message-gap,12px);
   }
   .qsl\:pl-1 {
     padding-left: var(--qsl-spacing);
@@ -6041,6 +6053,10 @@
   }
   .qsl\:text-small {
     font-size: calc(var(--qsl-base) * var(--qsl-small-scale, 1));
+    line-height: var(--qsl-line-height, 1.4);
+  }
+  .qsl\:text-timestamp {
+    font-size: calc(var(--qsl-base) * var(--qsl-timestamp-scale, 0.85));
     line-height: var(--qsl-line-height, 1.4);
   }
   .qsl\:font-medium {
@@ -6231,9 +6247,9 @@
     transition-duration: 100ms;
   }
   .qsl\:chat-inset {
-    --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 12px);
+    --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 8px);
     @container chat (width < 360px) {
-      --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 8px);
+      --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 6px);
     }
   }
   .qsl\:outline-dashed {
@@ -6263,8 +6279,8 @@
   .qsl\:\[--qsl-scroll-cover\:var\(--qsl-secondary\)\] {
     --qsl-scroll-cover: var(--qsl-secondary);
   }
-  .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,8px\)\)\,transparent\)\] {
-    -webkit-mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,8px)),transparent);
+  .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,12px\)\)\,transparent\)\] {
+    -webkit-mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,12px)),transparent);
   }
   .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(var\(--qsl-fade-edge\)_-_40px\)\,transparent_calc\(var\(--qsl-fade-edge\)_\+_var\(--qsl-fade-overlap\,16px\)\)\)\] {
     -webkit-mask-image: linear-gradient(to bottom,#000 calc(var(--qsl-fade-edge) - 40px),transparent calc(var(--qsl-fade-edge) + var(--qsl-fade-overlap,16px)));
@@ -6955,7 +6971,7 @@
 }
 @layer components {
   @media (hover: hover) {
-    [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"] {
+    [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"]:not([data-footer]) {
       position: absolute;
       top: 100%;
       right: 0;
@@ -6975,7 +6991,7 @@
   [data-quassel-markdown] {
     --qsl-md-unit: calc(var(--qsl-base) / 13);
     min-width: 0;
-    line-height: var(--qsl-markdown-line-height, 1.6);
+    line-height: var(--qsl-markdown-line-height, 1.5);
     overflow-wrap: anywhere;
     white-space: normal;
   }
@@ -6991,17 +7007,17 @@
     color: inherit;
   }
   [data-quassel-markdown] h1 {
-    margin-block: calc(24 * var(--qsl-md-unit)) calc(8 * var(--qsl-md-unit));
+    margin-block: calc(20 * var(--qsl-md-unit)) calc(6 * var(--qsl-md-unit));
     font-size: calc(var(--qsl-base) * 1.65);
     font-weight: 700;
   }
   [data-quassel-markdown] h2 {
-    margin-block: calc(22 * var(--qsl-md-unit)) calc(6 * var(--qsl-md-unit));
+    margin-block: calc(16 * var(--qsl-md-unit)) calc(6 * var(--qsl-md-unit));
     font-size: calc(var(--qsl-base) * 1.35);
     color: var(--qsl-heading-accent, var(--qsl-primary));
   }
   [data-quassel-markdown] h3 {
-    margin-block: calc(18 * var(--qsl-md-unit)) calc(4 * var(--qsl-md-unit));
+    margin-block: calc(14 * var(--qsl-md-unit)) calc(4 * var(--qsl-md-unit));
     font-size: calc(var(--qsl-base) * 1.15);
   }
   [data-quassel-markdown] :where(h4, h5, h6) {
@@ -7010,7 +7026,7 @@
     color: var(--qsl-muted-foreground);
   }
   [data-quassel-markdown] :where(p, ul, ol, blockquote, pre, [data-quassel-code], [data-quassel-table]) {
-    margin-top: calc(12 * var(--qsl-md-unit));
+    margin-top: calc(8 * var(--qsl-md-unit));
   }
   [data-quassel-markdown] :where(h1, h2, h3, h4, h5, h6) + p, [data-quassel-markdown] [data-quassel-code] > pre {
     margin-top: 0;
@@ -7031,10 +7047,10 @@
     color: var(--qsl-muted-foreground);
   }
   [data-quassel-markdown] p + :where(ul, ol), [data-quassel-markdown] li > :where(ul, ol), [data-quassel-markdown] li + li {
-    margin-top: calc(8 * var(--qsl-md-unit));
+    margin-top: calc(6 * var(--qsl-md-unit));
   }
   [data-quassel-markdown] li + li:has(> p ~ p), [data-quassel-markdown] li:has(> p ~ p) + li {
-    margin-top: calc(12 * var(--qsl-md-unit));
+    margin-top: calc(8 * var(--qsl-md-unit));
   }
   [data-quassel-markdown] code {
     padding: 0.12em 0.4em;
@@ -7550,17 +7566,6 @@
   &::-webkit-scrollbar-thumb:hover {
     background: var(--muted-foreground);
   }
-}
-[data-quassel-transcript] time[data-timestamp="reveal"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border-width: 0;
 }
 [data-quassel-popover] pre {
   border: 1px solid var(--code-border);
