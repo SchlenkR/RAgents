@@ -40,10 +40,10 @@ export const appearanceChoices = {
     { value: "right", label: "Right", description: "Show timestamps on the right." },
   ] },
   timestampGap: { storageKey: "ragents.timestampGap", attribute: "timestamp-gap", setting: "timestampGap", label: "Timestamp gap", fallback: "4", options: [
-    { value: "0", label: "0 px", description: "Leave 0 px below the timestamp." },
-    { value: "2", label: "2 px", description: "Leave 2 px below the timestamp." },
-    { value: "4", label: "4 px", description: "Leave 4 px below the timestamp." },
-    { value: "8", label: "8 px", description: "Leave 8 px below the timestamp." },
+    { value: "0", label: "0 px", description: "Leave 0 px above the timestamp." },
+    { value: "2", label: "2 px", description: "Leave 2 px above the timestamp." },
+    { value: "4", label: "4 px", description: "Leave 4 px above the timestamp." },
+    { value: "8", label: "8 px", description: "Leave 8 px above the timestamp." },
   ] },
   timestampIndent: { storageKey: "ragents.timestampIndent", attribute: "timestamp-indent", setting: "timestampIndent", label: "Timestamp indent", fallback: "0", options: [
     { value: "0", label: "0 px", description: "Inset the timestamp by 0 px." },

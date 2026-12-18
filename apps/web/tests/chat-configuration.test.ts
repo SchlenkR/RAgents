@@ -16,16 +16,16 @@ const render = (options: Partial<ComponentProps<typeof ChatMessages>> = {}) =>
 const timestamps = (html: string) => [...html.matchAll(/<time\b[^>]*>(.*?)<\/time>/g)].map((match) => match[1]);
 const buttons = (html: string, label: string) => [...html.matchAll(/<button\b[^>]*>/g)].filter((match) => match[0].includes(`aria-label="${label}"`));
 
-test("timestamp choices apply to both layouts and keep the default turn policy", () => {
+test("timestamp choices apply to both layouts and show the newest prompt and answer times below", () => {
   for (const layout of ["regular", "compact"] as const) {
     const defaults = chatTimestampOptions(layout);
-    assert.deepEqual(defaults, { position: "above", locale: navigator.language, showDaySeparators: true, align: "end", gap: 4, indent: 0 });
+    assert.deepEqual(defaults, { position: "below", locale: navigator.language, showDaySeparators: true, align: "end", gap: 4, indent: 0 });
     const timestampOptions = chatTimestampOptions(layout, { timestampAlign: "left", timestampGap: "2", timestampIndent: "12" });
     const html = render({ showTimestamps: true, timestampOptions });
     assert.match(html, /--qsl-timestamp-indent:12px/);
     assert.match(html, /--qsl-timestamp-gap:2px/);
-    assert.equal(html.match(/data-timestamp="visible"/g)?.length, 1);
-    assert.doesNotMatch(html, /data-timestamp="reveal"/);
+    assert.equal(html.match(/data-timestamp="pinned"/g)?.length, 2);
+    assert.doesNotMatch(html, /data-timestamp="hover"/);
   }
 });
 
@@ -62,16 +62,16 @@ test("user backgrounds fill the row only when explicitly requested", () => {
 
 test("timestamp formatting respects the requested locale and time zone", () => {
   const options = { showTimestamps: true, timestampOptions: { locale: "de-DE", timeZone: "UTC" } };
-  assert.deepEqual(timestamps(render(options)), ["14:05"]);
-  assert.deepEqual(timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, timeZone: "Europe/Berlin" } })), ["16:05"]);
+  assert.deepEqual(timestamps(render(options)), ["14:05", "14:06"]);
+  assert.deepEqual(timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, timeZone: "Europe/Berlin" } })), ["16:05", "16:06"]);
   const dates = timestamps(render({ ...options, timestampOptions: { ...options.timestampOptions, format: "date-time" } }));
-  assert.equal(dates.length, 1);
+  assert.equal(dates.length, 2);
   assert.match(dates[0], /22\.09\.2026.*14:05/);
 });
 
 test("relative timestamps use the configured language", (context) => {
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2026-09-22T14:10:00Z") });
-  const html = render({ showTimestamps: true, timestampOptions: { show: "all", format: "relative", locale: "de-DE", timeZone: "UTC" } });
+  const html = render({ showTimestamps: true, timestampOptions: { format: "relative", locale: "de-DE", timeZone: "UTC" } });
   assert.deepEqual(timestamps(html), ["vor 5 Minuten", "vor 4 Minuten"]);
 });
 

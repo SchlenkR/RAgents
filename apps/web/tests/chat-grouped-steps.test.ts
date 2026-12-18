@@ -27,7 +27,7 @@ test("grouped mode merges consecutive steps between answers into one collapsed l
   assert.ok(html.includes("First answer") && html.includes("Second answer"));
 });
 
-test("timestamps above a group leave the steps visible and expandable", () => {
+test("steps without an answer show no time and stay visible and expandable", () => {
   const messages = steps.map((step) => ({ ...step, at: "2026-09-22T14:05:00Z" }));
   for (const layout of ["regular", "compact"] as const) {
     const timestampOptions = chatTimestampOptions(layout);
@@ -35,7 +35,7 @@ test("timestamps above a group leave the steps visible and expandable", () => {
     const html = renderToStaticMarkup(createElement(ChatMessages, {
       messages, detailMode: "grouped", stepsExpandable: true, showTimestamps: true, timestampOptions,
     }));
-    assert.equal((html.match(/data-timestamp-position="above"/g) ?? []).length, 1);
+    assert.equal(/<time\b/.test(html), false);
     assert.equal(html.includes('data-chat="day-separator"'), true);
     assert.match(html, /<button aria-expanded="false"[^>]*>.*?3 steps/);
   }

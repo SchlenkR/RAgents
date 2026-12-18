@@ -27,7 +27,7 @@ type TimestampLooks = Pick<AppearanceValues, typeof timestampKeys[number]>;
 
 export function chatTimestampOptions(_layout: "regular" | "compact", looks: TimestampLooks = defaultAppearance): TimestampOptions {
   return {
-    position: "above", locale: navigator.language, showDaySeparators: true,
+    position: "below", locale: navigator.language, showDaySeparators: true,
     align: looks.timestampAlign === "left" ? "start" : "end",
     gap: Number(looks.timestampGap), indent: Number(looks.timestampIndent),
   };

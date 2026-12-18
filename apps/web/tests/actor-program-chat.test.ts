@@ -213,7 +213,7 @@ test("actor chats show localized days in the panel, inspector and mini-apps", ()
     actor: worker, view, presentation: "inspector", display, conversation: messages, onNavigate: () => {},
   }));
   const panel = renderActor("panel");
-  assert.match(panel, /data-timestamp-position="above"/);
+  assert.match(panel, /data-footer="pinned"/);
   assert.match(panel, /data-chat="day-separator"/);
   assert.ok(panel.includes(new Intl.DateTimeFormat(navigator.language, { dateStyle: "long" }).format(new Date(at))));
   for (const html of [
@@ -221,7 +221,7 @@ test("actor chats show localized days in the panel, inspector and mini-apps", ()
     renderToStaticMarkup(createElement(AppChat, { messages, showTimestamps: true })),
     renderToStaticMarkup(createElement(AppChatMessages, { messages, showTimestamps: true })),
   ]) {
-    assert.match(html, /data-timestamp-position="above"/);
+    assert.match(html, /data-footer="pinned"/);
     assert.match(html, /data-chat="day-separator"/);
   }
 });

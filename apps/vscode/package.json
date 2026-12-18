@@ -373,10 +373,10 @@
             "8"
           ],
           "enumDescriptions": [
-            "Leave 0 px below the timestamp.",
-            "Leave 2 px below the timestamp.",
-            "Leave 4 px below the timestamp.",
-            "Leave 8 px below the timestamp."
+            "Leave 0 px above the timestamp.",
+            "Leave 2 px above the timestamp.",
+            "Leave 4 px above the timestamp.",
+            "Leave 8 px above the timestamp."
           ],
           "default": "4",
           "description": "Space below the timestamp in pixels."

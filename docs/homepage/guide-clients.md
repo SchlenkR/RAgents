@@ -155,11 +155,11 @@ immediately to open chats and mini-apps. Each chat keeps its own visibility swit
 | Control | Choices | Default | VS Code setting |
 | --- | --- | --- | --- |
 | Timestamp side | Left or Right | Right | `ragents.timestampAlign` |
-| Timestamp gap | 0, 2, 4 or 8 px below the time | 4 px | `ragents.timestampGap` |
+| Timestamp gap | 0, 2, 4 or 8 px above the time | 4 px | `ragents.timestampGap` |
 | Timestamp indent | 0, 4, 8 or 12 px from the chosen edge | 0 px | `ragents.timestampIndent` |
 
-The time appears above the first entry of a turn, after five minutes of inactivity and
-at the start of a new day.
+The time sits below your newest message and below the latest answer, next to the copy buttons.
+Older messages show theirs when you point at them; the space is always reserved.
 
 ### Text size and zoom
 
