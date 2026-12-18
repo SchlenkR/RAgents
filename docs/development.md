@@ -607,8 +607,8 @@ These texts are in the spec chapters as well as in `docs/usage.md` and `docs/ope
 `<!-- guide:<id> -->` and `<!-- /guide:<id> -->` mark the public excerpts.
 Several blocks are joined in their source order. Only these excerpts go
 into the guide; its generated HTML and Markdown files are not edited by hand.
-Chapter order, source files, and links are in `scripts/homepage/homepage-guide.ts`; a
-chapter can join blocks from several files of the same folder in the order named there.
+Chapter order, source files and links are in `scripts/homepage/guide-chapters.ts`, shared with
+the Help dialog. A chapter can join blocks from several files of the same folder in the order named there.
 After a fresh clone,
 this requires, as for the application, `pnpm install` and one run of `pnpm build:agent`.
 The header in `index.html` is also the template for all subpages. The shared
@@ -1054,8 +1054,8 @@ Nothing is both; a concept does not survive its implementation.
 - `docs/homepage/guide.html` and `guide-*.html`: generated guide for getting started, way of working, and
   development. Maintain texts only in marked public sections of the spec,
   `docs/usage.md`, and `docs/operations.md` (`<!-- guide:<id> -->` to `<!-- /guide:<id> -->`), no second
-  text copy. Chapters and presentation in `scripts/homepage/homepage-guide.ts`; build, export, and help
-  use the same generator. New content must hold in the showcase profile, from which the help
+  text copy. The chapter list is in `scripts/homepage/guide-chapters.ts` and the presentation in
+  `scripts/homepage/homepage-guide.ts`. Build, export and Help use the same generator. New content must hold in the showcase profile, from which the help
   is generated.
 - The public export under `docs/homepage/dist/` contains only the product page, the guide, and the
   conceptual mini-app. Generated technical files such as `reference.md`, `developer.md`,

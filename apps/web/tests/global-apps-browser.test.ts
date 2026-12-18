@@ -59,7 +59,8 @@ test("the Apps page keeps open details through live updates, recovers its subscr
   await noOverflow(page);
   await details.getByRole("button", { name: "Close", exact: true }).first().click();
   await details.waitFor({ state: "hidden" });
-  await card.getByText("completed: The summary was updated.", { exact: true }).waitFor();
+  await card.getByLabel("completed", { exact: true }).waitFor();
+  await card.getByText("The summary was updated.", { exact: true }).waitFor();
   await noOverflow(page);
 
   await card.getByRole("button", { name: "Run now", exact: true }).click();

@@ -27,7 +27,6 @@ html { scrollbar-gutter: stable; }
 .masthead a:focus-visible { outline: 3px solid #2a94fa; outline-offset: 4px; border-radius: 2px; }
 .skip { position: fixed; left: 20px; top: -100px; padding: 8px 16px; background: #fff; z-index: 6; }
 .skip:focus { top: 12px; }
-@media (min-width: 641px) { html[data-help-embedded] .masthead { padding-right: 64px; } }
 @media (max-width: 900px) {
   .masthead { gap: 18px; }
 }

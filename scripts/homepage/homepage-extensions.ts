@@ -872,13 +872,14 @@ const settingsUi = {
   id: "ragents.example",
   settings: [{
     id: "ragents.example.preferences",
-    label: "Appearance",
+    label: "List spacing",
+    rowDescription: "Reduce the space between items in the project list.",
     category: "appearance",
     readRight: "ragents.example.read",
     order: 100,
     Settings: ExampleSettings,
   }],
-} satisfies WebPlugin;`, ["web.settings", "settings.id", "settings.label", "settings.category", "settings.readRight", "settings.order", "settings.Settings"], ["category: models shows the contribution under Models, appearance under Appearance. Without category, it stays with its plugin. The form areas load independently of the technical contribution catalog.", "readRight hides the contribution without the named permission; without it, settings.read applies. The component checks its write permission with useAccess, and the server route additionally with requiredRights.", "The example keeps the value only locally. Settings receives no props; the plugin connects its component itself to configuration, shared state, and its own server routes. Identifiers are globally unique; order is optional and 0 by default. Without an active plugin, no settings area is included."], "tsx"),
+} satisfies WebPlugin;`, ["web.settings", "settings.id", "settings.label", "settings.rowDescription", "settings.category", "settings.readRight", "settings.order", "settings.Settings"], ["Set rowDescription for a single setting. Its label and description appear beside the controls on wide screens and above them on narrow screens. Omit it for a section with its own heading.", "category: models shows the contribution under Models, appearance under Appearance. Without category, it stays with its plugin. The form areas load independently of the technical contribution catalog.", "readRight hides the contribution without the named permission; without it, settings.read applies. The component checks its write permission with useAccess, and the server route additionally with requiredRights.", "The example keeps the value only locally. Settings receives no props; the plugin connects its component itself to configuration, shared state, and its own server routes. Identifiers are globally unique; order is optional and 0 by default. Without an active plugin, no settings area is included."], "tsx"),
   entry("web-start", "Web contributions", "Operate start options and guides", "Before a new run, start options can be chosen directly or collected in a setup dialog. The plugin provides the interface for this and connects its values to the respective server contract. A guide is such a dialog for a prepared workflow.", "Properties of a WebPlugin; the option is additionally registered on the server side.", `
 const starters = {
   id: "ragents.example",

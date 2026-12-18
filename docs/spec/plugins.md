@@ -3206,12 +3206,10 @@ its actions. Controls wrap as the available width requires. The logo is a ghost 
 and Server in the same 1280-pixel column. Runs uses a smaller top inset below 1200 pixels.
 Long titles truncate within the available space; the menu remains reachable.
 
-Settings and Help have direct buttons in the header. Help opens the bundled
-homepage under `/help/index.html` in a large page-wide modal dialog through an iframe.
-The page fills the dialog without an additional title row or padding. An overlaid
-Close button stays visible at the top right; the dialog name is provided for screen readers.
-The embedded pages reserve space on the right of their header for this button,
-without changing the standalone export.
+Settings and Help have direct buttons in the header. Help opens a page-wide "Guide" dialog
+with chapters grouped by task. `scripts/homepage/guide-chapters.ts` supplies the same chapter
+list and groups to Help and the homepage generator. A chapter opens its bundled guide page
+in an iframe. "Homepage" opens `/help/index.html` there. "Chapters" returns to the list.
 The run stays intact in the background and cannot be operated in the meantime.
 Close, Escape (also inside Help), or a click on the background close the
 dialog and restore focus to the Help button. Internal page links stay in the dialog;
@@ -6187,16 +6185,16 @@ previous summary. This example displays the latest activity rather than opening 
 
 The web plugin contributes one page, "Apps" (`page=ragents.global-apps`), with
 `readRight: "ragents.global-apps.read"` and no home claim. It subscribes to its live app list over the
-existing RPC/SSE connection. The page shows one card per app, with the same ordinary actor-program
-view frame, shared state, calls, and execution logs as a run. Headless apps show last run and next
-run. Every app, including one with a view, shows its last output or result, status, description,
-and "Open details". An app with an input handler also has "Run now" and "Pause"/"Resume", which call
+existing RPC/SSE connection. The page shows the number of apps and a list with one row per app.
+Each row aligns status, description and the latest result with the last and next run times and
+actions. Narrow panels stack those columns. An optional view uses the same actor-program frame,
+shared state, calls and execution logs as a run. Every app offers "Open details". An app with an input handler also has "Run now" and "Pause"/"Resume", which call
 `ragents.actor-programs.trigger` and `ragents.actor-programs.pause`. Details read
 `ragents.actor-programs.status` for triggers, permissions, process protection, state, and the recent
 log, and offer "Remove". Multiple views remain selectable within one app. Container queries adapt
 content to the available width. An empty page shows "No global apps yet.".
 
-A damaged app record or inactive program stays visible as its own error card with "Retry" and
+A damaged app record or inactive program stays visible as its own entry with "Retry" and
 "Remove". One damaged record, failed creation, view load, render error, or trigger failure never
 hides the other apps. Live snapshots preserve stable React content types and keys, so updates do
 not replace working frames. Leaving Apps does not pause its programs or triggers.
