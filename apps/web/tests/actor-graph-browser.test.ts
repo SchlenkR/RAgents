@@ -142,7 +142,7 @@ const assertCardRowsFit = async (dialog: Locator, label: string) => {
     assert.ok(near(card.height, 88 / 16 * card.fontSize * card.zoom), `${label} @${card.handle} keeps its root-scaled card height.`);
     if (!card.group) {
       assert.ok(card.centerDifference !== undefined && card.centerDifference <= 1, `${label} @${card.handle} centers the state icon and name within 1 px (${card.centerDifference}).`);
-      assert.ok(card.padding.every((padding, index) => Math.abs(padding - (card.script && index === 0 ? 6 : 2) * 0.235 * card.fontSize) < 0.01), `${label} @${card.handle} uses related padding with room for a program band.`);
+      assert.ok(card.padding.every((padding, index) => Math.abs(padding - (card.script && index === 0 ? 6 : 2) * 4) < 0.01), `${label} @${card.handle} uses related padding with room for a program band.`);
       if (card.description) {
         assert.equal(card.description.name, card.description.text, `${label} @${card.handle} exposes its full accessible description.`);
         assert.equal(card.description.clamp, card.script ? "none" : "3");

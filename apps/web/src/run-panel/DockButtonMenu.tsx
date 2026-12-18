@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from "react";
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { DropdownMenuItem } from "../ui";
+import { MenuHeader } from "../ui/dropdown-menu";
 import { dropdownPanelStyle } from "../ui/dropdown-panel";
 
 export function DockButtonMenu({ children, destination, onMove }: {
@@ -19,8 +20,9 @@ export function DockButtonMenu({ children, destination, onMove }: {
     }} render={children} />
     <ContextMenu.Portal>
       <ContextMenu.Positioner className="z-[110] outline-none">
-        <ContextMenu.Popup className={`${dropdownPanelStyle} min-w-32 p-1 outline-none`} ref={popup}>
+        <ContextMenu.Popup className={`${dropdownPanelStyle} flex min-w-32 flex-col outline-none`} ref={popup}>
           <DropdownMenuItem onClick={onMove}>Move to {destination}</DropdownMenuItem>
+          <MenuHeader heading="Window" />
         </ContextMenu.Popup>
       </ContextMenu.Positioner>
     </ContextMenu.Portal>

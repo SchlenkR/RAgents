@@ -104,11 +104,11 @@ test("installed mini-apps inherit live host typography and keep their connected 
         }));
         const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.04, `${engine}: ${actual}px instead of ${expected}px`);
         near(body!.size, size);
-        near(body!.height, size * 1.5);
-        near(meta!.size, size * 0.85);
-        near(meta!.height, size * 0.85 * 1.4);
+        near(body!.height, size * 1.4);
+        near(meta!.size, size);
+        near(meta!.height, size * 1.4);
         near(code!.size, size);
-        near(code!.height, size * 1.5);
+        near(code!.height, size * 1.4);
         assert.equal(meta!.family, body!.family);
         assert.equal(await frame.locator("html").evaluate((element) => getComputedStyle(element).fontSize), "16px", "host typography preserves the spacing root");
         assert.equal(await frame.getByRole("textbox", { name: "Frame draft" }).inputValue(), "Keep this draft");

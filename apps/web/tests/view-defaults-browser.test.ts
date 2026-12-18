@@ -257,7 +257,7 @@ test("semantic views have frame defaults and library rows keep related facts com
     const grid = section.children[2]!.firstElementChild!;
     const cards = [...section.querySelectorAll('[data-slot="card"]')];
     return {
-      unit: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--spacing")) * 16,
+      unit: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--spacing")),
       layout: { gap: parseFloat(getComputedStyle(layout).gap), padding: parseFloat(getComputedStyle(layout).paddingTop) },
       contentGap: parseFloat(getComputedStyle(content).gap), stackGap: parseFloat(getComputedStyle(stack).gap), gridGap: parseFloat(getComputedStyle(grid).gap),
       margins: [content, stack, grid].flatMap(parent => [...parent.children].map(child => getComputedStyle(child).marginTop)),

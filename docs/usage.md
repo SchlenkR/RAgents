@@ -626,7 +626,7 @@ The shared panel uses matte surfaces with rounded edges; page, bars, panels, car
 floating panels are clearly separated steps.
 Lavender marks the main actor, clay color other AI actors, mustard yellow
 TypeScript actors, and blue-gray the mini-apps. The fronts stay straight and even.
-Round buttons with an X close dialogs; a round arrow leads back to the previous view.
+The X closes a dialog. A back arrow returns to the previous view.
 Selected cards, rows, options, and tabs use a clearly tinted surface; hover stays subtler, and an
 open dropdown shows only a light fill. An expanded group row is not painted as selected.
 Maximize actions show selection through their icon and a subtle background, without a border
@@ -634,9 +634,9 @@ or ring. Keyboard focus shows a two-pixel ring. Status labels are colored text o
 for completion, red for failure, amber for attention, blue for information, and violet for
 ongoing work, in both light and dark appearance.
 Buttons, selectors, toggles, tabs, and text inputs share one corner radius, and at the same size one
-height, so they align in a toolbar. Dropdown panels, menus, and popovers float with a thin ring and a
-shadow and stay fully reachable even in narrow input and dialog areas; the large panels that hang
-from the header stay square.
+height, so they align in a toolbar. Dialogs, popovers and menus share a thin border and
+a heading with a close button. Longer entries have a divider between them. The title
+stays close to its description, even when the description spans several lines.
 Option groups are segmented controls with one rounded outline and thin dividers; the selected
 segment is filled.
 
@@ -678,8 +678,8 @@ Older messages show theirs when you point at them; the space is always reserved.
 The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
 monospace text follows the editor font family. Changes to those VS Code settings take effect
 in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
-input share the base size with line height 1.4. Other menus and dialogs use the base with
-line height 1.5. Labels and metadata outside the chat can use 85 percent of the base.
+input share the base size and line height of 1.4 with menus, dialogs and settings.
+Secondary information uses a quieter color.
 Markdown has the same typography in answers, documents, file previews and mini-apps.
 
 In the browser, "Zoom" under "Appearance" makes the whole interface smaller or larger: 80, 90,
@@ -743,7 +743,7 @@ loading these catalogs. Plugin forms are additionally reachable at their plugin.
 With `ragents.overseer` in `host.PLUGINS`, the "Global coordinator" button sits to the right
 of the overview buttons. Its label gives way to the icon in a tight header.
 A click, or Enter or Space while it has
-focus, opens the conversation in the shared square header dropdown and dims the page below the
+focus, opens the conversation in the shared header dropdown and dims the page below the
 header; the header, with the button, stays bright. In the browser and VS Code, the panel
 opens directly below this button, aligned with its left edge, with a small viewport inset. It is
 up to 800 pixels wide and uses at least 80 percent of the viewport height when space permits;
@@ -1070,7 +1070,7 @@ Running work shows the agent and elapsed time without overlapping. Processes app
 rows with their full names, open ports, and individual stop controls.
 "Stop run" sits in a separate footer below the facts and directly stops all work and background
 commands without confirmation, keeping actors available for your next message. A failure stays
-visible in full and can be retried. "Run details", "Run script", and "Share" use the same square dropdown below the header,
+visible in full and can be retried. "Run details", "Run script", and "Share" use the same dropdown below the header,
 up to 800 pixels wide with a small inset on the side of their button. Each dims the page below the header and keeps
 its content within the available width. The close button, Escape, or clicking outside closes it. Focus returns
 to its button unless it has moved elsewhere.
@@ -1114,7 +1114,7 @@ there or use "Close area". Moving all windows into another area removes their em
 Each tab's X closes that window. Only empty areas have an additional X, when another area
 remains. Chat can be closed too. By default, the run header lists Chat, every plugin view shown as a
 window, and every app as buttons with their existing icons, whether shown or not; the button of a
-visible window appears pressed.
+visible window has a filled background. Closed windows have no fill.
 Clicking a closed window restores it as a tab in its remembered group if that group still
 exists. If the group was removed, it splits the largest visible window by the same rule.
 Clicking a window that waits as a background tab brings that tab to the front.
@@ -1363,7 +1363,7 @@ The gear opens connection and profile management for all configured environments
 
 Runs in both hosts and Server in VS Code share a centered content area up to 1280 pixels wide.
 Plugin pages use the available width, with equal top and side insets. All panel pages leave 12
-spacing units (`pb-12`, the page step, 45.12 px at a 16 px root) below their last content; this space
+spacing units (`pb-12`, the page step, 48 px) below their last content; this space
 scales with zoom. The outer header remains full width. Logo, Runs, plugin views, global coordinator,
 Settings, and Help share the header. An open run places its layout actions in its own header,
 without a separate toolbar row. Mini-app buttons use the remaining width between fixed controls,

@@ -4,13 +4,13 @@ import { startEntryDirectly } from "./chat/requests";
 import { ParameterForm } from "./ParameterForm";
 import { RunPreparationChat } from "./RunPreparationChat";
 import { StartOptionPresetErrors, useStartOptions } from "./StartOptions";
-import { DialogBody, DialogDescription, DialogHeader, DialogTitle, StartupNotice, type StartupNoticeState } from "./ui";
+import { DialogBody, DialogDescription, StartupNotice, type StartupNoticeState } from "./ui";
 import { Modal } from "./ui/modal";
 import type { EntryGuideContribution, JsonValue, PluginRegistry, SessionContext, SkillStartEntry, StartEntry } from "./PluginRegistry";
 
 export const templateStarting: StartupNoticeState = { kind: "working", title: "Starting run", detail: "Starting the template." };
 const optionsLoading: StartupNoticeState = { kind: "working", title: "Opening template", detail: "Loading the start options." };
-const alertClass = "px-4 pb-3 type-body text-destructive [overflow-wrap:anywhere]";
+const alertClass = "type-body text-destructive [overflow-wrap:anywhere]";
 
 type GuideOutcome =
   | { readonly kind: "start"; readonly parameters: Readonly<Record<string, JsonValue>> }
@@ -74,21 +74,19 @@ export function StartEntryDialog({ entry, prompt, registry, session, onClose, on
 
   const starting = step.kind === "ask" && step.starting;
   const notice = starting ? templateStarting : !opened && startOptions.presetErrors.length === 0 ? optionsLoading : undefined;
-  return <Modal className="gap-0 p-0" onClose={onClose} scope="page" showCloseButton size="full">
-    <DialogHeader className="pt-4 pr-12 pb-3 pl-4">
-      <DialogTitle>{step.kind === "prepare" ? "Prepare task" : entry.title}</DialogTitle>
-      <DialogDescription>{step.kind === "prepare" ? entry.title : entry.description}</DialogDescription>
-    </DialogHeader>
+  return <Modal heading={step.kind === "prepare" ? "Prepare task" : entry.title} onClose={onClose} scope="page"
+    size={step.kind === "prepare" ? "full" : prompt.kind === "form" ? "medium" : "large"}>
+    <DialogDescription>{step.kind === "prepare" ? entry.title : entry.description}</DialogDescription>
     {step.kind === "ask" && step.error !== undefined && <p className={alertClass} role="alert">The run could not be started: {step.error}</p>}
     <StartOptionPresetErrors className={alertClass} />
     {step.kind === "prepare"
       ? <DialogBody className="overflow-hidden"><RunPreparationChat entry={step.entry} initialPrompt={step.prompt} registry={registry} sessionRef={sessionRef} /></DialogBody>
       : <DialogBody>
-        {notice && <div className="grid flex-1 place-items-center p-6"><StartupNotice state={notice} /></div>}
+        {notice && <div className="grid flex-1 place-items-center p-2"><StartupNotice state={notice} /></div>}
         {opened && <div className={starting ? "hidden" : "contents"} inert={starting}>
           {prompt.kind === "guide"
             ? <prompt.guide.Guide entry={entry} onCancel={onClose} onComplete={complete} session={session} />
-            : <div className="mx-auto w-full max-w-[820px] p-6 max-sm:p-4"><ParameterForm onCancel={onClose} onSubmit={startScript} parameters={prompt.parameters} /></div>}
+            : <div className="min-w-0"><ParameterForm onCancel={onClose} onSubmit={startScript} parameters={prompt.parameters} /></div>}
         </div>}
       </DialogBody>}
   </Modal>;

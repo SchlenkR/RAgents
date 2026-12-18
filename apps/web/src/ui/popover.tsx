@@ -1,3 +1,4 @@
+import { PopupHeader, type PopupHeading } from "./popup-header"
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
@@ -13,6 +14,7 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 
 function PopoverContent({
   className,
+  heading, headerActions, closeLabel, closeRef, onCloseClick, children,
   align = "center",
   alignOffset = 0,
   side = "bottom",
@@ -25,7 +27,7 @@ function PopoverContent({
   dim = false,
   backdropClassName,
   ...props
-}: PopoverPrimitive.Popup.Props &
+}: PopoverPrimitive.Popup.Props & PopupHeading &
   Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "anchor" | "collisionAvoidance" | "collisionPadding"
@@ -57,11 +59,16 @@ function PopoverContent({
           data-slot="popover-content"
           className={cn(
             dropdownPanelStyle,
-            "z-[110] flex w-72 origin-(--transform-origin) flex-col gap-3 p-3 text-base outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "z-[110] flex w-72 origin-(--transform-origin) flex-col gap-3 max-h-(--available-height) max-w-(--available-width) overflow-auto outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
             className
           )}
           {...props}
-        />
+        >
+          <PopupHeader heading={<PopoverTitle className="truncate">{heading ?? props["aria-label"] ?? "Details"}</PopoverTitle>}
+            headerActions={headerActions} closeLabel={closeLabel} closeRef={closeRef} onCloseClick={onCloseClick}
+            renderClose={(button) => onCloseClick ? button : <PopoverPrimitive.Close render={button} />} />
+          {children}
+        </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   )

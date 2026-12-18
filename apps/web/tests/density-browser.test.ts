@@ -25,7 +25,7 @@ const rowMetrics = (page: Page) => page.evaluate(() => {
   const gridCell = getComputedStyle(virtualCell);
   const root = getComputedStyle(document.documentElement);
   return { density: document.documentElement.dataset.density,
-    unit: parseFloat(root.getPropertyValue("--spacing")) * parseFloat(root.fontSize),
+    unit: parseFloat(root.getPropertyValue("--spacing")),
     table: row.getBoundingClientRect().height, grid: virtualRow.getBoundingClientRect().height,
     tableCell: { x: parseFloat(tableCell.paddingLeft), y: parseFloat(tableCell.paddingTop), lineHeight: parseFloat(tableCell.lineHeight) },
     gridCell: { x: parseFloat(gridCell.paddingLeft), y: parseFloat(gridCell.paddingTop), lineHeight: parseFloat(gridCell.lineHeight) } };

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
-import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "./button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
+import { Dialog, DialogContent, DialogDescription } from "./dialog";
 import { constrainImage, fitImageScale, zoomImage, type ImageSize, type ImageTransform } from "./image-geometry";
 
 export interface ImageViewerProps {
@@ -65,7 +65,14 @@ export function ImageViewer({ src, fileName, alt = fileName, onClose, returnFocu
 
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent
-      className="h-[calc(100%-1rem)] w-[calc(100%-1rem)] max-w-none gap-0 rounded-none border border-border bg-background p-0 shadow-none ring-0 data-open:animate-none data-closed:animate-none"
+      className="h-[calc(100%-1rem)] w-[calc(100%-1rem)] max-w-none data-open:animate-none data-closed:animate-none"
+      heading={fileName} closeLabel="Close image viewer" closeRef={closeRef}
+      headerActions={<>
+        <span aria-live="polite" className="w-14 text-right text-sm text-muted-foreground tabular-nums">{Math.round(transform.scale * 100)} %</span>
+        <Button aria-label="Zoom out" disabled={!image} onClick={() => zoom(1 / 1.25)} size="icon-sm" variant="ghost"><MinusIcon /></Button>
+        <Button aria-label="Zoom in" disabled={!image} onClick={() => zoom(1.25)} size="icon-sm" variant="ghost"><PlusIcon /></Button>
+        <Button aria-label={view.mode === "fit" ? "Show at 100 %" : "Fit image"} disabled={!image} onClick={toggleFit} size="sm" variant="outline">{view.mode === "fit" ? "100 %" : "Fit"}</Button>
+      </>}
       data-slot="image-viewer"
       finalFocus={returnFocus}
       initialFocus={closeRef}
@@ -77,17 +84,8 @@ export function ImageViewer({ src, fileName, alt = fileName, onClose, returnFocu
           else zoom(["-", "_", "Subtract"].includes(event.key) ? 1 / 1.25 : 1.25);
         }
       }}
-      showCloseButton={false}
       size="full"
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-        <DialogTitle className="min-w-0 flex-1 truncate text-base" aria-label={fileName}>{fileName}</DialogTitle>
-        <span aria-live="polite" className="w-14 text-right text-sm text-muted-foreground tabular-nums">{Math.round(transform.scale * 100)} %</span>
-        <Button aria-label="Zoom out" disabled={!image} onClick={() => zoom(1 / 1.25)} size="icon-sm" variant="ghost"><MinusIcon /></Button>
-        <Button aria-label="Zoom in" disabled={!image} onClick={() => zoom(1.25)} size="icon-sm" variant="ghost"><PlusIcon /></Button>
-        <Button aria-label={view.mode === "fit" ? "Show at 100 %" : "Fit image"} disabled={!image} onClick={toggleFit} size="sm" variant="outline">{view.mode === "fit" ? "100 %" : "Fit"}</Button>
-        <Button aria-label="Close image viewer" onClick={onClose} ref={closeRef} size="icon-sm" variant="ghost"><XIcon /></Button>
-      </header>
       <DialogDescription className="sr-only">Use the wheel or pinch to zoom, drag to pan, + and - to zoom, 0 to fit, and Escape to close. Double click toggles fit and 100 %.</DialogDescription>
       <div
         aria-label="Image canvas"

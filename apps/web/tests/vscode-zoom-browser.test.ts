@@ -174,7 +174,7 @@ test("panel text follows VS Code chat settings while spacing stays on a 16px roo
         assert.match(await hosted.locator("#mono").evaluate((element) => getComputedStyle(element).fontFamily), /^Courier,/);
         const overflow = await hosted.locator("main").evaluate((element) => element.scrollWidth - element.clientWidth);
         const bottom = await hosted.locator("main").evaluate((element) => ({ padding:parseFloat(getComputedStyle(element).paddingBottom),
-          expected:12 * parseFloat(getComputedStyle(element).getPropertyValue("--spacing")) * parseFloat(getComputedStyle(document.documentElement).fontSize) }));
+          expected:12 * parseFloat(getComputedStyle(element).getPropertyValue("--spacing")) }));
         assert.ok(Math.abs(bottom.padding - bottom.expected) < 0.01, JSON.stringify(bottom));
         await post({ type: "ragents.panel.state", state: { ...filled, page: "runs" } });
         await hosted.locator('main[data-page="runs"]').waitFor();

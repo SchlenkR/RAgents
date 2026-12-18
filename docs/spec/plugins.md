@@ -1728,7 +1728,7 @@ in `apps/web/src/ui/theme.css`; mini-app controls share these tokens.
 
 Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `schichtwerk`, `graphite`,
 `midnight`, or `black`; default `schichtwerk`), a color scheme (light, dark, or according to the system setting), and
-controls for corners (`ragents.corners`: `round` or `tight`, the radius token 0.5 or 0.375 rem), inline code
+controls for corners (`ragents.corners`: `round` or `tight`, the radius token 4 or 2 pixels), inline code
 (`ragents.codeStyle`: `tint`, a tinted background, or `outlined`, a chip with an outline) and table spacing
 (`ragents.density`: `compact`, `comfortable`, or `spacious`, the padding tokens of table and grid cells). Without a stored choice,
 the interface starts dark with the defaults above. Each choice is an attribute on the root element next to
@@ -1793,7 +1793,7 @@ attributes and tooltip imports. SVG `<title>` elements and the document title re
 for accessibility and page naming. The host converts titles from third-party markup into
 accessible descriptions, including chat popovers in portals and diagram controls.
 Header dropdowns share `HeaderDropdown`, exported through `@ragents/web/ui`: Run details,
-Run script, Share, and the global coordinator use the same square panel, labeled
+Run script, Share, Runs, VS Code history and the global coordinator use the same panel, labeled
 heading, close button, 8 px padding, and theme dimming. By default, the panel opens below the nearest
 header, inset 8 px from the header edge on the side of its trigger (the left edge for a trigger in the left half,
 otherwise the right edge); outside a header it follows the calling row or action.
@@ -1801,7 +1801,7 @@ Its width is `min(800px, max(320px, anchor width - 16px), available width)`, so 
 anchors still give a readable panel and the viewport always limits its width. Run details keep
 one column of labelled rows at every width, with actions in a separate footer. Height is limited
 to 70 percent of the viewport, 560 px, and the available space. The run switcher uses
-`variant="search"` to put the search field first, align with the trigger and limit the width
+`variant="search"` to focus the search field, align with the trigger and limit the width
 to 36 rem or the available space. With `variant="chat"`, it opens
 directly below the calling field, aligned with its left edge and with 8 px collision padding.
 Its width is `min(800px, available width)` and its height is
@@ -2353,12 +2353,13 @@ The choice follows the role, not taste:
   per tab is a `Badge` (`destructive` for items that need the user, otherwise
   `secondary`). A value is not a tab: `ToggleGroup` chooses an option, `Tabs` switches
   the view.
-- `Card` is the ONE surface of the house: `rounded-panel`, host outline, card surface, and
-  `shadow-bar`. Every static surface and every card is a `Card`; deviations are given as
-  `className` on it (`shadow-pop` for floating things, `p-0`, `gap-0`). Floating surfaces with
-  their own component (`DialogContent`, `PopoverContent`)
-  stay what they are; lighter inner surfaces in a card stay local classes.
-- `SectionLabel` is the small uppercase group label above a section;
+- Use `Card` for a standalone surface. Dialogs, popovers and menus own their frame.
+  Place the contents directly inside them. Use `heading` for the title and
+  `headerActions` for controls alongside the close button in dialogs and popovers.
+- Use `entry-list` for a series of titles with descriptions or actions.
+  `SettingRow` pairs a label and optional description with the controls on the right.
+  Below 480 pixels of row width those controls move below the label.
+- `SectionLabel` is the group label above a section;
   a count next to it moves to the other end. Labels that are a heading or
   a `dt` stay that element. The host's page sections use its heading form
   `SectionHeading` from the same file (an `h2` in the label style); it is not part of the plugin API.
@@ -2409,9 +2410,11 @@ equal-item toolbars do not use it yet (`TODO.md`); the dock's area tabs shrink w
 and the run header continues mini-app buttons in further rows by design.
 
 `SelectContent` opens outside its trigger, below by default and above when space requires it,
-with at least the trigger's width. It never aligns an option over the trigger. Select,
-dropdown menu, context menu, and popover panels share one rounded shell (`dropdown-panel.ts`: `bg-popover`, a one-pixel
-ring, `shadow-pop`); the large panels of `HeaderDropdown` hang from the header and stay square.
+with at least the trigger's width. It never aligns an option over the trigger. Select, combobox, dialog, dropdown menu, context menu and popover share the
+`dropdown-panel.ts` style with a one-pixel border, the theme radius, 8 pixels of
+padding and the popover surface. The outline alone separates the panel from the page.
+`PopupHeader` provides the title and close action for dialogs, menus and popovers.
+Select and combobox lists keep their native option navigation.
 Selects with more than eight options show a search field at the top; `searchable` on `Select`
 enables or disables it explicitly. Search matches option labels without case sensitivity. Arrow keys
 move through the filtered options, Enter selects, and Escape closes the popup; no matches
@@ -2542,20 +2545,12 @@ non-status labels. Plugins import `Badge` and `InteractiveItem` from `@ragents/w
 no separate status palette or per-screen interaction colors are allowed. Text on these
 surfaces meets WCAG AA contrast in both modes.
 
-**Spacing** follows one scale and one rule: the space between two things says how closely they belong together, so related things
-sit close and unrelated things far apart, and the space around a container is never smaller than the space inside it. The scale
-has eight steps, written as Tailwind numbers (one unit is `--spacing`, 0.235rem or 3.76 px at a 16 px root): 0.5 *hair* (lines of one text block),
-1 *tight* (parts of one compound element, such as icon and label), 2 *related* (siblings of one kind: controls of a group, chips,
-cards of a stack, rows of a list), 3 *group* (a heading and its content, the clusters inside one card, the padding of compact
-cards and tiles), 4 *gutter* (padding of panels and dialogs, gaps between tiles of a grid), 6 *section* (groups inside a section,
-a toolbar and the data it controls, story groups in a lane), 8 *block* (sections within one page region), and 12 *page*
-(independent regions of a page, including stacked sections and the page's bottom clearance).
-Independent regions always use page spacing, larger than the block spacing within them, at every column count and width.
-A container pads
-all four sides equally, so a card never shows more space at its bottom than at its top: no empty trailing child, and a gap
-belongs to the parent instead of a margin on the first or last child. Controls take their paddings and heights from the control
-sizes instead; `apps/web/tests/spacing-scale.test.ts` scans the host and every plugin web part and rejects any other
-`gap`, `p*`, `m*`, or `space-*` value (the controls of `ui/`, the flow diagram, and the run header are listed there as pending).
+**Spacing** uses a fixed 4 pixel unit. Related rows have a 4 pixel gap. Different blocks
+are 12 pixels apart, sections 16 pixels apart. Pages and floating surfaces have an 8 pixel inset.
+Within a multi-line entry the title and description are 2 pixels apart. The shared
+`entry-list` utility adds 12 pixels above and below each entry and separates neighbors
+with a straight one-pixel line. Descriptions can wrap. Runs, files and journal events
+use compact rows without rules. `apps/web/tests/spacing-scale.test.ts` checks the spacing scale.
 
 Tailwind applies to the whole interface. Host, plugins, mini-app building blocks, and the
 bundled mini-apps write their styling as utility classes directly on the elements;
@@ -2586,19 +2581,11 @@ variant covers the native open states and the trigger of an open popup (`data-po
 Typography has one host-selected base in `theme.css`: 14 pixels in the browser and the
 VS Code chat size in the editor (13 pixels by default). The root stays at 16 pixels, so
 `rem` spacing does not change with the text size. UI and monospace font families are also
-shared tokens. The Tailwind text utilities and semantic roles use this scale:
-
-| Content                                                           | Utility     | Size relative to base | Line height |
-| ----------------------------------------------------------------- | ----------- | --------------------- | ----------- |
-| Chat text, steps, times, questions, actions and chat input         | Quassel     | 1                     | 1.4         |
-| Host cards, options, inputs, menus, dialogs and content            | `text-base` | 1                     | 1.5         |
-| Host notices, badges, labels and metadata                        | `text-sm`   | 0.85                  | 1.4         |
-| Smaller heading                                                   | `text-lg`   | 1.15                  | 1.3         |
-| Page title                                                        | `text-xl`   | 1.3                   | 1.25        |
-
-`type-title` uses the page title; `type-item` and `type-body` use body text; `type-label`,
-`type-meta`, and `type-caption` use small text. Label and caption roles remain uppercase
-and semibold. These names survive alongside text color utilities, which `cn` otherwise treats as
+shared tokens. Chat and interface text use the base size with line height 1.4.
+`text-sm`, `text-lg` and `text-xl` share the dimensions of `text-base`. The semantic
+roles `type-title`, `type-label`, `type-item`, `type-body`, `type-meta` and `type-caption`
+use weight and text color to distinguish headings and supporting text.
+These names survive alongside text color utilities, which `cn` otherwise treats as
 conflicting with an unknown `text-<name>`. Controls use body text regardless of their height; each height has a minimum of one body line
 plus its two border pixels so larger host fonts keep equal, unclipped controls.
 There are no independent size, line-height, or letter-spacing utilities: Tailwind's other size
@@ -2706,7 +2693,7 @@ Mini-apps use the same components with the same look; the mini-app runtime sets
 base dimensions. Details on forms, tables, theme bridge, and own app CSS are in actor-programs.md.
 
 The journal surface uses `PopoverContent`; header panels use `HeaderDropdown` with shared
-positioning and square corners, because they hang from the header; the other dropdown panels are rounded. `PopoverContent` keeps 8 pixels of distance to the
+positioning and the same corners as the other popups. `PopoverContent` keeps 8 pixels of distance to the
 calling control by default. Dialogs and dimming popouts share
 `--backdrop` from the theme (black at 40 percent opacity in the light and 60 percent in the dark
 theme); individual surfaces define no dimming color of their own. `PopoverContent` with `dim`
@@ -3254,7 +3241,7 @@ oversees only this server's runs; switching environments selects a separate conv
 Coordinator runs do not appear in the ordinary run list. In the header the contribution is a plain button (`PopoverTrigger`) with the
 accessible name "Global coordinator" and a `pages` label. Button and status share one row.
 The button opens the history directly below itself, left-aligned, in the shared
-square `HeaderDropdown` with `variant="chat"` in both browser and VS Code;
+`HeaderDropdown` with `variant="chat"` in both browser and VS Code;
 `aria-expanded` and, while open, `aria-controls` point to the dropdown. The shared shell
 provides its labeled heading, close button, width and height limits, padding, and dimming;
 the header with the button stays outside the dimming and clickable. The panel uses at least 80 percent of
@@ -3853,7 +3840,7 @@ work".
 **Shared page width.** `PanelPage` owns the content column and its padding. Runs and Server in
 VS Code use a centered column of at most 1280 pixels; plugin pages use the available width with
 matching side and top insets. The page scroller ends with 12 spacing units (`pb-12`, the page step,
-45.12 px at a 16 px root) below its content in both hosts and at every width. This clearance follows
+48 px) below its content in both hosts and at every width. This clearance follows
 zoom and the host's spacing unit. The browser page host adds no second padding; the outer header
 stays full width. The Runs search field and run rows share the same bounded column. The page
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the

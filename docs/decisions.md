@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-18: Share popup frames and separate multi-line entries
+
+Chapters `spec/plugins.md`, `spec/actor-programs.md`, `usage.md` and `development.md`.
+
+Different popup frames made related actions hard to recognize. Dialogs, menus and
+popovers now share their surface and header. A line between multi-line entries
+keeps long descriptions next to the correct title and controls. Short rows stay
+compact. A fill marks open windows without a line curving around the corners.
+
+The start menu covers every width, so the unused tile grid has been removed.
+The guide and Help use one chapter list to keep their links in sync.
+
 ## 2026-12-18: One history for all servers in VS Code
 
 Chapters `spec/plugins.md` and `usage.md`.

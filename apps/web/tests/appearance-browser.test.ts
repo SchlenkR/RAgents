@@ -48,7 +48,7 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
   for (const name of ["Left", "2 px", "12 px"]) await page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: "Light", exact: true }).first().click();
   assert.deepEqual(await documentData(), { ...selectedTimes, theme: "light", palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious" });
-  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--radius")), "0.375rem");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--radius")), "2px");
   assert.doesNotMatch(await style("#inline code", "box-shadow"), /^rgba\(0, 0, 0, 0\)/, "outlined inline code draws an edge");
   assert.ok((await page.locator("#cell").boundingBox())!.height > comfortable, "spacious rows are taller");
   assert.equal(await pressed("Tight"), "true");
