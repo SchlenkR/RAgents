@@ -1,12 +1,26 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Children, isValidElement, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
 import { appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceValues } from "../appearance-options";
 import type { RunUrlResolver } from "../PluginRegistry";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
 
-/** quassel's pop-outs (tool call details) keep its own marker, so ui/quassel.css can style their contents. */
-function QuasselPopoverContent({ portalContainer, ...props }: QuasselPopoverContentProps) {
-  return <PopoverContent container={portalContainer} data-quassel-popover="" {...props} />;
+/** Quassel 0.16 supplies a header and a scroll area together in the step popover slot. */
+export function stepPopoverParts(children: ReactNode) {
+  const [header, body, extra] = Children.toArray(children);
+  if (extra != null || !isValidElement<{ children: ReactNode }>(header) || !isValidElement<{ children: ReactNode }>(body)) return { children };
+  const [icon, label, close] = Children.toArray(header.props.children);
+  if (!isValidElement<QuasselButtonProps>(close) || close.type !== QuasselButton) return { children };
+  return {
+    heading: <span className="flex items-center gap-2 whitespace-normal">{icon}{label}</span>,
+    closeLabel: close.props["aria-label"],
+    onCloseClick: close.props.onClick,
+    children: <div className="min-h-0 flex-1 overflow-auto overscroll-contain">{body.props.children}</div>,
+  };
+}
+
+function QuasselPopoverContent({ portalContainer, children, ...props }: QuasselPopoverContentProps) {
+  return <PopoverContent container={portalContainer} data-quassel-popover="" {...props} {...stepPopoverParts(children)}
+    className="max-h-[min(70dvh,620px,var(--available-height))] w-[min(680px,calc(100vw-32px))] overflow-hidden tabular-nums" />;
 }
 
 function QuasselButton({ title, ...props }: QuasselButtonProps) {

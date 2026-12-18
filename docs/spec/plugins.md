@@ -2768,6 +2768,11 @@ around every plugin, and the mini-app building blocks around their chat, `ChatMe
 and `DocumentViewer`. The history is not a live region: quassel announces finished responses and new actions
 once through its shared region; the global coordinator switches that off with
 `announce={false}`.
+
+For thinking and tool details, `QuasselHost` passes the step icon, title and localized close
+action from quassel 0.16 to the shared popover header. The body scrolls below that header.
+The host retains the chat's text size, portal target and positioning.
+
 The host uses quassel's default assistant layout and card composer. Consecutive assistant
 text parts with no visible step between them share one timestamp and one set of copy actions.
 Each part retains its own text cursor. Pill composition,

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatMessages, type Message } from "@schlenkr/quassel";
-import { chatTimestampOptions } from "../src/chat/QuasselHost";
+import { ChatMessages, useQuasselComponents, type Message } from "@schlenkr/quassel";
+import { chatTimestampOptions, QuasselHost, stepPopoverParts } from "../src/chat/QuasselHost";
 import { applyEvents, renderSystemIcon } from "../src/chat/system-lines";
 
 const messages: Message[] = [
@@ -15,6 +15,25 @@ const render = (options: Partial<ComponentProps<typeof ChatMessages>> = {}) =>
   renderToStaticMarkup(createElement(ChatMessages, { messages, ...options }));
 const timestamps = (html: string) => [...html.matchAll(/<time\b[^>]*>(.*?)<\/time>/g)].map((match) => match[1]);
 const buttons = (html: string, label: string) => [...html.matchAll(/<button\b[^>]*>/g)].filter((match) => match[0].includes(`aria-label="${label}"`));
+
+test("step popovers transfer the icon, title and close action to the host and keep one scroll area", () => {
+  function Step() {
+    const { Button } = useQuasselComponents();
+    const onClose = () => {};
+    const parts = stepPopoverParts([
+      createElement("div", null, createElement("svg"), "Tool call", createElement(Button, { "aria-label": "Close step", onClick: onClose })),
+      createElement("div", null, "Result"),
+    ]);
+    assert.equal(parts.onCloseClick, onClose);
+    assert.equal(parts.closeLabel, "Close step");
+    assert.match(renderToStaticMarkup(parts.heading), /<svg.*Tool call/);
+    return parts.children;
+  }
+  const html = renderToStaticMarkup(createElement(QuasselHost, { children: createElement(Step) }));
+  assert.match(html, /overflow-auto.*>Result</);
+  assert.doesNotMatch(html, /Tool call|<button/);
+  assert.deepEqual(stepPopoverParts("Details"), { children: "Details" });
+});
 
 test("timestamp choices apply to both layouts and show the newest prompt and answer times below", () => {
   for (const layout of ["regular", "compact"] as const) {
