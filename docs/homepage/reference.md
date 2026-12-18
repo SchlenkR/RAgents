@@ -8935,6 +8935,7 @@ export declare function DetailRow({ label, explanation, children }: {
 ```typescript
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { type PopupHeading } from "./popup-header";
 export type ModalScope = "page" | "run" | "workspace" | "surface";
 export type DialogSize = "small" | "medium" | "large" | "wide" | "full";
 export declare const RunModalContext: React.Context<HTMLElement | null>;
@@ -8946,7 +8947,7 @@ declare function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props): Rea
 declare function DialogPortal({ ...props }: DialogPrimitive.Portal.Props): React.JSX.Element;
 declare function DialogClose({ ...props }: DialogPrimitive.Close.Props): React.JSX.Element;
 declare function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props): React.JSX.Element;
-export interface DialogContentProps extends DialogPrimitive.Popup.Props {
+export interface DialogContentProps extends DialogPrimitive.Popup.Props, PopupHeading {
     scope?: ModalScope;
     size?: DialogSize;
     showCloseButton?: boolean;
@@ -8956,7 +8957,7 @@ export interface DialogContentProps extends DialogPrimitive.Popup.Props {
     /** With keepMounted the closed dialog stays in the DOM; this keeps the container's siblings usable meanwhile. */
     open?: boolean;
 }
-declare function DialogContent({ className, children, scope, size, showCloseButton, onBackdropClick, overlayClassName, keepMounted, open, ref, ...props }: DialogContentProps): React.JSX.Element;
+declare function DialogContent({ className, children, scope, size, heading, headerActions, closeLabel, closeRef, onCloseClick, showCloseButton, onBackdropClick, overlayClassName, keepMounted, open, ref, ...props }: DialogContentProps): React.JSX.Element;
 declare function DialogHeader({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
 declare function DialogBody({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
 declare function DialogFooter({ className, showCloseButton, children, ...props }: React.ComponentProps<"div"> & {
@@ -8970,12 +8971,14 @@ export { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, Dial
 #### apps/web/src/ui/dropdown-menu.d.ts
 
 ```typescript
+import { type PopupHeading } from "./popup-header";
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 declare function DropdownMenu({ ...props }: MenuPrimitive.Root.Props): React.JSX.Element;
 declare function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props): React.JSX.Element;
 declare function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props): React.JSX.Element;
-declare function DropdownMenuContent({ align, alignOffset, side, sideOffset, className, ...props }: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">): React.JSX.Element;
+declare function DropdownMenuContent({ align, alignOffset, side, sideOffset, heading, children, className, ...props }: MenuPrimitive.Popup.Props & Pick<PopupHeading, "heading"> & Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">): React.JSX.Element;
+export declare function MenuHeader({ heading }: PopupHeading): React.JSX.Element;
 declare function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props): React.JSX.Element;
 declare function DropdownMenuLabel({ className, inset, ...props }: MenuPrimitive.GroupLabel.Props & {
     inset?: boolean;
@@ -9098,10 +9101,12 @@ type DropdownAnchor = HTMLElement | {
     contextElement: HTMLElement;
     getBoundingClientRect: () => DOMRect;
 };
-export declare function HeaderDropdown({ open, onOpenChange, label, trigger, anchor, children, id, initialFocus, keepMounted, role, variant, ref }: {
+export declare function HeaderDropdown({ open, onOpenChange, label, heading, headerActions, trigger, anchor, children, id, initialFocus, keepMounted, role, variant, ref }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     label: string;
+    heading?: ReactNode;
+    headerActions?: ReactNode;
     trigger?: ReactElement;
     anchor?: () => DropdownAnchor | null;
     children: ReactNode;
@@ -9153,6 +9158,7 @@ export { Button, buttonVariants } from "./button";
 export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./card";
 export { Checkbox } from "./checkbox";
 export { DataGrid, type DataGridProps, type DataGridColumn, type DataGridSort, type DataGridValue } from "./data-grid";
+export { SettingRow } from "./setting-row";
 export { DetailRow } from "./detail-row";
 export { ChoiceSelect, type ChoiceSelectProps } from "./choice-select";
 export { Combobox, ComboboxContent, ComboboxGroup, ComboboxItem, ComboboxLabel, ComboboxSeparator, ComboboxTrigger, ComboboxValue } from "./combobox";
@@ -9293,11 +9299,12 @@ export { OverflowTabs, OverflowTabsList };
 #### apps/web/src/ui/popover.d.ts
 
 ```typescript
+import { type PopupHeading } from "./popup-header";
 import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 declare function Popover({ ...props }: PopoverPrimitive.Root.Props): React.JSX.Element;
 declare function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props): React.JSX.Element;
-declare function PopoverContent({ className, align, alignOffset, side, sideOffset, anchor, collisionAvoidance, collisionPadding, container, keepMounted, dim, backdropClassName, ...props }: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "anchor" | "collisionAvoidance" | "collisionPadding"> & Pick<PopoverPrimitive.Portal.Props, "container" | "keepMounted"> & {
+declare function PopoverContent({ className, heading, headerActions, closeLabel, closeRef, onCloseClick, children, align, alignOffset, side, sideOffset, anchor, collisionAvoidance, collisionPadding, container, keepMounted, dim, backdropClassName, ...props }: PopoverPrimitive.Popup.Props & PopupHeading & Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "anchor" | "collisionAvoidance" | "collisionPadding"> & Pick<PopoverPrimitive.Portal.Props, "container" | "keepMounted"> & {
     /** Dims the rest of the page so the pop-out stands out; a click outside closes it. */
     dim?: boolean;
     /** Places the dimming surface, for example only below the container the pop-out belongs to. */
@@ -9307,6 +9314,22 @@ declare function PopoverHeader({ className, ...props }: React.ComponentProps<"di
 declare function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props): React.JSX.Element;
 declare function PopoverDescription({ className, ...props }: PopoverPrimitive.Description.Props): React.JSX.Element;
 export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger, };
+```
+
+#### apps/web/src/ui/popup-header.d.ts
+
+```typescript
+import type { ReactElement, ReactNode, Ref } from "react";
+export interface PopupHeading {
+    heading?: ReactNode;
+    headerActions?: ReactNode;
+    closeLabel?: string;
+    closeRef?: Ref<HTMLButtonElement>;
+    onCloseClick?: () => void;
+}
+export declare function PopupHeader({ heading, headerActions, closeLabel, closeRef, onCloseClick, renderClose }: PopupHeading & {
+    renderClose?: (button: ReactElement) => ReactNode;
+}): import("react").JSX.Element;
 ```
 
 #### apps/web/src/ui/progress.d.ts
@@ -9369,7 +9392,7 @@ export declare function SearchInput({ className, icon, inputRef, onValueChange, 
 
 ```typescript
 import type { ComponentProps } from "react";
-/** The small uppercase group label above a section; extra content is pushed to the opposite end. */
+/** The group label above a section; extra content is pushed to the opposite end. */
 export declare function SectionLabel({ className, ...props }: ComponentProps<"div">): import("react").JSX.Element;
 /** A page section's heading in the same label style. */
 export declare function SectionHeading({ title, className }: {
@@ -9407,6 +9430,17 @@ export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectScro
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 declare function Separator({ className, orientation, ...props }: SeparatorPrimitive.Props): import("react").JSX.Element;
 export { Separator };
+```
+
+#### apps/web/src/ui/setting-row.d.ts
+
+```typescript
+import type { ReactNode } from "react";
+export declare function SettingRow({ label, description, children }: {
+    label: ReactNode;
+    description?: ReactNode;
+    children: ReactNode;
+}): import("react").JSX.Element;
 ```
 
 #### apps/web/src/ui/skeleton.d.ts

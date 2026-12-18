@@ -637,17 +637,17 @@
   --surface-light: #9ac0c11f;
 }
 :root, :host {
-  --spacing: 0.235rem;
+  --spacing: 4px;
   --text-base: var(--host-font-size, 14px);
-  --text-base--line-height: 1.5;
-  --text-sm: calc(var(--text-base) * 0.85);
+  --text-base--line-height: 1.4;
+  --text-sm: var(--text-base);
   --text-sm--line-height: 1.4;
   --font-sans: var(--host-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 :root {
   --control-line-height: calc(var(--text-base) * var(--text-base--line-height));
   --chat-max-width: 900px;
-  --radius: 0.5rem;
+  --radius: 4px;
   --grid-cell-x: calc(var(--spacing) * 3);
   --grid-cell-y: calc(var(--spacing) * 2.5);
   --inline-code: var(--code-tint);
@@ -660,7 +660,7 @@
   color-scheme: light;
 }
 :root[data-corners="tight"] {
-  --radius: 0.375rem;
+  --radius: 2px;
 }
 :root[data-density="compact"] {
   --grid-cell-x: calc(var(--spacing) * 2);
@@ -713,6 +713,19 @@
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--text-base--line-height);
+}
+.form-row {
+  display: grid;
+  min-width: 0px;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--spacing);
+}
+@container form (min-width: 360px) {
+  .form-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
 }
 
 
@@ -898,8 +911,8 @@ Older messages show theirs when you point at them; the space is always reserved.
 <p>The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
 monospace text follows the editor font family. Changes to those VS Code settings take effect
 in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
-input share the base size with line height 1.4. Other menus and dialogs use the base with
-line height 1.5. Labels and metadata outside the chat can use 85 percent of the base.
+input share the base size and line height of 1.4 with menus, dialogs and settings.
+Secondary information uses a quieter color.
 Markdown has the same typography in answers, documents, file previews and mini-apps.</p>
 <p>In the browser, &quot;Zoom&quot; under &quot;Appearance&quot; makes the whole interface smaller or larger: 80, 90,
 100, 110, 120, 130, or 150 percent, with 100 as the default. Text, controls, spacing, menus, and
@@ -916,11 +929,10 @@ Without <code>run</code> or <code>page</code>, it opens the home. <code>run-pane
 The browser docking layout and addressee are stored per run in the browser. Starting or opening
 a run focuses its visible chat input once it is ready, including a remembered chat partner.
 Clicking or typing elsewhere while it loads cancels that focus request.</p>
-<p>The run title opens &quot;Run details&quot;. Its panel reads as one column of labelled rows: label on the
-left, full value on the right, with a short explanation below it. A contributed branch can appear
-first, ahead of workspace and other facts. It includes all run metadata and start option badges
-(an option already shown as metadata appears once), the full run title, and any connection
-error or sharing access. Branches, paths, process names, and errors wrap as the panel narrows.
+<p>The run title opens &quot;Run details&quot;. The full title and any attention notice come first.
+Run metadata and start option badges follow, showing each option once. A contributed branch
+can appear ahead of the workspace. Connection errors and sharing access appear here too.
+Labels and values stack in narrow panels. Branches, paths, process names and errors wrap.
 The workspace says where files and commands run; access explains the file, command, and
 environment limits on that machine; &quot;Grants&quot; lists every approved path with &quot;Read only&quot; or
 &quot;Read and write&quot;; system prompts name their instructions and who receives them.
@@ -928,21 +940,19 @@ Running work shows the agent and elapsed time without overlapping. Processes app
 rows with their full names, open ports, and individual stop controls.
 &quot;Stop run&quot; sits in a separate footer below the facts and directly stops all work and background
 commands without confirmation, keeping actors available for your next message. A failure stays
-visible in full and can be retried. &quot;Run details&quot;, &quot;Run script&quot;, and &quot;Share&quot; use the same square dropdown below the header,
+visible in full and can be retried. &quot;Run details&quot;, &quot;Run script&quot;, and &quot;Share&quot; use the same dropdown below the header,
 up to 800 pixels wide with a small inset on the side of their button. Each dims the page below the header and keeps
 its content within the available width. The close button, Escape, or clicking outside closes it. Focus returns
 to its button unless it has moved elsewhere.</p>
 <p>With write rights, the code icon to the right of the window buttons opens &quot;Run script&quot;.
-Its dropdown lists the run scripts you may start, in two columns when there is room
-and one column in narrow panels.
-The scripts appear as compact cards with title, two lines of
-description, and an always-visible play icon at the top right; hover or keyboard focus emphasizes
-the icon, and the whole card starts the script. Those you can start come first, the others
+The dropdown lists scripts in a single column. Each entry has a play icon beside its name and
+the full description below the name. Click anywhere on an entry to select it.
+Those you can start come first, the others
 follow greyed out with the reason when a script cannot
 join this run, because its <code>RUN.md</code> does not set <code>embeddable: true</code> or because it fixes a start
-option to a value the run does not have. A click starts it inside the run without a start value;
-its card shows a spinner and &quot;Starting ...&quot; in the icon position and the other cards are
-locked until the server accepts the start, then the list closes;
+option to a value the run does not have. A script with parameters asks for values first.
+Other scripts start immediately. A spinner and &quot;Starting ...&quot; show progress while further
+starts are locked. Once the server accepts the start, the list closes and
 the primary actor stays, every start gets a room of its own with its own participants (<code>name</code>,
 <code>name-2</code>, ...), its main view becomes available as an app, and its output and summary appear in
 the chat as <code>@room.handle: ...</code>. If the start is refused,
@@ -969,7 +979,7 @@ there or use &quot;Close area&quot;. Moving all windows into another area remove
 Each tab&#39;s X closes that window. Only empty areas have an additional X, when another area
 remains. Chat can be closed too. By default, the run header lists Chat, every plugin view shown as a
 window, and every app as buttons with their existing icons, whether shown or not; the button of a
-visible window appears pressed.
+visible window has a filled background. Closed windows have no fill.
 Clicking a closed window restores it as a tab in its remembered group if that group still
 exists. If the group was removed, it splits the largest visible window by the same rule.
 Clicking a window that waits as a background tab brings that tab to the front.
@@ -1126,7 +1136,7 @@ folder or saved workspace to continue them. Windows without a folder share one s
 Opening the same workspace twice joins the first host. When its window closes, a remaining
 window starts a replacement. If the host crashes, choose <strong>Retry</strong> in the owning window.
 When versions differ, close or update the window named by the message and retry.</p>
-<p>On <strong>Server</strong>, <strong>Other RAgents hosts on this machine</strong> lists the other local hosts with their
+<p>On <strong>Server</strong>, <strong>Other local hosts</strong> lists the other local hosts with their
 workspace, profile, kind, version and active turn count when available. Choose <strong>Refresh</strong> for
 a new snapshot. This list is read-only. Before starting, the extension provisions the profile&#39;s
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
@@ -1195,7 +1205,7 @@ appropriate sign-in, connect, or retry action on a Server page showing only this
 The gear opens connection and profile management for all configured environments.</p>
 <p>Runs in both hosts and Server in VS Code share a centered content area up to 1280 pixels wide.
 Plugin pages use the available width, with equal top and side insets. All panel pages leave 12
-spacing units (<code>pb-12</code>, the page step, 45.12 px at a 16 px root) below their last content; this space
+spacing units (<code>pb-12</code>, the page step, 48 px) below their last content; this space
 scales with zoom. The outer header remains full width. Logo, Runs, plugin views, global coordinator,
 Settings, and Help share the header. An open run places its layout actions in its own header,
 without a separate toolbar row. Mini-app buttons use the remaining width between fixed controls,
@@ -1217,13 +1227,12 @@ mount only while open; a page that fails shows its cause and Retry while navigat
 <p><strong>Runs</strong> shows &quot;All runs&quot; and &quot;Shared by me&quot; with the number of runs you shared.
 Beside them you can start the server&#39;s default template or, if available, &quot;New chat&quot;.
 Open &quot;Templates&quot; for the remaining choices and their descriptions. If only templates
-are allowed and there is no default, the menu offers all permitted templates. Without
-permission to start a run, there are no start controls. From 1200 pixels of panel content
-width the &quot;Runs&quot; heading becomes visible and the choices appear as tiles under &quot;New run&quot; to the left of the list. A default
-template comes first and is marked &quot;Default&quot;. The plus opens a chat, the play icon starts a
-template and the sliders (&quot;Set up&quot;) open its guide. No dialog contains template tiles.</p>
+are allowed and there is no default, the first available template is the primary action.
+Without permission to start a run, there are no start controls. From 1200 pixels of panel content
+width the &quot;Runs&quot; heading becomes visible. The plus opens a chat, the play icon starts a
+template and the sliders (&quot;Set up&quot;) open its guide.</p>
 <p>Clicking a template starts the run on its server and opens the run panel. Until the run opens,
-the start button or tile shows &quot;Starting ...&quot; with a spinner. Other starts are disabled. Cancelling a
+the start button shows &quot;Starting ...&quot; with a spinner. Other starts are disabled. Cancelling a
 folder choice or a guide, or a failed start, releases them and leaves Runs available.
 In VS Code a new run works in an open folder of the window, asking you to choose when several
 are open. A template that fixes its workspace keeps that choice. Without an open folder, VS Code
@@ -1248,8 +1257,9 @@ has no delete button. Selection adds checkboxes and hides row actions. &quot;Sha
 outgoing shares and recipients with View or Operate access and offers direct revocation. These
 controls are the same in the browser and VS Code.</p>
 <p><strong>Server</strong> is the configuration page. You can add, edit, sign in, sign out, connect,
-disconnect, and remove servers with confirmation, then open <code>settings.json</code> from the link
-at the bottom. If a connected server does not accept this window&#39;s folders as a workstation, its
+disconnect, and remove servers with confirmation. &quot;New server&quot; and the shortcut to
+<code>settings.json</code> are in the page header. Each entry groups the name and address with its
+actions, status and any requests for workstation secrets. If a connected server does not accept this window&#39;s folders as a workstation, its
 entry says &quot;Workstation not registered&quot; with the cause, and new runs there that need the
 workstation are refused with it.
 Before registration, the entry shows <code>Fetching host package &lt;version&gt; ...</code> and
