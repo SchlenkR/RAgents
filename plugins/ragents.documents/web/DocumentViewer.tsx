@@ -332,11 +332,14 @@ interface DocumentPanelProps {
   activeId: string | undefined;
   sections: DocumentSection[];
   truncated: boolean;
+  /** Documents outside the list that a selection can still open. */
+  unlisted?: ReadonlyMap<string, RunDocument>;
   onSelect: (id: string | undefined) => void;
 }
 
-export function DocumentPanel({ activeId, sections, truncated, onSelect }: DocumentPanelProps) {
-  const active = sections.flatMap((section) => section.documents).find((document) => document.id === activeId);
+export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelect }: DocumentPanelProps) {
+  const active = sections.flatMap((section) => section.documents).find((document) => document.id === activeId)
+    ?? (activeId === undefined ? undefined : unlisted?.get(activeId));
   const { content: loaded, pending, error, reload } = useDocumentContent(active);
   const [modalOpen, setModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
