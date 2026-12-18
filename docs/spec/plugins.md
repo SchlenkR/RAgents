@@ -1687,7 +1687,7 @@ an empty list.
 The [interface style guide](interface.md) defines how host and plugin views use the
 shared library. This section covers contracts and runtime behavior.
 
-Chat content uses the host's `--chat-max-width` token (900 pixels). quassel's inherited
+Chat content uses the host's `--chat-max-width` token, the same 1280 pixels as pages (`--container-page`). quassel's inherited
 `--qsl-chat-content-max-width` constrains transcript content, composers, and action docks,
 while transcript scrollers fill their panels. Standalone actor composers use the same token.
 Hover sidebar state exists only in the current page; persisted layouts store it as hidden.
@@ -1866,7 +1866,7 @@ Instead, plugins fill typed slots for:
   list. Plugin registration order and browser locale have no effect. Without a visible claim, home is Runs. The logo and VS Code's Home action always
   open the resolved home; Runs remains the first header entry regardless of that choice.
   A plugin page replaces Runs or the open run in the main area (`PluginPage`) as plain content on
-  the application background, without dialog or frame, centered within `max-w-page` (1024 px).
+  the application background, without dialog or frame, centered within `max-w-page` (1280 px).
   The main area scrolls as a whole, so a page needs no scroll container of its own. `RenderBoundary` shows a page that throws with its cause in
   its place while the header stays usable. A plugin page is mounted only while open: state that
   must survive leaving it stays on the server or in a service of the plugin.

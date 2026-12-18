@@ -113,11 +113,11 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 
 ## Wide screens
 
-- Check every view at 2500 px before it ships. Text, forms and lists stay within 1024 px
-  (`max-w-page`), the chat within 900 px. A label and its control must not drift apart.
+- Check every view at 2500 px before it ships. The chat, text, forms and lists share
+  one limit of 1280 px (`max-w-page`). A label and its control must not drift apart.
 - The host centers pages (`WebPlugin.pages`, Runs and Server) within this width. A page sets
   no width of its own unless it needs less.
-- Use `size="wide"` for a dialog with several views. It is at most 1024 px wide and 900 px
+- Use `size="wide"` for a dialog with several views. It is at most 1280 px wide and 900 px
   high and fills a smaller panel. `size="full"` needs an explicit `max-w-` class.
 - Only graphs, images, code comparisons and apps may use the whole window.
 - The same limit applies in the browser and VS Code. A VS Code panel is usually narrower.
