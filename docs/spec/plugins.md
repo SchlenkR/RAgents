@@ -1804,7 +1804,7 @@ anchors still give a readable panel and the viewport always limits its width. Ru
 one column of labelled rows at every width, with actions in a separate footer. Height is limited
 to 70 percent of the viewport, 560 px, and the available space. The run switcher uses
 `variant="search"` to focus the search field, align with the trigger and limit the width
-to 36 rem or the available space. With `variant="chat"`, it opens
+to 800 px or the available space. With `variant="chat"`, it opens
 directly below the calling field, aligned with its left edge and with 8 px collision padding.
 Its width is `min(800px, available width)` and its height is
 `min(max(80vh, 320px), available height)`; the body fills the panel and keeps the composer at
