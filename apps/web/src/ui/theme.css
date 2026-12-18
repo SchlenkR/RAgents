@@ -22,7 +22,7 @@
     --text-lg--line-height: 1.4;
     --text-xl: var(--text-base);
     --text-xl--line-height: 1.4;
-    --container-page: 1024px;
+    --container-page: 1280px;
     --radius-panel: calc(var(--radius) * 2);
     --animate-fade-pulse: fade-pulse 1.9s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
     --animate-working-pulse: working-pulse 1.6s ease-in-out infinite;
@@ -141,7 +141,7 @@
 
 :root {
     --control-line-height: calc(var(--text-base) * var(--text-base--line-height));
-    --chat-max-width: 900px;
+    --chat-max-width: var(--container-page);
     --radius: 4px;
     --grid-cell-x: calc(var(--spacing) * 3);
     --grid-cell-y: calc(var(--spacing) * 2.5);

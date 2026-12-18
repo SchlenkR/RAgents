@@ -642,11 +642,12 @@
   --text-base--line-height: 1.4;
   --text-sm: var(--text-base);
   --text-sm--line-height: 1.4;
+  --container-page: 1280px;
   --font-sans: var(--host-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 :root {
   --control-line-height: calc(var(--text-base) * var(--text-base--line-height));
-  --chat-max-width: 900px;
+  --chat-max-width: var(--container-page);
   --radius: 4px;
   --grid-cell-x: calc(var(--spacing) * 3);
   --grid-cell-y: calc(var(--spacing) * 2.5);
