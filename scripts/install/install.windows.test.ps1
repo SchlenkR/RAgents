@@ -102,5 +102,11 @@ try {
         Assert-True (-not (Test-Path -LiteralPath $global)) '-Global without elevation must not write anything.'
     }
 } finally {
-    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+    for ($attempt = 1; Test-Path -LiteralPath $root; $attempt++) {
+        try { Remove-Item -LiteralPath $root -Recurse -Force }
+        catch {
+            if ($attempt -ge 20) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }

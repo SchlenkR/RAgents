@@ -122,6 +122,17 @@ function Open-Lock {
     }
 }
 
+# Windows can keep a program file locked for a moment after its process has ended.
+function Remove-Versions {
+    for ($attempt = 1; Test-Path -LiteralPath $versions; $attempt++) {
+        try { [IO.Directory]::Delete($versions, $true) }
+        catch {
+            if ($attempt -ge 20) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
 if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $versions) -and -not (Test-Path -LiteralPath $command)) {
         Write-Output "No RAgents installation in $Prefix."
@@ -135,7 +146,7 @@ if ($Uninstall) {
             if (Test-CreatedHere $Prefix) { Remove-Item -LiteralPath $command -Force }
             else { Write-Output "Kept ${command}: this installer did not create it." }
         }
-        if (Test-Path -LiteralPath $versions) { [IO.Directory]::Delete($versions, $true) }
+        Remove-Versions
         if (-not $NoPathUpdate) { Set-PathEntry $false }
         $env:Path = @($env:Path -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $bin }) -join ';'
     } finally { $lock.Dispose() }
