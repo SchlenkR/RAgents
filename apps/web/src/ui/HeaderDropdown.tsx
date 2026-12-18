@@ -40,8 +40,7 @@ export function HeaderDropdown({ open, onOpenChange, label, heading, headerActio
     const frame = target.closest("header")?.getBoundingClientRect();
     return bounds.left + bounds.width / 2 < (frame?.left ?? 0) + (frame?.width ?? window.innerWidth) / 2 ? "start" : "end";
   };
-  const width = variant === "search" ? "w-[min(36rem,var(--available-width))]"
-    : variant === "chat" ? "w-[min(800px,var(--available-width))]"
+  const width = variant !== "default" ? "w-[min(800px,var(--available-width))]"
     : "w-[min(800px,max(320px,calc(var(--anchor-width)-16px)),var(--available-width))]";
   return <Popover modal={false} onOpenChange={(next, details) => {
     const target = anchor?.();
