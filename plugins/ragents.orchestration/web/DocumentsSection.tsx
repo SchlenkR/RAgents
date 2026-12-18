@@ -1,7 +1,7 @@
 import { runActorFrom, runViewFrom, type RunArtifact } from "@ragents/web/run-view";
 import { formatBytes } from "@ragents/web/lib/format";
 import type { CardSectionContext, SessionNavigation } from "@ragents/web/PluginRegistry";
-import { SectionLabel } from "@ragents/web/ui";
+import { InteractiveItem, SectionLabel } from "@ragents/web/ui";
 
 const openDocument = (navigation: SessionNavigation, artifact: RunArtifact) => {
   if (navigation.revealEntity({ type: "artifact", id: artifact.id })) return;
@@ -21,14 +21,14 @@ export function DocumentsSection({ actor, navigation, session }: CardSectionCont
         <span>Documents</span>
         <small>{documents.length}</small>
       </SectionLabel>
-      <ul className="grid list-none gap-1">
+      <ul className="entry-list">
         {documents.map((artifact) => (
           <li key={artifact.id}>
-            <button className="grid w-full cursor-pointer rounded-lg border border-border-soft px-2 py-2 text-left hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] hover:bg-primary/6"
+            <InteractiveItem className="grid w-full gap-0.5 px-2 text-left"
               onClick={() => openDocument(navigation, artifact)} type="button">
               <strong className="whitespace-normal wrap-anywhere text-sm" aria-label={artifact.title}>{artifact.title}</strong>
               <small className="text-sm text-muted-foreground">{formatBytes(artifact.size)} - {artifact.mediaType}</small>
-            </button>
+            </InteractiveItem>
           </li>
         ))}
       </ul>

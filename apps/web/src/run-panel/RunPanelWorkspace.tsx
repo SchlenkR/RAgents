@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { XIcon } from "lucide-react";
 import { cn } from "cn";
 import type { SessionContext, SessionNavigation, WorkspaceTabContribution } from "../PluginRegistry";
-import { Button } from "../ui";
+import { dropdownPanelStyle } from "../ui/dropdown-panel";
+import { PopupHeader } from "../ui/popup-header";
 import { RUN_PANEL_WORKSPACE_ID } from "./workspace-state";
 import { PanelActivity } from "./PanelActivity";
 import { WorkspaceTabPanel } from "./WorkspaceTabPanel";
@@ -30,7 +30,7 @@ export function RunPanelWorkspace({ navigation, onClose, open, session, tabs }: 
     {open && <div aria-hidden className="absolute inset-0 z-[60] bg-backdrop duration-200 animate-in fade-in-0" onClick={onClose} />}
     <section
       aria-label="Sidebar"
-      className="absolute inset-2 z-[70] flex flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 animate-in fade-in-0 zoom-in-95 @min-[960px]/chat-content:left-[40%]"
+      className={cn(dropdownPanelStyle, "absolute inset-2 z-[70] flex flex-col gap-3 overflow-hidden outline-hidden duration-100 animate-in fade-in-0 zoom-in-95 @min-[960px]/chat-content:left-[40%]")}
       hidden={!open}
       id={RUN_PANEL_WORKSPACE_ID}
       inert={!open}
@@ -42,11 +42,9 @@ export function RunPanelWorkspace({ navigation, onClose, open, session, tabs }: 
       ref={sectionRef}
       tabIndex={-1}
     >
-      <header className="flex h-8 flex-none items-center gap-2 border-b border-border px-3">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{activeTab?.label}</h2>
-        {activeTab?.Header && <activeTab.Header active navigation={navigation} selection={navigation.selectionFor(activeTab.id)} session={session} />}
-        <Button aria-label="Close sidebar" onClick={onClose} size="icon-xs" aria-description="Close sidebar" variant="ghost"><XIcon /></Button>
-      </header>
+      <PopupHeader heading={<h2 className="truncate">{activeTab?.label}</h2>}
+        headerActions={activeTab?.Header && <activeTab.Header active navigation={navigation} selection={navigation.selectionFor(activeTab.id)} session={session} />}
+        closeLabel="Close sidebar" onCloseClick={onClose} renderClose={(button) => button} />
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {mountedTabs(tabs, activeTabId, visited).map((tab) => <div className={cn("absolute inset-0 flex min-h-0 flex-col", tab.id !== activeTabId && "pointer-events-none invisible")} key={tab.id}>
           <PanelActivity active={tab.id === activeTabId}>

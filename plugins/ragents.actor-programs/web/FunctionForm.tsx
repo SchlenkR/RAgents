@@ -97,7 +97,7 @@ export function FunctionForm({ session, tool, detail = false }: {
       {invocation?.status === "succeeded" && !error && (
         <section aria-label="Result" className="grid min-w-0 gap-2">
           <h3>Result</h3>
-          <pre className="max-h-[320px] overflow-auto rounded-md border border-border-soft bg-card p-3 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{typeof invocation.result === "string" ? invocation.result : JSON.stringify(invocation.result, null, 2)}</pre>
+          <pre className="max-h-[320px] overflow-auto rounded-md bg-code p-3 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{typeof invocation.result === "string" ? invocation.result : JSON.stringify(invocation.result, null, 2)}</pre>
         </section>
       )}
     </div>

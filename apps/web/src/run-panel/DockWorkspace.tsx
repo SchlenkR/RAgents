@@ -6,6 +6,8 @@ import { RunAppView, useRunAppAddition, type RunApp, type RunAppAddition } from 
 import { Badge, InteractiveItem, Button, cn } from "../ui";
 import { activateAvailableDockTabs, activeDockTool, addDockEmptyPane, addDockView, appPanelId, closeDockPanels, dockButtonPlacement, dockGroups, dockWindowOrder, emptyPanelId, focusedDockWindow, initialDockState, isEmptyPanel, isToolPanel, moveDockButton, moveDockPanels, moveDockWindow, reconcileDockState, resizeDockSplit, returnDockTool, revealDockPanel, transitionDockSide, selectDockPanel, tabWindowId, toolPanelId, viewPanelId, visibleDockState, workspaceTabPanelId, type DockGroup, type DockButtonPlacement, type DockPlacement, type DockState } from "./dock-state";
 import { DOCK_DIVIDER_SIZE, DOCK_HEADER_HEIGHT, containsPoint, dockGeometry, dockHitTest, dockWorkspaceRect, type DockPoint, type DockRect } from "./dock-geometry";
+import { cardFrame } from "../ui/card";
+import { dropdownPanelStyle } from "../ui/dropdown-panel";
 import { usePointerDrag } from "../lib/pointer-drag";
 import { useDockStorage } from "./dock-storage";
 import { DockWindowActions } from "./DockWindowActions";
@@ -32,7 +34,7 @@ export function useDockPanelDrag(): DockPanelDrag | undefined {
   return panelDrag ? start : undefined;
 }
 const areaHeaderClass = "absolute z-20 flex min-w-0 items-stretch overflow-hidden rounded-t-lg border-b border-border bg-card";
-const cardClass = "pointer-events-none absolute rounded-lg border bg-card";
+const cardClass = cn(cardFrame, "pointer-events-none absolute");
 const tabClass = "flex min-w-0 flex-1 items-center hover:bg-hover";
 const gripClass = "group/grip flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground focus-visible:text-primary data-[dragging=true]:text-primary";
 const resizeClass = `absolute z-30 touch-none outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-ring ${gripClass}`;
@@ -402,7 +404,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
           <Button aria-label="Close sidebar" onClick={hideSide} size="icon-xs" variant="ghost"><XIcon /></Button>
         </div>
       </>}
-      {railWidth > 0 && <nav data-dock-rail aria-label="Sidebar tabs" className={cn("absolute z-40 flex flex-col items-center gap-1 rounded-lg border border-border bg-card py-1", (railDrop || hit?.target?.kind === "bar") && "bg-primary/20 ring-2 ring-inset ring-primary")} style={railRect} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
+      {railWidth > 0 && <nav data-dock-rail aria-label="Sidebar tabs" className={cn(cardFrame, "absolute z-40 flex flex-col items-center gap-1 py-1", (railDrop || hit?.target?.kind === "bar") && "bg-primary/20 ring-2 ring-inset ring-primary")} style={railRect} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
         {sideButtons.map((id) => {
           const tab = tabFor(id);
           const active = visible.includes(id);
@@ -425,7 +427,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
         {hit.guides.map((guide, index) => {
           const Icon = guideIcons[guide.target.kind === "bar" ? "center" : guide.target.side];
           const selected = JSON.stringify(guide.target) === JSON.stringify(hit.target);
-          return <div aria-label={guide.label} className={cn("absolute grid place-items-center rounded border border-border-strong bg-popover text-foreground shadow-pop", selected && "border-primary bg-primary text-primary-foreground")} data-dock-guide={guide.target.kind === "bar" ? "bar" : `${guide.target.kind}-${guide.target.side}`} key={index} style={guide.rect}><Icon className="size-4" /></div>;
+          return <div aria-label={guide.label} className={cn(dropdownPanelStyle, "absolute grid place-items-center border-border-strong p-0", selected && "border-primary bg-primary text-primary-foreground")} data-dock-guide={guide.target.kind === "bar" ? "bar" : `${guide.target.kind}-${guide.target.side}`} key={index} style={guide.rect}><Icon className="size-4" /></div>;
         })}
         {drag.slot === undefined && <span className="absolute max-w-60 truncate rounded bg-primary px-2 py-1 text-sm text-primary-foreground" style={{ left: drag.point.x + 14, top: drag.point.y + 14 }}>{drag.ids.map(title).join(", ")}</span>}
       </div>}

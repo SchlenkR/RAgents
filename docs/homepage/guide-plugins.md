@@ -174,6 +174,9 @@ one result and does not replace a function's own pagination or per-line limits.
 6. Update this specification or the relevant neighboring chapter, record the reason in the
    decision log, and carry public changes into the guide.
 
+For a web contribution, follow the [interface style guide](../spec/interface.md) in the repository.
+It includes working examples for dialogs, header dropdowns, settings, errors and workspace tabs.
+
 Contract examples are in the [plugin guide](guide-plugins.html). The guide to
 [building mini-apps](guide-programs.html) covers packages, state, and views.
 
@@ -303,6 +306,9 @@ additional permissions.
 A plugin written outside this repository takes the same path as a built-in one. The host never
 loads plugin sources; it loads finished bundles, and the author builds them. The npm package
 `@schlenkr/ragents` carries everything this needs, so an empty folder and the package are enough.
+
+For the web half, start with the [interface style guide](../spec/interface.md) and its
+[plugin tab](../spec/interface.md#plugin-tab).
 
 **Source folder.** One folder per plugin, named after its ID, such as `acme.tickets`. It holds
 `ragents-plugin.json`, `server/index.ts` exporting `plugin`, optionally `provision.ts` for tools the

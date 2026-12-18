@@ -928,6 +928,8 @@ reference programs.</li>
 <li>Update this specification or the relevant neighboring chapter, record the reason in the
 decision log, and carry public changes into the guide.</li>
 </ol>
+<p>For a web contribution, follow the <a href="../spec/interface.md">interface style guide</a> in the repository.
+It includes working examples for dialogs, header dropdowns, settings, errors and workspace tabs.</p>
 <p>Contract examples are in the <a href="guide-plugins.html">plugin guide</a>. The guide to
 <a href="guide-programs.html">building mini-apps</a> covers packages, state, and views.</p>
 <h2 id="plugin-contract">Plugin contract</h2>
@@ -1033,6 +1035,8 @@ additional permissions.</p>
 <p>A plugin written outside this repository takes the same path as a built-in one. The host never
 loads plugin sources; it loads finished bundles, and the author builds them. The npm package
 <code>@schlenkr/ragents</code> carries everything this needs, so an empty folder and the package are enough.</p>
+<p>For the web half, start with the <a href="../spec/interface.md">interface style guide</a> and its
+<a href="../spec/interface.md#plugin-tab">plugin tab</a>.</p>
 <p><strong>Source folder.</strong> One folder per plugin, named after its ID, such as <code>acme.tickets</code>. It holds
 <code>ragents-plugin.json</code>, <code>server/index.ts</code> exporting <code>plugin</code>, optionally <code>provision.ts</code> for tools the
 plugin installs and <code>executor.ts</code> for work that runs on the machine of a workspace, such as a

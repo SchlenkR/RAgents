@@ -15,9 +15,9 @@ const toggleVariants = cva(
       size: {
         xs: controlSizes.xs + " min-w-(--control-height) rounded-[min(var(--radius-md),10px)] px-2 [&_svg:not([class*='size-'])]:size-3",
         default:
-          controlSizes.default + " min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        sm: controlSizes.sm + " min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: controlSizes.lg + " min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+          controlSizes.default + " min-w-8 px-2.5",
+        sm: controlSizes.sm + " min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: controlSizes.lg + " min-w-9 px-2.5",
       },
     },
     defaultVariants: {

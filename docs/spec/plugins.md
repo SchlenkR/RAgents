@@ -175,6 +175,9 @@ one result and does not replace a function's own pagination or per-line limits.
 6. Update this specification or the relevant neighboring chapter, record the reason in the
    decision log, and carry public changes into the guide.
 
+For a web contribution, follow the [interface style guide](interface.md) in the repository.
+It includes working examples for dialogs, header dropdowns, settings, errors and workspace tabs.
+
 Contract examples are in the [plugin guide](../homepage/guide-plugins.html). The guide to
 [building mini-apps](../homepage/guide-programs.html) covers packages, state, and views.
 <!-- /guide:plugins -->
@@ -1031,6 +1034,9 @@ A plugin written outside this repository takes the same path as a built-in one. 
 loads plugin sources; it loads finished bundles, and the author builds them. The npm package
 `@schlenkr/ragents` carries everything this needs, so an empty folder and the package are enough.
 
+For the web half, start with the [interface style guide](interface.md) and its
+[plugin tab](interface.md#plugin-tab).
+
 **Source folder.** One folder per plugin, named after its ID, such as `acme.tickets`. It holds
 `ragents-plugin.json`, `server/index.ts` exporting `plugin`, optionally `provision.ts` for tools the
 plugin installs and `executor.ts` for work that runs on the machine of a workspace, such as a
@@ -1678,6 +1684,9 @@ an empty list.
 
 ## Web as plugin host
 
+The [interface style guide](interface.md) defines how host and plugin views use the
+shared library. This section covers contracts and runtime behavior.
+
 Chat content uses the host's `--chat-max-width` token (900 pixels). quassel's inherited
 `--qsl-chat-content-max-width` constrains transcript content, composers, and action docks,
 while transcript scrollers fill their panels. Standalone actor composers use the same token.
@@ -1722,10 +1731,6 @@ failure blocks its dependent subtree and identifies the plugin; it never bypasse
 The run and application also have error boundaries. Switching the run or replacing the affected
 component resets its boundary; ordinary updates preserve the error until Retry. Independent
 panels and controls remain available when one panel fails.
-
-The shared run panel shows chat and mini-apps with the same semantic theme tokens as the
-inspection rail, header, status bar, and dialogs. Colors, fonts, radii, and shadows are defined
-in `apps/web/src/ui/theme.css`; mini-app controls share these tokens.
 
 Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `schichtwerk`, `graphite`,
 `midnight`, or `black`; default `schichtwerk`), a color scheme (light, dark, or according to the system setting), and
@@ -1786,16 +1791,12 @@ the header's window buttons compares client coordinates with client rectangles. 
 `vscode` has no such setting, the shell's `ragents.zoom` applies there (`apps/web/tests/zoom.test.ts`,
 `apps/web/tests/zoom-browser.test.ts`).
 
-Menus, actor popouts, chat step details, and journal use `Popover` and `Select` from the UI
-library. Base UI follows their anchors, scrolling, and layout changes. Host and plugin web
-views use no tooltips or hover-only hints. Controls keep accessible names and descriptions,
-and important messages appear as visible text. The web source check rejects native `title`
-attributes and tooltip imports. SVG `<title>` elements and the document title remain available
-for accessibility and page naming. The host converts titles from third-party markup into
+Base UI follows popup anchors through scrolling and layout changes.
+The host converts titles from third-party markup into
 accessible descriptions, including chat popovers in portals and diagram controls.
-Header dropdowns share `HeaderDropdown`, exported through `@ragents/web/ui`: Run details,
-Run script, Share, Runs, VS Code history and the global coordinator use the same panel, labeled
-heading, close button, 8 px padding, and theme dimming. By default, the panel opens below the nearest
+
+`HeaderDropdown` positions Run details, Run script, Share, Runs, VS Code history and the
+global coordinator. By default, the panel opens below the nearest
 header, inset 8 px from the header edge on the side of its trigger (the left edge for a trigger in the left half,
 otherwise the right edge); outside a header it follows the calling row or action.
 Its width is `min(800px, max(320px, anchor width - 16px), available width)`, so narrow action
@@ -1808,8 +1809,7 @@ directly below the calling field, aligned with its left edge and with 8 px colli
 Its width is `min(800px, available width)` and its height is
 `min(max(80vh, 320px), available height)`; the body fills the panel and keeps the composer at
 the bottom. The portal sits within the nearest header by default, and the dimming starts below
-that header: every header control stays bright and usable, and the open trigger keeps its normal open
-fill. The nonmodal Base UI popover
+that header. The nonmodal Base UI popover
 closes on Escape or an outside press and restores focus unless it has moved elsewhere.
 The global conversation uses region semantics, keeps its history mounted, and initially
 focuses its composer.
@@ -1817,8 +1817,7 @@ focuses its composer.
 The local chat and run panel settings share storage, validation before
 writing, and notification in the same and in other browser tabs. The theme uses
 the same storage listener; their own parsers, keys, and error displays stay separate
-by domain. Dialog and DialogContent offer a shared
-header with optional additional actions; preview dialogs use this shell as well.
+by domain.
 A dialog that shows a foreign web application in an iframe names its address and always offers
 "Open in new tab": applications may refuse embedding (X-Frame-Options,
 CSP `frame-ancestors`, Office.js leaves every non-top window for `about:blank`), and the
@@ -1916,10 +1915,10 @@ Instead, plugins fill typed slots for:
 - run providers and surface (`surface.RunPanel`): one component for browser and VS Code
   receives `SurfaceCenterContext`, including chat, catalog, navigation, and card contributions.
 
-- run status contributions (`sessionStatus`): groups sorted by `order` in the shared
-  bottom status bar. Only the browser has this bar; VS Code omits it and these contributions, so
-  a contribution also needed there registers a workspace tab. `Status` receives the same run and navigation context as a
-  header contribution. The surface receives the target for its status group through `statusContainer`.
+- run status contributions (`sessionStatus`): the browser sorts groups by `order`.
+  `Status` receives the same run and navigation context as a header contribution. The
+  surface receives the target through `statusContainer`. For VS Code see
+  [Narrow views and hosts](interface.md#narrow-views-and-hosts).
 - sections on an actor (`cardSections`)
 - presentation of a pending action (`actionViews`): per owner exactly one component that
   receives the action's title, payload, and result and knows its shape itself. The chat shows an
@@ -2186,7 +2185,6 @@ its files remain unchanged, and startup and other runs continue.
 
 `SurfaceController` reports the selected actor or mini-app to the global coordinator as the
 current location. Artifact links open Documents; actor detail links use Inspection.
-In the browser, the status bar spans the run content and hosts the journal contribution. VS Code has no status bar.
 
 The orchestration plugin's journal contribution opens a non-modal surface upward,
 at most 900 pixels wide and 480 pixels high, limited by the visible viewport.
@@ -2319,84 +2317,26 @@ in the browser and one per open editor in VS Code.
 Packages provide their bundled client and typed action contracts. The plugin owns the sandbox
 iframe, MessageChannel bridge, shared event transport, status display, and confirmation handling.
 
-Controls are not a registry slot: the host provides them as a UI library under
-`apps/web/src/ui/`, and plugins use them directly instead of building their own. The library
-is the shadcn/ui components on Base UI (`components.json` in `apps/web`, style `base-nova`),
-copied into the source tree by CLI and styled with Tailwind: `Button`, `Badge`, `Toggle`,
-`ToggleGroup`, `Tabs`, `Select`, `ChoiceSelect`, `Combobox`, `FilterSelect`, `Dialog`, `Popover`,
-`DropdownMenu`, `Input`,
-`Textarea`, `Checkbox`, `Switch`, `RadioGroup`, `Field`, `Label`, `Table`, `Card`, `Alert`,
-`Progress`, `Separator`, `Skeleton`, `Spinner`, `Empty` with their parts (`SelectTrigger`,
-`DialogContent`, `TabsList`, and so on), plus `cn` and icons from `lucide-react`. Props, variants, and
-composition follow shadcn; `Badge` additionally accepts semantic `tone` (see below).
-The host's own building blocks on top are `DataGrid`, `InteractiveItem`, `ListDetail`, `OverflowTabs`,
-`SectionLabel`, `SvgEdge`, `HeaderDropdown`, `DetailRow`, `RobotHeadIcon` (the filled robot head that marks an LLM agent,
-reduced from the product logo, 24 px grid, text color), and, only in the host, the page `Modal` in `modal.tsx`.
-The choice follows the role, not taste:
+The host provides controls through the web host API, outside the registry slots.
+`apps/web/src/ui` builds on shadcn/ui and Base UI (`components.json`, style `base-nova`).
+The [interface style guide](interface.md) covers component choice and composition.
+`control-size.ts` applies the `--spacing-control-*` heights. The minimum is one body
+line plus the two border pixels, and `Textarea` grows for additional lines.
+`dropdown-panel.ts` and `PopupHeader` supply the shared popup frame and heading.
+`cardFrame` also serves dock areas, the rail and interactive cards.
+The inspector and document sections use the shared interactive rows.
 
-- `Button` without a variant (`default`): the ONE main action of a surface or dialog
-  (Start, Confirm, New run); at most one per view.
-- `variant="outline"`: an ordinary action with a border; several may stand side by side.
-- `variant="ghost"`: a quiet action without a surface in bars, rows, and in the composer.
-- `variant="destructive"` for deleting actions; the text says what happens.
-- Icon buttons are `Button` with `size="icon"` (smaller `icon-xs`, small `icon-sm`, large `icon-lg`), a
-  lucide icon as child, and a required `aria-label`; their meaning stays available to assistive technology.
-  Prefer a visible label when the icon alone would be unclear.
-  `shape="round"` makes any button a circle (a pill with text), also inside a button group; icon
-  sizes stay those of `size`. Close and Back in dialog headers are round outline icon buttons with an X
-  or an arrow, and a round outline play button with a primary icon starts something from a row. The overview corner on the left of the header is deliberately not a
-  library button (see below).
-- `size="sm"` in rows, cards, and toolbars, `size="lg"` for highlighted
-  header actions, otherwise the default height.
-- `Toggle` for an on/off state; `ToggleGroup` for a short option set, with
-  `multiple` for several selected values; `ChoiceSelect` for one required choice with
-  automatic presentation by list length; `Select` for one or several (`multiple`) of many,
-  with `items` for the labels; `FilterSelect` for a multi-value toolbar filter; `Tabs` for
-  navigating between the views of a surface, `OverflowTabs` when its tabs may not fit; a count
-  per tab is a `Badge` (`destructive` for items that need the user, otherwise
-  `secondary`). A value is not a tab: `ToggleGroup` chooses an option, `Tabs` switches
-  the view.
-- Use `Card` for a standalone surface. Dialogs, popovers and menus own their frame.
-  Place the contents directly inside them. Use `heading` for the title and
-  `headerActions` for controls alongside the close button in dialogs and popovers.
-- Use `entry-list` for a series of titles with descriptions or actions.
-  `SettingRow` pairs a label and optional description with the controls on the right.
-  Below 480 pixels of row width those controls move below the label.
-- `SectionLabel` is the group label above a section;
-  a count next to it moves to the other end. Labels that are a heading or
-  a `dt` stay that element. The host's page sections use its heading form
-  `SectionHeading` from the same file (an `h2` in the label style); it is not part of the plugin API.
-- There are no longer native `<select>`, custom buttons, or class contracts; the built-in
-  plugins bring no CSS of their own.
-
-The `xs`, `sm`, `default`, and `lg` size steps share the `--spacing-control-*` heights in
-`theme.css`, applied through `control-size.ts`. `Button`, `Toggle`,
-`ToggleGroupItem`, `SelectTrigger`, `Input`, and filter or combobox triggers have exactly the
-same outer height and vertically centered text at the same step. `Textarea` uses that step
-as its single-line minimum and grows for additional lines. Size is a component prop; a
-toolbar chooses one step instead of overriding individual heights.
-
-`ToggleGroup` is the shared segmented control for single and multiple selection. Its items
-join without gaps inside one rounded outline that clips the segments, with a single divider between
-neighbors. Selected segments use the shared selection tint; adjacent selected segments
-keep their divider. The group owns this treatment, so callers set its size and selection
-instead of individual spacing, borders, or variants. Settings theme and zoom, sharing access,
-view and grouping choices, and other short option groups use it. Each group has an accessible
-name. Tab enters the group once; arrow keys move along its orientation, Home and End move to
+Tab enters a `ToggleGroup` once. Arrow keys move along its orientation, Home and End move to
 the first and last enabled segment, and Space or Enter changes the focused segment's
 selection. Disabled segments remain unavailable. `value` and `onValueChange` use arrays in
 both modes; `multiple` permits independent selections.
 
 `ChoiceSelect` takes `label`, `options`, controlled `value`, and `onValueChange`, with the shared
 `size`, `disabled`, and `className` props. Its options provide `value`, `label`, and optional
-`disabled`. One to five options use `ToggleGroup`; longer lists use `Select`. The current choice
-cannot be deselected. Start options, contribution kinds, machine, file and folder choices, and reasoning
-levels use this component instead of choosing their presentation per view. Plugins and mini-apps
-receive the same control through `@ragents/web/ui` and `UI.ChoiceSelect`.
+`disabled`. Plugins and mini-apps receive the same control through `@ragents/web/ui`
+and `UI.ChoiceSelect`.
 
-A horizontal list of equal items with a limited width, such as a tab strip, never clips its
-items or wraps them uncontrolled: what does not fit moves into a trailing "..." menu. `OverflowTabs`
-(`ui/overflow-tabs.tsx`) is this building block for tabs. It wraps `Tabs` with controlled `value` and
+`OverflowTabs` (`ui/overflow-tabs.tsx`) wraps `Tabs` with controlled `value` and
 `onValueChange`; its `OverflowTabsList` takes `items` (`OverflowTabItem`: `value`, `label`, optional
 `count`, `icon`, and, for panels the caller renders itself instead of `TabsContent`, the tab's `id`
 and the `controls` panel ID), an `aria-label`, and optionally `iconOnly`, where the label becomes
@@ -2412,27 +2352,19 @@ inspector use it; plugins receive it through `@ragents/web/ui`. Segmented `Toggl
 equal-item toolbars do not use it yet (`TODO.md`); the dock's area tabs shrink with truncated titles
 and the run header continues mini-app buttons in further rows by design.
 
-`SelectContent` opens outside its trigger, below by default and above when space requires it,
-with at least the trigger's width. It never aligns an option over the trigger. Select, combobox, dialog, dropdown menu, context menu and popover share the
-`dropdown-panel.ts` style with a one-pixel border, the theme radius, 8 pixels of
-padding and the popover surface. The outline alone separates the panel from the page.
-`PopupHeader` provides the title and close action for dialogs, menus and popovers.
-Select and combobox lists keep their native option navigation.
-Selects with more than eight options show a search field at the top; `searchable` on `Select`
-enables or disables it explicitly. Search matches option labels without case sensitivity. Arrow keys
+`SelectContent` opens in a portal outside its trigger, below by default and above when
+space requires it, with at least the trigger's width. Escape closes the list and focuses
+the trigger. Clicking outside or disabling the control closes the list as well.
+`searchable` overrides the automatic search field. Search matches option labels without case sensitivity. Arrow keys
 move through the filtered options, Enter selects, and Escape closes the popup; no matches
 show "No matching options." `Combobox` and its trigger, content, and item parts supply this
 search behavior for Select and FilterSelect rather than separate implementations per view.
 
 `FilterSelect` takes `label`, `options`, controlled `value`, and `onValueChange`, plus the same
 `size` steps. Each option has `value` and `label`, optional `color`, `count`, and `disabled`.
-One to five options render as the same multiple-selection `ToggleGroup`, with color dots and
-counts on the segments and a separate "Clear" action. An empty value array means no restriction;
-"Clear" or toggling selected segments off removes the restriction. Longer lists use a dropdown
-whose trigger shows the filter name and chosen count, or "All" for no restriction. Its popup
-uses the same search field by default (`searchable={false}` disables it) and panel treatment,
-with checkbox options, optional color dots and counts, and "Clear" to remove the restriction. Several filters belong together in a
-toolbar; long checkbox facet lists do not need their own sidebar.
+An empty value array means no restriction. "Clear" or toggling selected segments off
+removes the restriction. The dropdown trigger shows the filter name and chosen count,
+or "All" when unrestricted. Its checkbox list supports search by default.
 
 `DataGrid<Row>` is the shared list grid, built on TanStack Table for sorting, sizing,
 grouping, and selection, and TanStack Virtual for measured rows. Plugins import it and its
@@ -2515,60 +2447,16 @@ Callers show important complete values through wrapping or an opened detail view
 A table without the opt-in keeps its ordinary layout.
 Plugins import these controls and table parts from `@ragents/web/ui`.
 
-Interaction states use the shared `hover`/`hover-foreground`,
-`selected`/`selected-foreground`/`selected-border`, and `ring` tokens in both themes.
-Selected cards, rows, navigation items, and tabs use a clearly tinted surface (`selected` keeps 1.32:1, in dark 1.35:1,
-against `card` and 1.2:1 against the other content surfaces, and the primary and tone text colors stay AA on it), and every
-selection adds a one-pixel frame in the selection hue: a border on outlined controls, tabs, and pressed buttons, an inset
-frame on table rows, an inset outline on the selected segment of a segmented control. Menu items and options show selection
-by a check mark and a heavier weight and never by a fill, so the keyboard highlight and the chosen option cannot be
-confused. No state adds a bar or ring on one side. Hover remains subtler than selection (a row hover is half as strong as a
-control hover); hovering a selected item gently strengthens its tint. Tabs are rounded like the other controls,
-with selection-colored text and no bottom indicator. Icon-only action toggles remain borderless; their selection-colored or
-filled icon sits on a subtler `selected-icon` surface. Keyboard focus uses a solid two-pixel ring on `:focus-visible`
-for every control, icon-only actions included. Text and secondary labels reach AA in both themes.
-Secondary buttons and badges carry a `border` edge, so they stay visible on `card` and `popover`.
-`Button`, `Toggle`, `ToggleGroup`, `Tabs`, `Select`, menu items, selectable field labels,
-and table rows apply these states themselves. `InteractiveItem` supplies the same behavior
-for clickable rows, tiles, and navigation, with the pointer cursor unless it is disabled, including `aria-current="page"` or `"true"`,
-`aria-pressed`, and `aria-selected`; the trigger of an open popup (`aria-haspopup` with `aria-expanded`) shows the
-light open fill instead. It accepts a `render` element like other Base UI composites. Layout and corners stay with the caller; shared state colors do not. Existing card and
-document surfaces retain their appearance unless a state needs better visibility. Actor cards
-use these shared selection states in both the Agents view and the addressee chooser.
+The [interface rules for type, color and state](interface.md#type-color-and-state)
+apply to host views and plugin controls. `ui/interaction.ts` supplies shared state
+classes. `theme.css` maps Tailwind utilities to tokens, with `data-theme` and
+`data-palette` selecting the palette. The `selected:` variant covers pressed,
+selected, current and checked states. The `open:` variant covers native open states
+and popup triggers (`data-popup-open` or `aria-haspopup` with `aria-expanded`).
+`InteractiveItem` accepts a `render` element like other Base UI composites.
+`BadgeDisplayProvider` can reduce badges to dots on a rail while retaining their
+accessible text.
 
-Status displays use `Badge tone="success|warning|danger|info|neutral|active"`:
-success for passed or completed work, warning for attention or open actions, danger for
-failure, info for information or queued work, neutral for idle or inactive states, and
-active for ongoing work. Tones map to the semantic foreground and `-soft` surface tokens;
-danger uses `destructive`/`destructive-soft`, neutral uses
-`muted-foreground`/`secondary`. Labels and state icons still name or depict the state;
-color never carries it alone. Compact rail badges retain their tone as dots and their
-label for screen readers. Existing badge variants remain available for counts and
-non-status labels. Plugins import `Badge` and `InteractiveItem` from `@ragents/web/ui`;
-no separate status palette or per-screen interaction colors are allowed. Text on these
-surfaces meets WCAG AA contrast in both modes.
-
-**Spacing** uses a fixed 4 pixel unit. Related rows have a 4 pixel gap. Different blocks
-are 12 pixels apart, sections 16 pixels apart. Pages and floating surfaces have an 8 pixel inset.
-Within a multi-line entry the title and description are 2 pixels apart. The shared
-`entry-list` utility adds 12 pixels above and below each entry and separates neighbors
-with a straight one-pixel line. Descriptions can wrap. Runs, files and journal events
-use compact rows without rules. `apps/web/tests/spacing-scale.test.ts` checks the spacing scale.
-
-Tailwind applies to the whole interface. Host, plugins, mini-app building blocks, and the
-bundled mini-apps write their styling as utility classes directly on the elements;
-there are no longer stylesheets with their own class contracts. `apps/web/src/ui/theme.css` is
-the only token source: the shadcn variables (`--background`, `--card`, `--primary`,
-`--border`, `--radius`, and so on) and the additional host colors `shell`, `app`, `surface`,
-`border-soft`, `border-strong`, `hover`, `selected`, `success`, `warning`, `info`, `active`,
-their foreground, border, or soft counterparts, `teal`, `destructive-soft`, `popover`, the inline code colors `code-tint` and
-`code-foreground`, the code block colors `code` and `code-border`, the syntax colors `syn-*`, the diff fills `diff-*`, the table and group
-band `band`, and
-the material colors `glass-*` are there once per mode, light and dark follow `data-theme`, the palette `data-palette`;
-plus font, the compact spacing scale with `header`, `statusbar`, and `workspace-inset`,
-the card radius `rounded-panel`, the shadows `shadow-bar`, `shadow-status`, `shadow-pop`,
-`shadow-card`, `shadow-workspace`, `shadow-glass-icon`, and the animations `animate-fade-pulse`,
-`animate-working-pulse`, `animate-ring-pulse`, `animate-edge-flow`, `animate-progress-sweep`.
 `apps/web/src/ui/palettes.css` holds the palette values, generated from OKLCH seeds in `scripts/maintenance/palettes.ts` with
 `pnpm generate:palettes`; the generator fits every derived color to the surfaces it can sit on instead of to one
 reference surface: `border` (dividers, outlines) keeps 1.35:1 against every surface and 1.45:1 against `card`, `border-soft`
@@ -2577,27 +2465,13 @@ reference surface: `border` (dividers, outlines) keeps 1.35:1 against every surf
 (in dark 1.35:1), with the syntax colors, comments included, kept at AA on the code and line fills (3.2:1 on the word-level marks). It refuses a palette whose text pairs, control boundaries (3:1 against `background`, `card`, and `popover`),
 or these steps fall below their targets, and `apps/web/tests/palette.test.ts` compares the file with the generator. A palette may give
 the `active` tone its own hue when its accent is close to `info` (Midnight does, so that active and info chips stay apart).
-Surfaces rise `app`, `shell`, `background`, `card`, `secondary`; floating panels use `popover`. The density
-tokens `--grid-cell-x` and `--grid-cell-y` set the padding of table and grid cells per table spacing, header cells included; rows keep a minimum height derived from them. The
-`selected:` variant covers pressed, selected, current, and checked states only; an expanded disclosure is not selected. The `open:`
-variant covers the native open states and the trigger of an open popup (`data-popup-open`, or `aria-haspopup` with `aria-expanded`).
-Typography has one host-selected base in `theme.css`: 14 pixels in the browser and the
-VS Code chat size in the editor (13 pixels by default). The root stays at 16 pixels, so
-`rem` spacing does not change with the text size. UI and monospace font families are also
-shared tokens. Chat and interface text use the base size with line height 1.4.
-`text-sm`, `text-lg` and `text-xl` share the dimensions of `text-base`. The semantic
-roles `type-title`, `type-label`, `type-item`, `type-body`, `type-meta` and `type-caption`
-use weight and text color to distinguish headings and supporting text.
-These names survive alongside text color utilities, which `cn` otherwise treats as
-conflicting with an unknown `text-<name>`. Controls use body text regardless of their height; each height has a minimum of one body line
-plus its two border pixels so larger host fonts keep equal, unclipped controls.
-There are no independent size, line-height, or letter-spacing utilities: Tailwind's other size
-utilities (`text-xs`, `text-2xl` and larger) and the `leading-*` and `tracking-*` scales produce no
-styles, so a plugin built for an earlier host shows such text at the inherited size until it moves
-to the scale. The source check
-`apps/web/tests/typography-scale.test.ts`, included in `pnpm check`, rejects arbitrary text
-sizes, leading and tracking overrides, inline typography styles, and typography declarations
-outside the token file.
+
+The root stays at 16 px. `text-sm`, `text-lg` and `text-xl` share the dimensions of
+`text-base`. The `type-*` names survive alongside color utilities, which `cn` otherwise
+treats as conflicting with an unknown `text-<name>`. Other text sizes and the
+`leading-*` and `tracking-*` scales generate no CSS. The web tests check
+[typography](../../apps/web/tests/typography-scale.test.ts) and
+[spacing](../../apps/web/tests/spacing-scale.test.ts).
 
 Answers, documents, file previews, Settings previews, and mini-app Markdown all render through
 quassel's `Markdown` component and its own scope. There is no separate `type-prose` or `.prose`
@@ -2649,20 +2523,15 @@ stylesheet loaded later would put base utilities after the host's variants. A pl
 CSS (`web/index.css`) is linked by the web after the stylesheet. Vite builds the pages of the
 VS Code extension without a server with `@tailwindcss/vite`; the mini-app compiler and the
 homepage builds use `@tailwindcss/node` (`server/tailwind.ts`) over the host sources, the
-building blocks, and the respective mini-app sources. Recurring patterns are components, not classes: header cells are
-`ToolbarItem`, `ToolbarCopy`, `ToolbarLabel`, and `ToolbarText` from `apps/web/src/Toolbar.tsx`,
-counters `Badge`, empty states `Empty`, messages `Alert`, surfaces `Card`, wait indicators
-`Spinner`. Context-dependent presentation runs through `data-*` attributes on the frame and
+building blocks, and the respective mini-app sources. Header cells use
+`ToolbarItem`, `ToolbarCopy`, `ToolbarLabel` and `ToolbarText` from `apps/web/src/Toolbar.tsx`.
+Context-dependent presentation runs through `data-*` attributes on the frame and
 `in-data-[...]` variants in the component. Own CSS remains only for markup generated by others
 with fixed classes: the token colors of highlight.js (`apps/web/src/highlighting.css`), the
 stylesheet of react-diff-view (its sticky gutters paint `--diff-surface`, which is `--background` unless a container sets it, as the
 mini-app frame does with `--card`), and the
 edges of xyflow in the flow diagram (`client-ui/flow-diagram.css`). Tests select elements by roles, labels, text, or
 `data-*` states, never by classes.
-
-`Select` opens its list in a portal above the trigger or below it, depending on space,
-and is not clipped by composer and dialog outlines. Escape first closes the
-menu and focuses the trigger; clicking outside and disabling close it as well.
 
 The shared `ChatInputToolbar` clears text and attachments immediately at the start of a valid
 send action. During the request, further send actions and new attachments are locked;
@@ -2674,11 +2543,6 @@ separately with a preview. "Insert unsent input" deliberately appends its text a
 to the current draft; the attachment limits apply here as well. Several errors stay
 retrievable individually. Reset discards the draft and failed tasks and ignores
 late results of the previous requests.
-
-Dialogs use round icon buttons with an X or an arrow for Close and Back. This
-applies to the start dialog, Settings, Help, and document dialogs, as well as
-the Back actions in narrow `ListDetail` views; otherwise the shared
-`DialogContent` shows shadcn's X at the top right. Accessible names identify the respective action.
 
 `@ragents/web/ui` exports `ImageViewer`, `ImagePreview`, and `ImagePreviewGroup` as additive
 host API names; the version remains 12. `ImagePreview` takes an image source and file name;
@@ -2695,12 +2559,9 @@ Mini-apps use the same components with the same look; the mini-app runtime sets
 `data-ui-surface="mini-app"` on the frame root element only as a marker for font and
 base dimensions. Details on forms, tables, theme bridge, and own app CSS are in actor-programs.md.
 
-The journal surface uses `PopoverContent`; header panels use `HeaderDropdown` with shared
-positioning and the same corners as the other popups. `PopoverContent` keeps 8 pixels of distance to the
-calling control by default. Dialogs and dimming popouts share
-`--backdrop` from the theme (black at 40 percent opacity in the light and 60 percent in the dark
-theme); individual surfaces define no dimming color of their own. `PopoverContent` with `dim`
-dims everything in the stacking context of its portal; `container` moves the portal into a given
+`PopoverContent` defaults to an 8 px offset from the calling control. The journal
+uses it directly. With `dim`, the shared backdrop dims everything in the stacking context
+of its portal. `container` moves the portal into a given
 element, and `backdropClassName` places the dimming surface (header dropdowns start it below their header).
 
 Settings and Help are icon buttons in the shared header. The run title opens metadata, start
@@ -2726,7 +2587,7 @@ inert; bars outside stay operable; a click there does not close the dialog
 containers remain possible, such as for the reset confirmation over the global chat. The
 overview corner opens `workspace`; Settings and Help use `page`. Keyboard focus
 stays in the topmost dialog (`page` modal, otherwise `trap-focus`); Escape closes only the
-topmost one. Native controls such as `<select>` have no place in the interface.
+topmost one.
 
 The host's `Modal` in `apps/web/src/ui/modal.tsx` is one dialog frame with one backdrop and
 no page history. The X, Escape, and a background click all request closing through the
@@ -3352,11 +3213,9 @@ Save applies the draft, Discard changes restores the confirmed
 selection. A load error can be retried; a save error keeps the draft.
 With read rights the stored state is visible; changes need write rights.
 Appearance contains theme and run panel.
-A single setting uses `SettingRow`. The label and optional description sit together on the
-left with the controls aligned on the right, or below when less than 480 pixels are available.
-A contribution with `rowDescription` uses that row directly. Group titles such as "New runs
-and agents" sit above the rows for their tasks. A compact palette grid precedes the appearance
-rows. Thin horizontal rules separate consecutive multi-line settings.
+A contribution with `rowDescription` gets a [setting row](interface.md#entries-settings-and-forms)
+from the host. Group titles such as "New runs and agents" sit above their tasks.
+A compact palette grid precedes the appearance rows.
 These two areas load independently of the technical contribution catalog. An error of the
 catalog fetch therefore does not block the existing settings forms.
 
@@ -3406,9 +3265,8 @@ pending activity. The rail renders the badge inside `BadgeDisplayProvider value=
 ui `Badge` draws the dot and keeps its text for screen readers only; numeric badges elsewhere
 are unchanged.
 Order and visibility come from `registry.availableTabs` (`readRight`, `requiresWorkspace`, and
-`available`), with optional `hosts` restricting a contribution to browser or VS Code. Journal and
-Processes additionally expose their existing content as browser-only tools; their original status
-and header access remains. `PluginChat` supplies these tools through `DockToolsContext` to the browser's
+`available`), with optional `hosts` restricting a contribution to browser or VS Code. The Processes
+tab uses `hosts: ["browser"]`. Its run details contribution remains available in both hosts. `PluginChat` supplies these tools through `DockToolsContext` to the browser's
 `DockWorkspace`; the orchestration plugin supplies its chat and the shared app catalog.
 Without a surface contribution, the host supplies the standard chat to the same docking workspace.
 Visible dock panels are named through `aria-labelledby` referencing their tab or sidebar title;
@@ -3451,6 +3309,7 @@ composer keep their input controls. Inspector transcripts use 8 pixels of horizo
 shared timestamp styling.
 
 In VS Code, `RunPanelRail` and `RunPanelWorkspace` retain the inspection popout over the chat.
+It uses `dropdownPanelStyle` and `PopupHeader`.
 A click opens it with its title and X, and the same icon, X, Escape, or backdrop closes it.
 On opening it receives focus. Visited `keepMounted` contributions use the same hidden
 `Activity` boundary and retained parent-fed props as browser panels; revealing them restores
@@ -3468,7 +3327,7 @@ The same row serves the overview and the run, with a minimum height of 32px, pad
 2px vertically and 8px horizontally and 2px gaps. Borderless buttons are 24px high or taller
 for a larger line height, at least 24px wide, with 16px icons. The title is semibold. All
 text, including the environment and status labels, uses the host base size.
-`HeaderLabel` renders actions as icons with screen reader labels and hints at every width.
+`HeaderLabel` renders actions as icons with screen reader labels at every width.
 This includes window extras, bar actions, Share and Run script. The run title shrinks to
 6rem of text or its natural width if shorter. If necessary, `run-panel/header-collapse.ts`
 then collapses page labels from left to right, including the global coordinator, followed by
@@ -3500,10 +3359,8 @@ begins below it. The title shows a pulsing
 dot during processing, the attention badge, and a chevron; a click opens "Run details" in
 `HeaderDropdown`. The full title and any attention notice precede the labelled facts. Metadata and
 detail contributions share ascending `order`, then ID, so a branch contribution can come first
-even when registered after metadata. Uncovered start option badges follow the facts. Labels
-and values sit side by side and stack at narrow widths. Full branch names,
-paths, process names, and errors wrap without clipping. `DetailRow` from `@ragents/web/ui`
-provides this layout through semantic `dl`, `dt`, and `dd` elements. Its `label`, optional
+even when registered after metadata. Uncovered start option badges follow the facts. `DetailRow` from
+`@ragents/web/ui` uses semantic `dl`, `dt` and `dd` elements. Its `label`, optional
 `explanation`, and children keep all contributions consistent. `SessionHeaderContribution`
 adds optional `label` and `explanation` strings and `placement: "actions"` for the separate
 footer; these additive web API changes keep `HOST_API_VERSION` unchanged. A contribution
@@ -3519,7 +3376,7 @@ complete texts inline below its choices; reading them changes neither selection 
 With `runs.write`, the code icon opens "Run script" in the fixed trailing controls.
 Its pop-out lists the run scripts from
 `ragents.runs.scripts` (including parameters) in one column. Each entry has a play icon on the
-left, the title and the full wrapping description. Thin rules separate the entries. Available
+left, the title and the full description. Available
 scripts come first, followed by disabled scripts with the reason, each group in listed order.
 A click starts a script without parameters through
 `ragents.runs.startScript` with `parameters: {}`; a script with parameters first shows the generated
@@ -3603,8 +3460,7 @@ centered (`graphPanTo`) and stays centered while the room settles, until the fir
 key in the canvas. After a click on a group, the group card stays at its screen position as far as
 the pan limits allow; the position is applied again on the first resize notification after the
 popout has moved to fit its new size. `ActorGraph` (`ActorGraph.tsx`) is the only renderer, used by
-the recipient popout without a header (its label only names the dialog, the close button sits in
-the top right corner) and by the "Agents" workspace tab. The workspace graph measures its
+the recipient popout with its shared header and by the "Agents" workspace tab. The workspace graph measures its
 panel's available body dimensions and pans within them. Agent cards show the shared
 `RunStateIcon` beside `@handle`, then the description. TypeScript cards use square corners,
 a dashed border, and a thin top band with the code icon in the existing `glass-script` tone.
@@ -3967,8 +3823,8 @@ chat area until content appears. A refusal remains visible with "Back to home".
 Home, the logo, and Runs keep the selected server; they preserve its mounted
 toolbar contributions across run navigation.
 
-**Server** has "New server" and the shortcut to `settings.json` in its header. A rule separates
-each connection from the next. Name and kind appear above the address or profile file name.
+**Server** has "New server" and the shortcut to `settings.json` in its header. Each
+connection shows name and kind above the address or profile file name.
 A state icon and the available actions follow, with controls wrapping below at narrow widths.
 These include Connect, Disconnect, Sign in, Sign out, Edit and Remove with confirmation. Progress,
 errors, version notices and workstation secrets stay with the connection. "Missing values"

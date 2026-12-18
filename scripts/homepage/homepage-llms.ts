@@ -82,6 +82,7 @@ function developer(extensions: HomepageExtensionsResult): string {
     "# RAgents: developer reference",
     "> Extension points, examples, and current contract surfaces from the code.",
     "[Tool contracts](reference.md) | [Run script packages and API](run-setup.md) | [JSON-RPC-API](rpc-api.md) | [LLM index](llms.txt)",
+    "For web contributions, use the [interface style guide](../spec/interface.md) and its tested examples.",
     "The examples are excerpts for the place of use named in each case. Run-local scripts are native TypeScript modules with an explicit context; plugin server code and web modules are built with the application.",
     ...categories.flatMap((category) => [
       `## ${heading(category)}`,
@@ -164,7 +165,7 @@ export function buildHomepageLlms(catalog: HomepageCatalog, extensions: Homepage
     "## Run setups",
     "- [Run setup guide](run-setup.md): Package structure, start input, tests, complete examples, and generated API.\n- [Run API](run-api.d.ts): Original TypeScript declarations of the compiler.",
     "## References",
-    "- [Building blocks](reference.md): All static tools and operations with input and result schemas, actor program templates, and Start page templates.\n- [Develop](developer.md): Extension points, examples, and current contract surfaces.",
+    "- [Building blocks](reference.md): All static tools and operations with input and result schemas, actor program templates, and Start page templates.\n- [Develop](developer.md): Extension points, examples, and current contract surfaces. See docs/spec/interface.md for host and plugin views.",
     "## External clients",
     "- [JSON-RPC-API](rpc-api.md): Methods and channels with inputs, results, and errors from the executable contracts.\n- [OpenRPC](openrpc.json): Machine-readable contract from the same sources.",
   ]);

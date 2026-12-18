@@ -289,6 +289,12 @@ to the plugin (`packages/ragents/src/plugin-types.ts`):
 
 ### Extension points in the web
 
+Use the [interface style guide](spec/interface.md) for all host and plugin views.
+Run `pnpm style-guide` to compare rendered recipes at 640 and 360 px in light and dark
+mode. It prints a temporary HTML path. The page stays out of the web build and public
+export. `apps/web/tests/style-guide.test.ts` checks the fixtures against the chapter,
+the plugin types and the rendered markup.
+
 A web plugin fills slots in the frontend (`WebPlugin` in `apps/web/src/PluginRegistry.tsx`):
 `brand`, `surface` (one `RunPanel`), `surfaceElements`, `cardSections`, `chatDisplayPolicy`, `chatSuggestions`, `resolveRunUrl`, `startOptions`,
 `needsRunView`, `SessionProvider`, `sessionHeaders`, `sessionStatus`, `overviewPanels`, `pages`,
@@ -313,8 +319,8 @@ The additive web host API module
 `@ragents/web/run-panel/DockWorkspace` exposes `DockWorkspace` and `useDockActiveApp`; the latter
 reports the layout key (`RunApp.layoutKey`) of the focused app for the existing user-location
 contract. Workspace tabs optionally declare
-`hosts` to expose the Journal and Processes tools only in the browser. Server layout contracts
-stay unchanged. VS Code retains its app editor tabs and inspection popout.
+`hosts` to limit a tool to one host. Processes is browser-only. Journal runs in both.
+VS Code retains its app editor tabs and inspection popout.
 Unit coverage is in `apps/web/tests/dock-state.test.ts`; `docking-browser.test.ts` checks gestures,
 sidebar behavior, persistence, and iframe/draft identity with `RAGENTS_BROWSER_TESTS=1`.
 `startOptions` provides, per server-side start option, its own control component and a badge
@@ -1000,7 +1006,8 @@ GitHub entry point and not a source of rules.
 2. The spec chapter for the task: `docs/spec/core.md` (run, actor, turn, event, journal),
    `typescript-platform.md`, `actor-programs.md` (actor programs, mini-apps), `plugins.md`
    (contract, folders, web host, language servers, skill templates), `profiles.md` (profiles,
-   configuration).
+   configuration). For interface work only, also read the
+   [interface style guide](spec/interface.md) before editing a host or plugin view.
 3. `docs/decisions.md`, the topmost entries - what changed most recently and why.
 4. `docs/usage.md` - usage in the web, run panel, VS Code, and by agents and external clients;
    `docs/operations.md` - operations (installation, startup, access, package, distributed work,

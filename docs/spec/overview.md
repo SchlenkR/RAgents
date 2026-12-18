@@ -1,6 +1,6 @@
 # RAgents: overview
 
-The spec describes what is, valid for the current state of the code. It consists of six chapters
+The spec describes what is, valid for the current state of the code. It consists of seven chapters
 under `docs/spec/`:
 
 - `overview.md`: guiding principle, terms, layers, course, and binding rules.
@@ -10,6 +10,7 @@ under `docs/spec/`:
 - `actor-programs.md`: actor programs with functions, intrinsic state, and React views.
 - `plugins.md`: plugin contract, plugin folder, web as plugin host, start page and templates,
   language server plugins, skill templates.
+- [interface.md](interface.md) - style guide and recipes for host and plugin views.
 - `profiles.md`: profiles and configuration.
 
 Every chapter ends with its open limits. What does not exist yet is in `docs/concepts/`. The why of
@@ -259,8 +260,7 @@ duration and result folder. The tool is not a plugin and runs no run snippets or
 Invocation and limits are in `docs/development.md`.
 
 UI drafts are not part of the repository: they are made locally for comparison and are not
-committed. The productive design of the surface uses matte colors and straight outlines without
-depth; the details are described in `plugins.md`.
+committed. The [interface style guide](interface.md) defines the shared design.
 
 
 Under `build/` there are three executable scripts: `build.sh` builds the agent runtime, built-in

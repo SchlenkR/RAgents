@@ -1475,12 +1475,6 @@
   .border-border-soft {
     border-color: var(--border-soft);
   }
-  .border-border-soft\/60 {
-    border-color: var(--border-soft);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--border-soft) 60%, transparent);
-    }
-  }
   .border-border-strong {
     border-color: var(--border-strong);
   }
@@ -1570,12 +1564,6 @@
   }
   .bg-card {
     background-color: var(--card);
-  }
-  .bg-card\/55 {
-    background-color: var(--card);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--card) 55%, transparent);
-    }
   }
   .bg-code {
     background-color: var(--code);
@@ -1687,6 +1675,9 @@
   }
   .p-\(--card-spacing\) {
     padding: var(--card-spacing);
+  }
+  .p-0 {
+    padding: 0px;
   }
   .p-1 {
     padding: var(--spacing);
@@ -2043,10 +2034,6 @@
   }
   .shadow-bar {
     --tw-shadow: var(--bar-shadow);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  .shadow-md {
-    --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-none {
@@ -2846,23 +2833,11 @@
   :where(:where([data-selected]:not([data-selected="false"]))) .in-data-selected\:text-primary-foreground {
     color: var(--primary-foreground);
   }
-  .has-data-\[icon\=inline-end\]\:pr-1:has([data-icon="inline-end"]) {
-    padding-right: var(--spacing);
-  }
   .has-data-\[icon\=inline-end\]\:pr-1\.5:has([data-icon="inline-end"]) {
     padding-right: calc(var(--spacing) * 1.5);
   }
-  .has-data-\[icon\=inline-end\]\:pr-2:has([data-icon="inline-end"]) {
-    padding-right: calc(var(--spacing) * 2);
-  }
-  .has-data-\[icon\=inline-start\]\:pl-1:has([data-icon="inline-start"]) {
-    padding-left: var(--spacing);
-  }
   .has-data-\[icon\=inline-start\]\:pl-1\.5:has([data-icon="inline-start"]) {
     padding-left: calc(var(--spacing) * 1.5);
-  }
-  .has-data-\[icon\=inline-start\]\:pl-2:has([data-icon="inline-start"]) {
-    padding-left: calc(var(--spacing) * 2);
   }
   .has-data-\[slot\=alert-action\]\:relative:has([data-slot="alert-action"]) {
     position: relative;

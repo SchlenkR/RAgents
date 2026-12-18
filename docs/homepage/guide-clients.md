@@ -97,7 +97,7 @@ turn continues. Its original results and reasoning remain in the journal.
 
 ## Selection controls and tables
 
-Short option groups form one square segmented control, with dividers between choices and a
+Short option groups form one segmented control, with dividers between choices and a
 tinted fill on selected segments. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
