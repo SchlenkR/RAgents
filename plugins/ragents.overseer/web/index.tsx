@@ -1,6 +1,6 @@
 import { useAccess } from "@ragents/web/AccessContext";
 import { BotMessageSquareIcon, RotateCcwIcon } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, HeaderDropdown, HeaderLabel, Spinner } from "@ragents/web/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, HeaderDropdown, HeaderLabel, Spinner } from "@ragents/web/ui";
 import { ComposerNotice, ComposerToolbar } from "@ragents/web/chat/ComposerNotice";
 import { RunModalContext } from "@ragents/web/ui/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -121,16 +121,18 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
   return <div className={toolbarClass} data-slot="overseer-toolbar">
     <HeaderDropdown id="overseer-dropdown" initialFocus={composerInput} keepMounted label="Global coordinator"
       onOpenChange={(next) => { if (next) onOpen(); else if (!confirmReset) onClose(); }} open={open} ref={setDropdown} role="region" variant="chat"
+      headerActions={<ModelSettings active={open} compact disabled={resetting} actions={
+        <Button aria-label="Reset conversation" aria-busy={resetting} disabled={!writable || resetting || !chat.connected} onClick={() => setConfirmReset(true)} size="icon-sm" aria-description="Reset conversation ..." variant="ghost">
+          {resetting ? <Spinner /> : <RotateCcwIcon />}
+        </Button>
+      } />}
       trigger={<Button aria-label="Global coordinator" aria-busy={chat.running} data-working={chat.running} size="lg" variant="ghost">
         <BotMessageSquareIcon /><HeaderLabel collapse="pages" working={chat.running}>Global coordinator</HeaderLabel>
       </Button>}>
         {confirmReset && dialogContainer && <RunModalContext.Provider value={dialogContainer}>
           <Dialog open onOpenChange={(next) => { if (!next && !resetting) setConfirmReset(false); }} modal="trap-focus" disablePointerDismissal>
-            <DialogContent initialFocus={cancelReset} onBackdropClick={() => { if (!resetting) setConfirmReset(false); }} scope="run" showCloseButton={false} size="small">
-              <DialogHeader>
-                <DialogTitle>Reset conversation?</DialogTitle>
-                <DialogDescription>History and model context are deleted. Running answers are stopped.</DialogDescription>
-              </DialogHeader>
+            <DialogContent initialFocus={cancelReset} onBackdropClick={() => { if (!resetting) setConfirmReset(false); }} scope="run" heading="Reset conversation?" size="small">
+              <DialogDescription>History and model context are deleted. Running answers are stopped.</DialogDescription>
               <p>Your runs and the model choice are kept.</p>
               {error && <p className="text-base text-destructive" role="alert">{error}</p>}
               <DialogFooter>
@@ -157,16 +159,12 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
               <ChatViewSwitches settings={chatView} />
               {notice && <ComposerNotice error={!!error} message={notice} />}
             </>}
-            toolbarRight={<><ChatContextUsage runId={runId} revision={JSON.stringify([modelState.settings?.provider, modelState.settings?.model])} /><ModelSettings active={open} compact disabled={resetting} actions={
-              <Button aria-label="Reset conversation" aria-busy={resetting} disabled={!writable || resetting || !chat.connected} onClick={() => setConfirmReset(true)} size="icon-sm" aria-description="Reset conversation ..." variant="ghost">
-                {resetting ? <Spinner /> : <RotateCcwIcon />}
-              </Button>
-            } /></>}
+            toolbarRight={<ChatContextUsage runId={runId} revision={JSON.stringify([modelState.settings?.provider, modelState.settings?.model])} />}
           />
         </div>}>
           <ChatMessages announce={false} className="min-h-16!" codeBlockOptions={codeBlocks} scrollerRef={setScroller}
             detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
-            emptyState={<p className="m-auto max-w-[480px] p-8 type-body text-muted-foreground max-md:p-4">Ask about your runs or give a task. The global coordinator oversees the runs on this server and knows which view you have open.</p>}
+            emptyState={<p className="p-2 text-muted-foreground">Ask about your runs or give a task.</p>}
             messages={messages} running={chat.running} showTimestamps={chatView.showTimestamps}
             renderSystemIcon={chatView.renderSystemIcon}
             timestampOptions={chatView.timestampOptions("compact")} stepsExpandable={chatView.stepsExpandable}
@@ -182,7 +180,8 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
 
 export const webPlugin: WebPlugin = {
   id: OVERSEER_PLUGIN_ID,
-  settings: [{ category: "models", order: 10, readRight: "ragents.overseer.read", id: `${OVERSEER_PLUGIN_ID}.model`, label: "Global coordinator", Settings: ModelSettings }],
+  settings: [{ category: "models", order: 10, readRight: "ragents.overseer.read", id: `${OVERSEER_PLUGIN_ID}.model`, label: "Global coordinator",
+    rowDescription: "Applies from the next answer. Keeps the conversation history.", Settings: ModelSettings }],
   overviewPanels: [
     { id: `${OVERSEER_PLUGIN_ID}.chat`, placement: "toolbar", order: 100, readRight: "ragents.overseer.read", Panel: OverseerToolbar },
   ],

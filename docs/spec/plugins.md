@@ -3245,9 +3245,9 @@ provides its labeled heading, close button, width and height limits, padding, an
 the header with the button stays outside the dimming and clickable. The panel uses at least 80 percent of
 the viewport height when space permits, bounded by the available height in short windows.
 The chat fills the panel, with the normal card composer of the run chat at the bottom
-(`ChatPanel` with `ChatInputToolbar`); level of detail, attachment,
-model, reasoning, reset, send, and stop are in
-its toolbar. The contribution has one conversation, one draft with attachments, and one
+(`ChatPanel` with `ChatInputToolbar`). The dropdown header holds model, reasoning level and
+reset. Its compact controls use icons on narrow panels. The composer keeps the detail,
+attachment, send and stop controls. Message times stay below the messages. The contribution has one conversation, one draft with attachments, and one
 stream, independent of the active run.
 
 Opening activates the stream for the first time. After that it stays connected for responses
@@ -3322,8 +3322,7 @@ the button still opens the history, and the composer shows "Read access to the g
 coordinator". Send functions and other write actions are locked.
 Server behavior and tool limits are in `core.md`.
 
-Model and reasoning level of the global coordinator can be set in the composer toolbar below the
-history. The same component is in Settings under Models and in the
+Model and reasoning level of the global coordinator can be set in the dropdown header. The same component is in Settings under Models and in the
 plugin `ragents.overseer`. Both views share one state; only a confirmed
 server response takes over the new selection. While saving, selection and sending are
 locked; an error keeps the previous selection and the message draft. Available are
@@ -3347,16 +3346,23 @@ Save applies the draft, Discard changes restores the confirmed
 selection. A load error can be retried; a save error keeps the draft.
 With read rights the stored state is visible; changes need write rights.
 Appearance contains theme and run panel.
+A single setting uses `SettingRow`. The label and optional description sit together on the
+left with the controls aligned on the right, or below when less than 480 pixels are available.
+A contribution with `rowDescription` uses that row directly. Group titles such as "New runs
+and agents" sit above the rows for their tasks. A compact palette grid precedes the appearance
+rows. Thin horizontal rules separate consecutive multi-line settings.
 These two areas load independently of the technical contribution catalog. An error of the
 catalog fetch therefore does not block the existing settings forms.
 
-Plugins contains the technical contribution inventory. "By plugin" shows the
-plugin IDs on the left and their details on the right. "By capability" shows tools, prompts,
-templates, skills, hooks, configuration, and web across their owners. Both
+Plugins contains the technical contribution inventory. "By plugin" starts with a searchable
+list of plugin IDs, contribution kinds and totals. Selecting a plugin opens the navigation
+and details, with a back button for the list. "By capability" groups results by owner for tools, prompts,
+templates, skills, hooks, configuration and web. Both
 views use the same detail components, including skill files. Runtime shows
-technical overview facts, configured models, profiles, and system prompt. These catalogs
+server facts and totals, paths with aligned copy actions, configured models, profiles and
+system prompts. These catalogs
 are read views; new model defaults are edited in the Models area.
-Profile cards show "Turn inactivity limit" with the duration, or "No turn inactivity limit".
+Profile rows show "Turn inactivity limit" with the duration, or "No turn inactivity limit".
 Skill templates show their single prompt with a copy action.
 
 For tools, the settings response optionally contains the required execution rights

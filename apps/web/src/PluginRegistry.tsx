@@ -303,6 +303,7 @@ export interface PageContribution {
 }
 
 export interface SettingsContribution {
+  rowDescription?: string;
   category?: "models" | "appearance";
   readRight?: string;
   id: string;

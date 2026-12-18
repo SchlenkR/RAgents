@@ -189,6 +189,20 @@ export const countContributions = (group: PluginGroup): number =>
   + (group.clientConfig === undefined ? 0 : 1)
   + webCount(group.web);
 
+export function pluginOverview(groups: readonly PluginGroup[], query: string) {
+  const needle = query.trim().toLowerCase();
+  return groups.flatMap((group) => {
+    const matchesPlugin = group.id.toLowerCase().includes(needle);
+    const matching = matchesPlugin ? group : filterGroup(group, "all", query);
+    const total = countContributions(matching);
+    if (!matchesPlugin && !total) return [];
+    const labels = contributionFilters
+      .filter(({ id }) => id !== "all" && countContributions(filterGroup(matching, id, "")) > 0)
+      .map(({ label }) => label);
+    return [{ id: group.id, labels, total }];
+  });
+}
+
 export const capabilityGroups = (
   groups: readonly PluginGroup[],
   kind: ContributionKind,

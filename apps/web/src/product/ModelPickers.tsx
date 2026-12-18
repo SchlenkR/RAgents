@@ -6,7 +6,8 @@ export interface PickerOption {
   readonly label: string;
 }
 
-const composerTrigger = "min-w-0 max-w-full border-transparent bg-transparent px-2 font-medium text-muted-foreground dark:bg-transparent";
+const compactTrigger = "min-w-0 max-w-full border-transparent bg-transparent px-2 font-medium text-muted-foreground dark:bg-transparent";
+export const modelFieldsClass = "grid w-full min-w-0 items-center gap-1 @[480px]/setting:grid-cols-[minmax(0,1fr)_min(40%,180px)] @[480px]/setting:gap-3";
 const formTrigger = "w-full min-w-0 max-w-full";
 
 /** The model and reasoning pickers of every place that chooses a model: ghost pickers in a composer, fields in a form. */
@@ -18,34 +19,39 @@ export function ModelPickers({ models, model, onModel, reasoning, reasoningValue
   reasoningValue: string | undefined;
   onReasoning: (level: string) => void;
   disabled?: boolean;
-  appearance?: "composer" | "form";
+  appearance?: "composer" | "header" | "form";
 }) {
-  const composer = appearance === "composer";
-  const trigger = composer ? composerTrigger : formTrigger;
-  const size = composer ? "sm" : "default";
-  const menu = composer ? "min-w-44" : undefined;
-  const menuAlign = composer ? "end" : "start";
+  const compact = appearance !== "form";
+  const trigger = compact ? compactTrigger : formTrigger;
+  const size = compact ? "sm" : "default";
+  const menu = compact ? "min-w-44" : undefined;
+  const menuAlign = compact ? "end" : "start";
   // A composer sits at the bottom of its chat, so both menus open upwards there.
-  const menuSide = composer ? "top" : "bottom";
-  return <div className={composer ? "flex min-w-0 flex-auto items-center gap-1 @max-[440px]/composer:flex-none @max-[440px]/composer:gap-0" : "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(125px,180px)] gap-3 max-sm:grid-cols-[minmax(0,1fr)]"}>
+  const menuSide = appearance === "composer" ? "top" : "bottom";
+  const pickerClass = appearance === "header"
+    ? "flex min-w-0 items-center gap-1 @max-[480px]/header-dropdown:[&>button]:size-control-sm @max-[480px]/header-dropdown:[&>button]:justify-center @max-[480px]/header-dropdown:[&>button]:px-0 @max-[480px]/header-dropdown:[&>button>:first-child]:block @max-[480px]/header-dropdown:[&>button>:not(:first-child)]:hidden"
+    : "flex min-w-0 flex-auto items-center gap-1 @max-[440px]/composer:flex-none @max-[440px]/composer:gap-0";
+  return <div className={compact ? pickerClass : modelFieldsClass}>
+    {!compact && <span aria-hidden className="text-muted-foreground @[480px]/setting:hidden">Model</span>}
     <Select disabled={disabled} items={models} value={model} onValueChange={(next) => { if (next !== null) onModel(next); }}>
-      <SelectTrigger aria-label="Model" aria-description={composer ? models.find((entry) => entry.value === model)?.label : undefined}
-        data-composer-picker={composer ? "model" : undefined} className={composer ? `${trigger} flex-auto shrink` : trigger} size={size}>
-        {composer && <BoxIcon aria-hidden className="hidden" />}<SelectValue />
+      <SelectTrigger aria-label="Model" aria-description={compact ? models.find((entry) => entry.value === model)?.label : undefined}
+        data-composer-picker={compact ? "model" : undefined} className={compact ? `${trigger} flex-auto shrink` : trigger} size={size}>
+        {compact && <BoxIcon aria-hidden className="hidden" />}<SelectValue />
       </SelectTrigger>
       <SelectContent align={menuAlign} className={menu} side={menuSide}>
-        {composer
+        {compact
           ? <SelectGroup><SelectLabel>Model</SelectLabel>{models.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup>
           : models.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
       </SelectContent>
     </Select>
+    {!compact && reasoning.length > 0 && <span aria-hidden className="mt-2 text-muted-foreground @[480px]/setting:hidden">Reasoning</span>}
     {reasoning.length > 0 && <Select disabled={disabled || reasoning.length < 2} items={reasoning} value={reasoningValue ?? ""} onValueChange={(next) => { if (next !== null) onReasoning(next); }}>
-      <SelectTrigger aria-label="Reasoning" aria-description={composer ? reasoningValue : undefined}
-        data-composer-picker={composer ? "reasoning" : undefined} className={trigger} size={size}>
-        {composer && <BrainIcon aria-hidden className="hidden" />}<SelectValue />
+      <SelectTrigger aria-label="Reasoning" aria-description={compact ? reasoningValue : undefined}
+        data-composer-picker={compact ? "reasoning" : undefined} className={trigger} size={size}>
+        {compact && <BrainIcon aria-hidden className="hidden" />}<SelectValue />
       </SelectTrigger>
       <SelectContent align={menuAlign} className={menu} side={menuSide}>
-        {composer
+        {compact
           ? <SelectGroup><SelectLabel>Reasoning</SelectLabel>{reasoning.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup>
           : reasoning.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
       </SelectContent>

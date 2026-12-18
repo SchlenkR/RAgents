@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccess } from "../AccessContext";
 import { Alert, AlertAction, AlertDescription, Button } from "../ui";
+import { SettingRow } from "../ui/setting-row";
 import { ModelPickers } from "./ModelPickers";
 import { thinkingLabel } from "../lib/labels";
 import type { ProductModelDraft, ProductModelSettings as Settings } from "@ragents/host/plugin-support/product-model-settings-contract";
@@ -72,14 +73,11 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
     } catch (cause) { setError(messageOf(cause)); }
     finally { saving.current = false; setPending(false); }
   };
-  return <form className="grid min-w-0 gap-4" aria-label="Model defaults for new runs and agents" onSubmit={(event) => {
+  return <form className="grid min-w-0 gap-1" aria-label="Model defaults for new runs and agents" onSubmit={(event) => {
     event.preventDefault();
     void save();
   }}>
-    <p className={noteClass}>Saved for this profile. Actors that already exist keep their model.
-      A model explicitly chosen in the run takes precedence.</p>
-    {!writable && <p className={noteClass}>You have read access to these settings.</p>}
-    <div className="grid gap-4">
+    <div className="entry-list">
       {settings.profiles.map((profile) => {
         const value = draft.profiles.find((entry) => entry.name === profile.name)!;
         const metadata = settings.models.find((model) => model.provider === profile.provider && model.id === value.model);
@@ -89,33 +87,37 @@ export function ProductModelSettings({ pluginId }: { pluginId: string }) {
           ...(!metadata?.thinking.includes(value.thinking) ? [{ value: value.thinking, label: `${value.thinking} (unavailable)` }] : []),
           ...metadata?.thinking.map((thinking) => ({ value: thinking, label: thinkingLabel(thinking) })) ?? [],
         ];
-        return <fieldset className="min-w-0 border-t border-border pt-4 first:border-t-0 first:pt-0" key={profile.name} disabled={!writable || pending}>
-          <legend className="float-left w-full text-lg font-semibold">{profile.label ?? profile.name}</legend>
-          <p className="clear-both mt-0.5 mb-3 text-base text-muted-foreground">{profile.description}</p>
-          {unavailable.some((entry) => entry.name === profile.name) && <p className="mb-3 text-base text-destructive" role="alert">The choice {profile.provider}/{value.model} with thinking level {value.thinking} is no longer configured for {profile.name}. Choose an offered model and reasoning level.</p>}
-          <ModelPickers appearance="form" disabled={!writable || pending} model={value.model} models={modelOptions}
-            onModel={(model) => {
-              const next = settings.models.find((entry) => entry.id === model && entry.provider === profile.provider);
-              if (!next) return;
-              const thinking = next.thinking.includes(value.thinking) ? value.thinking : next.thinking[0]!;
-              change(profile.name, model, thinking);
-              if (thinking !== value.thinking) setNotice(`The available reasoning level ${thinkingLabel(thinking)} was chosen for ${profile.label ?? profile.name}. Check it before saving.`);
-            }}
-            onReasoning={(thinking) => {
-              const level = metadata?.thinking.find((entry) => entry === thinking);
-              if (level) change(profile.name, value.model, level);
-            }}
-            reasoning={thinkingOptions} reasoningValue={value.thinking} />
+        const label = profile.label ?? profile.name;
+        return <fieldset className="min-w-0" key={profile.name} disabled={!writable || pending}>
+          <legend className="sr-only">{label}</legend>
+          <SettingRow label={label} description={profile.description}>
+            <ModelPickers appearance="form" disabled={!writable || pending} model={value.model} models={modelOptions}
+              onModel={(model) => {
+                const next = settings.models.find((entry) => entry.id === model && entry.provider === profile.provider);
+                if (!next) return;
+                const thinking = next.thinking.includes(value.thinking) ? value.thinking : next.thinking[0]!;
+                change(profile.name, model, thinking);
+                if (thinking !== value.thinking) setNotice(`The available reasoning level ${thinkingLabel(thinking)} was chosen for ${profile.label ?? profile.name}. Check it before saving.`);
+              }}
+              onReasoning={(thinking) => {
+                const level = metadata?.thinking.find((entry) => entry === thinking);
+                if (level) change(profile.name, value.model, level);
+              }}
+              reasoning={thinkingOptions} reasoningValue={value.thinking} />
+          </SettingRow>
+          {unavailable.some((entry) => entry.name === profile.name) && <p className="mt-1 text-base text-destructive" role="alert">The choice {profile.provider}/{value.model} with thinking level {value.thinking} is no longer configured for {profile.name}. Choose an offered model and reasoning level.</p>}
         </fieldset>;
       })}
     </div>
     {unavailable.length > 0 && <p className="text-base text-destructive" role="alert">Choose a valid model and reasoning level for every affected agent before saving: {unavailable.map((profile) => profile.name).join(", ")}.</p>}
+    {!writable && <p className={noteClass}>You have read access to these settings.</p>}
     <div className="flex flex-wrap items-center gap-3">
-      <Button type="submit" disabled={!writable || pending || !dirty || unavailable.length > 0}>{pending ? "Saving ..." : "Save defaults"}</Button>
-      {dirty && <Button disabled={pending} variant="outline" onClick={() => {
+      <p className="flex-[1_1_260px] text-muted-foreground">Existing actors keep their model. Explicit run choices take precedence.</p>
+      <Button size="sm" type="submit" disabled={!writable || pending || !dirty || unavailable.length > 0}>{pending ? "Saving ..." : "Save defaults"}</Button>
+      {dirty && <Button size="sm" disabled={pending} variant="outline" onClick={() => {
         setDraft(modelDraftOf(settings)); setError(undefined); setNotice(undefined);
       }}>Discard changes</Button>}
-      <span className={`${noteClass} basis-full`} role="status">{notice ?? (dirty ? "Unsaved changes" : "")}</span>
+      <span className={`${noteClass} basis-full empty:hidden`} role="status">{notice ?? (dirty ? "Unsaved changes" : "")}</span>
     </div>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
   </form>;

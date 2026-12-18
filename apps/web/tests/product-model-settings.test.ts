@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ModelPickers } from "../src/product/ModelPickers.tsx";
 import { modelDraftOf, productModelSettingsFrom, unavailableModelDefaults } from "../src/product/model-settings.ts";
 
 const settings = {
@@ -27,4 +30,21 @@ test("malformed role settings and duplicate roles remain errors", () => {
     { ...settings, profiles: [{ ...settings.profiles[0], thinking: null }] },
     { ...settings, models: [{ ...settings.models[0], thinking: [] }] },
   ]) assert.throws(() => productModelSettingsFrom(invalid), /invalid|model catalog/);
+});
+
+test("the header and setting row keep both picker names and respect read-only access", () => {
+  for (const appearance of ["header", "form"] as const) {
+    const markup = renderToStaticMarkup(createElement(ModelPickers, {
+      appearance, disabled: true, model: "acme", models: [{ value: "acme", label: "Acme" }],
+      reasoning: [{ value: "high", label: "High" }, { value: "low", label: "Low" }], reasoningValue: "high",
+      onModel: assert.fail, onReasoning: assert.fail,
+    }));
+    const triggers = markup.match(/<button[^>]+>/g) ?? [];
+    assert.equal(triggers.length, 2);
+    for (const [index, label] of ["Model", "Reasoning"].entries()) {
+      assert.ok(triggers[index]!.includes(`aria-label="${label}"`));
+      assert.match(triggers[index]!, / (?:aria-)?disabled=/);
+    }
+    assert.doesNotMatch(markup, / title=/);
+  }
 });

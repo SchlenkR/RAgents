@@ -732,10 +732,13 @@ The list includes text models and aliases from all configured providers that sup
 reasoning off. See "Model for automatic titles" in [profiles.md](spec/profiles.md) for
 defaults, storage, and error cases.
 
-"Appearance" contains the interface choice and the run panel settings. "Plugins" contains
-"By plugin" and "By capability" as technical catalogs with search. Clicking the
-owner opens the complete plugin page. "Runtime" shows technical facts,
-models, profiles, and the system prompt. Models and Appearance work independently of
+Each task in "Models" has its own row with the model and reasoning choices alongside its
+description. On narrow screens the choices move underneath. "Appearance" uses the same rows
+below the palette for shape, spacing and run panel options.
+In "Plugins", search the "By plugin" list and choose a plugin to see its contributions.
+Use the back arrow to return to the list. "By capability" groups matching contributions by
+owner. Clicking the owner opens the complete plugin page. "Runtime" shows server facts,
+paths with copy buttons, models, profiles and system prompts. Models and Appearance work independently of
 loading these catalogs. Plugin forms are additionally reachable at their plugin.
 
 ## Global coordinator
@@ -749,8 +752,9 @@ opens directly below this button, aligned with its left edge, with a small viewp
 up to 800 pixels wide and uses at least 80 percent of the viewport height when space permits;
 short windows limit it to the available height. The chat fills the panel, with the same composer
 as a run chat at the bottom. Its input gets the keyboard focus right away: Enter sends, Shift+Enter inserts a line,
-and attachments can be selected, dragged in, or pasted. Its toolbar holds details, model choice,
-reasoning, reset, send, and stop.
+and attachments can be selected, dragged in, or pasted. The input toolbar has detail, attachment,
+send and stop controls. Model, reasoning and reset sit in the header above the conversation.
+Times appear below the messages.
 This dropdown is the only place of the conversation; the home has no second coordinator chat.
 It belongs to the server shown by the browser or selected in VS Code and oversees that server's
 runs. Selecting another environment shows its own coordinator when installed, with a separate
@@ -766,7 +770,7 @@ next message starts a fresh conversation. On an error, a message stays visible;
 a started reset can be repeated and is completed after a server restart.
 There is no automatic reset.
 
-You choose model and reasoning level in the input toolbar below the history. You find the same selection
+You choose model and reasoning level in the dropdown header. You find the same selection
 in the settings under Models and at `ragents.overseer`. It is stored per profile
 and applies from the next work step; a running response is not
 switched. Other runs keep their models. An incompatible model, for example one without
