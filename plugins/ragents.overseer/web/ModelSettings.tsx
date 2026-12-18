@@ -19,7 +19,6 @@ const selectionKey = (provider: string, model: string) => JSON.stringify([provid
 const formNoteClass = "text-base text-muted-foreground";
 const errorClass = "flex flex-wrap items-center gap-2 text-base text-destructive";
 
-/** In the toolbar the pickers share a row with the actions; in Settings they lay out like the run defaults, with the note above full-width pickers. */
 export function ModelSettings({ active = true, compact = false, disabled = false, actions }: { active?: boolean; compact?: boolean; disabled?: boolean; actions?: ReactNode }) {
   const access = useAccess();
   const readable = access.can("ragents.overseer.read");
@@ -36,7 +35,7 @@ export function ModelSettings({ active = true, compact = false, disabled = false
   const saving = state.status === "saving";
   const loading = state.status === "loading";
   const reload = () => { void modelSettingsStore.load(); };
-  const pickers = settings ? <ModelPickers appearance={compact ? "composer" : "form"} disabled={!writable || disabled || saving}
+  const pickers = settings ? <ModelPickers appearance={compact ? "header" : "form"} disabled={!writable || disabled || saving}
     model={selectionKey(settings.provider, settings.model)} models={modelOptions}
     onModel={(key) => {
       const next = settings.models.find((entry) => selectionKey(entry.provider, entry.id) === key);
@@ -50,7 +49,7 @@ export function ModelSettings({ active = true, compact = false, disabled = false
     : null;
   const notice = "The stored selection is no longer configured. Choose another one so the global coordinator can answer.";
   if (compact) return (
-    <section aria-label="Model of the global coordinator" className="flex min-w-0 flex-auto items-center gap-1">
+    <section aria-label="Model of the global coordinator" className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
       {pickers}
       {(loading || saving) && <Spinner aria-label={saving ? "Saving model" : "Loading models"} className="flex-none" />}
       {state.error || unavailable ? <ComposerNotice error message={state.error || notice} /> : null}
@@ -59,8 +58,8 @@ export function ModelSettings({ active = true, compact = false, disabled = false
     </section>
   );
   return (
-    <section aria-label="Model of the global coordinator" className="grid min-w-0 gap-4">
-      {settings && !unavailable && <p className={formNoteClass} role="status">{saving ? "Saving ..." : "Applies from the next answer on. The conversation history is kept."}</p>}
+    <section aria-label="Model of the global coordinator" className="grid w-full min-w-0 gap-1">
+      {saving && <p className={formNoteClass} role="status">Saving ...</p>}
       {pickers}
       {!settings && loading && <p className={formNoteClass} role="status">Loading models ...</p>}
       {unavailable && <p className={errorClass} role="alert">{notice}</p>}

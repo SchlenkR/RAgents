@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { CodeIcon } from "lucide-react";
+import { CodeIcon, PlayIcon } from "lucide-react";
 import { coreContracts } from "@ragents/host/api/contracts";
 import type { RunScriptListing } from "../../../server/src/chat-handler";
 import { useAccess } from "../AccessContext";
 import { ParameterForm, type ParameterValues } from "../ParameterForm";
 import { rpc } from "../rpc";
-import { StartTile } from "../StartTiles";
-import { Button, HeaderDropdown, HeaderLabel } from "../ui";
+import { Button, HeaderDropdown, HeaderLabel, InteractiveItem, Spinner } from "../ui";
 
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause);
 const noticeClass = "px-1 py-2 type-body text-muted-foreground";
 
 type Scripts = { readonly kind: "loading" } | { readonly kind: "ready"; readonly scripts: readonly RunScriptListing[] };
 
-/** "Run script" next to the window buttons: the scripts that may join the open run, as Start page items in a pop-out; a script with parameters asks for them there first. */
+/** "Run script" next to the window buttons: the scripts that may join the open run, in a list; a script with parameters asks for them there first. */
 export function RunScriptMenu({ runId }: { runId: string }) {
   const access = useAccess();
   const [open, setOpen] = useState(false);
@@ -57,10 +56,19 @@ export function RunScriptMenu({ runId }: { runId: string }) {
       <ParameterForm disabled={starting !== undefined} key={asking.id} onCancel={() => { setAsking(undefined); setError(undefined); }}
         onSubmit={(parameters) => startScript(asking.id, parameters)} parameters={asking.parameters} submitLabel={starting === asking.id ? "Starting ..." : "Start"} />
     </div>}
-    {!asking && scripts?.kind === "ready" && scripts.scripts.length > 0 && <ul aria-label="Run scripts" className="grid grid-cols-1 gap-2 @[480px]/header-dropdown:grid-cols-2">
-      {[...scripts.scripts.filter((script) => script.available), ...scripts.scripts.filter((script) => !script.available)].map((script) => <StartTile action="start"
-        description={(script.available ? script.description : script.reason) ?? ""} disabled={starting !== undefined || !script.available} fill
-        key={script.id} onClick={() => choose(script)} starting={starting === script.id} title={script.title} />)}
+    {!asking && scripts?.kind === "ready" && scripts.scripts.length > 0 && <ul aria-label="Run scripts" className="entry-list">
+      {[...scripts.scripts.filter((script) => script.available), ...scripts.scripts.filter((script) => !script.available)].map((script) => <li key={script.id}>
+        <InteractiveItem aria-busy={starting === script.id || undefined} aria-label={`Start ${script.title}`} data-script={script.title}
+          className="flex w-full items-start gap-2 text-left disabled:opacity-60" disabled={starting !== undefined || !script.available} onClick={() => choose(script)}>
+          <span data-slot="start-action" className="mt-0.5 flex shrink-0 items-center gap-1 text-primary">
+            {starting === script.id ? <><Spinner />Starting ...</> : <PlayIcon aria-hidden className="size-4" />}
+          </span>
+          <span className="grid min-w-0 gap-0.5">
+            <strong>{script.title}</strong>
+            <span className="text-muted-foreground">{script.available ? script.description : script.reason}</span>
+          </span>
+        </InteractiveItem>
+      </li>)}
     </ul>}
     {error && <p className="px-1 type-body text-destructive" role="alert">{error}</p>}
   </HeaderDropdown>;

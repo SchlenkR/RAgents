@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { coreContracts, type ChatContextUsage as ContextUsage } from "@ragents/host/api/contracts";
 import { rpc } from "../rpc";
 import { refreshOnChange } from "../lib/refresh-on-change";
-import { Button, cn, Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "../ui";
+import { Button, cn, Popover, PopoverContent, PopoverDescription, PopoverTrigger } from "../ui";
 
 const tokenCount = new Intl.NumberFormat("en-US");
 
@@ -23,11 +23,8 @@ export function ContextUsageControl({ usage, error }: { usage: ContextUsage | nu
           className={cn("transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none", nearCompaction ? "stroke-warning" : "stroke-primary")} />
       </svg>
     </PopoverTrigger>
-    <PopoverContent aria-label="Context usage" align="end" side="top" className="w-90 max-w-[calc(100vw_-_2rem)] gap-3 p-4">
-      <PopoverHeader>
-        <PopoverTitle>Context usage</PopoverTitle>
+    <PopoverContent aria-label="Context usage" align="end" side="top" className="w-90 max-w-[calc(100vw_-_2rem)]">
         <PopoverDescription>{current ? `${percentage}% of the context window` : error ? "Context usage unavailable" : "Loading context usage ..."}</PopoverDescription>
-      </PopoverHeader>
       {current && <>
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-base">
           <dt className="text-muted-foreground">{current.estimated ? "Used (estimated)" : "Used"}</dt><dd className="text-right font-mono tabular-nums">{tokenCount.format(current.tokens)}</dd>

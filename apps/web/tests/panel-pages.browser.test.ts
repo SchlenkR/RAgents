@@ -75,8 +75,10 @@ test("Home shows one server's runs and templates and sends each action to that s
     const templates=page.getByRole('button',{name:'Templates',exact:true});
     const item=(title:string)=>page.getByRole('menuitem',{name:new RegExp(title)});
     await templates.click();
-    assert.deepEqual((await page.getByRole('menuitem').allTextContents()).map((text)=>text.trim().split(/\s{2,}|\n/)[0]),
-      ['Collection board','Notes board','Discussion circle','Word game']);
+    const options=page.locator('[data-slot="dropdown-menu-content"]').getByRole('group').getByRole('menuitem');
+    await options.first().waitFor();
+    assert.deepEqual(await options.evaluateAll((items)=>items.map((entry)=>entry.getAttribute("aria-label"))),
+      ['Start Collection board','Start Notes board','Start Discussion circle','Start Word game']);
     await mkdir(shots,{recursive:true});
     await shoot(page,`${shots}start-1400.png`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -109,11 +111,16 @@ test("Home shows one server's runs and templates and sends each action to that s
     await page.locator('button[aria-label="Moderated round: good collaboration"]').waitFor();
     assert.equal(await page.locator('button[aria-label="Editorial workshop: landing page"]').count(),0,'replacing the server replaces its content');
     assert.equal(await page.getByRole('list',{name:'Runs',exact:true}).getByRole('listitem').count(),2);
-    assert.equal(await templates.locator(':scope > li > button').first().getAttribute('data-tile'),'Discussion circle');
-    assert.equal(await tile('Discussion circle').getByText('Default').count(),1);
-    assert.equal(await tile('Discussion circle').count(),1,'the default is shown once');
-    assert.equal(await tile('New chat').count(),0);
-    await tile('Discussion circle').click();
+    const primary=page.getByRole('button',{name:'Start Discussion circle',exact:true});
+    await primary.waitFor();
+    assert.equal(await page.getByRole('button',{name:'New chat',exact:true}).count(),0);
+    await templates.click();
+    await options.first().waitFor();
+    assert.equal(await options.count(),3);
+    assert.equal(await item('Discussion circle').count(),0,'the default is offered only as the direct action');
+    await page.keyboard.press('Escape');
+    await options.first().waitFor({state:'hidden'});
+    await primary.click();
     assert.deepEqual(await sent(page),{action:'newRun',name:'core',entryId:'ragents.reference.circle'});
     await page.setViewportSize({width:900,height:1100});
     await shoot(page,`${shots}start-default-900.png`);
@@ -325,7 +332,7 @@ test("a long run title stays within the panel width and the page scrolls vertica
   }finally{await browser.close()}
 });
 
-for (const width of [380, 900, 1600, 2600]) {
+for (const width of [320, 380, 584, 900, 1600, 2600]) {
   test(`Server uses the shared centered panel column at ${width}px`, {skip, timeout:120_000}, async () => {
     const url = await preparePage({theme:"dark", page:"connections", profileSuggestions:[], connections:all});
     const browser = await launch();
@@ -337,7 +344,8 @@ for (const width of [380, 900, 1600, 2600]) {
         const rect = list.getBoundingClientRect();
         const main = document.querySelector("main")!;
         return {width:rect.width, left:rect.left, hostWidth:main.clientWidth, bottomPadding:parseFloat(getComputedStyle(main).paddingBottom),
-          expectedPadding:12 * parseFloat(getComputedStyle(main).getPropertyValue("--spacing")) * parseFloat(getComputedStyle(document.documentElement).fontSize),
+          sidePadding:parseFloat(getComputedStyle(main).paddingLeft), top:list.getBoundingClientRect().top,
+          rows:[...list.children].map((row)=>({padding:getComputedStyle(row).paddingBlock, border:getComputedStyle(row).borderTopWidth})),
           overflow:main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth};
       });
       await mkdir(shots, {recursive:true});
@@ -345,10 +353,42 @@ for (const width of [380, 900, 1600, 2600]) {
       assert.ok(metrics.width > 0 && metrics.width <= 1280);
       assert.ok(Math.abs(metrics.left - (metrics.hostWidth - metrics.width) / 2) < 2);
       assert.equal(metrics.overflow, false);
-      assert.ok(Math.abs(metrics.bottomPadding - metrics.expectedPadding) < 0.01, JSON.stringify(metrics));
+      assert.equal(metrics.sidePadding, 8);
+      assert.equal(metrics.bottomPadding, 48);
+      assert.equal(metrics.rows.length, all.length);
+      assert.ok(metrics.rows.every((row, index) => row.padding === "12px" && row.border === (index === 0 ? "0px" : "1px")));
+      for (const name of ["Open setting", "New server"]) {
+        const action = await page.getByRole("button", {name, exact:true}).boundingBox();
+        assert.ok(action && action.y + action.height <= metrics.top, "Server actions stay above the list.");
+      }
     } finally { await browser.close(); }
   });
 }
+
+test("a missing host value is offered once, next to the profile that needs it", {skip, timeout:120_000}, async () => {
+  const profile = {...developer, state:{kind:"failed", message:"Missing token"},
+    missingEnvironment:{variable:"DEMO_TOKEN", section:"demo", key:"token"}};
+  const url = await preparePage({theme:"dark", page:"connections", profileSuggestions:[], connections:[profile],
+    missingSecrets:["DEMO_TOKEN", "OTHER_TOKEN"]});
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({viewport:{width:320, height:820}});
+    await page.goto(url);
+    const row = page.getByRole("listitem").filter({hasText:"developer"});
+    await row.getByRole("alert").filter({hasText:"DEMO_TOKEN"}).waitFor();
+    const set = page.getByRole("button", {name:/^Set value for DEMO_TOKEN/});
+    assert.equal(await set.count(), 1);
+    await row.getByRole("button", {name:"Set value for DEMO_TOKEN and restart developer"}).click();
+    assert.deepEqual(await sent(page), {action:"setSecret", name:"DEMO_TOKEN", connection:"developer"});
+    await row.getByRole("button", {name:"Retry", exact:true}).click();
+    assert.deepEqual(await sent(page), {action:"retry", name:"developer"});
+    await page.getByRole("button", {name:"Set value for OTHER_TOKEN", exact:true}).click();
+    assert.deepEqual(await sent(page), {action:"setSecret", name:"OTHER_TOKEN"});
+    await setConnections(page, [developer]);
+    await page.getByRole("button", {name:"Set value for DEMO_TOKEN", exact:true}).waitFor();
+    assert.equal(await set.count(), 1);
+  } finally { await browser.close(); }
+});
 
 test("Runs saves every sharing choice immediately, keeps the returned state open and restores a refused change",{skip,timeout:120_000},async()=>{
   const sharedRuns=[
@@ -435,7 +475,7 @@ test("Runs saves every sharing choice immediately, keeps the returned state open
 });
 
 for(const width of [1400,360,320]){
-  test(`Runs sharing uses the same square dropdown content at ${width}px and a page anchor if its row disappears`,{skip,timeout:90_000},async()=>{
+  test(`Runs sharing uses the common dropdown frame at ${width}px and a page anchor if its row disappears`,{skip,timeout:90_000},async()=>{
     const own={...run('own','Own review','idle',1),canShare:true};
     const connection={...workshop,runs:[own],canDelete:true};
     const url=await preparePage({theme:'light',page:'runs',profileSuggestions:[],connections:[connection]});
@@ -461,14 +501,21 @@ for(const width of [1400,360,320]){
       assert.ok(row&&bounds);
       assert.ok(Math.abs(bounds.y-row.y-row.height-8)<1||Math.abs(bounds.y+bounds.height+8-row.y)<1,'sharing stays anchored to its row when available space flips it');
       assert.ok(bounds.x>=7&&bounds.x+bounds.width<=width-7,'the sharing dropdown stays in the viewport');
-      const style=await panel.evaluate((element)=>{
-        const computed=getComputedStyle(element);
-        return{corners:[computed.borderTopLeftRadius,computed.borderTopRightRadius,computed.borderBottomLeftRadius,computed.borderBottomRightRadius],
-          padding:[computed.paddingTop,computed.paddingRight,computed.paddingBottom,computed.paddingLeft],related:(() => { const probe = document.createElement("div"); probe.style.padding = "calc(var(--spacing) * 2)"; document.body.append(probe); const value = getComputedStyle(probe).paddingTop; probe.remove(); return value; })(),overflow:element.scrollWidth>element.clientWidth};
-      });
-      assert.deepEqual(style.corners,['0px','0px','0px','0px']);
-      assert.deepEqual(style.padding,Array(4).fill(style.related));
-      assert.equal(style.overflow,false);
+      await panel.locator('[data-slot="popup-header"]').getByRole('button',{name:'Close share run',exact:true}).waitFor();
+      assert.equal(await panel.locator('[data-slot="card"]').count(),0);
+      for(const corners of ["round","tight"]){
+        await page.evaluate((value)=>{document.documentElement.dataset.corners=value},corners);
+        const style=await panel.evaluate((element)=>{
+          const computed=getComputedStyle(element);
+          return{radius:computed.getPropertyValue("--radius").trim(),
+            corners:[computed.borderTopLeftRadius,computed.borderTopRightRadius,computed.borderBottomLeftRadius,computed.borderBottomRightRadius],
+            padding:[computed.paddingTop,computed.paddingRight,computed.paddingBottom,computed.paddingLeft],overflow:element.scrollWidth>element.clientWidth};
+        });
+        assert.equal(style.radius,corners==="round"?"4px":"2px");
+        assert.deepEqual(style.corners,Array(4).fill(style.radius));
+        assert.deepEqual(style.padding,Array(4).fill("8px"));
+        assert.equal(style.overflow,false);
+      }
       assert.notEqual(await panel.getAttribute('aria-modal'),'true');
       assert.equal(await page.locator('[data-slot="popover-backdrop"]:visible').count(),1);
       assert.equal(await trigger.getAttribute('aria-expanded'),'true');

@@ -1,6 +1,6 @@
-import { FolderOpenIcon } from "lucide-react";
+import { CheckIcon, FolderOpenIcon } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button, InteractiveItem, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, ToggleGroup, ToggleGroupItem } from "../ui";
+import { Button, InteractiveItem, Dialog, DialogContent, Input, Label, ToggleGroup, ToggleGroupItem } from "../ui";
 import { busyState } from "./connection-state";
 import type { ConnectionKind, ConnectionView, PanelAction, PanelState } from "./contract";
 import { LoginForm } from "./LoginForm";
@@ -16,9 +16,8 @@ const fileNameOf = (profileFile: string): string => profileFile.split(/[/\\]/).p
 
 function PanelDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <Dialog onOpenChange={(next) => { if (!next) onClose(); }} open>
-    <DialogContent className="gap-3" scope="page" size="small">
-      <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-      {children}
+    <DialogContent heading={title} scope="page" size="medium">
+      <div className="@container/form grid min-h-0 grid-cols-1 gap-3 overflow-auto">{children}</div>
     </DialogContent>
   </Dialog>;
 }
@@ -93,36 +92,36 @@ export function ConnectionDialog({ state, connection, onClose, send }: {
       : { action: "updateProfile", name: connection.name, newName: name, profileFile });
   };
   return <PanelDialog onClose={onClose} title={connection ? `Edit ${connection.name}` : "New server"}>
-    <form className="grid gap-3" onSubmit={submit}>
+    <form className="grid min-w-0 grid-cols-1 gap-3" onSubmit={submit}>
       <ToggleGroup aria-label="Server type" size="sm" value={[kind]} onValueChange={([value]) => { if (value) setKind(value); }}>
         <ToggleGroupItem value="server">Server</ToggleGroupItem>
         <ToggleGroupItem value="profile">Local profile</ToggleGroupItem>
       </ToggleGroup>
-      {kind === "server"
-        ? <div className="grid gap-2"><Label htmlFor="connection-url">Address</Label><Input id="connection-url" onChange={(event) => setUrl(event.target.value)} placeholder="https://workshop.example.com" value={url} /></div>
-        : <div className="grid gap-2">
-          <Label htmlFor="connection-profile-file">Profile file</Label>
-          <div className="flex items-center gap-2">
-            <Input aria-label="Profile file" className="min-w-0 flex-1 font-mono text-sm" id="connection-profile-file" onChange={(event) => setProfileFile(event.target.value)} placeholder="~/repos/RAgents/ragents.config.core.ts" aria-description={profileFile} value={profileFile} />
-            <Button className="flex-none" onClick={() => send({ action: "pickProfile" })} size="sm" type="button" variant="secondary"><FolderOpenIcon data-icon="inline-start" />Choose file ...</Button>
-          </div>
-          {state.profileSuggestions.length > 0 && <>
-            <p className="type-body text-muted-foreground">Found in the host folder, click one to use it:</p>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">
-              {state.profileSuggestions.map((file) => <li key={file}>
-                <InteractiveItem aria-pressed={profileFile === file} className="flex w-full min-w-0 flex-col gap-0.5 rounded-md border border-border-soft px-3 py-2 text-left" onClick={() => takeProfile(file)} type="button">
-                  <strong className="truncate type-item">{profileNameOf(file)}</strong>
-                  <span className="truncate font-mono type-meta text-muted-foreground" aria-label={file}>{fileNameOf(file)}</span>
-                </InteractiveItem>
-              </li>)}
-            </ul>
-          </>}
-        </div>}
-      <div className="grid gap-2">
+      <div className="form-row">
         <Label htmlFor="connection-name">Name</Label>
         <Input id="connection-name" onChange={(event) => setName(event.target.value)} placeholder={kind === "server" ? "Workshop" : "core"} value={name} />
-        {kind === "profile" && <span className="type-meta text-muted-foreground">taken from the file name, can be changed</span>}
+        {kind === "profile" && <span className="type-meta text-muted-foreground @[360px]/form:col-start-2">taken from the file name, can be changed</span>}
       </div>
+      {kind === "server"
+        ? <div className="form-row"><Label htmlFor="connection-url">Address</Label><Input id="connection-url" onChange={(event) => setUrl(event.target.value)} placeholder="https://workshop.example.com" value={url} /></div>
+        : <div className="form-row">
+          <Label htmlFor="connection-profile-file">Profile file</Label>
+          <div className="flex min-w-0 items-center gap-1">
+            <Input aria-label="Profile file" className="min-w-0 flex-1 font-mono text-sm" id="connection-profile-file" onChange={(event) => setProfileFile(event.target.value)} placeholder="/home/user/project/ragents.config.core.ts" aria-description={profileFile} value={profileFile} />
+            <Button className="flex-none" onClick={() => send({ action: "pickProfile" })} aria-label="Choose file ..." size="icon-sm" type="button" variant="ghost"><FolderOpenIcon /></Button>
+          </div>
+        </div>}
+      {kind === "profile" && state.profileSuggestions.length > 0 && <div className="grid gap-1">
+        <strong>Host folder</strong>
+        <ul className="grid min-w-0 gap-1">
+          {state.profileSuggestions.map((file) => <li className="min-w-0" key={file}>
+            <InteractiveItem aria-pressed={profileFile === file} className="flex w-full min-w-0 items-center gap-2 rounded-md p-1 text-left" onClick={() => takeProfile(file)} type="button">
+              <CheckIcon aria-hidden className={profileFile === file ? "size-4 shrink-0" : "invisible size-4 shrink-0"} />
+              <span className="min-w-0 font-mono [overflow-wrap:anywhere]" aria-label={file}>{fileNameOf(file)}</span>
+            </InteractiveItem>
+          </li>)}
+        </ul>
+      </div>}
       {connection?.kind === kind && value.trim() === connection.address && <WorkstationSecrets connection={connection} send={send} />}
       {state.problem && <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{state.problem}</p>}
       <div className="mt-1 flex flex-wrap justify-end gap-2">

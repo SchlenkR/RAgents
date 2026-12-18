@@ -233,6 +233,10 @@ test("shared control sizes, searchable dropdowns and multi-value filters work in
       assert.ok(bounds && bounds.width <= available.width && bounds.x + bounds.width <= available.x + available.width, `${label}: fits a narrow pane`);
     }
     assert.equal(await beta.getAttribute("aria-label"), "Beta follow-up", "segment labels retain their full accessible name");
+    for (const segment of await stages.getByRole("button").all()) {
+      assert.equal(await segment.evaluate((item) => item.scrollWidth <= item.clientWidth + 1 && item.scrollHeight <= item.clientHeight + 1), true,
+        "short filter labels and counts remain readable on wrapped rows");
+    }
     await page.setViewportSize({ width: 1560, height: 900 });
   });
 

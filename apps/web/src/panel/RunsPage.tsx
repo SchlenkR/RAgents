@@ -1,7 +1,7 @@
 import { CheckSquareIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { newestRuns } from "../run-overview";
-import { StartMenu } from "../StartTiles";
+import { StartMenu } from "../StartMenu";
 import { Button, OverflowTabs, OverflowTabsList, TabsContent, Toggle } from "../ui";
 import { SearchInput } from "../ui/search-input";
 import type { PanelAction, PanelState } from "./contract";

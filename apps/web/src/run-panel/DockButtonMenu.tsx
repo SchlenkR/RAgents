@@ -19,7 +19,7 @@ export function DockButtonMenu({ children, destination, onMove }: {
     }} render={children} />
     <ContextMenu.Portal>
       <ContextMenu.Positioner className="z-[110] outline-none">
-        <ContextMenu.Popup className={`${dropdownPanelStyle} min-w-32 p-1 outline-none`} ref={popup}>
+        <ContextMenu.Popup className={`${dropdownPanelStyle} flex min-w-32 flex-col outline-none`} ref={popup}>
           <DropdownMenuItem onClick={onMove}>Move to {destination}</DropdownMenuItem>
         </ContextMenu.Popup>
       </ContextMenu.Positioner>

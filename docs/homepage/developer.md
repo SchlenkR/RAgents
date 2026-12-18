@@ -1338,7 +1338,8 @@ const settingsUi = {
   id: "ragents.example",
   settings: [{
     id: "ragents.example.preferences",
-    label: "Appearance",
+    label: "List spacing",
+    rowDescription: "Reduce the space between items in the project list.",
     category: "appearance",
     readRight: "ragents.example.read",
     order: 100,
@@ -1347,13 +1348,15 @@ const settingsUi = {
 } satisfies WebPlugin;
 ```
 
+Set rowDescription for a single setting. Its label and description appear beside the controls on wide screens and above them on narrow screens. Omit it for a section with its own heading.
+
 category: models shows the contribution under Models, appearance under Appearance. Without category, it stays with its plugin. The form areas load independently of the technical contribution catalog.
 
 readRight hides the contribution without the named permission; without it, settings.read applies. The component checks its write permission with useAccess, and the server route additionally with requiredRights.
 
 The example keeps the value only locally. Settings receives no props; the plugin connects its component itself to configuration, shared state, and its own server routes. Identifiers are globally unique; order is optional and 0 by default. Without an active plugin, no settings area is included.
 
-Contract fields: web.settings, settings.id, settings.label, settings.category, settings.readRight, settings.order, settings.Settings.
+Contract fields: web.settings, settings.id, settings.label, settings.rowDescription, settings.category, settings.readRight, settings.order, settings.Settings.
 
 ### Operate start options and guides
 
@@ -2317,6 +2320,7 @@ Source in the repository: apps/web/src/PluginRegistry.tsx
 
 ```typescript
 export interface SettingsContribution {
+  rowDescription?: string;
   category?: "models" | "appearance";
   readRight?: string;
   id: string;

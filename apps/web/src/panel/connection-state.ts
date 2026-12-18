@@ -15,10 +15,9 @@ export const connectionState = (connection: ConnectionView): ConnectionStateName
   }
 };
 
-/** Why a missing environment variable holds up the start: which one, what the profile needs it for, and where its value belongs. */
+/** Why a missing environment variable holds up the start: which one and what the profile needs it for. */
 const missingEnvironmentDetail = (missing: MissingEnvironment): string =>
-  `The environment variable ${missing.variable} is not set; the configuration requires it for ${missing.section}.${missing.key}. `
-  + "Store its value as a secret in VS Code; it stays in the SecretStorage and goes into the host's environment on the next start.";
+  `${missing.variable} has no value. The profile needs it for ${missing.section}.${missing.key}.`;
 
 /** The reason that belongs to the state; it appears below the server's row. */
 export const stateDetail = (connection: ConnectionView): string | undefined => {

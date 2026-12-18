@@ -1,16 +1,16 @@
 import { useState, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react";
-import { XIcon } from "lucide-react";
-import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 type DropdownAnchor = HTMLElement | { contextElement: HTMLElement; getBoundingClientRect: () => DOMRect };
 // The whole header stays bright and usable, so every header control looks and works alike; only what lies below it dims.
 const belowHeader = "absolute inset-x-0 top-full bottom-auto h-screen";
 
-export function HeaderDropdown({ open, onOpenChange, label, trigger, anchor, children, id, initialFocus, keepMounted, role = "dialog", variant = "default", ref }: {
+export function HeaderDropdown({ open, onOpenChange, label, heading, headerActions, trigger, anchor, children, id, initialFocus, keepMounted, role = "dialog", variant = "default", ref }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   label: string;
+  heading?: ReactNode;
+  headerActions?: ReactNode;
   trigger?: ReactElement;
   anchor?: () => DropdownAnchor | null;
   children: ReactNode;
@@ -50,18 +50,15 @@ export function HeaderDropdown({ open, onOpenChange, label, trigger, anchor, chi
   }} open={open}>
     {trigger && <PopoverTrigger ref={setButton} render={trigger} />}
     <PopoverContent align={side()} alignOffset={variant === "default" ? 8 : 0} anchor={boundary} aria-label={label}
-      className={`@container/header-dropdown min-h-0 min-w-0 max-h-(--header-dropdown-height) gap-2 overflow-hidden rounded-none p-2 [--popout-body-width:100cqw] [--popout-body-height:calc(var(--header-dropdown-height)_-_3.25rem)] ${width} ${variant === "chat"
+      className={`@container/header-dropdown min-h-0 min-w-0 max-h-(--header-dropdown-height) overflow-hidden [--popout-body-width:100cqw] [--popout-body-height:calc(var(--header-dropdown-height)_-_3.25rem)] ${width} ${variant === "chat"
         ? "h-(--header-dropdown-height) [--header-dropdown-height:min(max(calc(var(--ragents-viewport-height,100dvh)*0.8),320px),var(--available-height))]"
         : "[--header-dropdown-height:min(calc(var(--ragents-viewport-height,100dvh)*0.7),560px,var(--available-height))]"}`}
+      heading={heading ?? label} headerActions={headerActions} closeLabel={`Close ${label.toLowerCase()}`}
       collisionAvoidance={variant === "chat" ? { side: "none", align: "shift" } : undefined}
       backdropClassName={header ? belowHeader : undefined} collisionPadding={8} container={header} data-slot="header-dropdown" dim
       finalFocus={trigger ? undefined : () => element() ?? true}
       id={id} initialFocus={initialFocus} keepMounted={keepMounted} ref={ref} role={role} side="bottom">
-      {variant !== "search" && <div className="flex h-7 flex-none items-center justify-between gap-2">
-        <strong className="min-w-0 truncate type-item">{label}</strong>
-        <Button aria-label={`Close ${label.toLowerCase()}`} onClick={() => onOpenChange(false)} size="icon-sm" variant="ghost"><XIcon /></Button>
-      </div>}
-      <div className={`flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto [overflow-wrap:anywhere] ${variant === "chat" ? "flex-1" : ""}`}>
+      <div className={`flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto [overflow-wrap:anywhere] ${variant === "chat" ? "flex-1" : ""}`}>
         {children}
       </div>
     </PopoverContent>

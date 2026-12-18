@@ -67,7 +67,6 @@ export const webPlugin: WebPlugin = {
     available: (session) => runViewFrom(session.runView) !== undefined,
   }, {
     id: "ragents.orchestration.journal",
-    hosts: ["browser"],
     readRight: "runs.inspect",
     label: "Journal",
     order: 90,

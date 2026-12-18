@@ -453,7 +453,7 @@ Runs is the standard home in both the browser and VS Code. The Runs entry stays 
 header. The logo opens the home, which a plugin can also provide.
 To start work, choose the server's default template or "New chat" beside the run views.
 "New chat" opens an empty run where you can write your task. Open "Templates" for other
-permitted skills and scripts. In wide windows the same choices appear as tiles under "New run".
+permitted skills and scripts.
 Some templates collect values in a setup dialog first ("Set up"). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 "Start", or choose "Create run". Merely confirming a detail does not start
@@ -499,9 +499,9 @@ new level before its next model call. Embedded and multi-user servers require se
 protection for everyone ([operations.md](../operations.md#server-process-sandbox)).
 
 For a path outside the current read or write allowance, the agent can use `request_access` with the path, "read" or
-"write", and its reason. The "Access request" card shows the resolved path and "Read only" or
-"Read and write". "Allow" permits that path; for an existing file, "Allow folder" permits its
-containing folder; "Deny" refuses it. Only the run's owner can answer. On the server the owner
+"write", and its reason. The request shows the resolved path beside "Read only" or
+"Read and write". "Allow" permits that path. For an existing file, choose "Allow file" to
+permit just the file or "Allow folder" to permit its containing folder. "Deny" refuses it. Only the run's owner can answer. On the server the owner
 also needs permission to choose full access. A folder grant includes its contents; allowing one
 file does not allow its neighbours. Write access also permits reading and can target a file that
 does not exist yet; read access requires an existing path. Roots, homes, secret locations, the

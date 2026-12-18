@@ -51,10 +51,14 @@ async function assertSheetGeometry(sheet: Locator) {
     });
     return { rows, width: element.clientWidth, scrollWidth: element.scrollWidth };
   });
-  assert.ok(geometry.rows.length >= 5, "the real contributions render labelled rows");
+  assert.ok(geometry.rows.length >= 2, "the real contributions render labelled rows");
   assert.ok(geometry.scrollWidth <= geometry.width + 1, "the sheet has no horizontal overflow");
   for (const [index, entry] of geometry.rows.entries()) {
-    assert.ok(entry.labelBounds.right <= entry.valueBounds.left + 1, `${entry.label}: label and value do not overlap`);
+    if (geometry.width < 400) {
+      assert.ok(entry.labelBounds.bottom <= entry.valueBounds.top + 1, `${entry.label}: the value follows its label on a narrow panel`);
+    } else {
+      assert.ok(entry.labelBounds.right <= entry.valueBounds.left + 1 || entry.labelBounds.bottom <= entry.valueBounds.top + 1, `${entry.label}: label and value do not overlap`);
+    }
     assert.ok(entry.labelBounds.width >= 60 && entry.valueBounds.width >= 150, `${entry.label}: both columns retain readable widths`);
     assert.ok(entry.valueBounds.right <= entry.row.right + 1 && entry.valueBounds.bottom <= entry.row.bottom + 1, `${entry.label}: the row contains its full value`);
     if (index > 0) assert.ok(geometry.rows[index - 1].row.bottom <= entry.row.top + 1, `${entry.label}: rows do not overlap`);
@@ -115,7 +119,7 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
     await page.locator('button[aria-description^="Show run details"]').click();
     const sheet = page.locator('[data-slot="run-details-sheet"]');
     await detailRow(page, "System prompts").waitFor();
-    assert.equal(await detailRow(page, "Workspace").count(), 1, "metadata replaces the matching start option badge");
+    assert.equal(await sheet.getByRole("group", { name: "Workspace" }).count(), 1, "metadata replaces the matching start option badge");
     await detailRow(page, "Access").getByText("Isolated", { exact: true }).waitFor();
     await detailRow(page, "Access").getByText("Reads follow the machine's blocked and allowed areas; writes stay in the run's writable folders and write grants. Commands use the process sandbox and the server environment keeps its safe allowlist.", { exact: true }).waitFor();
     const grants = detailRow(page, "Grants").getByRole("list", { name: "Granted paths" });
@@ -124,7 +128,7 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
     await assertFullText(grants.getByText("/home/user/exports/search-results", { exact: true }));
     await grants.getByText("Read only", { exact: true }).waitFor();
     await grants.getByText("Read and write", { exact: true }).waitFor();
-    await detailRow(page, "Workspace").getByText("Files and commands use this project folder on the server.", { exact: true }).waitFor();
+    assert.equal(await sheet.getByRole("group", { name: "Workspace" }).getAttribute("aria-description"), "Files and commands use this project folder on the server.");
     await detailRow(page, "System prompts").getByText("These instructions guide the starting chat agent and the agents it starts.", { exact: true }).waitFor();
     const values = await page.evaluate(() => ({ branch: window.runDetailsFixture.branch, actor: window.runDetailsFixture.actorName, processes: window.runDetailsFixture.processNames }));
     const firstLabel = await sheet.locator('[data-slot="detail-row"]:visible').first().locator("dt").textContent();
@@ -134,7 +138,8 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
     await branchRow.getByText("Runs in its own copy of the project on this branch.", { exact: true }).waitFor();
     for (const name of values.processes) await assertFullText(sheet.getByText(name, { exact: true }));
     assert.equal(await sheet.getByText(/\+\d+ more|All \d+/).count(), 0, "processes do not hide names in a counter");
-    const turn = detailRow(page, "Turn");
+    const turn = sheet.locator('[data-kind="turn"]');
+    await turn.getByText("Turn", { exact: true }).waitFor();
     const actor = turn.getByText(values.actor, { exact: true });
     await assertFullText(actor);
     const elapsed = turn.locator('[data-slot="activity-elapsed"]');

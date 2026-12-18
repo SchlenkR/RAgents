@@ -190,6 +190,21 @@ test("browser-only tool contributions stay out of the VS Code rail", async (cont
   assert.match(vscode, /aria-label="Files"/);
 });
 
+test("status contributions appear only in the browser, and the journal has a tab in both hosts", async (context) => {
+  fakeWindow(context);
+  const { PluginChat } = await import("../src/PluginChat.tsx");
+  const { PluginRegistry } = await import("../src/PluginRegistry.tsx");
+  const { webPlugin } = await import("../../../plugins/ragents.orchestration/web/index.tsx");
+  const status = { id: "state", order: 1, Status: () => createElement("i", null, "status contribution") };
+  const registry = new PluginRegistry({
+    brand: { title: "Test" }, product: { id: "test", title: "Test" }, startEntries: [],
+    plugins: [{ id: "test", sessionStatus: [status], workspaceTabs: [tab("files", "Files", 1)] }],
+  });
+  const content = createElement(PluginChat, { registry, session: { id: "run-a", title: "Run", updatedAt: 0 } });
+  assert.doesNotMatch(renderToStaticMarkup(inVsCode(content)), /status contribution/);
+  assert.equal(webPlugin.workspaceTabs?.find(({ label }) => label === "Journal")?.hosts, undefined);
+});
+
 test("the Files tab offers only the file storage without a reachable workspace", async () => {
   const { FileBrowserPanel } = await import("../../../plugins/ragents.workspace/web/FileBrowser.tsx");
   const render = (workspaceAccessible: boolean) => renderToStaticMarkup(createElement(FileBrowserPanel, {

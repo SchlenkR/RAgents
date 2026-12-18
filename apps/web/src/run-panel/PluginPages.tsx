@@ -29,8 +29,8 @@ export function PageButtons({ active, children, onOpen, pages }: {
 /** The open plugin page as plain content in the main area, which scrolls as a whole like Start. */
 export function PluginPage({ onOpenRun, page }: { onOpenRun: (runId: string) => void; page: PageContribution }) {
   return (
-    <main aria-label={page.title} className="relative h-full min-w-0 overflow-y-auto px-3 pb-12 [scrollbar-gutter:stable]" data-plugin-page={page.id} tabIndex={-1}>
-      <div className="@container/panel mx-auto w-full min-w-0 pt-3">
+    <main aria-label={page.title} className="relative h-full min-w-0 overflow-y-auto px-2 pb-12 [scrollbar-gutter:stable]" data-plugin-page={page.id} tabIndex={-1}>
+      <div className="@container/panel mx-auto w-full min-w-0 pt-2">
         <RenderBoundary resetKeys={[page]} title={`The page ${page.title} could not be displayed`}>
           <page.Page onOpenRun={onOpenRun} />
         </RenderBoundary>

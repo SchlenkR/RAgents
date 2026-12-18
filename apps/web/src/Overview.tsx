@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, type ComponentType } from "react";
-import { Card, DialogTitle } from "./ui";
 import { Modal } from "./ui/modal";
 import type { OverviewPanelContext, OverviewPanelContribution, PluginRegistry } from "./PluginRegistry";
 
@@ -14,8 +13,6 @@ interface OverviewProps {
 
 const FOCUSABLE_SELECTOR =
   "button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
-
-const overviewSurfaceClass = "pointer-events-auto shadow-pop";
 
 /** The shared shell opens contributions placed in the overview. */
 export function Overview({ onBusy, onClose, onOpen, open, panels, registry }: OverviewProps) {
@@ -32,8 +29,7 @@ export function Overview({ onBusy, onClose, onOpen, open, panels, registry }: Ov
   }, [open]);
 
   return (
-    <Modal className="pointer-events-none flex h-[min(900px,100%)] w-[min(1440px,100%)] flex-col rounded-none bg-transparent p-0 ring-0" keepMounted onClose={onClose} open={open} scope="workspace" size="full">
-      <DialogTitle className="sr-only">Overview</DialogTitle>
+    <Modal heading="Overview" className="max-h-[900px] max-w-[1440px]" keepMounted onClose={onClose} open={open} scope="workspace" size="full">
       <div className="flex min-h-0 min-w-0 flex-1 gap-4 max-[900px]:flex-col" id="app-overview" ref={overviewRef}>
       {panels.map(({ id, Panel }) => (
         <OverviewPanelHost id={id} key={id} onBusy={onBusy} onClose={onClose} onOpen={onOpen} open={open} Panel={Panel} registry={registry} />
@@ -55,8 +51,8 @@ function OverviewPanelHost({ id, onBusy, onClose, onOpen, open, Panel, registry 
   const reportBusy = useCallback((busy: boolean) => onBusy(id, busy), [id, onBusy]);
   useEffect(() => () => onBusy(id, false), [id, onBusy]);
   return (
-    <Card className={`${overviewSurfaceClass} min-h-0 min-w-0 flex-1 gap-0 p-0`}>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <Panel onBusy={reportBusy} onClose={onClose} onOpen={onOpen} open={open} registry={registry} />
-    </Card>
+    </div>
   );
 }

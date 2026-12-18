@@ -8,6 +8,7 @@ import {
   countContributions,
   filterGroup,
   groupContributions,
+  pluginOverview,
   functionSurfaceLabel,
   settingsForCategory,
   type ContributionSource,
@@ -189,6 +190,19 @@ const groupOf = (groups: readonly PluginGroup[], id: string): PluginGroup => {
   assert.ok(found, `Group ${id} is missing`);
   return found;
 };
+
+test("the plugin overview keeps empty plugins and counts matching contributions by kind", () => {
+  const groups = groupContributions(settingsWith({
+    plugins: [{ id: "acme.files", requires: [], configuration: [] }, { id: "acme.empty", requires: [], configuration: [] }],
+    tools: [tool("one", "acme.files", "read", "Read a file"), tool("two", "acme.files", "write", "Save changes")],
+    skills: [skill("guide", "acme.files")],
+  }), sourceWith({}));
+  const files = { id: "acme.files", labels: ["Functions", "Skills"], total: 3 };
+  assert.deepEqual(pluginOverview(groups, ""), [files, { id: "acme.empty", labels: [], total: 0 }]);
+  assert.deepEqual(pluginOverview(groups, "FILES"), [files]);
+  assert.deepEqual(pluginOverview(groups, "  Changes "), [{ ...files, labels: ["Functions"], total: 1 }]);
+  assert.deepEqual(pluginOverview(groups, "unknown"), []);
+});
 
 test("template catalogs and their search omit unlisted entries", () => {
   const source = sourceWith({ startEntries: [

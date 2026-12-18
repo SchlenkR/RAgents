@@ -14,7 +14,7 @@ Runs is the standard home in both the browser and VS Code. The Runs entry stays 
 header. The logo opens the home, which a plugin can also provide.
 To start work, choose the server's default template or "New chat" beside the run views.
 "New chat" opens an empty run where you can write your task. Open "Templates" for other
-permitted skills and scripts. In wide windows the same choices appear as tiles under "New run".
+permitted skills and scripts.
 Some templates collect values in a setup dialog first ("Set up"). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 "Start", or choose "Create run". Merely confirming a detail does not start
@@ -60,9 +60,9 @@ new level before its next model call. Embedded and multi-user servers require se
 protection for everyone ([operations.md](operations.md#server-process-sandbox)).
 
 For a path outside the current read or write allowance, the agent can use `request_access` with the path, "read" or
-"write", and its reason. The "Access request" card shows the resolved path and "Read only" or
-"Read and write". "Allow" permits that path; for an existing file, "Allow folder" permits its
-containing folder; "Deny" refuses it. Only the run's owner can answer. On the server the owner
+"write", and its reason. The request shows the resolved path beside "Read only" or
+"Read and write". "Allow" permits that path. For an existing file, choose "Allow file" to
+permit just the file or "Allow folder" to permit its containing folder. "Deny" refuses it. Only the run's owner can answer. On the server the owner
 also needs permission to choose full access. A folder grant includes its contents; allowing one
 file does not allow its neighbours. Write access also permits reading and can target a file that
 does not exist yet; read access requires an existing path. Roots, homes, secret locations, the
@@ -203,7 +203,10 @@ In VS Code, Home and Runs stay within the selected environment; "Switch environm
 view title bar chooses another server or local profile.
 Settings and Help are buttons at the top right, shown according to your permissions; next to
 them, Sign out names your account for assistive technology, and VS Code adds Open in browser. A guided template opens
-only its guide as a dialog over Runs; closing it leaves Runs as it was.
+only its guide as a dialog over Runs. Closing it leaves Runs as it was.
+
+Help groups guide chapters by task. Choose a chapter or "Homepage" to open the bundled
+documentation inside the dialog. "Chapters" returns to the list.
 
 ## Run chat and inspection
 
@@ -235,9 +238,10 @@ If a panel fails, it shows the cause with Retry and Reload; other panels remain 
 A failed required plugin provider identifies the plugin and blocks the part that depends on it.
 Mini-app listing errors offer Retry and also retry briefly or when the connection returns.
 
-A document an agent shows appears as a card in the chat and opens in Documents: text it wrote,
-or a file, also an image, from the run's document store `@documents` or from the workspace, also
-one on a workstation. Documents renders Markdown and HTML, previews images, shows text as
+A document an agent shows appears in the chat with its title, format and line count when
+available. Select it to open Documents. The list shows each document once, even if an agent
+shared the same file several times. Documents can be text the agent wrote or files, including
+images, from the run's store `@documents` or its workspace on the server or workstation. Documents renders Markdown and HTML, previews images, shows text as
 source, and offers downloads for other files. Open file documents follow file changes, including
 Markdown, text, HTML, images, and downloads; a workspace file needs the permission to inspect the workspace. The
 "Reload document" button in the panel and expanded document reads it again and spins while
@@ -251,6 +255,8 @@ way; addresses with a scheme stay as written. Agents put reports and evidence un
 deliverables into the project, and move files between the two with `copy`. Documents lists the
 store by folder; Files shows it as a tree next to the working directory.
 
+Files keeps the folder tree above the preview. In a diff, the file path and counts of added and
+removed lines sit above each file's changes.
 The Files preview follows changes to the selected file and keeps its content visible while
 reloading, even when reads finish out of order. Markdown files open in "Rendered" view; switch
 to "Source" in the preview header to read their source. The choice stays with this Files panel
@@ -268,8 +274,9 @@ outside the image closes the viewer and returns focus to the preview.
 An agent's to-do list appears on its actor card with the
 completed items checked and the item in progress in its running form, such as "Running tests".
 
-Journal in the bottom status bar shows actual events, newest first, with search, expandable JSON,
-and more results on demand. Executions shows recorded TypeScript calls and their results.
+Activity lists each active step with its kind and elapsed time. Journal shows the newest events
+first, with the event name before the actor, time and sequence number. Search, expand an event
+to see its JSON or load more results on demand. Executions shows recorded TypeScript calls and their results.
 Its "Status" toolbar filter lets you select several state segments together, with the number of
 executions beside each state; "Clear" or no selected state means all states. Search narrows
 actor, code, or result.
@@ -522,8 +529,8 @@ storage. A system prompt of the same name in the plugin folder and in
 
 ## Skill templates in Runs
 
-The "Templates" menu lists skills by title and description. In wide windows each skill has
-a tile under "New run". Click anywhere on the tile to start or set up the skill. Categories
+The "Templates" menu lists skills by title and description.
+Click anywhere on an entry to start or set up the skill. Categories
 remain freely chosen template metadata. Every skill template contains a short, freely worded start task that describes the desired result
 without platform knowledge; its `description` explains what the demo is meant to show. The
 settings show the same prompt with a copy action. Format and rules of the templates are
@@ -626,7 +633,7 @@ The shared panel uses matte surfaces with rounded edges; page, bars, panels, car
 floating panels are clearly separated steps.
 Lavender marks the main actor, clay color other AI actors, mustard yellow
 TypeScript actors, and blue-gray the mini-apps. The fronts stay straight and even.
-Round buttons with an X close dialogs; a round arrow leads back to the previous view.
+The X closes a dialog. A back arrow returns to the previous view.
 Selected cards, rows, options, and tabs use a clearly tinted surface; hover stays subtler, and an
 open dropdown shows only a light fill. An expanded group row is not painted as selected.
 Maximize actions show selection through their icon and a subtle background, without a border
@@ -634,9 +641,9 @@ or ring. Keyboard focus shows a two-pixel ring. Status labels are colored text o
 for completion, red for failure, amber for attention, blue for information, and violet for
 ongoing work, in both light and dark appearance.
 Buttons, selectors, toggles, tabs, and text inputs share one corner radius, and at the same size one
-height, so they align in a toolbar. Dropdown panels, menus, and popovers float with a thin ring and a
-shadow and stay fully reachable even in narrow input and dialog areas; the large panels that hang
-from the header stay square.
+height, so they align in a toolbar. Dialogs, popovers and menus share a thin border and
+a heading with a close button. Longer entries have a divider between them. The title
+stays close to its description, even when the description spans several lines.
 Option groups are segmented controls with one rounded outline and thin dividers; the selected
 segment is filled.
 
@@ -678,8 +685,8 @@ Older messages show theirs when you point at them; the space is always reserved.
 The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
 monospace text follows the editor font family. Changes to those VS Code settings take effect
 in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
-input share the base size with line height 1.4. Other menus and dialogs use the base with
-line height 1.5. Labels and metadata outside the chat can use 85 percent of the base.
+input share the base size and line height of 1.4 with menus, dialogs and settings.
+Secondary information uses a quieter color.
 Markdown has the same typography in answers, documents, file previews and mini-apps.
 
 In the browser, "Zoom" under "Appearance" makes the whole interface smaller or larger: 80, 90,
@@ -732,10 +739,13 @@ The list includes text models and aliases from all configured providers that sup
 reasoning off. See "Model for automatic titles" in [profiles.md](spec/profiles.md) for
 defaults, storage, and error cases.
 
-"Appearance" contains the interface choice and the run panel settings. "Plugins" contains
-"By plugin" and "By capability" as technical catalogs with search. Clicking the
-owner opens the complete plugin page. "Runtime" shows technical facts,
-models, profiles, and the system prompt. Models and Appearance work independently of
+Each task in "Models" has its own row with the model and reasoning choices alongside its
+description. On narrow screens the choices move underneath. "Appearance" uses the same rows
+below the palette for shape, spacing and run panel options.
+In "Plugins", search the "By plugin" list and choose a plugin to see its contributions.
+Use the back arrow to return to the list. "By capability" groups matching contributions by
+owner. Clicking the owner opens the complete plugin page. "Runtime" shows server facts,
+paths with copy buttons, models, profiles and system prompts. Models and Appearance work independently of
 loading these catalogs. Plugin forms are additionally reachable at their plugin.
 
 ## Global coordinator
@@ -743,14 +753,15 @@ loading these catalogs. Plugin forms are additionally reachable at their plugin.
 With `ragents.overseer` in `host.PLUGINS`, the "Global coordinator" button sits to the right
 of the overview buttons. Its label gives way to the icon in a tight header.
 A click, or Enter or Space while it has
-focus, opens the conversation in the shared square header dropdown and dims the page below the
+focus, opens the conversation in the shared header dropdown and dims the page below the
 header; the header, with the button, stays bright. In the browser and VS Code, the panel
 opens directly below this button, aligned with its left edge, with a small viewport inset. It is
 up to 800 pixels wide and uses at least 80 percent of the viewport height when space permits;
 short windows limit it to the available height. The chat fills the panel, with the same composer
 as a run chat at the bottom. Its input gets the keyboard focus right away: Enter sends, Shift+Enter inserts a line,
-and attachments can be selected, dragged in, or pasted. Its toolbar holds details, model choice,
-reasoning, reset, send, and stop.
+and attachments can be selected, dragged in, or pasted. The input toolbar has detail, attachment,
+send and stop controls. Model, reasoning and reset sit in the header above the conversation.
+Times appear below the messages.
 This dropdown is the only place of the conversation; the home has no second coordinator chat.
 It belongs to the server shown by the browser or selected in VS Code and oversees that server's
 runs. Selecting another environment shows its own coordinator when installed, with a separate
@@ -766,7 +777,7 @@ next message starts a fresh conversation. On an error, a message stays visible;
 a started reset can be repeated and is completed after a server restart.
 There is no automatic reset.
 
-You choose model and reasoning level in the input toolbar below the history. You find the same selection
+You choose model and reasoning level in the dropdown header. You find the same selection
 in the settings under Models and at `ragents.overseer`. It is stored per profile
 and applies from the next work step; a running response is not
 switched. Other runs keep their models. An incompatible model, for example one without
@@ -834,7 +845,7 @@ agents can publish a package of their run the same way with `ragents.global-apps
 notifications can start further model work.
 
 Small views use compact layout spacing. Ask for an item title and status on one row and related
-facts on one muted metadata line; the app card already supplies its title. Plain headings and
+facts on one muted metadata line; the app entry already supplies its title. Plain headings and
 paragraphs also receive readable sizes and spacing from the frame.
 
 Apps live in separate rooms beside the coordinator's `main` room in your hidden global run.
@@ -844,10 +855,10 @@ state, logs, and triggers.
 Open Apps in the header to see your global mini-apps. The page is available when your profile
 includes `ragents.global-apps` and you may read it; its address is `page=ragents.global-apps`.
 It does not change the home. An empty page shows "No global apps yet.".
-Each app has its own card, and "Show app..." in any of your runs shows it there as a read-only
-window. A view displays the app's state and calls its functions; a headless app shows last run
-and next run. Every card shows its last output or result, including apps with views. Multiple
-views stay selectable within the same app. "Run now" starts a manual trigger even while triggers
+Each entry shows the app's status, latest output or result, last run and next run.
+On narrow screens the times and actions move below the description. A view displays the
+app's state and calls its functions. Multiple views stay selectable within the same app.
+"Show app..." in any of your runs shows it there as a read-only window. "Run now" starts a manual trigger even while triggers
 are paused. "Pause" stops new automatic inputs; "Resume" enables the triggers again. Accepted work
 can finish, and an app never overlaps itself. Leaving Apps keeps its programs and triggers running.
 
@@ -855,7 +866,7 @@ can finish, and an app never overlaps itself. Leaving Apps keeps its programs an
 recent log and offers "Remove". Permissions name server folders for reading or writing and HTTP
 hosts; an app without them gets no external access. Apps belong to the creating user; another
 user's apps do not appear on this page. Read-only access omits the app-management controls.
-A damaged app or one whose program is no longer active stays visible as its own card with
+A damaged app or one whose program is no longer active stays visible as its own entry with
 "Retry" and "Remove"; other apps remain usable.
 
 An app may be manual only or combine intervals, daily times, selected weekdays, and server file
@@ -865,10 +876,10 @@ and "Resume" clears that delay. Successful inputs commit domain state, while com
 file writes or HTTP calls cannot be rolled back by a later failure.
 
 An app that waits, such as a daily draft that waits for your approval, is a
-[state-aware program](homepage/guide-programs.html#state-aware-programs). Its card shows the next
+[state-aware program](homepage/guide-programs.html#state-aware-programs). Its entry shows the next
 wake as next run, and its view offers the answer while the program waits for it, for example
 "Approve" and "Reject"; an answer while nothing waits is refused. Every completed step runs only
-once, also across restarts. If a changed app no longer fits what it recorded, its card shows it
+once, also across restarts. If a changed app no longer fits what it recorded, its entry shows it
 blocked with the position and cause; the agent restores the code or creates the app under a new
 name.
 
@@ -970,7 +981,8 @@ the agent's usable, delegable `actor.input`; an app without that grant cannot be
 Run details lists the run's background processes and services with open ports, on
 the machine where the run works: with a workstation its processes, otherwise those of the
 server. With write permission, the small stop icon ends exactly the selected process instance.
-Every process name appears in full. Names, commands, and port controls wrap in narrow panels.
+Each entry shows its full name, command, process ID and any listening addresses. Commands
+and port controls wrap in narrow panels.
 During the request its button is blocked; errors stay visible at the entry. The next
 process state removes ended entries. When stopping and before deleting a run, the
 run's executor also cleans up marked processes without an open port, on the workstation as on the
@@ -1058,11 +1070,10 @@ The browser docking layout and addressee are stored per run in the browser. Star
 a run focuses its visible chat input once it is ready, including a remembered chat partner.
 Clicking or typing elsewhere while it loads cancels that focus request.
 
-The run title opens "Run details". Its panel reads as one column of labelled rows: label on the
-left, full value on the right, with a short explanation below it. A contributed branch can appear
-first, ahead of workspace and other facts. It includes all run metadata and start option badges
-(an option already shown as metadata appears once), the full run title, and any connection
-error or sharing access. Branches, paths, process names, and errors wrap as the panel narrows.
+The run title opens "Run details". The full title and any attention notice come first.
+Run metadata and start option badges follow, showing each option once. A contributed branch
+can appear ahead of the workspace. Connection errors and sharing access appear here too.
+Labels and values stack in narrow panels. Branches, paths, process names and errors wrap.
 The workspace says where files and commands run; access explains the file, command, and
 environment limits on that machine; "Grants" lists every approved path with "Read only" or
 "Read and write"; system prompts name their instructions and who receives them.
@@ -1070,22 +1081,20 @@ Running work shows the agent and elapsed time without overlapping. Processes app
 rows with their full names, open ports, and individual stop controls.
 "Stop run" sits in a separate footer below the facts and directly stops all work and background
 commands without confirmation, keeping actors available for your next message. A failure stays
-visible in full and can be retried. "Run details", "Run script", and "Share" use the same square dropdown below the header,
+visible in full and can be retried. "Run details", "Run script", and "Share" use the same dropdown below the header,
 up to 800 pixels wide with a small inset on the side of their button. Each dims the page below the header and keeps
 its content within the available width. The close button, Escape, or clicking outside closes it. Focus returns
 to its button unless it has moved elsewhere.
 
 With write rights, the code icon to the right of the window buttons opens "Run script".
-Its dropdown lists the run scripts you may start, in two columns when there is room
-and one column in narrow panels.
-The scripts appear as compact cards with title, two lines of
-description, and an always-visible play icon at the top right; hover or keyboard focus emphasizes
-the icon, and the whole card starts the script. Those you can start come first, the others
+The dropdown lists scripts in a single column. Each entry has a play icon beside its name and
+the full description below the name. Click anywhere on an entry to select it.
+Those you can start come first, the others
 follow greyed out with the reason when a script cannot
 join this run, because its `RUN.md` does not set `embeddable: true` or because it fixes a start
-option to a value the run does not have. A click starts it inside the run without a start value;
-its card shows a spinner and "Starting ..." in the icon position and the other cards are
-locked until the server accepts the start, then the list closes;
+option to a value the run does not have. A script with parameters asks for values first.
+Other scripts start immediately. A spinner and "Starting ..." show progress while further
+starts are locked. Once the server accepts the start, the list closes and
 the primary actor stays, every start gets a room of its own with its own participants (`name`,
 `name-2`, ...), its main view becomes available as an app, and its output and summary appear in
 the chat as `@room.handle: ...`. If the start is refused,
@@ -1114,7 +1123,7 @@ there or use "Close area". Moving all windows into another area removes their em
 Each tab's X closes that window. Only empty areas have an additional X, when another area
 remains. Chat can be closed too. By default, the run header lists Chat, every plugin view shown as a
 window, and every app as buttons with their existing icons, whether shown or not; the button of a
-visible window appears pressed.
+visible window has bright text and an icon in the accent color. Closed windows are muted.
 Clicking a closed window restores it as a tab in its remembered group if that group still
 exists. If the group was removed, it splits the largest visible window by the same rule.
 Clicking a window that waits as a background tab brings that tab to the front.
@@ -1289,8 +1298,8 @@ Opening the same workspace twice joins the first host. When its window closes, a
 window starts a replacement. If the host crashes, choose **Retry** in the owning window.
 When versions differ, close or update the window named by the message and retry.
 
-On **Server**, **Other RAgents hosts on this machine** lists the other local hosts with their
-workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
+On **Server**, **Other hosts running on this computer** lists hosts that other windows or
+commands started, with their workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
 a new snapshot. This list is read-only. Before starting, the extension provisions the profile's
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
 to start while its built-in bundles or its web interface are outdated and names the build
@@ -1363,7 +1372,7 @@ The gear opens connection and profile management for all configured environments
 
 Runs in both hosts and Server in VS Code share a centered content area up to 1280 pixels wide.
 Plugin pages use the available width, with equal top and side insets. All panel pages leave 12
-spacing units (`pb-12`, the page step, 45.12 px at a 16 px root) below their last content; this space
+spacing units (`pb-12`, the page step, 48 px) below their last content; this space
 scales with zoom. The outer header remains full width. Logo, Runs, plugin views, global coordinator,
 Settings, and Help share the header. An open run places its layout actions in its own header,
 without a separate toolbar row. Mini-app buttons use the remaining width between fixed controls,
@@ -1388,14 +1397,13 @@ mount only while open; a page that fails shows its cause and Retry while navigat
 **Runs** shows "All runs" and "Shared by me" with the number of runs you shared.
 Beside them you can start the server's default template or, if available, "New chat".
 Open "Templates" for the remaining choices and their descriptions. If only templates
-are allowed and there is no default, the menu offers all permitted templates. Without
-permission to start a run, there are no start controls. From 1200 pixels of panel content
-width the "Runs" heading becomes visible and the choices appear as tiles under "New run" to the left of the list. A default
-template comes first and is marked "Default". The plus opens a chat, the play icon starts a
-template and the sliders ("Set up") open its guide. No dialog contains template tiles.
+are allowed and there is no default, the first available template is the primary action.
+Without permission to start a run, there are no start controls. From 1200 pixels of panel content
+width the "Runs" heading becomes visible. The plus opens a chat, the play icon starts a
+template and the sliders ("Set up") open its guide.
 
 Clicking a template starts the run on its server and opens the run panel. Until the run opens,
-the start button or tile shows "Starting ..." with a spinner. Other starts are disabled. Cancelling a
+the start button shows "Starting ..." with a spinner. Other starts are disabled. Cancelling a
 folder choice or a guide, or a failed start, releases them and leaves Runs available.
 In VS Code a new run works in an open folder of the window, asking you to choose when several
 are open. A template that fixes its workspace keeps that choice. Without an open folder, VS Code
@@ -1423,8 +1431,9 @@ outgoing shares and recipients with View or Operate access and offers direct rev
 controls are the same in the browser and VS Code.
 
 **Server** is the configuration page. You can add, edit, sign in, sign out, connect,
-disconnect, and remove servers with confirmation, then open `settings.json` from the link
-at the bottom. If a connected server does not accept this window's folders as a workstation, its
+disconnect, and remove servers with confirmation. "New server" and the shortcut to
+`settings.json` are in the page header. Each entry groups the name and address with its
+actions, status and any requests for workstation secrets. If a connected server does not accept this window's folders as a workstation, its
 entry says "Workstation not registered" with the cause, and new runs there that need the
 workstation are refused with it.
 Before registration, the entry shows `Fetching host package <version> ...` and

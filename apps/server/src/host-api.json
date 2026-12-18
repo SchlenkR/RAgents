@@ -960,6 +960,7 @@
       "SelectItem",
       "SelectTrigger",
       "SelectValue",
+      "SettingRow",
       "Spinner",
       "StartupNotice",
       "StopButton",

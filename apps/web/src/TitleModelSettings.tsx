@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { TitleModelSelection, TitleModelSettings as Settings } from "../../server/src/title-settings-contract";
 import { useAccess } from "./AccessContext";
 import { Alert, AlertDescription, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui";
+import { SettingRow } from "./ui/setting-row";
+import { modelFieldsClass } from "./product/ModelPickers";
 import { requestTitleModelSettings, titleModelOptions, titleModelSettingsChangedEvent, titleSelectionFromKey, titleSelectionKey } from "./title-model-settings";
 
 type LoadState = { status: "loading" } | { status: "failed"; error: string } | { status: "ready"; settings: Settings };
 const messageOf = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
-const noteClasses = "text-sm text-muted-foreground";
-const controlClasses = "w-[min(100%,420px)] min-w-0";
+const noteClasses = "text-muted-foreground";
 
 export function TitleModelSettings() {
   const access = useAccess();
@@ -68,32 +69,35 @@ export function TitleModelSettings() {
 
   const unavailable = draft !== null && !settings.models.some((model) => model.provider === draft.provider && model.id === draft.model);
   const options = titleModelOptions(settings.models, settings.selection);
-  return <form aria-label="Model for automatic titles" className="flex min-w-0 flex-col items-start gap-3" onSubmit={(event) => {
+  return <form aria-label="Model for automatic titles" className="grid min-w-0 gap-1" onSubmit={(event) => {
     event.preventDefault();
     void save();
   }}>
-    <p className={noteClasses}>Condenses the first task into a short title line. Applies to the next automatically generated titles.</p>
+    <SettingRow label="Titles" description="Creates short titles from the first task. Applies to future titles.">
+      <div className={modelFieldsClass}>
+        <Select disabled={!writable || pending} items={options} value={titleSelectionKey(draft)} onValueChange={(key) => {
+          if (key === null || key === titleSelectionKey(draft)) return;
+          setDraft(titleSelectionFromKey(key, settings.models));
+          setError(undefined);
+          setNotice(undefined);
+        }}>
+          <SelectTrigger aria-label="Model" className="w-full min-w-0"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Button className="justify-self-end" size="sm" disabled={!writable || pending || !dirty || unavailable} type="submit">{pending ? "Saving ..." : "Save"}</Button>
+      </div>
+    </SettingRow>
     {settings.models.length === 0 && draft === null && <p className={noteClasses}>This profile offers no model for automatic titles.</p>}
-    {unavailable && <p className="text-sm text-destructive" role="alert">The stored title model is no longer configured. Choose another model or turn automatic titles off, then save. Until then, titles stay as they are.</p>}
+    {unavailable && <p className="text-destructive" role="alert">The stored title model is no longer configured. Choose another model or turn automatic titles off, then save. Until then, titles stay as they are.</p>}
     {!writable && <p className={noteClasses}>You have read access to these settings.</p>}
-    <Select disabled={!writable || pending} items={options} value={titleSelectionKey(draft)} onValueChange={(key) => {
-      if (key === null || key === titleSelectionKey(draft)) return;
-      setDraft(titleSelectionFromKey(key, settings.models));
-      setError(undefined);
-      setNotice(undefined);
-    }}>
-      <SelectTrigger aria-label="Model" className={controlClasses}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button disabled={!writable || pending || !dirty || unavailable} type="submit">{pending ? "Saving ..." : "Save"}</Button>
-      {dirty && <Button variant="outline" disabled={pending} onClick={() => {
+    <div className="flex flex-wrap items-center justify-end gap-3 empty:hidden">
+      {dirty && <Button size="sm" variant="outline" disabled={pending} onClick={() => {
         setDraft(settings.selection); setError(undefined); setNotice(undefined);
       }}>Discard changes</Button>}
       <span className={`${noteClasses} empty:hidden`} role="status">{notice ?? (dirty ? "Unsaved changes" : "")}</span>
     </div>
-    {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+    {error && <p className="text-destructive" role="alert">{error}</p>}
   </form>;
 }

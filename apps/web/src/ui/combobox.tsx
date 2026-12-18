@@ -65,11 +65,11 @@ function ComboboxContent({ className, children, searchable = true, emptyText = "
     <ComboboxPrimitive.Positioner anchor={anchor} side={side} sideOffset={sideOffset} align={align} alignOffset={alignOffset} className="isolate z-[110]">
       <ComboboxPrimitive.Popup data-slot="combobox-content" initialFocus={searchable ? input : list}
         className={cn(dropdownPanelStyle, dropdownAnchorWidth, "flex max-h-(--available-height) max-w-(--available-width) flex-col overflow-hidden outline-none", className)} {...props}>
-        {searchable && <div className="shrink-0 border-b border-border p-2">
+        {searchable && <div className="shrink-0 border-b border-border pb-2">
           <ComboboxPrimitive.Input aria-label="Filter options" placeholder="Filter options ..." ref={input} render={<Input size="sm" />} />
         </div>}
         <ComboboxPrimitive.Empty className="px-2.5 text-base text-muted-foreground not-empty:py-2" role="status">{emptyText}</ComboboxPrimitive.Empty>
-        <ComboboxPrimitive.List ref={list} className="min-h-0 overflow-y-auto overscroll-contain p-1">{children}</ComboboxPrimitive.List>
+        <ComboboxPrimitive.List ref={list} className="min-h-0 overflow-y-auto overscroll-contain">{children}</ComboboxPrimitive.List>
         {footer}
       </ComboboxPrimitive.Popup>
     </ComboboxPrimitive.Positioner>

@@ -1,8 +1,10 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
-import { XIcon } from "lucide-react"
+import { dropdownPanelStyle } from "./dropdown-panel"
+import { PopupHeader, type PopupHeading } from "./popup-header"
 
+import { XIcon } from "lucide-react"
 import { Button } from "./button"
 
 export type ModalScope = "page" | "run" | "workspace" | "surface"
@@ -77,14 +79,14 @@ function DialogOverlay({
 }
 
 const sizeClasses: Record<DialogSize, string> = {
-  small: "w-[min(420px,calc(100%-2rem))] max-h-[min(86%,900px)]",
-  medium: "w-[min(560px,calc(100%-2rem))] max-h-[min(86%,900px)]",
-  large: "w-[min(860px,calc(100%-2rem))] max-h-[min(86%,900px)]",
-  wide: "w-[min(1180px,calc(100%-2rem))] h-[min(86%,900px)]",
-  full: "w-[calc(100%-3rem)] h-[calc(100%-3rem)] max-sm:h-full max-sm:w-full max-sm:rounded-none",
+  small: "w-[min(420px,calc(100%-1rem))] max-h-[min(86%,900px)]",
+  medium: "w-[min(560px,calc(100%-1rem))] max-h-[min(86%,900px)]",
+  large: "w-[min(860px,calc(100%-1rem))] max-h-[min(86%,900px)]",
+  wide: "w-[min(1180px,calc(100%-1rem))] h-[min(86%,900px)]",
+  full: "w-[calc(100%-3rem)] h-[calc(100%-3rem)] max-sm:h-[calc(100%-1rem)] max-sm:w-[calc(100%-1rem)]",
 }
 
-export interface DialogContentProps extends DialogPrimitive.Popup.Props {
+export interface DialogContentProps extends DialogPrimitive.Popup.Props, PopupHeading {
   scope?: ModalScope
   size?: DialogSize
   showCloseButton?: boolean
@@ -100,6 +102,7 @@ function DialogContent({
   children,
   scope = "page",
   size = "medium",
+  heading, headerActions, closeLabel, closeRef, onCloseClick,
   showCloseButton = true,
   onBackdropClick,
   overlayClassName,
@@ -124,8 +127,9 @@ function DialogContent({
         data-slot="dialog-content"
         data-scope={scope}
         className={cn(
-          "top-1/2 left-1/2 z-50 flex max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-xl bg-popover p-4 text-base text-popover-foreground shadow-pop ring-1 ring-border duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          scoped ? "absolute z-[61] max-h-[calc(100%-2rem)]" : "fixed z-[100]",
+          dropdownPanelStyle,
+          "top-1/2 left-1/2 z-50 flex max-w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-hidden duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          scoped ? "absolute z-[61] max-h-[calc(100%-1rem)]" : "fixed z-[100]",
           scope === "workspace" && "z-[76]",
           sizeClasses[size],
           className
@@ -138,8 +142,11 @@ function DialogContent({
         }}
         {...props}
       >
+        {heading != null && <PopupHeader heading={<DialogTitle className="truncate">{heading}</DialogTitle>} headerActions={headerActions}
+          closeLabel={closeLabel} closeRef={closeRef} onCloseClick={onCloseClick}
+          renderClose={showCloseButton ? (button) => <DialogClose render={button} /> : undefined} />}
         {children}
-        {showCloseButton && (
+        {heading == null && showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
             render={
@@ -191,7 +198,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-1 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

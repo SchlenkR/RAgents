@@ -41,22 +41,22 @@
         @apply text-base font-normal;
     }
 
-    & button:has(> [data-dock-window-grip]) {
-        padding-left: 11px;
-    }
-
-    /* Window toggles stay quiet; an open window shows with full text and an accent underline instead of a filled pill. */
+    /* An open window shows bright text and an accent icon; the even inset also holds the drag grip. */
     & [data-header-window] {
+        padding: 0 8px;
         color: var(--color-muted-foreground);
     }
 
-    & [data-header-window][aria-pressed="true"] {
+    & [data-header-window]:is([aria-pressed="true"], :hover, :focus-visible) {
         color: var(--color-foreground);
-        box-shadow: inset 0 -2px var(--color-ring);
     }
 
     & [data-header-window][aria-pressed="true"]:not(:hover, :focus-visible) {
         background: transparent;
+    }
+
+    & [data-header-window][aria-pressed="true"] > svg {
+        color: var(--color-primary);
     }
 
     & svg:not([data-dock-window-grip] svg) {

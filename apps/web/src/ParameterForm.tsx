@@ -27,7 +27,7 @@ export type ParameterValues = Readonly<Record<string, string | number | boolean>
 type ParameterEntry = { readonly value: string | number | boolean } | { readonly problem: string } | undefined;
 
 const longTextLimit = 200;
-const actionsClass = "flex flex-wrap justify-end gap-3 pt-2";
+const actionsClass = "flex flex-wrap justify-end gap-1";
 const alertClass = "type-body text-destructive [overflow-wrap:anywhere]";
 
 const textOf = (value: unknown): string | undefined => typeof value === "string" && value.trim() !== "" ? value : undefined;
@@ -132,7 +132,7 @@ export function ParameterForm({ parameters, ...rest }: ParameterFormProps) {
   const shown = useMemo(() => shownFor(parameters, options), [parameters, options]);
   if ("problem" in shown) return <div className="grid gap-3">
     <p className={alertClass} role="alert">{shown.problem}</p>
-    <div className={actionsClass}><Button onClick={rest.onCancel} type="button" variant="outline">Cancel</Button></div>
+    <div className={actionsClass}><Button onClick={rest.onCancel} type="button" variant="ghost">Cancel</Button></div>
   </div>;
   return <ParameterFields {...rest} fields={shown.fields} models={shown.models} />;
 }
@@ -157,19 +157,19 @@ function ParameterFields({ fields, models, submitLabel = "Start", disabled = fal
     if (invalid !== undefined) event.currentTarget.ownerDocument.getElementById(idOf(invalid.name))?.focus();
     else onSubmit(built.values);
   };
-  return <form aria-label="Parameters" className="grid gap-4" noValidate onSubmit={submit}>
-    <FieldGroup>
+  return <form aria-label="Parameters" className="@container/form grid min-w-0 gap-3" noValidate onSubmit={submit}>
+    <FieldGroup className="gap-3">
       {fields.map((field) => {
         const id = idOf(field.name);
         const problem = problems[field.name];
         const value = draft[field.name];
         const text = typeof value === "string" ? value : "";
-        const label = field.required ? `${field.label} *` : field.label;
+        const label = field.required ? `${field.label}\u00a0*` : field.label;
         const described = [field.description !== undefined && `${id}-description`, problem !== undefined && `${id}-problem`].filter(Boolean).join(" ") || undefined;
         const description = field.description !== undefined && <FieldDescription id={`${id}-description`}>{field.description}</FieldDescription>;
         const error = problem !== undefined && <FieldError id={`${id}-problem`}>{problem}</FieldError>;
         const shared = { "aria-describedby": described, "aria-invalid": problem !== undefined || undefined, disabled, id, required: field.required };
-        if (field.kind === "boolean") return <Field data-invalid={problem !== undefined || undefined} key={field.name} orientation="horizontal">
+        if (field.kind === "boolean") return <Field className="@[360px]/form:pl-[132px]" data-invalid={problem !== undefined || undefined} key={field.name} orientation="horizontal">
           <Checkbox {...shared} checked={value === true} onCheckedChange={(checked) => change(field.name, checked)} />
           <div className="flex flex-col gap-0.5">
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -177,17 +177,21 @@ function ParameterFields({ fields, models, submitLabel = "Start", disabled = fal
             {error}
           </div>
         </Field>;
-        if (field.kind === "choice") return <Field data-invalid={problem !== undefined || undefined} key={field.name}>
+        if (field.kind === "choice") return <Field className="form-row grid gap-y-1 wrap-anywhere @[360px]/form:[&>*:nth-child(n+3)]:col-start-2" data-invalid={problem !== undefined || undefined} key={field.name}>
           <FieldTitle>{label}</FieldTitle>
           <div><ChoiceSelect disabled={disabled} label={field.label} onValueChange={(next) => change(field.name, next)} options={field.choices.map((choice) => ({ value: choice, label: choice }))} value={text} /></div>
           {description}
           {error}
         </Field>;
-        return <Field data-invalid={problem !== undefined || undefined} key={field.name}>
+        return <Field className="form-row grid gap-y-1 wrap-anywhere @[360px]/form:[&>*:nth-child(n+3)]:col-start-2" data-invalid={problem !== undefined || undefined} key={field.name}>
           <FieldLabel htmlFor={id}>{label}</FieldLabel>
           {field.kind === "integer" || field.kind === "number"
-            ? <Input {...shared} inputMode={field.kind === "integer" ? "numeric" : "decimal"} max={field.maximum} min={field.minimum}
+            ? <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Input {...shared} className="max-w-28" inputMode={field.kind === "integer" ? "numeric" : "decimal"} max={field.maximum} min={field.minimum}
               onChange={(event) => change(field.name, event.target.value)} step={field.kind === "integer" ? 1 : "any"} type="number" value={text} />
+                {field.minimum !== undefined && <span className="text-muted-foreground">Min. {field.minimum}</span>}
+                {field.maximum !== undefined && <span className="text-muted-foreground">Max. {field.maximum}</span>}
+              </div>
             : field.kind === "string" && field.maxLength !== undefined && field.maxLength > longTextLimit
               ? <Textarea {...shared} maxLength={field.maxLength} onChange={(event) => change(field.name, event.target.value)} rows={4} value={text} />
               : <Input {...shared} autoComplete="off" list={field.kind === "model" && models.length > 0 ? `${id}-models` : undefined} maxLength={field.maxLength}
@@ -199,7 +203,7 @@ function ParameterFields({ fields, models, submitLabel = "Start", disabled = fal
       })}
     </FieldGroup>
     <div className={actionsClass}>
-      <Button onClick={onCancel} type="button" variant="outline">Cancel</Button>
+      <Button onClick={onCancel} type="button" variant="ghost">Cancel</Button>
       <Button disabled={disabled} type="submit">{submitLabel}</Button>
     </div>
   </form>;

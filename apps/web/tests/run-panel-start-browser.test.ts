@@ -262,7 +262,7 @@ test("the narrow Runs view offers only permitted starts", browserOnly, async () 
       else {
         await templates.click();
         await page.getByRole("menuitem", { name: "Set up Round with a guide", exact: true }).waitFor();
-        assert.equal(await page.getByRole("menuitem").count(), 4);
+        assert.equal(await page.getByRole("menuitem", { name: /^(Set up|Start) / }).count(), 4);
       }
     }, `?rights=${rights}`);
   }
@@ -452,7 +452,7 @@ test("the run script button lists the run scripts of the open run as start items
   const script = (title: string) => list.getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
   await button.click();
   await script("Review").waitFor();
-  assert.deepEqual(await list.getByRole("button").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-tile"))), ["Review", "Strict review", "Parameter review", "Setup template"],
+  assert.deepEqual(await list.getByRole("button").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-script"))), ["Review", "Strict review", "Parameter review", "Setup template"],
     "Available scripts come first, unavailable ones after them, each in their listed order.");
   const dialog = page.getByRole("dialog", { name: "Run script", exact: true });
   await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
@@ -575,7 +575,7 @@ test("a run script that declares parameters asks for them in the run script menu
   const submit = form.getByRole("button", { name: "Start", exact: true });
   const scriptStarts = () => page.evaluate(() => window.runStartFixture.scriptStarts);
   await page.getByRole("button", { name: "Run script", exact: true }).click();
-  await menu.locator('button[data-tile="Parameter review"]').click();
+  await menu.locator('button[data-script="Parameter review"]').click();
   await form.waitFor();
   assert.deepEqual(await scriptStarts(), [], "Choosing the script starts nothing yet.");
   assert.equal(await menu.getByRole("list", { name: "Run scripts" }).count(), 0, "The form takes the place of the list.");
@@ -589,7 +589,7 @@ test("a run script that declares parameters asks for them in the run script menu
   await menu.getByRole("button", { name: "Cancel", exact: true }).click();
   await menu.getByRole("list", { name: "Run scripts" }).waitFor();
   assert.equal(await form.count(), 0, "Cancel returns to the list.");
-  await menu.locator('button[data-tile="Parameter review"]').click();
+  await menu.locator('button[data-script="Parameter review"]').click();
   await form.getByRole("textbox", { name: "Topic *", exact: true }).fill("Night bus");
   await form.getByRole("spinbutton", { name: "rounds", exact: true }).fill("2");
 
@@ -626,7 +626,7 @@ const dropdownBounds = async (page: Page, panel: Locator, trigger: Locator) => {
     return { corners: [computed.borderTopLeftRadius, computed.borderTopRightRadius, computed.borderBottomLeftRadius, computed.borderBottomRightRadius],
       padding: [computed.paddingTop, computed.paddingRight, computed.paddingBottom, computed.paddingLeft], related: (() => { const probe = document.createElement("div"); probe.style.padding = "calc(var(--spacing) * 2)"; document.body.append(probe); const value = getComputedStyle(probe).paddingTop; probe.remove(); return value; })(), overflow: element.scrollWidth > element.clientWidth };
   });
-  assert.deepEqual(style.corners, ["0px", "0px", "0px", "0px"], "Header dropdowns have square corners.");
+  assert.deepEqual(style.corners, Array(4).fill("4px"), "Header dropdowns use the default corner radius.");
   assert.deepEqual(style.padding, Array(4).fill(style.related), "Header dropdowns share their padding, one related step on every side.");
   assert.equal(style.overflow, false, "The panel never clips its content horizontally.");
   const dim = page.locator('[data-slot="popover-backdrop"]:visible');
@@ -992,10 +992,10 @@ for (const { host, width } of [{ host: "browser", width: 1400 }, { host: "vscode
       await scripts.getByRole("list", { name: "Run scripts" }).waitFor();
       const scriptBounds = await dropdownBounds(page, scripts, scriptButton);
       assert.deepEqual({ y: scriptBounds.y, width: scriptBounds.width }, { y: detailBounds.y, width: detailBounds.width });
-      const review = await scripts.locator('button[data-tile="Review"]').boundingBox();
-      const strict = await scripts.locator('button[data-tile="Strict review"]').boundingBox();
+      const review = await scripts.locator('button[data-script="Review"]').boundingBox();
+      const strict = await scripts.locator('button[data-script="Strict review"]').boundingBox();
       assert.ok(review && strict);
-      assert.ok(width > 420 ? Math.abs(review.y - strict.y) < 1 : strict.y > review.y, "Script cards use two columns only when they fit.");
+      assert.ok(strict.y >= review.y + review.height + 20, "Script entries stay separate in one column.");
       await shoot("run-script");
       await page.keyboard.press("Escape");
       await scripts.waitFor({ state: "detached" });

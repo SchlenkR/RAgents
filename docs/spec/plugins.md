@@ -893,7 +893,8 @@ unchanged. Immutable, versionable run results are created through `artifact_publ
 the Documents view lists these results in addition to files and displays.
 It lists each document once: a file by its path, with the store before the chat, a text by its title
 with the newest showing, and a result without its replaced versions. A refused `show_document` call
-is not listed. A chat card still opens what it showed, also when the list leaves it out.
+is not listed. A compact chat reference shows the title, format and line count when available.
+It still opens what it showed, even when the list leaves that version out.
 The document buttons in the primary chat, in the actor conversations and inspector use the same registered tool presenter and open the Documents view.
 Its chat collection takes all loaded actor histories into account and lists the same
 tool call from the main history and an actor history only once.
@@ -1728,7 +1729,7 @@ in `apps/web/src/ui/theme.css`; mini-app controls share these tokens.
 
 Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `schichtwerk`, `graphite`,
 `midnight`, or `black`; default `schichtwerk`), a color scheme (light, dark, or according to the system setting), and
-controls for corners (`ragents.corners`: `round` or `tight`, the radius token 0.5 or 0.375 rem), inline code
+controls for corners (`ragents.corners`: `round` or `tight`, the radius token 4 or 2 pixels), inline code
 (`ragents.codeStyle`: `tint`, a tinted background, or `outlined`, a chip with an outline) and table spacing
 (`ragents.density`: `compact`, `comfortable`, or `spacious`, the padding tokens of table and grid cells). Without a stored choice,
 the interface starts dark with the defaults above. Each choice is an attribute on the root element next to
@@ -1793,7 +1794,7 @@ attributes and tooltip imports. SVG `<title>` elements and the document title re
 for accessibility and page naming. The host converts titles from third-party markup into
 accessible descriptions, including chat popovers in portals and diagram controls.
 Header dropdowns share `HeaderDropdown`, exported through `@ragents/web/ui`: Run details,
-Run script, Share, and the global coordinator use the same square panel, labeled
+Run script, Share, Runs, VS Code history and the global coordinator use the same panel, labeled
 heading, close button, 8 px padding, and theme dimming. By default, the panel opens below the nearest
 header, inset 8 px from the header edge on the side of its trigger (the left edge for a trigger in the left half,
 otherwise the right edge); outside a header it follows the calling row or action.
@@ -1801,7 +1802,7 @@ Its width is `min(800px, max(320px, anchor width - 16px), available width)`, so 
 anchors still give a readable panel and the viewport always limits its width. Run details keep
 one column of labelled rows at every width, with actions in a separate footer. Height is limited
 to 70 percent of the viewport, 560 px, and the available space. The run switcher uses
-`variant="search"` to put the search field first, align with the trigger and limit the width
+`variant="search"` to focus the search field, align with the trigger and limit the width
 to 36 rem or the available space. With `variant="chat"`, it opens
 directly below the calling field, aligned with its left edge and with 8 px collision padding.
 Its width is `min(800px, available width)` and its height is
@@ -1916,7 +1917,8 @@ Instead, plugins fill typed slots for:
   receives `SurfaceCenterContext`, including chat, catalog, navigation, and card contributions.
 
 - run status contributions (`sessionStatus`): groups sorted by `order` in the shared
-  bottom status bar; `Status` receives the same run and navigation context as a
+  bottom status bar. Only the browser has this bar; VS Code omits it and these contributions, so
+  a contribution also needed there registers a workspace tab. `Status` receives the same run and navigation context as a
   header contribution. The surface receives the target for its status group through `statusContainer`.
 - sections on an actor (`cardSections`)
 - presentation of a pending action (`actionViews`): per owner exactly one component that
@@ -1972,7 +1974,8 @@ still update the context.
 Global coordinator and other toolbar contributions stay mounted across run switches and starts;
 overview contributions retain their slot. Settings and Help are header buttons.
 A guided template opens only its guide as a dialog over Runs. Browser runs use the server.
-The journal remains in the shared bottom status bar and is also a dockable browser tool.
+The journal is a workspace tab in both hosts: a dockable tool in the browser and a button in the
+right toolbar in VS Code. The browser also opens it from the bottom status bar.
 
 The shared panel defaults to the primary chat actor. The addressee selector below the input
 selects another actor and retains visited chat drafts. The Inspection rail tab shows the selected
@@ -2183,7 +2186,7 @@ its files remain unchanged, and startup and other runs continue.
 
 `SurfaceController` reports the selected actor or mini-app to the global coordinator as the
 current location. Artifact links open Documents; actor detail links use Inspection.
-The status bar spans the run content and hosts the journal contribution.
+In the browser, the status bar spans the run content and hosts the journal contribution. VS Code has no status bar.
 
 The orchestration plugin's journal contribution opens a non-modal surface upward,
 at most 900 pixels wide and 480 pixels high, limited by the visible viewport.
@@ -2353,12 +2356,13 @@ The choice follows the role, not taste:
   per tab is a `Badge` (`destructive` for items that need the user, otherwise
   `secondary`). A value is not a tab: `ToggleGroup` chooses an option, `Tabs` switches
   the view.
-- `Card` is the ONE surface of the house: `rounded-panel`, host outline, card surface, and
-  `shadow-bar`. Every static surface and every card is a `Card`; deviations are given as
-  `className` on it (`shadow-pop` for floating things, `p-0`, `gap-0`). Floating surfaces with
-  their own component (`DialogContent`, `PopoverContent`)
-  stay what they are; lighter inner surfaces in a card stay local classes.
-- `SectionLabel` is the small uppercase group label above a section;
+- Use `Card` for a standalone surface. Dialogs, popovers and menus own their frame.
+  Place the contents directly inside them. Use `heading` for the title and
+  `headerActions` for controls alongside the close button in dialogs and popovers.
+- Use `entry-list` for a series of titles with descriptions or actions.
+  `SettingRow` pairs a label and optional description with the controls on the right.
+  Below 480 pixels of row width those controls move below the label.
+- `SectionLabel` is the group label above a section;
   a count next to it moves to the other end. Labels that are a heading or
   a `dt` stay that element. The host's page sections use its heading form
   `SectionHeading` from the same file (an `h2` in the label style); it is not part of the plugin API.
@@ -2409,9 +2413,11 @@ equal-item toolbars do not use it yet (`TODO.md`); the dock's area tabs shrink w
 and the run header continues mini-app buttons in further rows by design.
 
 `SelectContent` opens outside its trigger, below by default and above when space requires it,
-with at least the trigger's width. It never aligns an option over the trigger. Select,
-dropdown menu, context menu, and popover panels share one rounded shell (`dropdown-panel.ts`: `bg-popover`, a one-pixel
-ring, `shadow-pop`); the large panels of `HeaderDropdown` hang from the header and stay square.
+with at least the trigger's width. It never aligns an option over the trigger. Select, combobox, dialog, dropdown menu, context menu and popover share the
+`dropdown-panel.ts` style with a one-pixel border, the theme radius, 8 pixels of
+padding and the popover surface. The outline alone separates the panel from the page.
+`PopupHeader` provides the title and close action for dialogs, menus and popovers.
+Select and combobox lists keep their native option navigation.
 Selects with more than eight options show a search field at the top; `searchable` on `Select`
 enables or disables it explicitly. Search matches option labels without case sensitivity. Arrow keys
 move through the filtered options, Enter selects, and Escape closes the popup; no matches
@@ -2542,20 +2548,12 @@ non-status labels. Plugins import `Badge` and `InteractiveItem` from `@ragents/w
 no separate status palette or per-screen interaction colors are allowed. Text on these
 surfaces meets WCAG AA contrast in both modes.
 
-**Spacing** follows one scale and one rule: the space between two things says how closely they belong together, so related things
-sit close and unrelated things far apart, and the space around a container is never smaller than the space inside it. The scale
-has eight steps, written as Tailwind numbers (one unit is `--spacing`, 0.235rem or 3.76 px at a 16 px root): 0.5 *hair* (lines of one text block),
-1 *tight* (parts of one compound element, such as icon and label), 2 *related* (siblings of one kind: controls of a group, chips,
-cards of a stack, rows of a list), 3 *group* (a heading and its content, the clusters inside one card, the padding of compact
-cards and tiles), 4 *gutter* (padding of panels and dialogs, gaps between tiles of a grid), 6 *section* (groups inside a section,
-a toolbar and the data it controls, story groups in a lane), 8 *block* (sections within one page region), and 12 *page*
-(independent regions of a page, including stacked sections and the page's bottom clearance).
-Independent regions always use page spacing, larger than the block spacing within them, at every column count and width.
-A container pads
-all four sides equally, so a card never shows more space at its bottom than at its top: no empty trailing child, and a gap
-belongs to the parent instead of a margin on the first or last child. Controls take their paddings and heights from the control
-sizes instead; `apps/web/tests/spacing-scale.test.ts` scans the host and every plugin web part and rejects any other
-`gap`, `p*`, `m*`, or `space-*` value (the controls of `ui/`, the flow diagram, and the run header are listed there as pending).
+**Spacing** uses a fixed 4 pixel unit. Related rows have a 4 pixel gap. Different blocks
+are 12 pixels apart, sections 16 pixels apart. Pages and floating surfaces have an 8 pixel inset.
+Within a multi-line entry the title and description are 2 pixels apart. The shared
+`entry-list` utility adds 12 pixels above and below each entry and separates neighbors
+with a straight one-pixel line. Descriptions can wrap. Runs, files and journal events
+use compact rows without rules. `apps/web/tests/spacing-scale.test.ts` checks the spacing scale.
 
 Tailwind applies to the whole interface. Host, plugins, mini-app building blocks, and the
 bundled mini-apps write their styling as utility classes directly on the elements;
@@ -2586,19 +2584,11 @@ variant covers the native open states and the trigger of an open popup (`data-po
 Typography has one host-selected base in `theme.css`: 14 pixels in the browser and the
 VS Code chat size in the editor (13 pixels by default). The root stays at 16 pixels, so
 `rem` spacing does not change with the text size. UI and monospace font families are also
-shared tokens. The Tailwind text utilities and semantic roles use this scale:
-
-| Content                                                           | Utility     | Size relative to base | Line height |
-| ----------------------------------------------------------------- | ----------- | --------------------- | ----------- |
-| Chat text, steps, times, questions, actions and chat input         | Quassel     | 1                     | 1.4         |
-| Host cards, options, inputs, menus, dialogs and content            | `text-base` | 1                     | 1.5         |
-| Host notices, badges, labels and metadata                        | `text-sm`   | 0.85                  | 1.4         |
-| Smaller heading                                                   | `text-lg`   | 1.15                  | 1.3         |
-| Page title                                                        | `text-xl`   | 1.3                   | 1.25        |
-
-`type-title` uses the page title; `type-item` and `type-body` use body text; `type-label`,
-`type-meta`, and `type-caption` use small text. Label and caption roles remain uppercase
-and semibold. These names survive alongside text color utilities, which `cn` otherwise treats as
+shared tokens. Chat and interface text use the base size with line height 1.4.
+`text-sm`, `text-lg` and `text-xl` share the dimensions of `text-base`. The semantic
+roles `type-title`, `type-label`, `type-item`, `type-body`, `type-meta` and `type-caption`
+use weight and text color to distinguish headings and supporting text.
+These names survive alongside text color utilities, which `cn` otherwise treats as
 conflicting with an unknown `text-<name>`. Controls use body text regardless of their height; each height has a minimum of one body line
 plus its two border pixels so larger host fonts keep equal, unclipped controls.
 There are no independent size, line-height, or letter-spacing utilities: Tailwind's other size
@@ -2706,7 +2696,7 @@ Mini-apps use the same components with the same look; the mini-app runtime sets
 base dimensions. Details on forms, tables, theme bridge, and own app CSS are in actor-programs.md.
 
 The journal surface uses `PopoverContent`; header panels use `HeaderDropdown` with shared
-positioning and square corners, because they hang from the header; the other dropdown panels are rounded. `PopoverContent` keeps 8 pixels of distance to the
+positioning and the same corners as the other popups. `PopoverContent` keeps 8 pixels of distance to the
 calling control by default. Dialogs and dimming popouts share
 `--backdrop` from the theme (black at 40 percent opacity in the light and 60 percent in the dark
 theme); individual surfaces define no dimming color of their own. `PopoverContent` with `dim`
@@ -2780,6 +2770,11 @@ around every plugin, and the mini-app building blocks around their chat, `ChatMe
 and `DocumentViewer`. The history is not a live region: quassel announces finished responses and new actions
 once through its shared region; the global coordinator switches that off with
 `announce={false}`.
+
+For thinking and tool details, `QuasselHost` passes the step icon, title and localized close
+action from quassel 0.16 to the shared popover header. The body scrolls below that header.
+The host retains the chat's text size, portal target and positioning.
+
 The host uses quassel's default assistant layout and card composer. Consecutive assistant
 text parts with no visible step between them share one timestamp and one set of copy actions.
 Each part retains its own text cursor. Pill composition,
@@ -3033,9 +3028,8 @@ OCR fallback processing. TypeScript actors receive files as referenced artifacts
 The composer slot `toolbarLeft` is reachable only for the owner of the surface; the host deliberately offers no general
 composer toolbar slot.
 
-Start tiles appear in the wide Runs view (the building block `StartTiles` in
-`apps/web/src/StartTiles.tsx`) and as single `StartTile` items in the run script list of an open
-run (`RunScriptMenu`); no dialog shows them. These lists omit templates with `listed: false`.
+`StartMenu` in `apps/web/src/StartMenu.tsx` offers a quick start and the template list in Runs.
+`RunScriptMenu` lists scripts that may join the open run. Both omit unlisted templates.
 One path in `RunPanelApp` (`startNew`) handles a click in Runs or a plugin view, a `newRun`
 from the host, and a Help sample, in the browser and in the VS Code panel alike. Unlisted
 templates remain available by ID through this path.
@@ -3049,12 +3043,12 @@ that declares parameters and has no guide opens `StartEntryDialog` with the gene
 in declaration order, labeled with its `title` or name and described by its `description`, required
 ones marked; a string is a text field (a text area above 200 characters), a string with
 `format: "model"` a text field that suggests the configured models but takes any name, an integer or
-number a number field with its bounds, a boolean a checkbox, and a choice the segmented control or
+number a number field with visible bounds, a boolean a checkbox, and a choice the segmented control or
 selection menu. Submitting starts with the filled values; the server's check decides. A refused start names its reason in Runs instead ("New runs are not enabled
 for this user account.", "Free runs are not enabled for this user account.", or "This template is
 not enabled for this user account."). New browser runs use the server workspace.
 
-A template with a guide opens only that guide as the one page-wide dialog over the current page
+A template with a guide opens the guide in a single dialog over the current page
 (`StartEntryDialog` in `apps/web/src/StartEntryDialog.tsx`), titled with the template and its
 description. It belongs to a local draft (`PluginChat` prop `startDialog`) that provides the run,
 start-option, and plugin providers; the journal is created only when the run starts. The X,
@@ -3063,9 +3057,8 @@ the draft without creating a run; the page below stays as it was, in VS Code wit
 the extension. While start options are loading or being saved, such as the preset from VS Code,
 the dialog shows "Opening template" instead of the guide; a preset that does not apply names its
 cause there (`presetErrors`, described with the run panel's host below), and the guide does not open.
-The tile of a running start in the wide layout (`StartTiles` prop `starting`, an `entryId` or none for New chat)
-keeps full opacity, carries `aria-busy`, and shows a `Spinner` with "Starting ..." in the
-top-right action position (`StartTile` prop `starting`); meanwhile every tile is locked.
+While starting, the primary control shows a spinner and "Starting ...", carries `aria-busy`,
+and locks further starts.
 During the start dialog, the live stream and periodic query of the hidden run list pause.
 After closing, they resume with an immediate refresh.
 The draft subscribes only to the run stream to detect the start. Only the started run
@@ -3211,7 +3204,7 @@ five-second fetch remains for further metadata. The actual model response has
 no guaranteed immediate running time. Titles from `run_configure` or a prepared setup
 still take precedence; stored automatic titles are kept when the model changes.
 
-Runs offers start tiles beside the list or compact start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
+Runs offers start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
 visible errors are kept; the profile rights determine whether opening, creating, or
 deleting is offered. Without a run read right and without a visible contribution there is no corner.
 The global header contains the logo, Runs first, plugin page entries, the global coordinator, and
@@ -3220,12 +3213,10 @@ its actions. Controls wrap as the available width requires. The logo is a ghost 
 and Server in the same 1280-pixel column. Runs uses a smaller top inset below 1200 pixels.
 Long titles truncate within the available space; the menu remains reachable.
 
-Settings and Help have direct buttons in the header. Help opens the bundled
-homepage under `/help/index.html` in a large page-wide modal dialog through an iframe.
-The page fills the dialog without an additional title row or padding. An overlaid
-Close button stays visible at the top right; the dialog name is provided for screen readers.
-The embedded pages reserve space on the right of their header for this button,
-without changing the standalone export.
+Settings and Help have direct buttons in the header. Help opens a page-wide "Guide" dialog
+with chapters grouped by task. `scripts/homepage/guide-chapters.ts` supplies the same chapter
+list and groups to Help and the homepage generator. A chapter opens its bundled guide page
+in an iframe. "Homepage" opens `/help/index.html` there. "Chapters" returns to the list.
 The run stays intact in the background and cannot be operated in the meantime.
 Close, Escape (also inside Help), or a click on the background close the
 dialog and restore focus to the Help button. Internal page links stay in the dialog;
@@ -3254,15 +3245,15 @@ oversees only this server's runs; switching environments selects a separate conv
 Coordinator runs do not appear in the ordinary run list. In the header the contribution is a plain button (`PopoverTrigger`) with the
 accessible name "Global coordinator" and a `pages` label. Button and status share one row.
 The button opens the history directly below itself, left-aligned, in the shared
-square `HeaderDropdown` with `variant="chat"` in both browser and VS Code;
+`HeaderDropdown` with `variant="chat"` in both browser and VS Code;
 `aria-expanded` and, while open, `aria-controls` point to the dropdown. The shared shell
 provides its labeled heading, close button, width and height limits, padding, and dimming;
 the header with the button stays outside the dimming and clickable. The panel uses at least 80 percent of
 the viewport height when space permits, bounded by the available height in short windows.
 The chat fills the panel, with the normal card composer of the run chat at the bottom
-(`ChatPanel` with `ChatInputToolbar`); level of detail, attachment,
-model, reasoning, reset, send, and stop are in
-its toolbar. The contribution has one conversation, one draft with attachments, and one
+(`ChatPanel` with `ChatInputToolbar`). The dropdown header holds model, reasoning level and
+reset. Its compact controls use icons on narrow panels. The composer keeps the detail,
+attachment, send and stop controls. Message times stay below the messages. The contribution has one conversation, one draft with attachments, and one
 stream, independent of the active run.
 
 Opening activates the stream for the first time. After that it stays connected for responses
@@ -3337,8 +3328,7 @@ the button still opens the history, and the composer shows "Read access to the g
 coordinator". Send functions and other write actions are locked.
 Server behavior and tool limits are in `core.md`.
 
-Model and reasoning level of the global coordinator can be set in the composer toolbar below the
-history. The same component is in Settings under Models and in the
+Model and reasoning level of the global coordinator can be set in the dropdown header. The same component is in Settings under Models and in the
 plugin `ragents.overseer`. Both views share one state; only a confirmed
 server response takes over the new selection. While saving, selection and sending are
 locked; an error keeps the previous selection and the message draft. Available are
@@ -3362,16 +3352,23 @@ Save applies the draft, Discard changes restores the confirmed
 selection. A load error can be retried; a save error keeps the draft.
 With read rights the stored state is visible; changes need write rights.
 Appearance contains theme and run panel.
+A single setting uses `SettingRow`. The label and optional description sit together on the
+left with the controls aligned on the right, or below when less than 480 pixels are available.
+A contribution with `rowDescription` uses that row directly. Group titles such as "New runs
+and agents" sit above the rows for their tasks. A compact palette grid precedes the appearance
+rows. Thin horizontal rules separate consecutive multi-line settings.
 These two areas load independently of the technical contribution catalog. An error of the
 catalog fetch therefore does not block the existing settings forms.
 
-Plugins contains the technical contribution inventory. "By plugin" shows the
-plugin IDs on the left and their details on the right. "By capability" shows tools, prompts,
-templates, skills, hooks, configuration, and web across their owners. Both
+Plugins contains the technical contribution inventory. "By plugin" starts with a searchable
+list of plugin IDs, contribution kinds and totals. Selecting a plugin opens the navigation
+and details, with a back button for the list. "By capability" groups results by owner for tools, prompts,
+templates, skills, hooks, configuration and web. Both
 views use the same detail components, including skill files. Runtime shows
-technical overview facts, configured models, profiles, and system prompt. These catalogs
+server facts and totals, paths with aligned copy actions, configured models, profiles and
+system prompts. These catalogs
 are read views; new model defaults are edited in the Models area.
-Profile cards show "Turn inactivity limit" with the duration, or "No turn inactivity limit".
+Profile rows show "Turn inactivity limit" with the duration, or "No turn inactivity limit".
 Skill templates show their single prompt with a copy action.
 
 For tools, the settings response optionally contains the required execution rights
@@ -3501,19 +3498,19 @@ hides controls.
 The header occupies its natural height in the panel layout, so the dock's measured workspace
 begins below it. The title shows a pulsing
 dot during processing, the attention badge, and a chevron; a click opens "Run details" in
-`HeaderDropdown`, with one column of labelled facts and content-sized rows. Metadata and
+`HeaderDropdown`. The full title and any attention notice precede the labelled facts. Metadata and
 detail contributions share ascending `order`, then ID, so a branch contribution can come first
 even when registered after metadata. Uncovered start option badges follow the facts. Labels
-stay on the left, values and optional explanation lines on the right; full branch names,
+and values sit side by side and stack at narrow widths. Full branch names,
 paths, process names, and errors wrap without clipping. `DetailRow` from `@ragents/web/ui`
 provides this layout through semantic `dl`, `dt`, and `dd` elements. Its `label`, optional
 `explanation`, and children keep all contributions consistent. `SessionHeaderContribution`
 adds optional `label` and `explanation` strings and `placement: "actions"` for the separate
 footer; these additive web API changes keep `HOST_API_VERSION` unchanged. A contribution
-returning `null` leaves no visible row. The sheet also shows the full run title, connection
-error, sharing access, and attention when present. The host-owned workspace, sandbox, system
-prompt, turn, and process details include short concrete explanations. Active turns put the
-actor and elapsed time beside each other when space permits and wrap without overlap.
+returning `null` leaves no visible row. Connection errors and sharing access remain visible
+when present. The workspace shows the folder path and machine together. Sandbox, system prompt
+and process details include short explanations. Active turns show actor, activity and elapsed
+time on one line when space permits and wrap without overlap.
 The process contribution lists every process with its full name and controls, without a
 remainder counter. "Stop run" stays in the footer below the facts and calls `ragents.runs.stop`
 directly without confirmation; errors wrap inside the footer.
@@ -3521,11 +3518,10 @@ The system prompt control uses "Show prompt text" and "Hide prompt text" to togg
 complete texts inline below its choices; reading them changes neither selection nor scope.
 With `runs.write`, the code icon opens "Run script" in the fixed trailing controls.
 Its pop-out lists the run scripts from
-`ragents.runs.scripts` (with each script's parameters) as the Runs view's compact `StartTile` items filling their grid cells,
-with title, two lines of description, and a play icon at the top right. Available ones come
-first and unavailable ones after them disabled with their reason, each group in listed order.
-`HeaderDropdown` supplies the shared panel geometry; the script cards form two columns from a
-content width of 480 pixels and one column below it. A click starts a script without parameters through
+`ragents.runs.scripts` (including parameters) in one column. Each entry has a play icon on the
+left, the title and the full wrapping description. Thin rules separate the entries. Available
+scripts come first, followed by disabled scripts with the reason, each group in listed order.
+A click starts a script without parameters through
 `ragents.runs.startScript` with `parameters: {}`; a script with parameters first shows the generated
 `ParameterForm` and starts with its values. Until the answer its item is `starting` ("Starting ..." with a
 spinner in the action position) and every other item is locked. Success closes the pop-out;
@@ -3563,7 +3559,7 @@ the same presentation (`StartupNotice` in `apps/web/src/ui/startup-notice.tsx`: 
 running work a progress bar, below it what is happening right now). The run panel passes it
 as `notice` to `renderChat` and to another actor's chat; the input stays operable,
 the notice is centered and moves up only where it would otherwise end up under the input.
-The pending panel already reserves the run status bar so connecting does not shift this center. With the first
+In the browser, the pending panel already reserves the run status bar so connecting does not shift this center. With the first
 content the loading state ends and does not return for this run. If work ends while the
 chat is connected, the last display stays for up to 1.5 seconds until the run view
 has caught up; that way the transition from the server's start status to the work of a run script
@@ -3853,7 +3849,7 @@ work".
 **Shared page width.** `PanelPage` owns the content column and its padding. Runs and Server in
 VS Code use a centered column of at most 1280 pixels; plugin pages use the available width with
 matching side and top insets. The page scroller ends with 12 spacing units (`pb-12`, the page step,
-45.12 px at a 16 px root) below its content in both hosts and at every width. This clearance follows
+48 px) below its content in both hosts and at every width. This clearance follows
 zoom and the host's spacing unit. The browser page host adds no second padding; the outer header
 stays full width. The Runs search field and run rows share the same bounded column. The page
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the
@@ -3865,36 +3861,13 @@ a popover with a focused search field, a scrollable list and "All runs" (`page=r
 rows with the latest activity first. A check marks the current run. Arrow keys move focus.
 Enter opens a choice through the same navigation as the full list. Escape dismisses the popover.
 On other pages the entry opens Runs directly.
-Below 1200 pixels of panel content width, `RunsPage` places `StartMenu` beside the view tabs
-and omits the start heading. The Runs H1 remains available to screen readers. The primary button starts the listed default template
-or, if there is none and `canCreateFree` allows it, "New chat". The "Templates" dropdown
-lists the remaining templates with their descriptions, including all permitted templates
-when there is no primary button. An empty menu is omitted. A start disables both controls
-and shows "Starting ..." and a spinner on the primary button or the sole menu trigger.
-Without `canCreate` neither layout shows start controls. From 1200 pixels the page shows
-its "Runs" heading and places `StartTiles` left of the list. Both layouts use `startChoices`
-and the same start handler, including "Set up" for guided templates.
-
-**New run** is absent when the selected server allows no new runs. Its first tile is the default template from
-`ConnectionView.defaultEntry` with the marker "Default" in the title row, or the entry "New chat"
-(plus icon, `newRun` without `entryId`). Then follow the selected server's other templates, the
-default not a second time; the title row has no count. When New chat is the only choice, it shows
-just the title and action. Otherwise cards show up to two lines of description below the title.
-Each card has an always-visible action icon at the top right of the title
-row: plus for "New chat", play for a direct start, and sliders for a template with a guide
-("Set up", `ConnectionEntry.guided` from the template's `guide`). Hover and keyboard focus
-emphasize the action. The whole card is one button, with accessible name "New chat",
-`Start <title>`, or `Set up <title>`. A starting card shows a spinner and "Starting ..." in
-the action position. There is no category row or bottom action bar, and no skill/run-script
-shape or color badge. Category metadata stays intact. Cards use the shared typography;
-the grid is `repeat(auto-fill, minmax(240px, 1fr))`, with cards capped at 320 pixels.
-`StartTiles` measures its own container (`@container/templates`): below 240 pixels it uses one shrinking
-column. Below 640 pixels the cards fill their cells with smaller padding and at most one line of
-description. A single card spans all columns.
-There is no search here, and `ListDetail` does not fit, because it measures itself by its own
-width and would become a list with a detail page at 420 pixels (decisions of 09/19 and
-09/21/2026). The tiles are the building block `StartTiles`; the run script list of an open run
-shows the same single `StartTile`.
+At every width, `RunsPage` places `StartMenu` beside the view tabs. Below 1200 pixels the
+"Runs" heading remains available to screen readers. With `canCreate`, the primary action
+starts the listed default template, otherwise "New chat" if `canCreateFree` allows it,
+otherwise the first permitted template. A plus marks "New chat", play a direct start and
+sliders a template with a guide (`ConnectionEntry.guided`). The accessible names are
+"New chat", `Start <title>` and `Set up <title>`. The "Templates" dropdown lists the remaining
+choices with their descriptions. An empty menu or a start group without actions is omitted.
 
 **The run list** in `panel/RunLine.tsx` orders visible runs by descending last activity.
 `RunList` inserts headings for local calendar days ("Today", "Yesterday", then dates) in
@@ -3994,10 +3967,12 @@ chat area until content appears. A refusal remains visible with "Back to home".
 Home, the logo, and Runs keep the selected server; they preserve its mounted
 toolbar contributions across run navigation.
 
-**Servers** is the page where setup happens: per server a row with icon,
-name, kind, address or profile file (shortened, full path in the title), and state icon, plus
-Connect and Disconnect, Sign in, Sign out, Edit, and Remove with a confirmation question in a dialog; at the bottom,
-next to "New server", the jump into `settings.json`. A
+**Server** has "New server" and the shortcut to `settings.json` in its header. A rule separates
+each connection from the next. Name and kind appear above the address or profile file name.
+A state icon and the available actions follow, with controls wrapping below at narrow widths.
+These include Connect, Disconnect, Sign in, Sign out, Edit and Remove with confirmation. Progress,
+errors, version notices and workstation secrets stay with the connection. "Missing values"
+lists local host variables that do not already have a prompt in a connection. A
 local profile no longer has "Start" and "Stop": the extension starts it silently as a child process on
 activation, and the row shows only "starting" and then "ready". Besides `PRODUCT_PROFILE`,
 `PRODUCT_PROFILE_FILE`, and `DATA_DIR`, the child process also receives `RAGENTS_PARENT_PID`
@@ -4374,10 +4349,10 @@ path is checked for narrowness before the tool proposes an action owned by `rage
 and ends the turn with a short notice. The model receives no action ID to repeat. The workspace
 prompt binds its instruction to this tool and forbids working around a refusal.
 
-The card shows the reason, canonical path, and "Read only" or "Read and write". "Allow" grants
-the requested path; "Allow folder" grants the containing folder and is available only for an
-existing file; "Deny" grants nothing. `ragents.workspace.accessRequest.availability` supplies
-the current caller's disabled reason; the card stays disabled while checking it or disconnected.
+The request pairs the canonical path with "Read only" or "Read and write" above the reason.
+"Allow" grants the requested path. For an existing file the visible label is "Allow file"
+and "Allow folder" also offers the containing folder. "Deny" grants nothing. `ragents.workspace.accessRequest.availability` supplies
+the current caller's disabled reason. The controls stay disabled while checking it or disconnected.
 Only the run's owner may answer through `ragents.workspace.accessRequest.answer`, including
 denial. A shared user or another administrator cannot answer. A server workspace additionally
 requires its owner's `*` and `PROCESS_SANDBOX` other than `"on"`. The answer method checks these
@@ -5801,8 +5776,9 @@ resource content use short text summaries. Results use an 8000-character default
 1000-character line limit with a truncation note.
 
 A per-run prompt chapter includes bounded server instructions and connection failures. The
-"MCP servers" tab shows server name, transport, negotiated protocol, state, error, and tool
-count through the shared typed channel, without connection definitions or credentials.
+"MCP servers" tab aligns the name, transport, negotiated protocol, state and tool count for
+each server. Narrow rows wrap and errors stay with their server. The shared typed channel omits
+connection definitions and credentials.
 
 Other host components call `setRunServers(runId, servers)` through `mcpRunServersToken` from the
 plugin's declared export `server/service` before the first tool resolution. Run-scoped names
@@ -6216,16 +6192,16 @@ previous summary. This example displays the latest activity rather than opening 
 
 The web plugin contributes one page, "Apps" (`page=ragents.global-apps`), with
 `readRight: "ragents.global-apps.read"` and no home claim. It subscribes to its live app list over the
-existing RPC/SSE connection. The page shows one card per app, with the same ordinary actor-program
-view frame, shared state, calls, and execution logs as a run. Headless apps show last run and next
-run. Every app, including one with a view, shows its last output or result, status, description,
-and "Open details". An app with an input handler also has "Run now" and "Pause"/"Resume", which call
+existing RPC/SSE connection. The page shows the number of apps and a list with one row per app.
+Each row aligns status, description and the latest result with the last and next run times and
+actions. Narrow panels stack those columns. An optional view uses the same actor-program frame,
+shared state, calls and execution logs as a run. Every app offers "Open details". An app with an input handler also has "Run now" and "Pause"/"Resume", which call
 `ragents.actor-programs.trigger` and `ragents.actor-programs.pause`. Details read
 `ragents.actor-programs.status` for triggers, permissions, process protection, state, and the recent
 log, and offer "Remove". Multiple views remain selectable within one app. Container queries adapt
 content to the available width. An empty page shows "No global apps yet.".
 
-A damaged app record or inactive program stays visible as its own error card with "Retry" and
+A damaged app record or inactive program stays visible as its own entry with "Retry" and
 "Remove". One damaged record, failed creation, view load, render error, or trigger failure never
 hides the other apps. Live snapshots preserve stable React content types and keys, so updates do
 not replace working frames. Leaving Apps does not pause its programs or triggers.

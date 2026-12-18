@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, CodeXml, FileMinus, FilePen, FilePlus } from "lucide-react";
 import { useMemo, type CSSProperties } from "react";
 import {
   Decoration, Diff, Hunk, isDelete, isInsert, isNormal, parseDiff, pickRanges, tokenize,
@@ -7,11 +7,11 @@ import {
 import { codeScrollbarClass, highlightTokens, resolveLanguage } from "./highlighting";
 import { Empty } from "./ui";
 
-const statusClasses = {
-  A: "bg-success-soft text-success",
-  D: "bg-destructive-soft text-destructive",
-  M: "bg-info-soft text-info",
-  R: "bg-warning-soft text-warning",
+const statusMarks = {
+  A: { Icon: FilePlus, label: "Added", color: "text-success" },
+  D: { Icon: FileMinus, label: "Deleted", color: "text-destructive" },
+  M: { Icon: CodeXml, label: "Modified", color: "text-muted-foreground" },
+  R: { Icon: FilePen, label: "Renamed", color: "text-warning" },
 } as const;
 
 interface DiffCodeProps {
@@ -31,7 +31,7 @@ export function DiffCode({ content, emptyText = "No textual diff available.", la
   }
 
   return (
-    <div className="min-w-0">
+    <div className={entries.length > 1 ? "grid min-w-0 gap-3 p-2" : "min-w-0"}>
       {entries.map((entry, index) => (
         <DiffFile
           emptyText={emptyText}
@@ -74,7 +74,7 @@ function DiffFile({ emptyText, entry, language, path, showName }: DiffFileProps)
   const digits = useMemo(() => digitsOf(file.hunks), [file.hunks]);
   const note = noteOf(entry);
   return (
-    <section className="min-w-0">
+    <section className="min-w-0 space-y-1">
       {showName && <FileHeader entry={entry} />}
       {file.hunks.length > 0
         ? (
@@ -88,7 +88,7 @@ function DiffFile({ emptyText, entry, language, path, showName }: DiffFileProps)
             </div>
           )
         : showName
-          ? <p className="m-0 px-3 py-3 text-base text-muted-foreground">{note ?? emptyText}</p>
+          ? <p className="text-muted-foreground">{note ?? emptyText}</p>
           : <Empty className="min-h-[100px] p-4 text-base text-muted-foreground">{note ?? emptyText}</Empty>}
     </section>
   );
@@ -97,12 +97,13 @@ function DiffFile({ emptyText, entry, language, path, showName }: DiffFileProps)
 function FileHeader({ entry }: { entry: DiffEntry }) {
   const { file } = entry;
   const status = statusOf(entry);
+  const { Icon, label, color } = statusMarks[status];
   const changes = file.hunks.flatMap((hunk) => hunk.changes);
   const added = changes.filter(isInsert).length;
   const removed = changes.filter(isDelete).length;
   return (
-    <div className="sticky top-0 z-[2] flex min-h-9 min-w-0 items-center gap-3 border-y border-border bg-secondary px-3 py-2" data-status={status}>
-      <span aria-label={statusLabels[status]} className={`inline-flex size-[1.2rem] shrink-0 items-center justify-center rounded-sm font-mono text-sm font-bold ${statusClasses[status]}`} role="img" aria-description={statusLabels[status]}>{status}</span>
+    <div className="sticky top-0 z-[2] flex min-w-0 items-center gap-2 bg-[color:var(--diff-surface,var(--background))]" data-status={status}>
+      <Icon aria-label={label} className={`shrink-0 ${color}`} role="img" size={14} />
       {status === "R" && (
         <>
           <FilePath muted path={file.oldPath} />
@@ -112,7 +113,7 @@ function FileHeader({ entry }: { entry: DiffEntry }) {
       )}
       <FilePath path={pathOf(file)} />
       {(added > 0 || removed > 0) && (
-        <span className="ml-auto flex shrink-0 gap-2 pl-2 text-base font-medium tabular-nums">
+        <span className="ml-auto flex shrink-0 gap-2 tabular-nums">
           {added > 0 && <span className="text-success">+{added}</span>}
           {removed > 0 && <span className="text-destructive">-{removed}</span>}
         </span>
@@ -122,11 +123,9 @@ function FileHeader({ entry }: { entry: DiffEntry }) {
 }
 
 function FilePath({ muted = false, path }: { muted?: boolean; path: string }) {
-  const slash = path.lastIndexOf("/") + 1;
   return (
-    <span className="flex min-w-0 font-mono text-base" aria-label={path}>
-      <span className="truncate text-muted-foreground">{path.slice(0, slash)}</span>
-      <span className={muted ? "max-w-full shrink-0 truncate text-muted-foreground" : "max-w-full shrink-0 truncate font-semibold text-foreground"}>{path.slice(slash)}</span>
+    <span className={`min-w-0 font-mono wrap-anywhere ${muted ? "text-muted-foreground" : "font-semibold"}`} aria-label={path}>
+      {path}
     </span>
   );
 }
@@ -134,16 +133,14 @@ function FilePath({ muted = false, path }: { muted?: boolean; path: string }) {
 function HunkHeader({ hunk }: { hunk: HunkData }) {
   const [, range = hunk.content, section = ""] = /^(@@[^@]*@@)\s*(.*)$/.exec(hunk.content) ?? [];
   return (
-    <div className="sticky left-0 flex w-max items-baseline gap-3 px-3 py-[0.2em]">
+    <div className="sticky left-0 flex w-max items-baseline gap-3 py-[0.2em]">
       <span className="text-muted-foreground">{range}</span>
       {section && <span className="text-foreground">{section}</span>}
     </div>
   );
 }
 
-const statusLabels = { A: "Added", D: "Deleted", M: "Modified", R: "Renamed" } as const;
-
-const statusOf = ({ file, notes }: DiffEntry): keyof typeof statusLabels =>
+const statusOf = ({ file, notes }: DiffEntry): keyof typeof statusMarks =>
   file.type === "add" || notes.created ? "A" : file.type === "delete" || notes.deleted ? "D" : file.type === "rename" || notes.renamed ? "R" : "M";
 
 const pathOf = (file: FileData) => file.type === "delete" ? file.oldPath : file.newPath || file.oldPath;

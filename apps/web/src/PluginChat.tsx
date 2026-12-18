@@ -388,7 +388,7 @@ function ChatWorkspace({
 
   if (startDialog) return <StartEntryDialog entry={startDialog.entry} onClose={startDialog.onClose} onStarted={onStarted} prompt={startDialog.prompt} registry={registry} session={startSession} />;
 
-  const status = registry.sessionStatus.filter((entry) => !entry.readRight || access.can(entry.readRight)).map(({ id, order, Status }) => <StatusGroup container={statusContainer} key={id} label="Run actions" order={order}>
+  const status = host.kind === "browser" && registry.sessionStatus.filter((entry) => !entry.readRight || access.can(entry.readRight)).map(({ id, order, Status }) => <StatusGroup container={statusContainer} key={id} label="Run actions" order={order}>
     <Status navigation={navigation} session={session} />
   </StatusGroup>);
   const header = headerContainer && createPortal(

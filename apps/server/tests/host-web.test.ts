@@ -88,7 +88,7 @@ test("one stylesheet from the candidates of the host and the bundles, in Tailwin
   const css = (await compileStylesheet(root, ["max-md:inline", "hidden", "dark:bg-input/30", "bg-background", "p-2"], false)).css;
   assert.ok(css.indexOf(".hidden") < css.indexOf(".max-md\\:inline"), "a base utility comes before its variant");
   assert.ok(css.indexOf(".bg-background") < css.indexOf(".dark\\:bg-input\\/30"));
-  assert.match(css, /--spacing: 0\.235rem/, "the host theme is included");
+  assert.match(css, /--spacing: 4px/, "the host theme is included");
   assert.ok(hostWebClasses(root).includes("bg-background"), "the sources of the host web provide their classes");
 
   const bundles = scratch();

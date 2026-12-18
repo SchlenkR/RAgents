@@ -59,7 +59,7 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
   const small = [
     scope.locator("header [data-slot=badge]").filter({ hasText: /^Ready$/ }),
   ];
-  for (const [factor, lineHeight, elements] of [[1, 1.4, transcript], [0.85, 1.4, small]] as const) {
+  for (const [factor, lineHeight, elements] of [[1, 1.4, transcript], [1, 1.4, small]] as const) {
     for (const element of elements) {
       const actual = await typography(element);
       const label = await element.innerText();
@@ -70,7 +70,7 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
   }
   const title = await typography(scope.locator("[data-header-title]"));
   near(title.fontSize, base, "Run title, font");
-  near(title.lineHeight, base * 1.5, "Run title, line height");
+  near(title.lineHeight, base * 1.4, "Run title, line height");
   assert.equal(title.fontFamily, family);
   for (const section of [chat, documentView, files]) {
     for (const [level, factor, lineHeight] of [[1, 1.65, 1.35], [2, 1.35, 1.35], [3, 1.15, 1.35], [4, 1, 1.35]] as const) {
@@ -112,7 +112,7 @@ async function assertScale(scope: Page | FrameLocator, base: number, family: str
   const menu = scope.getByRole("menuitem", { name: "Open notes", exact: true });
   const style = await typography(menu);
   near(style.fontSize, base, "Menu item, font");
-  near(style.lineHeight, base * 1.5, "Menu item, line height");
+  near(style.lineHeight, base * 1.4, "Menu item, line height");
   assert.equal(style.fontFamily, family);
   await menu.click();
 }
@@ -255,7 +255,7 @@ test("chat transcripts reserve a narrow visible scrollbar and keep wheel, track,
       assert.equal(layout.stable, "stable");
       assert.equal(layout.color, `${layout.expectedThumb} rgba(0, 0, 0, 0)`);
       assert.equal(layout.webkitDisplay, "block", "The chat overrides the global hidden scrollbar rule.");
-      near(layout.webkitWidth, 16 * 0.235 * 2, `${label}, scrollbar width token`);
+      near(layout.webkitWidth, 8, `${label}, scrollbar width token`);
       assert.equal(layout.thumb, layout.expectedThumb);
       assert.equal(await jump.count(), 0);
 

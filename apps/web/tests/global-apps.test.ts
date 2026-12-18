@@ -31,7 +31,7 @@ test("a failed app has its own cause and recovery actions and keeps the last out
   assert.match(html, /role="alert"/);
   assert.match(html, /The app frame is unavailable/);
   assert.match(html, /Retry/);
-  assert.match(html, /Open details/);
+  assert.equal(html.match(/>Open details</g)?.length, 1);
   assert.match(html, /Today is 10 October 2026/);
 });
 

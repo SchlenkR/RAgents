@@ -7,7 +7,7 @@ import { Button, Card, cn, Input } from "./ui";
 
 const screenClasses = "grid min-h-[var(--ragents-viewport-height,100dvh)] place-items-center p-6";
 const cardWidthClasses = "w-[min(100%,380px)]";
-const cardClasses = "gap-0 p-8 shadow-pop max-sm:p-6";
+const cardClasses = "gap-0 bg-popover p-8 shadow-none max-sm:p-6";
 const fieldClasses = "mb-4 grid gap-2 text-base font-semibold";
 
 interface AccessValue extends UserAccess {

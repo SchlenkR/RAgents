@@ -1,6 +1,6 @@
 import { useAccess } from "@ragents/web/AccessContext";
 import { ArrowLeftIcon } from "lucide-react";
-import { Alert, Badge, Button, cn, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, Spinner } from "@ragents/web/ui";
+import { Alert, Badge, Button, cn, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, InteractiveItem, Spinner } from "@ragents/web/ui";
 import {
   useCallback,
   useEffect,
@@ -38,7 +38,7 @@ export { useActorPrograms, type ActorProgramsContextValue } from "./context";
 
 export const RUN_TOOLS_TAB_ID = "ragents.actor-programs.tools";
 
-const entryIconClass = "flex size-[34px] items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--primary)_12%,var(--background))] text-primary";
+const entryIconClass = "flex size-[34px] items-center justify-center text-primary";
 const headClass = "grid flex-none grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-border-soft px-workspace-inset py-2";
 const sectionLabelClass = "mb-2 text-sm text-muted-foreground uppercase";
 
@@ -315,12 +315,12 @@ export function ToolsPanel({ active, navigation, selection, session }: Workspace
             <small className="truncate text-sm text-muted-foreground">Function of @{selected.actorHandle}</small>
           </span>
         </header>
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-workspace-inset pt-4 pb-6">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-2">
           <div className="grid grid-cols-[42px_minmax(0,1fr)] items-start gap-3">
             <span className={cn(entryIconClass, "size-[42px] bg-accent")}><IconTools size={22} /></span>
             <div>
               <h2 className="text-lg text-foreground">{selected.name}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{selected.description}</p>
+              <p className="mt-0.5 wrap-anywhere text-muted-foreground">{selected.description}</p>
             </div>
           </div>
           <section>
@@ -360,26 +360,28 @@ export function ToolsPanel({ active, navigation, selection, session }: Workspace
   }
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col gap-2 overflow-y-auto px-workspace-inset pt-3 pb-4 [scrollbar-width:thin]">
-      {error && <Alert className="mb-1" role="status" variant="destructive">{error}</Alert>}
-      {listing.tools.map((tool) => (
-        <button
-          className="grid w-full cursor-pointer grid-cols-[34px_minmax(0,1fr)_auto_14px] items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left text-foreground transition-[background-color,border-color] hover:border-[color-mix(in_srgb,var(--primary)_52%,var(--border))] hover:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))] focus-visible:border-[color-mix(in_srgb,var(--primary)_52%,var(--border))] focus-visible:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring @max-[470px]:grid-cols-[34px_minmax(0,1fr)_14px]"
-          key={toolKeyOf(tool)}
-          onClick={() => navigation.openTab(RUN_TOOLS_TAB_ID, toolKeyOf(tool))}
-          type="button"
-        >
-          <span className={entryIconClass}><IconTools size={20} /></span>
-          <span className="grid min-w-0 gap-0.5">
-            <strong className="truncate text-base font-semibold">{tool.name}</strong>
-            <small className="truncate text-sm text-muted-foreground">{tool.description}</small>
-          </span>
-          <Badge className="max-w-[132px] truncate @max-[470px]:hidden" variant="secondary">
-            {tool.targets.length} {tool.targets.length === 1 ? "agent" : "agents"}
-          </Badge>
-          <IconOpen />
-        </button>
-      ))}
+    <div className="@container h-full min-h-0 overflow-y-auto p-2 [scrollbar-width:thin]">
+      {error && <Alert className="mb-3" role="status" variant="destructive">{error}</Alert>}
+      <ul className="entry-list">
+        {listing.tools.map((tool) => (
+          <li key={toolKeyOf(tool)}>
+            <InteractiveItem
+              className="grid w-full grid-cols-[34px_minmax(0,1fr)_auto_14px] items-center gap-x-2 gap-y-0.5 px-2 text-left @max-[400px]:grid-cols-[34px_minmax(0,1fr)_14px]"
+              onClick={() => navigation.openTab(RUN_TOOLS_TAB_ID, toolKeyOf(tool))}
+            >
+              <span className={entryIconClass}><IconTools size={20} /></span>
+              <span className="grid min-w-0 gap-0.5">
+                <strong className="font-semibold">{tool.name}</strong>
+                <span className="text-muted-foreground">{tool.description}</span>
+              </span>
+              <Badge className="max-w-full @max-[400px]:col-start-2 @max-[400px]:row-start-2" variant="secondary">
+                {tool.targets.length} {tool.targets.length === 1 ? "agent" : "agents"}
+              </Badge>
+              <IconOpen />
+            </InteractiveItem>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

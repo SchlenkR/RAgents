@@ -1,14 +1,16 @@
 import { useAccess } from "./AccessContext";
-import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, CircleAlertIcon, CopyIcon, InfoIcon, SettingsIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, CircleAlertIcon, CopyIcon } from "lucide-react";
 import { cn } from "cn";
-import { Badge, Button, InteractiveItem, Card, ChoiceSelect, Dialog, DialogContent, DialogTitle, OverflowTabs, OverflowTabsList, Spinner, TabsContent, ToggleGroup, ToggleGroupItem } from "./ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Badge, Button, InteractiveItem, ChoiceSelect, Dialog, DialogContent, OverflowTabs, OverflowTabsList, Spinner, TabsContent } from "./ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Markdown } from "@schlenkr/quassel";
 import { SourceCode } from "./SourceCode";
 import { formatBytes } from "./lib/format";
-import { settingsPageClass, settingsPageLeadClass, settingsPageTitleClass, settingsPanelClass, settingsPanelTitleClass } from "./settings-page";
+import { settingsPageClass, settingsPageTitleClass } from "./settings-page";
 import { ThemeSettings } from "./ThemeSettings";
 import { focusRing } from "./ui/interaction";
+import { SettingRow } from "./ui/setting-row";
+import { modelFieldsClass } from "./product/ModelPickers";
 import { SearchInput } from "./ui/search-input";
 import { TitleModelSettings } from "./TitleModelSettings";
 import { modelDefaultsChangedEvent } from "./model-settings-events";
@@ -32,6 +34,7 @@ import {
   entryActionLabel,
   filterGroup,
   groupContributions,
+  pluginOverview,
   settingsForCategory,
   skillAudienceLabel,
   toolAvailabilityLabel,
@@ -58,29 +61,26 @@ const capabilities = contributionFilters.filter(
   (option): option is { id: ContributionKind; label: string } => option.id !== "all",
 );
 
-const sectionCopyClass = "-mt-1 mb-0.5 text-base text-muted-foreground";
-const settingsPanelsClass = "grid gap-4";
-const navigationItemClass = "flex min-h-[37px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-base max-md:w-auto max-md:min-h-8 max-md:flex-none max-md:whitespace-nowrap";
-const navigationItemActiveClass = "font-semibold";
+const sectionCopyClass = "text-muted-foreground";
+const navigationItemClass = "flex min-h-7 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1 text-left [overflow-wrap:anywhere] max-md:w-auto max-md:flex-none max-md:whitespace-nowrap";
+const navigationItemActiveClass = "bg-selected font-semibold";
 const navigationItemQuietClass = "text-muted-foreground";
-const navigationCountClass = "min-w-5 flex-shrink-0 rounded-full bg-current/11 px-2 py-px text-center text-sm tabular-nums";
-const loadStateClass = "flex min-h-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground";
+const navigationCountClass = "flex-none text-muted-foreground tabular-nums";
+const loadStateClass = "flex min-h-full items-center justify-center gap-1 p-2 text-muted-foreground";
 const ownerLinkClass = `flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-md text-left font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary ${focusRing}`;
-const ownerLinkNoteClass = "flex-shrink-0 text-sm font-normal text-primary";
-const cardListClass = "grid gap-2";
-const cardClass = "min-w-0 rounded-xl border border-border bg-background/76 px-4 py-3";
-const cardHeaderClass = "flex items-start justify-between gap-3";
-const cardCopyClass = "grid min-w-0 flex-1 gap-0.5";
-const cardTitleClass = "truncate text-base text-foreground";
-const cardNoteClass = "truncate text-sm text-muted-foreground";
-const cardCopyTextClass = "my-2 text-base text-muted-foreground";
-const insetClass = "rounded-lg border border-border bg-background/68";
-const statusListClass = "flex flex-wrap justify-end gap-1";
-const disclosureClass = "overflow-hidden rounded-xl border border-border bg-background/76";
-const summaryClass = `flex cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-3 py-3 text-foreground [&::-webkit-details-marker]:hidden ${focusRing} focus-visible:ring-inset`;
-const preClass = "m-0 overflow-auto bg-foreground/4 font-mono text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]";
-const preFrameClass = "rounded-lg border border-code-border";
-const valueLabelClass = "text-sm font-medium text-muted-foreground";
+const ownerLinkNoteClass = "flex-none font-normal text-primary";
+const entryClass = "grid min-w-0 gap-1";
+const entryHeaderClass = "flex flex-wrap items-start justify-between gap-3";
+const entryCopyClass = "grid min-w-0 flex-1 gap-0.5";
+const entryTitleClass = "font-semibold text-foreground";
+const entryNoteClass = "text-base text-muted-foreground";
+const statusListClass = "flex flex-wrap items-center gap-3";
+const summaryClass = `cursor-pointer text-foreground ${focusRing} focus-visible:ring-inset`;
+const preClass = "m-0 max-h-[520px] overflow-auto font-mono whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]";
+const valueClass = "grid min-w-0 grid-cols-[176px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 max-sm:grid-cols-[minmax(0,1fr)_auto]";
+const compactListClass = "grid gap-1 max-sm:entry-list max-sm:gap-0";
+const runtimeFactClass = "grid min-w-0 grid-cols-[176px_minmax(0,1fr)_30%] items-start gap-x-3 gap-y-1 max-sm:grid-cols-1";
+const catalogRowClass = "grid w-full min-w-0 grid-cols-[32%_minmax(0,1fr)_3rem_1rem] items-center gap-x-3 gap-y-0.5 px-2 text-left tabular-nums [overflow-wrap:anywhere] max-sm:grid-cols-[minmax(0,1fr)_auto_1rem]";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -97,6 +97,7 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
   const [selection, setSelection] = useState<SettingsPageSelection>({ kind: "models" });
   const catalogVisible = selection.kind === "plugins" || selection.kind === "plugin" || selection.kind === "capability";
   const activeArea = catalogVisible ? "plugins" : selection.kind;
+  const showNavigation = selection.kind === "plugin" || selection.kind === "capability";
   const [axis, setAxis] = useState<"plugin" | "capability">("plugin");
   const [lastPlugin, setLastPlugin] = useState<string | null>(null);
   const [lastCapability, setLastCapability] = useState<ContributionKind>("tools");
@@ -170,6 +171,7 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
   }, [axis, selection, state.status]);
 
   function openPlugin(id: string) {
+    if (selection.kind === "plugins" && id.toLowerCase().includes(query.trim().toLowerCase())) setQuery("");
     setAxis("plugin");
     setLastPlugin(id);
     setSelection({ kind: "plugin", id });
@@ -191,29 +193,25 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="mx-auto flex h-[calc(var(--ragents-viewport-height,100dvh)-2*clamp(14px,calc(var(--ragents-viewport-height,100dvh)*0.04),42px))] max-h-none w-[min(1220px,calc(var(--ragents-viewport-width,100vw)-2*clamp(14px,calc(var(--ragents-viewport-width,100vw)*0.04),58px)))] max-w-none min-h-0 min-w-0 flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 shadow-pop max-md:h-[calc(var(--ragents-viewport-height,100dvh)-16px)] max-md:w-[calc(var(--ragents-viewport-width,100vw)-16px)]" initialFocus={closeRef} scope="page" showCloseButton={false} size="full">
-      <header className="grid flex-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-4 py-3">
-        <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--primary)_12%,var(--background))] text-primary"><SettingsIcon size={18} /></span>
-        <span className="grid min-w-0 gap-px">
-          <DialogTitle render={<strong />}>Settings</DialogTitle>
-          <span className="truncate text-sm text-muted-foreground max-[520px]:hidden">Adjust models and appearance</span>
-        </span>
-        <Button aria-label="Close" shape="round" onClick={onClose} ref={closeRef} size="icon" variant="outline">
-          <XIcon />
-        </Button>
-      </header>
-      <OverflowTabs className="contents" onValueChange={openArea} value={activeArea}>
-      <OverflowTabsList aria-label="Settings areas" className="flex-none border-b border-border px-4 py-1 max-md:px-2"
-        items={settingsAreas.map((area) => ({ value: area.id, label: area.label }))} />
-      {catalogVisible && <div className="flex flex-none gap-1 border-b border-border px-4 py-3">
-        <ToggleGroup aria-label="Group plugins" size="sm" value={[axis]}
-          onValueChange={([value]) => { if (value) changeAxis(value === "capability" ? "capability" : "plugin"); }}>
-          <ToggleGroupItem value="plugin">By plugin</ToggleGroupItem>
-          <ToggleGroupItem value="capability">By capability</ToggleGroupItem>
-        </ToggleGroup>
+    <OverflowTabs className="contents" onValueChange={openArea} value={activeArea}>
+    <DialogContent className="min-h-0 min-w-0 h-[calc(100%-16px)] w-[calc(100%-16px)] max-w-none"
+      initialFocus={closeRef} closeRef={closeRef} scope="page" size="full" heading="Settings"
+      headerActions={<OverflowTabsList aria-label="Settings areas" listClassName="h-8"
+        items={settingsAreas.map((area) => ({ value: area.id, label: area.label }))} />}>
+      {catalogVisible && <div className="flex flex-none flex-wrap items-center gap-1">
+        {selection.kind === "plugin" && <Button aria-label="Back to installed plugins" size="icon-sm" variant="ghost"
+          onClick={() => { setLastPlugin(null); setFilter("all"); setSelection({ kind: "plugins" }); }}><ArrowLeftIcon /></Button>}
+        <ChoiceSelect label="Group plugins" size="sm" value={axis} onValueChange={changeAxis}
+          options={[{ value: "plugin", label: "By plugin" }, { value: "capability", label: "By capability" }]} />
+        {selection.kind === "plugin" && <ChoiceSelect label="Contribution kinds" size="sm" value={filter}
+          onValueChange={setFilter} options={contributionFilters.map((option) => ({ value: option.id, label: option.label }))} />}
+        <SearchInput className="flex-[1_1_180px]" icon aria-label="Search contributions" onValueChange={setQuery}
+          placeholder="Search contributions" size="sm" value={query} />
       </div>}
-      <TabsContent className={cn("grid min-h-0 flex-1 text-base", catalogVisible ? "grid-cols-[230px_minmax(0,1fr)] max-[900px]:grid-cols-[190px_minmax(0,1fr)] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]")} value={activeArea}>
-        {catalogVisible && <nav aria-label="Browse plugins" className="flex min-w-0 flex-col gap-1 overflow-y-auto border-r border-border bg-background/72 px-3 py-4 max-md:flex-row max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:border-border max-md:p-2" ref={navigationRef}>
+      <TabsContent className={cn("grid min-h-0 min-w-0 flex-1", showNavigation
+        ? "grid-cols-[204px_minmax(0,1fr)] gap-4 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)] max-md:gap-3"
+        : "grid-cols-[minmax(0,1fr)]")} value={activeArea}>
+        {showNavigation && <nav aria-label="Browse plugins" className="flex min-w-0 flex-col gap-1 overflow-y-auto max-md:flex-row max-md:overflow-x-auto" ref={navigationRef}>
           {axis === "plugin" && filtered.map((group) => {
             const count = countContributions(group);
             const selected = selection.kind === "plugin" && selection.id === group.id;
@@ -251,21 +249,22 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
             );
           })}
         </nav>}
-        <div className="min-h-0 min-w-0 overflow-y-auto bg-app [scrollbar-width:thin]" ref={contentRef}>
-          {selection.kind === "models" && <SettingsPage title="Models" description="Choose the model and reasoning depth for each task.">
-            <div className={settingsPanelsClass}>
-              <PluginSettings contributions={modelSettings} panel />
-              {access.can("settings.read") && <SettingsSection panel title="Titles"><TitleModelSettings /></SettingsSection>}
+        <div className="min-h-0 min-w-0 overflow-y-auto [scrollbar-width:thin]" ref={contentRef}>
+          {selection.kind === "models" && <div className="@container/models">
+            {modelSettings.length > 0 && <div aria-hidden className="text-muted-foreground @max-[480px]/models:hidden">
+              <SettingRow label="Task"><div className={modelFieldsClass}><span>Model</span><span>Reasoning</span></div></SettingRow>
+            </div>}
+            <div className="entry-list">
+              <PluginSettings contributions={modelSettings} />
+              {access.can("settings.read") && <TitleModelSettings />}
             </div>
             {modelSettings.length === 0 && !access.can("settings.read") && <SettingsEmpty>No model settings are available for your access rights.</SettingsEmpty>}
-          </SettingsPage>}
-          {selection.kind === "appearance" && <div className="[&>:first-child]:pb-0">
-            <ThemeSettings />
-            {appearanceSettings.length > 0 && <div className={settingsPageClass}>
-              <div className={settingsPanelsClass}><PluginSettings contributions={appearanceSettings} panel /></div>
-            </div>}
           </div>}
-          {(catalogVisible || selection.kind === "runtime") && settings !== null && state.status !== "ready" && <p className="border-b border-border px-4 py-3 text-sm text-muted-foreground" role={state.status === "failed" ? "alert" : "status"}>
+          {selection.kind === "appearance" && <div className={settingsPageClass}>
+            <ThemeSettings />
+            <PluginSettings contributions={appearanceSettings} />
+          </div>}
+          {(catalogVisible || selection.kind === "runtime") && settings !== null && state.status !== "ready" && <p className="mb-3 text-muted-foreground" role={state.status === "failed" ? "alert" : "status"}>
             {state.status === "loading" ? "Refreshing catalog ..." : <>Could not refresh the catalog: {state.error} <Button onClick={() => setReload((value) => value + 1)} size="sm" variant="outline">Reload</Button></>}
           </p>}
           {(catalogVisible || selection.kind === "runtime") && settings === null && state.status === "loading" && (
@@ -282,28 +281,15 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
               <Button className="mt-2" onClick={() => setReload((value) => value + 1)} size="sm" variant="outline">Reload</Button>
             </div>
           )}
-          {settings !== null && selection.kind === "runtime" && <RuntimePage groups={groups} registry={registry} settings={settings} />}
-          {settings !== null && selection.kind === "plugins" && <SettingsPage title="Plugins" description="Browse the installed contributions by plugin or capability. Choose a plugin for its details.">
-            <ul aria-label="Installed plugins" className="grid rounded-xl border border-border bg-background/76 p-2">
-              {groups.map((group) => <li className="border-t border-border first:border-t-0" key={group.id}>
-                <InteractiveItem className="flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left" onClick={() => openPlugin(group.id)}>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{group.id}</span>
-                  <Badge tone="neutral">{counted(countContributions(group), "contribution")}</Badge>
-                  <ChevronRightIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
-                </InteractiveItem>
-              </li>)}
-            </ul>
-          </SettingsPage>}
-          {settings !== null && (selection.kind === "plugin" || selection.kind === "capability") && (
-            <ContributionFilterBar filter={filter} onFilter={setFilter} onQuery={setQuery} query={query} showKinds={selection.kind === "plugin"} />
-          )}
+          {settings !== null && selection.kind === "runtime" && <RuntimePage groups={groups} settings={settings} />}
+          {settings !== null && selection.kind === "plugins" && <PluginOverview groups={groups} onOpenPlugin={openPlugin} query={query} />}
           {settings !== null && selection.kind === "plugin" && (
             active === undefined
               ? <div className={settingsPageClass}><SettingsEmpty>This plugin is no longer loaded.</SettingsEmpty></div>
               : <PluginPage group={active} key={active.id} settings={registry.settings} />
           )}
           {settings !== null && activeCapability !== undefined && (
-            <SettingsPage title={activeCapability.label} description={`${counted(activeCapability.groups.length, "plugin")} ${activeCapability.groups.length === 1 ? "provides" : "provide"} matching contributions. Open a plugin for its full details.`}>
+            <div className={settingsPageClass}>
               {activeCapability.groups.length === 0 && <SettingsEmpty>No contributions found. Choose another capability or change the search.</SettingsEmpty>}
               {activeCapability.groups.map((group) => (
                 <PluginPage
@@ -311,149 +297,119 @@ export function SettingsModal({ onClose, registry }: SettingsModalProps) {
                   onOpenPlugin={() => { setFilter("all"); setQuery(""); openPlugin(group.id); }}
                 />
               ))}
-            </SettingsPage>
+            </div>
           )}
         </div>
       </TabsContent>
-      </OverflowTabs>
     </DialogContent>
+    </OverflowTabs>
     </Dialog>
   );
 }
 
-function ContributionFilterBar({ filter, onFilter, onQuery, query, showKinds }: {
-  showKinds: boolean;
-  filter: ContributionFilter;
-  onFilter: (filter: ContributionFilter) => void;
-  onQuery: (query: string) => void;
+function PluginOverview({ groups, onOpenPlugin, query }: {
+  groups: readonly PluginGroup[];
+  onOpenPlugin: (id: string) => void;
   query: string;
 }) {
-  const searchId = useId();
+  const entries = pluginOverview(groups, query);
+  return <div className="grid gap-1">
+    <div aria-hidden className={cn(catalogRowClass, "text-muted-foreground")}>
+      <span>Plugin</span>
+      <span className="max-sm:hidden">Contributions</span>
+      <span className="text-right">Total</span>
+    </div>
+    <ul aria-label="Installed plugins" className={compactListClass}>
+      {entries.map(({ id, labels, total }) => <li className="min-w-0" key={id}>
+        <InteractiveItem className={cn(catalogRowClass, "min-h-7")} onClick={() => onOpenPlugin(id)}>
+          <span className="font-semibold">{id}</span>
+          <span className="text-muted-foreground max-sm:col-span-full max-sm:row-start-2">{labels.join(", ") || "None"}</span>
+          <span className="text-right">{total}</span>
+          <ChevronRightIcon aria-hidden className="size-3.5 text-muted-foreground" />
+        </InteractiveItem>
+      </li>)}
+    </ul>
+    {!entries.length && <SettingsEmpty>No plugins found.</SettingsEmpty>}
+  </div>;
+}
+
+function RuntimePage({ groups, settings }: { groups: readonly PluginGroup[]; settings: SettingsResponse }) {
+  const { runtime, product, profiles, models, systemPrompt } = settings;
+  const internalHooks = settings.agentHooks.filter((hook) => hook.kind === "internal");
+  const limits = new Set(profiles.map(profileLimits));
   return (
-    <div className="sticky top-0 z-[2] grid gap-3 border-b border-border bg-app px-[clamp(20px,calc(var(--ragents-viewport-width,100vw)*0.04),46px)] py-3 max-md:px-4">
-      {showKinds && <ChoiceSelect label="Contribution kinds" size="sm" value={filter} onValueChange={onFilter} options={contributionFilters.map((option) => ({ value: option.id, label: option.label }))} />}
-      <div className="grid gap-2">
-        <label className="text-sm font-medium text-muted-foreground" htmlFor={searchId}>Search contributions</label>
-        <SearchInput
-          id={searchId}
-          onValueChange={onQuery}
-          placeholder="ID, name, title or description"
-          size="sm"
-          value={query}
-        />
+    <div className={settingsPageClass}>
+      <header className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <strong>{product.title}</strong>
+          <span className="text-muted-foreground">{product.id}</span>
+          <span>/</span>
+          <span>{runtime.profile}</span>
+          <span className="ml-auto">{runtime.host.mode === "native" ? "Local" : "Container"} / {runtime.host.platform}</span>
+          <span className="text-muted-foreground">{runtime.workspaceMode} per run</span>
+        </div>
+        <p className="text-muted-foreground">{counted(models.length, "model")} / {counted(profiles.length, "profile")} / {counted(groups.length, "plugin")} / {counted(settings.tools.length, "function")}</p>
+      </header>
+      <div className={compactListClass}>
+        <SettingsValue label="Working directory" value={runtime.host.workingDirectory} copy />
+        <SettingsValue label="Data directory" value={runtime.dataDirectory} copy />
+        <SettingsValue label="Configuration file" value={runtime.configFile ?? "none loaded"} copy={runtime.configFile !== null} />
+        <SettingsValue label="Workspace pattern per run" value={runtime.workspace.directoryPattern} copy />
+        <SettingsValue label="File storage per run" value={runtime.documents?.directoryPattern ?? "no document store loaded"} copy={runtime.documents !== null} />
       </div>
+      <SettingsSection title="Available models">
+        <div className={compactListClass}>
+          {models.map((model) => <div key={modelKey(model)} className={runtimeFactClass}>
+            <span>{model.label}</span>
+            <code>{model.provider} / {model.model}</code>
+            <span className="text-muted-foreground">{model.driver}</span>
+          </div>)}
+        </div>
+      </SettingsSection>
+      <SettingsSection title="Profiles">
+        <div className={limits.size > 1 ? "entry-list" : compactListClass}>
+          {profiles.map((profile) => <div key={profile.name} className={runtimeFactClass}>
+            <span>{profile.name}</span>
+            <span>{profile.description}</span>
+            <span className="text-muted-foreground">{profile.driver === "agent"
+              ? [profile.driver, profile.provider, profile.model, profile.thinking].filter(Boolean).join(" / ")
+              : profile.driver}</span>
+            {limits.size > 1 && <span className="col-span-full text-muted-foreground">{profileLimits(profile)}</span>}
+          </div>)}
+        </div>
+        {limits.size === 1 && <p className="text-muted-foreground">{[...limits][0]}</p>}
+      </SettingsSection>
+      <SettingsSection title="System prompt and runtime contracts">
+        <div className={compactListClass}>
+          <SettingsValue label={systemPrompt.composition} value={systemPrompt.content} copyLabel="Copy product system prompt" />
+          {systemPrompt.runtimeContracts.map((contract) => (
+            <SettingsValue key={contract.audience} collapsible label={contract.audience === "chat" ? "Chat agent" : "Agent"}
+              value={contract.content} copyLabel={`Copy ${contract.audience} runtime contract`} />
+          ))}
+        </div>
+        <p className={sectionCopyClass}>The final prompt depends on the run.</p>
+      </SettingsSection>
+      <SettingsSection title="Internal hooks">
+        {internalHooks.length === 0
+          ? <SettingsEmpty>No internal hook registered.</SettingsEmpty>
+          : <div className="entry-list">{internalHooks.map((hook) => <HookEntry hook={hook} key={hook.id} />)}</div>}
+      </SettingsSection>
     </div>
   );
 }
 
-function RuntimePage({ groups, registry, settings }: {
-  groups: readonly PluginGroup[];
-  registry: PluginRegistry;
-  settings: SettingsResponse;
-}) {
-  const workspace = settings.runtime.workspace;
-  const documents = settings.runtime.documents;
-  const internalHooks = settings.agentHooks.filter((hook) => hook.kind === "internal");
-  return (
-    <SettingsPage
-      description={`The values come from the currently running ${registry.brand.title} instance. The server does not deliver configuration values that contain secrets.`}
-      title="Runtime"
-    >
-      <div className="grid grid-cols-4 gap-3 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1">
-        <SettingsFact label="Product" value={settings.product.title} detail={settings.product.id} />
-        <SettingsFact label="Profile" value={settings.runtime.profile} detail={settings.product.id} />
-        <SettingsFact label="Workspace mode" value={settings.runtime.workspaceMode} detail="per run" />
-        <SettingsFact label="Models" value={String(settings.models.length)} detail={`${settings.profiles.length} profiles`} />
-        <SettingsFact label="Plugins" value={String(groups.length)} detail={`${settings.tools.length} functions`} />
-      </div>
-      <SettingsSection title="Runtime and working directories">
-        <SettingsValue label="Working directory" value={settings.runtime.host.workingDirectory} copy />
-        <SettingsValue
-          label="Host"
-          value={`${settings.runtime.host.mode === "native" ? "Local" : "Container"} / ${settings.runtime.host.platform}`}
-        />
-        <SettingsValue label="Data directory" value={settings.runtime.dataDirectory} copy />
-        <SettingsValue
-          label="Configuration file"
-          value={settings.runtime.configFile ?? "none loaded"}
-          copy={settings.runtime.configFile !== null}
-        />
-        <SettingsValue label="Workspace pattern per run" value={workspace.directoryPattern} copy />
-        <SettingsValue
-          label="File storage per run"
-          value={documents?.directoryPattern ?? "no document store loaded"}
-          copy={documents !== null}
-        />
-      </SettingsSection>
-      <SettingsNote>
-        An agent can receive its own role prompt within a run. This run-specific prompt is not a
-        static model value and is therefore not shown in this product overview.
-      </SettingsNote>
-      <SettingsSection count={settings.models.length} title="Available models">
-        <p className={sectionCopyClass}>
-          Models are selectable runtime targets. Profiles bundle model, driver, thinking level and execution limits.
-        </p>
-        <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
-          {settings.models.map((model) => <ModelCard key={modelKey(model)} model={model} />)}
-        </div>
-      </SettingsSection>
-      <SettingsSection count={settings.profiles.length} title="Profiles">
-        <p className={sectionCopyClass}>
-          Retries apply per agent turn after technical errors. The first execution does not count as a retry.
-          Turns that are not replay-safe or are terminally blocked are not executed again.
-        </p>
-        <div className={cardListClass}>
-          {settings.profiles.map((profile) => <ProfileCard key={profile.name} profile={profile} />)}
-        </div>
-      </SettingsSection>
-      <SettingsSection title="Composed product system prompt">
-        <p className={sectionCopyClass}>
-          {settings.systemPrompt.composition} The final agent prompt is run-specific and therefore not a fixed
-          model setting.
-        </p>
-        <PromptCode content={settings.systemPrompt.content} copyLabel="Copy product system prompt" />
-      </SettingsSection>
-      <SettingsSection count={settings.systemPrompt.runtimeContracts.length} title="RAgents runtime contracts">
-        <div className={cardListClass}>
-          {settings.systemPrompt.runtimeContracts.map((contract) => (
-            <details className={disclosureClass} key={contract.audience}>
-              <summary className={summaryClass}>
-                <span className={cardCopyClass}>
-                  <strong className={cardTitleClass}>{contract.audience === "chat" ? "Chat agent" : "Agent"}</strong>
-                  <small className={cardNoteClass}>Added at runtime</small>
-                </span>
-              </summary>
-              <PromptCode content={contract.content} copyLabel={`Copy ${contract.audience} runtime contract`} />
-            </details>
-          ))}
-        </div>
-      </SettingsSection>
-      <SettingsSection count={internalHooks.length} title="Internal hooks">
-        <p className={sectionCopyClass}>
-          These hooks belong to the agent runtime itself and come from no plugin. A plugin's hooks
-          are listed on that plugin's page.
-        </p>
-        {internalHooks.length === 0
-          ? <SettingsEmpty>No internal hook registered.</SettingsEmpty>
-          : (
-            <div className={cardListClass}>
-              {internalHooks.map((hook) => (
-                <HookCard hook={hook} key={hook.id} />
-              ))}
-            </div>
-          )}
-      </SettingsSection>
-    </SettingsPage>
-  );
+function profileLimits(profile: SettingsProfile) {
+  const workspace = profile.isolateWorkspace ? "Own agent workspace" : "Shared run workspace";
+  const timeout = !profile.turnTimeoutMs ? "No turn inactivity limit" : `Turn inactivity limit ${formatDuration(profile.turnTimeoutMs)}`;
+  return `${workspace} / ${timeout}`;
 }
 
-function PluginSettings({ contributions, panel }: { contributions: PluginRegistry["settings"]; panel?: boolean }) {
+function PluginSettings({ contributions }: { contributions: PluginRegistry["settings"] }) {
   const access = useAccess();
-  return contributions.filter((item) => !item.readRight || access.can(item.readRight)).map(({ id, label, Settings }) => (
-    <SettingsSection key={id} panel={panel} title={label}>
-      <Settings />
-    </SettingsSection>
-  ));
+  return contributions.filter((item) => !item.readRight || access.can(item.readRight)).map(({ id, label, rowDescription, Settings }) =>
+    rowDescription === undefined
+      ? <SettingsSection key={id} title={label}><Settings /></SettingsSection>
+      : <SettingRow key={id} label={label} description={rowDescription}><Settings /></SettingRow>);
 }
 
 function PluginPage({ group, settings, onOpenPlugin }: {
@@ -468,40 +424,35 @@ function PluginPage({ group, settings, onOpenPlugin }: {
   const contributions = settings.filter((contribution) => contribution.owner === group.id);
   const empty = contributions.length === 0 && countContributions(group) === 0 && group.web.state === "hidden";
   return (
-    <div className={onOpenPlugin ? "flex min-w-0 flex-col gap-4 border-t border-border pt-6" : settingsPageClass}>
-      <header>
-        <div className="flex items-center justify-between gap-3">
-          {onOpenPlugin
-            ? <button className={ownerLinkClass} onClick={onOpenPlugin} type="button">{group.id}<span className={ownerLinkNoteClass}>Open plugin</span></button>
-            : <h2 className={`${settingsPageTitleClass} truncate font-mono`}>{group.id}</h2>}
-          {!onOpenPlugin && <span className={statusListClass}>
-            <Badge tone={group.serverRegistered ? "success" : "warning"}>{group.serverRegistered ? "Server registered" : "Server unknown"}</Badge>
-            <Badge tone={group.webActive ? "success" : "neutral"}>{group.webActive ? "Web active" : "Web inactive"}</Badge>
-          </span>}
-        </div>
-        {!onOpenPlugin && <p className={settingsPageLeadClass}>Dependencies: {group.requires.length === 0 ? "none" : group.requires.join(", ")}</p>}
-      </header>
+    <div className={settingsPageClass}>
+      {onOpenPlugin
+        ? <button className={ownerLinkClass} onClick={onOpenPlugin} type="button">
+            <span>{group.id} <span className={navigationCountClass}>{countContributions(group)}</span></span>
+            <span className={ownerLinkNoteClass}>Open plugin</span>
+          </button>
+        : <header className={cn(statusListClass, "text-muted-foreground")}>
+            <h2 className="sr-only">{group.id}</h2>
+            <StatusBadge active={group.serverRegistered} label={group.serverRegistered ? "Server registered" : "Server unknown"} />
+            <StatusBadge active={group.webActive} label={group.webActive ? "Web active" : "Web inactive"} />
+            <span className="ml-auto">{group.requires.length === 0 ? "No dependencies" : `Dependencies: ${group.requires.join(", ")}`}</span>
+          </header>}
       <PluginSettings contributions={contributions} />
-      {group.tools.length > 0 && (
-        <SettingsSection count={group.tools.length} title="Functions">
-          <div className={cardListClass}>
-            {group.tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}
-          </div>
-        </SettingsSection>
-      )}
+      {group.tools.length > 0 && (onOpenPlugin
+        ? <Functions tools={group.tools} />
+        : <SettingsSection count={group.tools.length} title="Functions"><Functions tools={group.tools} /></SettingsSection>)}
       {group.prompts.length > 0 && (
         <SettingsSection count={group.prompts.length} title="Prompts">
-          <div className={cardListClass}>
+          <div className="entry-list">
             {group.prompts.map((contribution) => (
-              <details className={disclosureClass} key={contribution.id}>
+              <details className="min-w-0" key={contribution.id}>
                 <summary className={summaryClass}>
-                  <span className={cardCopyClass}>
-                    <strong className={cardTitleClass}>{contribution.id}</strong>
-                    <small className={cardNoteClass}>{contribution.owner}</small>
+                  <span className={entryCopyClass}>
+                    <strong className={entryTitleClass}>{contribution.id}</strong>
+                    <small className={entryNoteClass}>{contribution.owner}</small>
                   </span>
                   <Badge tone="neutral">Order {contribution.order}</Badge>
                 </summary>
-                <PromptCode content={contribution.content} copyLabel={`Copy ${contribution.id}`} embedded />
+                <PromptCode content={contribution.content} copyLabel={`Copy ${contribution.id}`} />
               </details>
             ))}
           </div>
@@ -514,28 +465,28 @@ function PluginPage({ group, settings, onOpenPlugin }: {
             a run script builds the run itself before
             the chat begins. If a template names a guide, the click opens its dialog first.
           </p>
-          <div className={cardListClass}>
+          <div className="entry-list">
             {group.startEntries.map((entry) => (
-              <article className={cardClass} key={entry.id}>
-                <header className={cardHeaderClass}>
-                  <span className={cardCopyClass}>
-                    <strong className={cardTitleClass}>{entry.title}</strong>
-                    <small className={cardNoteClass}>{entry.owner} / {entry.id}</small>
+              <article className={entryClass} key={entry.id}>
+                <header className={entryHeaderClass}>
+                  <span className={entryCopyClass}>
+                    <strong className={entryTitleClass}>{entry.title}</strong>
+                    <small className={entryNoteClass}>{entry.owner} / {entry.id}</small>
                   </span>
                   <Badge tone="neutral">{entryActionLabel(entry)}</Badge>
                   {entry.action === "skill" && <CopyButton label={`Copy ${entry.title}`} text={entry.prompt} />}
                 </header>
-                <p className={cardCopyTextClass}>{entry.description}</p>
-                {entry.action === "skill" && <p className={cardCopyTextClass}>Category: {entry.category}</p>}
-                {entry.action === "skill" && <pre className={cn(preClass, preFrameClass, "max-h-[180px] px-3 py-3")}>{entry.prompt}</pre>}
+                <p className={sectionCopyClass}>{entry.description}</p>
+                {entry.action === "skill" && <p className={sectionCopyClass}>Category: {entry.category}</p>}
+                {entry.action === "skill" && <pre className={cn(preClass, "max-h-[180px]")}>{entry.prompt}</pre>}
                 {entry.action === "skill" && (
-                  <p className={cardCopyTextClass}>
+                  <p className={sectionCopyClass}>
                     Skill <code>{entry.skill}</code>
                     {entry.guide ? <> · guide <code>{entry.guide}</code></> : " · no guide"}
                   </p>
                 )}
                 {entry.action === "script" && (
-                  <p className={cardCopyTextClass}>
+                  <p className={sectionCopyClass}>
                     {entry.agent === false ? "The script chooses the primary actor" : `Chat agent: ${entry.agent ?? "profile default"}`}
                     {entry.guide ? <> · guide <code>{entry.guide}</code></> : " · no guide"}
                   </p>
@@ -547,17 +498,17 @@ function PluginPage({ group, settings, onOpenPlugin }: {
       )}
       {group.skills.length > 0 && (
         <SettingsSection count={group.skills.length} title="Skills">
-          <div className={cardListClass}>
+          <div className="entry-list">
             {group.skills.map((skill) => (
               <button
-                className={cn(cardClass, "group relative grid w-full cursor-pointer gap-2 pr-[34px] text-left hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] hover:bg-[color-mix(in_srgb,var(--primary)_6%,var(--background))]", focusRing)}
+                className={cn(entryClass, "group relative w-full cursor-pointer pr-[34px] text-left hover:bg-hover", focusRing)}
                 key={skill.id}
                 onClick={() => setSelectedSkill(skill)}
                 type="button"
               >
-                <header className={cardCopyClass}>
-                  <strong className={cardTitleClass}>{skill.id}</strong>
-                  <small className={cardNoteClass}>{skill.owner}</small>
+                <header className={entryCopyClass}>
+                  <strong className={entryTitleClass}>{skill.id}</strong>
+                  <small className={entryNoteClass}>{skill.owner}</small>
                 </header>
                 <span className={statusListClass}>
                   {skill.audiences.map((audience) => (
@@ -565,7 +516,7 @@ function PluginPage({ group, settings, onOpenPlugin }: {
                   ))}
                 </span>
                 <span className="grid min-w-0 gap-1">
-                  {skill.paths.map((path) => <code className="whitespace-normal wrap-anywhere font-mono text-sm text-muted-foreground" key={path} aria-label={path}>{path}</code>)}
+                  {skill.paths.map((path) => <code className="whitespace-normal wrap-anywhere font-mono text-base text-muted-foreground" key={path} aria-label={path}>{path}</code>)}
                 </span>
                 <span aria-hidden className="absolute top-1/2 right-3 flex -translate-y-1/2 text-muted-foreground group-hover:text-primary group-focus-visible:text-primary"><ChevronRightIcon size={13} /></span>
               </button>
@@ -575,9 +526,9 @@ function PluginPage({ group, settings, onOpenPlugin }: {
       )}
       {group.hooks.length > 0 && (
         <SettingsSection count={group.hooks.length} title="Hooks">
-          <div className={cardListClass}>
+          <div className="entry-list">
             {group.hooks.map((hook) => (
-              <HookCard hook={hook} key={hook.id} />
+              <HookEntry hook={hook} key={hook.id} />
             ))}
           </div>
         </SettingsSection>
@@ -589,13 +540,13 @@ function PluginPage({ group, settings, onOpenPlugin }: {
             never secret values.
           </p>
           {group.configuration.length > 0 && (
-            <div className={cn(insetClass, "grid gap-2 px-3 py-2")}>
-              <span className={valueLabelClass}>Configuration sources</span>
-              <div className="flex flex-wrap gap-2">
+            <div className={entryClass}>
+              <span className="text-muted-foreground">Configuration sources</span>
+              <div className="flex flex-wrap gap-1">
                 {group.configuration.map((entry) => (
                   <Badge className="max-w-full gap-2" key={entry.key} tone="neutral">
                     <code className="min-w-0 whitespace-normal wrap-anywhere font-mono text-foreground" aria-label={entry.key}>{entry.key}</code>
-                    <small>{entry.secret ? `${entry.source} (secret)` : entry.source}</small>
+                    <small className="text-base">{entry.secret ? `${entry.source} (secret)` : entry.source}</small>
                   </Badge>
                 ))}
               </div>
@@ -614,21 +565,13 @@ function PluginPage({ group, settings, onOpenPlugin }: {
           {group.web.state === "none" && <SettingsEmpty>No web module</SettingsEmpty>}
           {group.web.state === "withoutContributions" && <SettingsEmpty>Web module without contributions</SettingsEmpty>}
           {group.web.state === "contributions" && (
-            <div className="grid gap-2">
+            <div className={compactListClass}>
               {group.web.contributions.map((contribution) => (
-                <article className={cn(insetClass, "grid min-w-0 gap-2 px-3 py-3")} key={contribution.kind}>
-                  <header className="flex items-center justify-between gap-3">
-                    <strong className="text-sm text-foreground">{contribution.kind}</strong>
-                    <Badge tone="neutral">{contribution.count}</Badge>
-                  </header>
-                  {contribution.details.length > 0 && (
-                    <span className="flex flex-wrap gap-2">
-                      {contribution.details.map((detail) => (
-                        <Badge className="max-w-full" key={detail} tone="neutral"><code className="min-w-0 whitespace-normal wrap-anywhere font-mono text-foreground" aria-label={detail}>{detail}</code></Badge>
-                      ))}
-                    </span>
-                  )}
-                </article>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" key={contribution.kind}>
+                  <span>{contribution.kind}</span>
+                  <span className="text-muted-foreground">{contribution.details.join(", ")}</span>
+                  <span className="ml-auto tabular-nums">{contribution.count}</span>
+                </div>
               ))}
             </div>
           )}
@@ -666,11 +609,11 @@ function SkillDetail({ onBack, skill }: { onBack: () => void; skill: SettingsSki
 
   return (
     <div className={settingsPageClass}>
-      <header className="grid justify-items-start gap-3">
-        <Button aria-label="Back to contributions" shape="round" onClick={onBack} size="icon" variant="outline"><ArrowLeftIcon /></Button>
+      <header className="flex items-center gap-3">
+        <Button aria-label="Back to contributions" onClick={onBack} size="icon-sm" variant="ghost"><ArrowLeftIcon /></Button>
         <span className="grid gap-1">
           <h2 className={settingsPageTitleClass}>{skill.id}</h2>
-          <p className="text-sm text-muted-foreground">{skill.owner}{files.length > 0 && ` / ${files.length} ${files.length === 1 ? "file" : "files"}`}</p>
+          <p className="text-base text-muted-foreground">{skill.owner}{files.length > 0 && ` / ${files.length} ${files.length === 1 ? "file" : "files"}`}</p>
         </span>
       </header>
       <SettingsSection title="Availability">
@@ -706,77 +649,41 @@ function SkillDetail({ onBack, skill }: { onBack: () => void; skill: SettingsSki
 
 function SkillDocument({ file }: { file: SettingsSkillFile }) {
   return (
-    <article className="min-w-0 rounded-xl border border-border bg-background/76">
-      <header className="flex items-center justify-between gap-3 border-b border-border px-3 py-3">
-        <span className={cardCopyClass}>
-          <strong className={cardTitleClass}>{file.path}</strong>
-          <small className="text-sm text-muted-foreground">{formatBytes(file.bytes)}</small>
+    <article className="min-w-0">
+      <header className="flex items-center justify-between gap-3">
+        <span className={entryCopyClass}>
+          <strong className={entryTitleClass}>{file.path}</strong>
+          <small className="text-base text-muted-foreground">{formatBytes(file.bytes)}</small>
         </span>
         {file.content !== null && <CopyButton label={`Copy ${file.path}`} text={skillFileText(file)} />}
       </header>
       {file.frontMatter !== null && (
-        <details className={cn(disclosureClass, "mt-3 mr-3 ml-3")}>
+        <details className="mt-3 min-w-0">
           <summary className={summaryClass}>
-            <span className={cardCopyClass}>
-              <strong className={cardTitleClass}>Frontmatter</strong>
-              <small className={cardNoteClass}>Header data the agent runtime reads from the file</small>
+            <span className={entryCopyClass}>
+              <strong className={entryTitleClass}>Frontmatter</strong>
+              <small className={entryNoteClass}>Header data the agent runtime reads from the file</small>
             </span>
           </summary>
-          <PromptCode content={file.frontMatter} copyLabel="Copy frontmatter" embedded />
+          <PromptCode content={file.frontMatter} copyLabel="Copy frontmatter" />
         </details>
       )}
       {file.content === null
         ? <SettingsEmpty className="m-3">This file cannot be shown as text.</SettingsEmpty>
         : file.path.toLowerCase().endsWith(".md")
-          ? <div className="px-4 pt-4 pb-4"><Markdown text={file.content} /></div>
-          : <div className="overflow-auto"><SourceCode className="px-4 pt-4 pb-4" content={file.content} path={file.path} /></div>}
+          ? <div className="pt-3"><Markdown text={file.content} /></div>
+          : <div className="overflow-auto"><SourceCode className="pt-3" content={file.content} path={file.path} /></div>}
     </article>
   );
 }
 
-function ModelCard({ model }: { model: SettingsModel }) {
+function HookEntry({ hook }: { hook: SettingsAgentHook }) {
   return (
-    <article className={cn(cardClass, "grid gap-1 px-4 py-3")}>
-      <strong className="truncate text-base">{model.label}</strong>
-      <span className="truncate text-sm text-muted-foreground">{model.provider} / {model.model}</span>
-      <small className="truncate text-sm text-muted-foreground">Driver: {model.driver}</small>
-    </article>
-  );
-}
-
-function ProfileCard({ profile }: { profile: SettingsProfile }) {
-  const details = profile.driver === "agent"
-    ? [
-        profile.driver,
-        profile.provider,
-        profile.model,
-        ...(profile.thinking ? [`Thinking level ${profile.thinking}`] : []),
-      ]
-    : [profile.driver];
-  return (
-    <article className={cardClass}>
-      <header className={cardHeaderClass}>
-        <span className={cardCopyClass}>
-          <strong className={cardTitleClass}>{profile.name}</strong>
-          <small className={cardNoteClass}>{details.join(" / ")}</small>
-        </span>
-      </header>
-      <p className={cardCopyTextClass}>{profile.description}</p>
-      <footer className="flex flex-wrap gap-x-3 gap-y-2 text-sm text-muted-foreground">
-        <span>{profile.turnTimeoutMs === null || profile.turnTimeoutMs === 0 ? "No turn inactivity limit" : `Turn inactivity limit ${formatDuration(profile.turnTimeoutMs)}`}</span>
-        <span>{profile.isolateWorkspace ? "Own agent workspace" : "Shared run workspace"}</span>
-      </footer>
-    </article>
-  );
-}
-
-function HookCard({ hook }: { hook: SettingsAgentHook }) {
-  return (
-    <article className={cn(cardClass, "grid gap-2")}>
-      <header className={cardHeaderClass}>
-        <span className={cardCopyClass}>
-          <strong className={cardTitleClass}>{hook.id}</strong>
-          <small className={cardNoteClass}>{hook.owner}</small>
+    <article className={entryClass}>
+      <header className={entryHeaderClass}>
+        <span className={entryCopyClass}>
+          <strong className={entryTitleClass}>{hook.id}</strong>
+          <small className={entryNoteClass}>{hook.owner}</small>
         </span>
         <StatusBadge active label={hook.kind === "internal" ? "Internal" : "Plugin contribution"} />
       </header>
@@ -793,90 +700,76 @@ function HookCard({ hook }: { hook: SettingsAgentHook }) {
   );
 }
 
-function ToolCard({ tool }: { tool: SettingsTool }) {
-  return (
-    <article className={cn(cardClass, "grid gap-3")}>
-      <header className={cardHeaderClass}>
-        <span className={cardCopyClass}>
-          <strong className={cardTitleClass}>{tool.name}</strong>
-          <small className={cardNoteClass}>{tool.id}</small>
-        </span>
-        <span className={statusListClass}>
-          <Badge tone="info">{toolKindLabel(tool.kind)}</Badge>
-          <Badge tone="neutral">{toolAvailabilityLabel(tool.availability)}</Badge>
-          <Badge tone="neutral">{functionSurfaceLabel(tool.nativeTool)}</Badge>
-        </span>
-      </header>
-      <p className={cn(cardCopyTextClass, "my-0")}>{tool.description}</p>
-      <dl className="grid grid-cols-2 gap-2 max-md:grid-cols-1">
-        {[["Owner", tool.owner], ["Source", tool.source], ["Scope", toolScopeLabel(tool.scope)], ["Availability", tool.availabilityDetail]].map(([label, value]) => (
-          <div className={cn(insetClass, "grid min-w-0 gap-0.5 px-2 py-2")} key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 text-sm text-foreground [overflow-wrap:anywhere]">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </article>
-  );
+function toolDetails(tool: SettingsTool) {
+  return [
+    toolKindLabel(tool.kind),
+    tool.source,
+    toolScopeLabel(tool.scope),
+    functionSurfaceLabel(tool.nativeTool),
+    toolAvailabilityLabel(tool.availability),
+    tool.availabilityDetail,
+  ].join(" / ");
 }
 
-function SettingsPage({ children, description, title }: { children: ReactNode; description: string; title: string }) {
+function Functions({ tools }: { tools: readonly SettingsTool[] }) {
+  const details = new Set(tools.map(toolDetails));
+  return <div>
+    <div className="entry-list">
+      {tools.map((tool) => <article key={tool.id} className="grid gap-0.5">
+        <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <code className="font-semibold">{tool.name}</code>
+          <span className="text-muted-foreground">{tool.id}</span>
+        </header>
+        <p>{tool.description}</p>
+        {details.size > 1 && <p className="text-muted-foreground">{toolDetails(tool)}</p>}
+      </article>)}
+    </div>
+    {details.size === 1 && <p className="text-muted-foreground">{[...details][0]}</p>}
+  </div>;
+}
+
+function SettingsSection({ children, count, title }: { children: ReactNode; count?: number; title: string }) {
+  return <section className="grid min-w-0 gap-1">
+    <header className="flex items-center gap-1">
+      <h3 className="font-semibold text-foreground">{title}</h3>
+      {count !== undefined && <span className="text-muted-foreground tabular-nums">{count}</span>}
+    </header>
+    {children}
+  </section>;
+}
+
+function SettingsValue({ copy, copyLabel, label, value, collapsible }: {
+  copy?: boolean;
+  copyLabel?: string;
+  label: string;
+  value: string;
+  collapsible?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(true);
   return (
-    <div className={settingsPageClass}>
-      <header>
-        <h2 className={settingsPageTitleClass}>{title}</h2>
-        <p className={settingsPageLeadClass}>{description}</p>
-      </header>
-      {children}
+    <div className={valueClass}>
+      {collapsible
+        ? <button className={cn("flex items-center gap-1 text-left text-muted-foreground max-sm:col-span-full", focusRing)}
+            type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <ChevronRightIcon aria-hidden className={cn("size-3.5", expanded && "rotate-90")} />{label}
+          </button>
+        : <span className="text-muted-foreground max-sm:col-span-full">{label}</span>}
+      {expanded && <code className={preClass} aria-label={value}>{value}</code>}
+      {expanded && (copy || copyLabel) && <CopyButton label={copyLabel ?? `Copy ${label}`} text={value} />}
     </div>
   );
 }
 
-function SettingsSection({ children, count, panel, title }: { children: ReactNode; count?: number; panel?: boolean; title: string }) {
-  const body = (
-    <>
-      <header className="flex min-h-6 items-center gap-2">
-        <h3 className={panel ? settingsPanelTitleClass : "text-base font-bold text-foreground"}>{title}</h3>
-        {count !== undefined && <Badge tone="neutral">{count}</Badge>}
-      </header>
-      {children}
-    </>
-  );
-  if (panel) return <Card className={settingsPanelClass}>{body}</Card>;
-  return <section className="grid gap-3">{body}</section>;
-}
-
-function SettingsFact({ detail, label, value }: { detail: string; label: string; value: string }) {
+function PromptCode({ content, copyLabel }: { content: string; copyLabel: string }) {
   return (
-    <article className="grid min-w-0 gap-1 rounded-xl border border-border bg-background/78 px-4 py-3">
-      <span className="text-sm text-muted-foreground uppercase">{label}</span>
-      <strong className="truncate text-lg text-foreground">{value}</strong>
-      <small className="truncate text-sm text-muted-foreground">{detail}</small>
-    </article>
-  );
-}
-
-function SettingsValue({ copy = false, label, value }: { copy?: boolean; label: string; value: string }) {
-  return (
-    <div className={cn(insetClass, "grid min-h-[38px] grid-cols-[12rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 max-[520px]:grid-cols-[minmax(0,1fr)_auto]")}>
-      <span className={cn(valueLabelClass, "max-[520px]:col-span-full")}>{label}</span>
-      <code className="min-w-0 whitespace-normal wrap-anywhere font-mono text-sm text-foreground" aria-label={value}>{value}</code>
-      {copy && <CopyButton label={`Copy ${label}`} text={value} />}
+    <div className="flex min-w-0 items-start justify-between gap-3">
+      <pre className={preClass}>{content}</pre>
+      <CopyButton label={copyLabel} text={content} />
     </div>
   );
 }
 
-/** A code block with its copy button; embedded inside a disclosure it drops its own frame for a divider. */
-function PromptCode({ content, copyLabel, embedded = false }: { content: string; copyLabel: string; embedded?: boolean }) {
-  return (
-    <div className="relative min-w-0">
-      <CopyButton className="absolute top-2 right-2 z-1" label={copyLabel} text={content} />
-      <pre className={cn(preClass, embedded ? "border-t border-border" : preFrameClass, "max-h-[520px] px-3 pt-8 pb-3")}>{content}</pre>
-    </div>
-  );
-}
-
-function CopyButton({ className, label, text }: { className?: string; label: string; text: string }) {
+function CopyButton({ label, text }: { label: string; text: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
     if (status === "idle") return;
@@ -896,28 +789,25 @@ function CopyButton({ className, label, text }: { className?: string; label: str
   return (
     <Button
       aria-label={label}
-      className={cn("flex-shrink-0", className)}
+      className="flex-none"
       onClick={copy}
-      size="sm"
+      size="icon-xs"
       aria-description={statusLabel}
-      variant="outline"
+      variant="ghost"
     >
       {status === "copied" ? <CheckIcon /> : status === "failed" ? <CircleAlertIcon /> : <CopyIcon />}
-      <span className="max-[520px]:hidden">{statusLabel}</span>
     </Button>
   );
 }
 
 function StatusBadge({ active, label }: { active: boolean; label: string }) {
-  return <Badge tone={active ? "info" : "neutral"}>{label}</Badge>;
-}
-
-function SettingsNote({ children }: { children: ReactNode }) {
-  return <p className="flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-primary/6 px-3 py-3 text-sm text-muted-foreground [&>svg]:mt-px [&>svg]:flex-shrink-0 [&>svg]:text-primary"><InfoIcon size={15} />{children}</p>;
+  return <span className="inline-flex items-center gap-1">
+    {active && <CheckIcon aria-hidden className="size-3.5 text-success" />}{label}
+  </span>;
 }
 
 function SettingsEmpty({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground", className)}>{children}</p>;
+  return <p className={cn("text-muted-foreground", className)}>{children}</p>;
 }
 
 const modelKey = (model: SettingsModel) => `${model.driver}/${model.provider ?? ""}/${model.model ?? ""}`;

@@ -7,6 +7,9 @@ import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/we
 import { WorkspaceBindingControl } from "../../../plugins/ragents.workspace/web/WorkspaceBinding";
 import { parseRunPanelLocation } from "../src/run-panel/run-panel-location";
 import { AccessContext } from "../src/AccessContext";
+import { initializeAppearance } from "../src/appearance";
+import { QuasselHost } from "../src/chat/QuasselHost";
+import { initializeTheme } from "../src/theme";
 import type { PluginActivationState } from "../src/PluginActivation";
 import { PluginRegistry, type EntryGuideContext } from "../src/PluginRegistry";
 import { PanelPage } from "../src/panel/PanelPage";
@@ -41,7 +44,7 @@ const startEntries = query.has("chatOnly") ? [] : [
   { id: "demo.circle", owner: "demo", action: "script" as const, category: "Moderation", title: "Discussion circle",
     description: "Four helpers speak in turn, the coordinator leads the rounds." },
   { id: "demo.word", owner: "demo", action: "script" as const, title: "Word game",
-    description: "Four models pass words along, an actor ends after twelve.", agent: false },
+    description: "Four models pass words along, an actor ends after twelve.", agent: false as const },
 ];
 
 const registry = new PluginRegistry({
@@ -162,11 +165,13 @@ function PanelFixture() {
     if (action.action === "newRun") fixture.calls.push({ id: "panel.newRun", params: { ...action } });
   }} />;
 }
+initializeTheme(window);
+initializeAppearance(window);
 const page = view === "start"
   ? <PanelFixture />
   : view === "panel"
     ? <RunPanelHostProvider value={query.get("host") === "vscode" ? vsCodeHost : createBrowserHost(window)}>
-      <RunPanelApp location={{ layout: "panel", runId: undefined, host: query.get("host") === "vscode" ? "vscode" : "browser", connection: "local", theme: undefined, scheme: undefined, looks: {}, access: undefined }} />
+      <RunPanelApp location={{ layout: "panel", runId: undefined, pageId: undefined, host: query.get("host") === "vscode" ? "vscode" : "browser", connection: "local", theme: undefined, scheme: undefined, looks: {}, access: undefined }} />
     </RunPanelHostProvider>
     : <RunPanelHostProvider value={createBrowserHost(window)}><RunPanelApp location={parseRunPanelLocation(location.search)} /></RunPanelHostProvider>;
-createRoot(document.getElementById("root")!).render(<AccessContext.Provider value={{ ...access, logout: async () => {} }}>{page}</AccessContext.Provider>);
+createRoot(document.getElementById("root")!).render(<QuasselHost><AccessContext.Provider value={{ ...access, logout: async () => {} }}>{page}</AccessContext.Provider></QuasselHost>);

@@ -14,7 +14,8 @@ import {
   messageFrom,
   portAction,
   serviceUrl,
-  titleOf,
+  originText,
+  timeText,
 } from "../../../plugins/ragents.processes/web/processes.ts";
 
 const process = (values: Partial<RunProcess> & { pid: number }): RunProcess => ({
@@ -63,14 +64,14 @@ test("the browser links only a port on the server, a port on a workstation names
   assert.deepEqual(portAction("vscode", workstation, "server.example", port), { kind: "open", title: "Open port 5173 on workstation Notebook in the browser" });
 });
 
-test("process descriptions name kind, command, origin and ports", () => {
+test("process labels distinguish origin, service and observation time", () => {
   const service = process({ pid: 7, ports: [{ port: 5173, address: "*" }, { port: 5173, address: "::1" }] });
   assert.equal(kindLabel(service), "Service");
   assert.equal(kindLabel(process({ pid: 8 })), "Process");
-  const title = titleOf(service);
-  assert.ok(title.startsWith("node /work/node_modules/.bin/vite\nPID 7, keeps running in the background, observed since "));
-  assert.ok(title.endsWith("\nListening on *:5173, ::1:5173"));
-  assert.ok(titleOf(process({ pid: 8, origin: "tool-call" })).includes("runs in a tool call"));
+  assert.equal(originText(service.origin), "Background");
+  assert.equal(originText("tool-call"), "Tool call");
+  assert.equal(timeText(service.seenSince), new Date(service.seenSince).toLocaleTimeString());
+  assert.equal(timeText("unknown"), "unknown");
 });
 
 test("process readers see live services and port links while stopping still requires write and inspection rights", {
@@ -173,6 +174,10 @@ createRoot(document.getElementById("root")).render(createElement(Harness));`, re
     assert.equal(await link.getAttribute("href"), `http://127.0.0.1:${port}/`);
     assert.equal(await link.isVisible(), true);
   }
+  const service = page.locator('[data-process-id="process-11"]');
+  for (const text of ["dotnet /fixture/ApiService.dll", "127.0.0.1:10520", "PID 11", "Background"]) {
+    await service.getByText(text, { exact: true }).waitFor();
+  }
   const stop = page.getByRole("button", { name: "Stop dotnet ApiService.dll", exact: true });
   assert.equal(await stop.isDisabled(), true);
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -204,7 +209,7 @@ createRoot(document.getElementById("root")).render(createElement(Harness));`, re
   assert.equal(await stop.isDisabled(), true);
   assert.equal(await page.evaluate("window.processFixture.streams.length"), 2);
   await page.evaluate(`window.processFixture.send(${JSON.stringify({ ...snapshot, machine: { client: "client-0001", label: "Notebook" } })})`);
-  const remote = page.getByText(":10520", { exact: true });
+  const remote = page.getByText("127.0.0.1:10520", { exact: true });
   await page.waitForFunction(`document.querySelector('a[href$=":10520/"]') === null`);
   assert.equal(await remote.getAttribute("aria-label"), "Port 10520 on workstation Notebook. The RAgents extension in VS Code can forward it.");
   await page.getByText("Open these ports through the RAgents extension in VS Code on workstation Notebook.").first().waitFor();

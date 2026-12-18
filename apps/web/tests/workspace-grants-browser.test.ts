@@ -94,7 +94,7 @@ test("access cards use the spacing scale and wrap long paths at narrow widths", 
     await card.waitFor();
     const geometry = await card.evaluate((element) => {
       const computed = getComputedStyle(element);
-      const unit = parseFloat(computed.getPropertyValue("--spacing")) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const unit = parseFloat(computed.getPropertyValue("--spacing"));
       const decision = element.querySelector('[aria-label="Access decision"]')!;
       return { width: element.clientWidth, scrollWidth: element.scrollWidth, gap: parseFloat(computed.gap), decisionGap: parseFloat(getComputedStyle(decision).gap), unit };
     });

@@ -92,7 +92,7 @@ test("the model names come from the run's model option, none without it", () => 
 test("the form renders connected labels, descriptions, required marks and typed controls", () => {
   const html = renderToStaticMarkup(createElement(ParameterForm, { parameters, onCancel: () => {}, onSubmit: () => {} }));
   assert.ok(html.includes('aria-label="Parameters"'));
-  assert.ok(html.includes("Topic *"));
+  assert.match(html, /Topic\s\*/);
   assert.ok(html.includes("What the round talks about"));
   assert.ok(html.includes('type="number"') && html.includes('min="1"') && html.includes('max="5"') && html.includes('step="1"'));
   assert.ok(html.includes('step="any"'), "A number that is no integer takes any step.");

@@ -637,17 +637,17 @@
   --surface-light: #9ac0c11f;
 }
 :root, :host {
-  --spacing: 0.235rem;
+  --spacing: 4px;
   --text-base: var(--host-font-size, 14px);
-  --text-base--line-height: 1.5;
-  --text-sm: calc(var(--text-base) * 0.85);
+  --text-base--line-height: 1.4;
+  --text-sm: var(--text-base);
   --text-sm--line-height: 1.4;
   --font-sans: var(--host-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 :root {
   --control-line-height: calc(var(--text-base) * var(--text-base--line-height));
   --chat-max-width: 900px;
-  --radius: 0.5rem;
+  --radius: 4px;
   --grid-cell-x: calc(var(--spacing) * 3);
   --grid-cell-y: calc(var(--spacing) * 2.5);
   --inline-code: var(--code-tint);
@@ -660,7 +660,7 @@
   color-scheme: light;
 }
 :root[data-corners="tight"] {
-  --radius: 0.375rem;
+  --radius: 2px;
 }
 :root[data-density="compact"] {
   --grid-cell-x: calc(var(--spacing) * 2);
@@ -713,6 +713,19 @@
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--text-base--line-height);
+}
+.form-row {
+  display: grid;
+  min-width: 0px;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--spacing);
+}
+@container form (min-width: 360px) {
+  .form-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
 }
 
 
@@ -1115,7 +1128,7 @@ the same website under <code>docs/homepage/dist</code>.</p>
 header. The logo opens the home, which a plugin can also provide.
 To start work, choose the server&#39;s default template or &quot;New chat&quot; beside the run views.
 &quot;New chat&quot; opens an empty run where you can write your task. Open &quot;Templates&quot; for other
-permitted skills and scripts. In wide windows the same choices appear as tiles under &quot;New run&quot;.
+permitted skills and scripts.
 Some templates collect values in a setup dialog first (&quot;Set up&quot;). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 &quot;Start&quot;, or choose &quot;Create run&quot;. Merely confirming a detail does not start
@@ -1155,9 +1168,9 @@ services, and language servers; language servers start again when needed. The ag
 new level before its next model call. Embedded and multi-user servers require server process
 protection for everyone (<a href="../operations.md#server-process-sandbox">operations.md</a>).</p>
 <p>For a path outside the current read or write allowance, the agent can use <code>request_access</code> with the path, &quot;read&quot; or
-&quot;write&quot;, and its reason. The &quot;Access request&quot; card shows the resolved path and &quot;Read only&quot; or
-&quot;Read and write&quot;. &quot;Allow&quot; permits that path; for an existing file, &quot;Allow folder&quot; permits its
-containing folder; &quot;Deny&quot; refuses it. Only the run&#39;s owner can answer. On the server the owner
+&quot;write&quot;, and its reason. The request shows the resolved path beside &quot;Read only&quot; or
+&quot;Read and write&quot;. &quot;Allow&quot; permits that path. For an existing file, choose &quot;Allow file&quot; to
+permit just the file or &quot;Allow folder&quot; to permit its containing folder. &quot;Deny&quot; refuses it. Only the run&#39;s owner can answer. On the server the owner
 also needs permission to choose full access. A folder grant includes its contents; allowing one
 file does not allow its neighbours. Write access also permits reading and can target a file that
 does not exist yet; read access requires an existing path. Roots, homes, secret locations, the

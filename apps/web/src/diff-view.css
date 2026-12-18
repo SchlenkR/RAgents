@@ -107,7 +107,7 @@
 .diff-decoration-content {
   padding: 0;
   border-block: 1px solid var(--border-soft);
-  background-color: color-mix(in srgb, var(--secondary) 45%, transparent);
+  background-color: transparent;
   font-family: var(--font-mono);
 }
 

@@ -1,6 +1,6 @@
 import type { ControlSize } from "./control-size";
 
-export const dropdownPanelStyle = "rounded-xl bg-popover text-popover-foreground shadow-pop ring-1 ring-border";
+export const dropdownPanelStyle = "rounded-lg border border-border bg-popover p-2 text-base text-popover-foreground";
 export const dropdownAnchorWidth = "min-w-[calc(var(--anchor-width)+1px)]";
 export const dropdownItemStyle = "gap-2 rounded-md px-2 py-1.25 text-base";
 export const dropdownLabelStyle = "px-2 pt-1.5 pb-1 text-sm font-semibold text-muted-foreground";

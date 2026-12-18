@@ -310,7 +310,7 @@ lock only the affected run before replay, without changing its files.
 
 The shared app host renders the selected mini-app through `RunAppView`.
 
-`ragents.actor-programs.apps` can limit its view listing to one `actorId`. Global app cards on the Apps page
+`ragents.actor-programs.apps` can limit its view listing to one `actorId`. Entries on the Apps page
 use this ordinary listing and the shared frame, state, calls, and execution-log paths for their
 app actor. A failed package in another room does not block that app's view loading.
 
