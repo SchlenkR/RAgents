@@ -7,7 +7,7 @@ import { Button, HeaderDropdown, HeaderLabel } from "../ui";
 import { SearchInput } from "../ui/search-input";
 
 interface RunSwitcherProps {
-  current: string;
+  current: string | undefined;
   runs: readonly ConnectionRun[];
   onOpen: (id: string) => void;
   onAll: () => void;

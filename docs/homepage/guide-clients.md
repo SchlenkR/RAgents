@@ -467,9 +467,12 @@ or local profile.
 
 The extension shows the selected server's home, Runs, plugin views, and run panel, plus its own
 "Server" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
-The first title bar button, "Runs" (history icon), opens a Quick Pick for the selected environment.
-Type part of a title or folder to narrow the list. Each entry shows its status and last activity.
-"Current run" marks the open run. Press Enter to switch in place or Escape to cancel.
+The first title bar button, "Runs" (history icon), opens the runs over the view, with one tab per
+configured server or local profile. It starts on the tab of the selected one.
+Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
+a check mark shows the open run. Choosing a run on another tab also switches to its server.
+Where a server is not connected, its tab offers Sign in, Connect, Start, or Retry instead of runs.
+Press Enter to open the first match; Escape or the same button closes the list.
 "All runs" (list icon) opens the complete Runs page.
 
 The view title bar also offers "Switch environment" (server-environment icon), Home, Server

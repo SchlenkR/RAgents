@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import { isRunPanelHostMessage, type RunPanelHostMessage, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme, type HostRunPanelMessage } from "../../web/src/run-panel/host-contract";
-import { isPanelActionMessage, type PanelActionMessage, type PanelState } from "../../web/src/panel/contract";
-import { errorHtml, frameHtml, panelHtml } from "./webview-html";
+import { isPanelActionMessage, type PanelActionMessage, type PanelHistory, type PanelState } from "../../web/src/panel/contract";
+import { errorHtml, frameHtml, panelHtml, type PageAssets } from "./webview-html";
 
 export interface FrameSettings {
   serverUrl: string;
@@ -94,6 +94,7 @@ export class PanelView implements vscode.WebviewViewProvider {
       nonce: nonce(),
       title: PANEL_TITLE,
       zoom: zoom.zoom,
+      page: this.#assets(view.webview),
     });
     return "frame-created";
   }
@@ -106,9 +107,17 @@ export class PanelView implements vscode.WebviewViewProvider {
     }
     this.#showsPage = true;
     this.#frameKey = undefined;
-    const webview = view.webview;
+    view.webview.html = panelHtml({ nonce: nonce(), title: PANEL_TITLE, state, zoom, ...this.#assets(view.webview) });
+  }
+
+  #assets(webview: vscode.Webview): PageAssets {
     const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, "dist/webview", name)).toString();
-    webview.html = panelHtml({ nonce: nonce(), title: PANEL_TITLE, state, zoom, scriptUri: asset("panel.js"), styleUri: asset("panel.css"), cspSource: webview.cspSource });
+    return { scriptUri: asset("panel.js"), styleUri: asset("panel.css"), cspSource: webview.cspSource };
+  }
+
+  /** Draws the run history over the view or closes it; it stays with the local page and never reaches a server's interface. */
+  history(history: PanelHistory | undefined): void {
+    void this.#view?.webview.postMessage({ type: "ragents.history", ...(history ? { history } : {}) });
   }
 
   zoomChanged(): void {
@@ -127,8 +136,8 @@ export class PanelView implements vscode.WebviewViewProvider {
   }
 
   /** Without a built view, show displays nothing; then the view's command first brings it into the sidebar. */
-  reveal(): void {
-    if (this.#view) this.#view.show(true);
+  reveal({ focus = false } = {}): void {
+    if (this.#view) this.#view.show(!focus);
     else void vscode.commands.executeCommand("ragents.runPanel.focus");
   }
 }

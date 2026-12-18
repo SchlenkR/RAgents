@@ -13,7 +13,7 @@ import { PanelHeader } from "./PanelHeader";
 const fileNameOf = (address: string): string => address.split(/[/\\]/).pop() ?? address;
 
 /** The extension starts a local profile itself; only a server by address knows connect, disconnect, and sign-in. */
-function RowActions({ connection, busy, send, onLogin }: {
+export function RowActions({ connection, busy, send, onLogin }: {
   connection: ConnectionView;
   busy: boolean;
   send: (action: PanelAction) => void;

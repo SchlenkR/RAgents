@@ -148,6 +148,17 @@ export interface PanelStateMessage {
   readonly state: PanelState;
 }
 
+/** The run history over the view; without it the history closes. */
+export interface PanelHistory {
+  readonly state: PanelState;
+  readonly current?: { readonly connection: string; readonly runId?: string };
+}
+
+export interface PanelHistoryMessage {
+  readonly type: "ragents.history";
+  readonly history?: PanelHistory;
+}
+
 /** What the panel page sends to the extension. */
 export type PanelAction =
   | { readonly action: "page"; readonly page: (typeof PANEL_PAGES)[number] }
@@ -174,7 +185,11 @@ export type PanelAction =
   /** Replaces the whole sharing and keeps the saved state or refusal in the open panel. */
   | { readonly action: "share"; readonly name: string; readonly runId: string; readonly sharing: RunSharing }
   | { readonly action: "revokeShare"; readonly name: string; readonly runId: string; readonly target: RunShareTarget }
-  | { readonly action: "closeSharing" };
+  | { readonly action: "closeSharing" }
+  /** The page can draw the history; the extension answers with it while it is open. */
+  | { readonly action: "historyReady" }
+  | { readonly action: "closeHistory" }
+  | { readonly action: "showRuns"; readonly name: string };
 
 export type PanelActionMessage = PanelAction & { readonly type: "ragents.panel" };
 
@@ -216,10 +231,14 @@ export const isPanelActionMessage = (value: unknown): value is PanelActionMessag
       return text(value, "name") && text(value, "runId") && typeof target === "object" && target !== null
         && ("kind" in target && (target.kind === "all" || target.kind === "everyone" || target.kind === "user" && text(target, "userId")));
     }
-    case "closeSharing": return true;
+    case "closeSharing": case "historyReady": case "closeHistory": return true;
+    case "showRuns": return text(value, "name");
     default: return false;
   }
 };
+
+export const isPanelHistoryMessage = (value: unknown): value is PanelHistoryMessage =>
+  typeof value === "object" && value !== null && (value as { type?: unknown }).type === "ragents.history";
 
 export const isPanelStateMessage = (value: unknown): value is PanelStateMessage =>
   typeof value === "object" && value !== null && (value as { type?: unknown }).type === "ragents.panel.state"

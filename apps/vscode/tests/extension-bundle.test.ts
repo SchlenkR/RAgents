@@ -403,39 +403,36 @@ const check = async () => {
   await vscode.commands.executeCommand("ragents.showStart");
   assert.equal(view.badge.value, 2, "waiting inputs are scoped to the active environment");
 
-  const pickers = [];
-  vscode.window.createQuickPick = () => {
-    const accept = new vscode.EventEmitter();
-    const hide = new vscode.EventEmitter();
-    return {
-      onDidAccept: accept.event,
-      onDidHide: hide.event,
-      show() { pickers.push(this); },
-      choose(item) { this.selectedItems = [item]; accept.fire(); },
-      hide() { hide.fire(); },
-      dispose() { this.disposed = true; accept.dispose(); hide.dispose(); },
-    };
-  };
   api.selectRun("first", "run-a");
   posted.length = 0;
   const frame = view.webview.html;
-  await vscode.commands.executeCommand("ragents.switchRun");
-  const history = pickers.at(-1);
-  assert.equal(history.matchOnDescription, true);
-  assert.deepEqual(history.items.map((item) => item.label), ["Review", "Night bus round"]);
-  assert.equal(history.items[0].description, "/work/project");
-  assert.match(history.items[0].detail, /^idle .*ago/);
-  assert.match(history.items[1].detail, /Current run/);
-  assert.deepEqual(posted, [], "opening history leaves the run in place");
-  history.choose(history.items[0]);
-  assert.equal(history.disposed, true);
-  assert.deepEqual(posted, [{ type: "selectRun", runId: "run-b" }]);
+  assert.match(frame, /panel\\.js/, "the local page draws the history over the server's interface");
+  const toggle = () => vscode.commands.executeCommand("ragents.switchRun");
+  await toggle();
+  const history = posted.at(-1).history;
+  assert.equal(posted.at(-1).type, "ragents.history");
+  assert.deepEqual(history.state.connections.map((entry) => entry.name), ["first", "second"], "every configured server is a tab");
+  assert.ok(history.state.connections.every((entry) => entry.runs.length > 0));
+  assert.deepEqual(history.current, { connection: "first", runId: "run-a" });
+  assert.equal(posted.length, 1, "opening history leaves the run in place");
+  receive({ type: "ragents.panel", action: "historyReady" });
+  assert.deepEqual(posted.at(-1), { type: "ragents.history", history }, "a page loaded later gets the open history");
+  await toggle();
+  assert.deepEqual(posted.at(-1), { type: "ragents.history" }, "the same button closes it");
+  await toggle();
+  posted.length = 0;
+  receive({ type: "ragents.panel", action: "openRun", name: "first", runId: "run-b" });
+  assert.deepEqual(posted, [{ type: "ragents.history" }, { type: "selectRun", runId: "run-b" }]);
   assert.equal(view.webview.html, frame);
   posted.length = 0;
-  await vscode.commands.executeCommand("ragents.switchRun");
-  pickers.at(-1).hide();
-  assert.equal(pickers.at(-1).disposed, true);
-  assert.deepEqual(posted, []);
+  receive({ type: "ragents.panel", action: "historyReady" });
+  assert.deepEqual(posted, [], "a closed history stays closed");
+  await toggle();
+  receive({ type: "ragents.panel", action: "openRun", name: "second", runId: "run-a" });
+  assert.equal(assertEnvironment(api, "second").searchParams.get("run"), "run-a", "a run of another tab switches the server");
+  receive({ type: "ragents.panel", action: "showRuns", name: "first" });
+  assert.equal(assertEnvironment(api, "first").searchParams.has("run"), false);
+  assert.deepEqual(ready(), [{ type: "showPage", page: "runs" }]);
   await vscode.commands.executeCommand("ragents.showStart");
 
   const observed = [];
