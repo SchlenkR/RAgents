@@ -41,12 +41,22 @@
         @apply text-base font-normal;
     }
 
-    & button:has(> [data-dock-window-grip]) {
-        padding-left: 11px;
+    /* An open window shows bright text and an accent icon; the even inset also holds the drag grip. */
+    & [data-header-window] {
+        padding: 0 8px;
+        color: var(--color-muted-foreground);
     }
 
-    & [data-header-window][aria-pressed="false"]:not(:hover, :focus-visible) {
-        color: var(--color-muted-foreground);
+    & [data-header-window]:is([aria-pressed="true"], :hover, :focus-visible) {
+        color: var(--color-foreground);
+    }
+
+    & [data-header-window][aria-pressed="true"]:not(:hover, :focus-visible) {
+        background: transparent;
+    }
+
+    & [data-header-window][aria-pressed="true"] > svg {
+        color: var(--color-primary);
     }
 
     & svg:not([data-dock-window-grip] svg) {

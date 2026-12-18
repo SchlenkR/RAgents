@@ -1917,7 +1917,8 @@ Instead, plugins fill typed slots for:
   receives `SurfaceCenterContext`, including chat, catalog, navigation, and card contributions.
 
 - run status contributions (`sessionStatus`): groups sorted by `order` in the shared
-  bottom status bar; `Status` receives the same run and navigation context as a
+  bottom status bar. Only the browser has this bar; VS Code omits it and these contributions, so
+  a contribution also needed there registers a workspace tab. `Status` receives the same run and navigation context as a
   header contribution. The surface receives the target for its status group through `statusContainer`.
 - sections on an actor (`cardSections`)
 - presentation of a pending action (`actionViews`): per owner exactly one component that
@@ -1973,7 +1974,8 @@ still update the context.
 Global coordinator and other toolbar contributions stay mounted across run switches and starts;
 overview contributions retain their slot. Settings and Help are header buttons.
 A guided template opens only its guide as a dialog over Runs. Browser runs use the server.
-The journal remains in the shared bottom status bar and is also a dockable browser tool.
+The journal is a workspace tab in both hosts: a dockable tool in the browser and a button in the
+right toolbar in VS Code. The browser also opens it from the bottom status bar.
 
 The shared panel defaults to the primary chat actor. The addressee selector below the input
 selects another actor and retains visited chat drafts. The Inspection rail tab shows the selected
@@ -2184,7 +2186,7 @@ its files remain unchanged, and startup and other runs continue.
 
 `SurfaceController` reports the selected actor or mini-app to the global coordinator as the
 current location. Artifact links open Documents; actor detail links use Inspection.
-The status bar spans the run content and hosts the journal contribution.
+In the browser, the status bar spans the run content and hosts the journal contribution. VS Code has no status bar.
 
 The orchestration plugin's journal contribution opens a non-modal surface upward,
 at most 900 pixels wide and 480 pixels high, limited by the visible viewport.
@@ -3557,7 +3559,7 @@ the same presentation (`StartupNotice` in `apps/web/src/ui/startup-notice.tsx`: 
 running work a progress bar, below it what is happening right now). The run panel passes it
 as `notice` to `renderChat` and to another actor's chat; the input stays operable,
 the notice is centered and moves up only where it would otherwise end up under the input.
-The pending panel already reserves the run status bar so connecting does not shift this center. With the first
+In the browser, the pending panel already reserves the run status bar so connecting does not shift this center. With the first
 content the loading state ends and does not return for this run. If work ends while the
 chat is connected, the last display stays for up to 1.5 seconds until the run view
 has caught up; that way the transition from the server's start status to the work of a run script

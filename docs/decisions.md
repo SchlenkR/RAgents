@@ -7,7 +7,11 @@ Chapters `spec/plugins.md`, `spec/actor-programs.md`, `usage.md` and `developmen
 Different popup frames made related actions hard to recognize. Dialogs, menus and
 popovers now share their surface and header. A line between multi-line entries
 keeps long descriptions next to the correct title and controls. Short rows stay
-compact. A fill marks open windows without a line curving around the corners.
+compact. Bright text and an accent icon mark open windows, without a fill or a line
+curving around the corners. A problem and its remedies stay together below the entry's title.
+
+VS Code already has its own status bar, so the run panel no longer adds one there. The
+journal moves to the right toolbar.
 
 The start menu covers every width, so the unused tile grid has been removed.
 The guide and Help use one chapter list to keep their links in sync.

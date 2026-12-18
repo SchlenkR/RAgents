@@ -59,7 +59,7 @@ export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, 
       data-dock-window={drag && index !== undefined ? item.id : undefined} data-dragging={drag ? dragging === item.id : undefined} key={item.id}
       onClick={(event) => { if (!drag || event.detail === 0) onOpen(item.id); }} onKeyDown={index === undefined ? undefined : (event) => moveFromKeyboard(event, item.id)}
       onPointerDown={drag && ((event) => drag(event, item.id))} aria-description={item.hint ?? (item.visible ? item.title : `Show ${item.title}`)} variant="ghost">
-      {drag && <span aria-hidden className={gripClass} data-dock-window-grip aria-label={index === undefined ? "Drag to dock" : "Drag to reorder or dock"}><GripVerticalIcon className="size-2.5" strokeWidth={3} /></span>}
+      {drag && <span aria-hidden className={gripClass} data-dock-window-grip aria-label={index === undefined ? "Drag to dock" : "Drag to reorder or dock"}><GripVerticalIcon className="size-2" strokeWidth={3} /></span>}
       {content(item, index === undefined)}
       {item.badge !== undefined && dot(item.badge, "absolute top-0.5 right-0.5")}
       {index !== undefined && dropIndex === index && <span aria-hidden className={cn(dropClass, "-left-1")} data-dock-window-drop />}

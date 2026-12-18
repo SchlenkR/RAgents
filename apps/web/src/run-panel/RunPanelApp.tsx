@@ -359,7 +359,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
                 viewing={!draft && !settingsOpen && !helpOpen && !viewingPage}
               />
             </main>
-            <footer aria-label="Run status bar" className={statusBarClass} ref={setStatusContainer} />
+            {host.kind === "browser" && <footer aria-label="Run status bar" className={statusBarClass} ref={setStatusContainer} />}
           </Activity>
         )}
         {activePage && <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -433,10 +433,11 @@ async function launchRun(launch: Launch, registry: PluginRegistry, access: Acces
 
 /** Header and below it the loading state, as the run panel later shows it centered in the chat; a single mini-app has no header. */
 function PendingPanel({ bar = false, children, header, headless = false, state }: { bar?: boolean; children?: ReactNode; header?: ReactNode; headless?: boolean; state: StartupNoticeState }) {
+  const host = useRunPanelHost();
   return <div className="flex h-full flex-col bg-[image:var(--surface-backdrop)]">
     {!headless && <header className={headerClass}>{header}</header>}
     <main className="grid min-h-0 flex-1 place-items-center overflow-hidden p-6"><StartupNotice state={state}>{children}</StartupNotice></main>
-    {(bar || !headless) && <footer aria-label="Run status bar" className={statusBarClass} />}
+    {host.kind === "browser" && (bar || !headless) && <footer aria-label="Run status bar" className={statusBarClass} />}
   </div>;
 }
 

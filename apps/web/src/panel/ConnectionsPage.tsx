@@ -49,7 +49,7 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
   const detail = stateDetail(connection) ?? connection.problem;
   const notice = connection.versionNotice;
   const profile = connection.kind === "profile";
-  return <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 @[480px]/panel:grid-cols-[auto_minmax(0,1fr)_auto_minmax(10rem,auto)]">
+  return <li className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2 @[480px]/panel:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]">
     <span aria-hidden className="grid size-4 place-items-center text-muted-foreground">
       {profile ? <FolderIcon className="size-4" /> : <ServerIcon className="size-4" />}
     </span>
@@ -60,17 +60,22 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
       </span>
       <span className="block font-mono type-meta text-muted-foreground" aria-label={connection.address}>{profile ? fileNameOf(connection.address) : connection.address}</span>
     </span>
-    <ConnectionStateIcon state={connectionState(connection)} />
-    <span className="col-span-full flex flex-wrap items-center justify-end gap-1 @[480px]/panel:col-auto">
-      <RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} />
+    <span className="col-start-3 row-start-1 flex @[480px]/panel:col-start-4"><ConnectionStateIcon state={connectionState(connection)} /></span>
+    <span className="col-[2/-1] row-start-2 flex flex-wrap items-center justify-end gap-1 empty:hidden @[480px]/panel:col-[3/4] @[480px]/panel:row-start-1">
+      {!detail && <RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} />}
       {connection.savedLogin && <Button disabled={busy} onClick={() => send({ action: "logout", name: connection.name })} size="xs" variant="ghost">Sign out</Button>}
+    </span>
+    <span className="col-start-4 row-start-1 flex items-center gap-1 @[480px]/panel:col-start-5">
       <Button onClick={() => onEdit(connection.name)} aria-label="Edit" size="icon-sm" variant="ghost"><PencilIcon /></Button>
       <Button aria-label={`Remove ${connection.name}`} onClick={() => onRemove(connection.name)} size="icon-sm" variant="ghost"><Trash2Icon /></Button>
     </span>
-    {progress && <p className="col-span-full type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{progress}</p>}
-    {detail && <p className="col-span-full type-body text-destructive [overflow-wrap:anywhere]" role="alert">{detail}</p>}
-    {notice && <p className={cn("col-span-full type-body [overflow-wrap:anywhere]", notice.level === "error" ? "text-destructive" : "text-warning")} data-notice={notice.level} role={notice.level === "error" ? "alert" : "status"}>{notice.text}</p>}
-    <WorkstationSecrets className="col-span-full" connection={connection} send={send} />
+    {progress && <p className="col-[2/-1] type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{progress}</p>}
+    {detail && <div className="col-[2/-1] grid justify-items-start gap-2">
+      <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{detail}</p>
+      <div className="flex flex-wrap items-center gap-1 empty:hidden"><RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} /></div>
+    </div>}
+    {notice && <p className={cn("col-[2/-1] type-body [overflow-wrap:anywhere]", notice.level === "error" ? "text-destructive" : "text-warning")} data-notice={notice.level} role={notice.level === "error" ? "alert" : "status"}>{notice.text}</p>}
+    <WorkstationSecrets className="col-[2/-1]" connection={connection} send={send} />
   </li>;
 }
 
@@ -101,7 +106,7 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
   const open = dialog?.kind === "new" || editing !== undefined;
   const reported = new Set(state.connections.map((item) => item.missingEnvironment?.variable));
   const missingSecrets = (state.missingSecrets ?? []).filter((name) => !reported.has(name));
-  return <div className="grid grid-cols-1 gap-4">
+  return <div className="grid grid-cols-1 gap-8">
     <div className="grid grid-cols-1 gap-3">
       <PanelHeader send={send} title="Server">
         <Button aria-label="Open setting" onClick={() => send({ action: "settingsFile" })} size="sm" aria-description="Open setting (settings.json)" variant="ghost">
@@ -120,15 +125,17 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
     </div>
     <section className="grid min-w-0 grid-cols-1 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeading title="Other local hosts" />
+        <SectionHeading title="Other hosts running on this computer" />
         <Button onClick={() => send({ action: "refreshHosts" })} size="xs" variant="ghost">Refresh</Button>
       </div>
       {state.otherHosts?.length ? <ul className="entry-list">
-        {state.otherHosts.map((host) => <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5" key={host.pid}>
-          <div className="flex min-w-0 grow items-center gap-2" aria-description={host.folders.join(", ")}><FolderIcon aria-hidden className="size-4 shrink-0" />{host.folders.map(fileNameOf).join(", ") || "No folder"}</div>
-          <div className="text-muted-foreground [overflow-wrap:anywhere]">
-            {host.profile} / {host.kind} / {host.version} / {host.runningTurns === undefined ? "Turns unavailable" : `${host.runningTurns} active turns`}
+        {state.otherHosts.map((host) => <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2" key={host.pid}>
+          <FolderIcon aria-hidden className="size-4 text-muted-foreground" />
+          <div className="grid min-w-0 gap-0.5">
+            <strong className="font-semibold" aria-description={host.folders.join(", ")}>{host.folders.map(fileNameOf).join(", ") || "No folder"}</strong>
+            <span className="text-muted-foreground">{host.profile} / {host.kind} / {host.version}</span>
           </div>
+          <span className="text-muted-foreground">{host.runningTurns === undefined ? "Turns unavailable" : `${host.runningTurns} active turns`}</span>
         </li>)}
       </ul> : <p className="type-body text-muted-foreground">{state.otherHosts ? "No other hosts." : "Checking local hosts ..."}</p>}
     </section>

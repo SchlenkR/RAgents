@@ -222,8 +222,7 @@ test("a server missing an environment variable explains the case and leads to th
     page: "connections",
     connections: [connection({ kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "failed", message: "run-provision.ts ended with code 1" }, runs: [], entries: [], missingEnvironment: missing })],
   }));
-  assert.match(html, /role="alert"[^>]*>The environment variable SERVICE_TOKEN is not set; the configuration requires it for ragents\.example\.SERVICE_KEY\./);
-  assert.match(html, /Store its value as a secret/);
+  assert.match(html, /role="alert"[^>]*>SERVICE_TOKEN has no value\. The profile needs it for ragents\.example\.SERVICE_KEY\./);
   assert.doesNotMatch(html, /ended with code 1/, "instead of the line from the output channel, the understandable reason is shown");
   assert.match(html, /aria-label="Set value for SERVICE_TOKEN and restart workshop"/);
   assert.match(html, />Set value</);
