@@ -1866,8 +1866,8 @@ Instead, plugins fill typed slots for:
   list. Plugin registration order and browser locale have no effect. Without a visible claim, home is Runs. The logo and VS Code's Home action always
   open the resolved home; Runs remains the first header entry regardless of that choice.
   A plugin page replaces Runs or the open run in the main area (`PluginPage`) as plain content on
-  the application background, without dialog or frame. The main area scrolls as a whole, so a page
-  needs no scroll container of its own. `RenderBoundary` shows a page that throws with its cause in
+  the application background, without dialog or frame, centered within `max-w-page` (1024 px).
+  The main area scrolls as a whole, so a page needs no scroll container of its own. `RenderBoundary` shows a page that throws with its cause in
   its place while the header stays usable. A plugin page is mounted only while open: state that
   must survive leaving it stays on the server or in a service of the plugin.
   Opening a view closes a start dialog and cancels a pending start. The selected run stays mounted

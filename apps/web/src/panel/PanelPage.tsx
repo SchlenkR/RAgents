@@ -26,8 +26,10 @@ export function PanelPage(props: PanelPageProps) {
   };
   return <main data-page={page === "connections" ? "connections" : "runs"} className="relative h-full min-w-0 overflow-y-auto px-2 pb-12 [scrollbar-gutter:stable]" ref={main} tabIndex={-1}
     onScroll={(event) => { if (event.currentTarget.clientHeight > 0) scrolled.current = event.currentTarget.scrollTop; }}>
-    <div className={`@container/panel mx-auto w-full max-w-[1280px] min-w-0 ${page === "connections" ? "pt-2" : ""}`}>
-      {page === "connections" ? <ConnectionsPage {...props} /> : <RunsPage key={props.state.connections[0]!.name} {...props} />}
+    <div className="@container/panel w-full min-w-0">
+      <div className={`mx-auto max-w-page ${page === "connections" ? "pt-2" : ""}`}>
+        {page === "connections" ? <ConnectionsPage {...props} /> : <RunsPage key={props.state.connections[0]!.name} {...props} />}
+      </div>
     </div>
     {sharing && <SharePanel anchor={shareAnchor} id="run-sharing-dropdown" key={`${sharing.connection}\u0000${sharing.runId}`} onOpenChange={(open) => { if (!open) props.send({ action: "closeSharing" }); }}
       onSave={(next) => props.send({ action: "share", name: sharing.connection, runId: sharing.runId, sharing: next })} runTitle={shared?.title} sharing={sharing} />}

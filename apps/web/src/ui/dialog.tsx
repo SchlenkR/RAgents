@@ -82,7 +82,7 @@ const sizeClasses: Record<DialogSize, string> = {
   small: "w-[min(420px,calc(100%-1rem))] max-h-[min(86%,900px)]",
   medium: "w-[min(560px,calc(100%-1rem))] max-h-[min(86%,900px)]",
   large: "w-[min(860px,calc(100%-1rem))] max-h-[min(86%,900px)]",
-  wide: "w-[min(1180px,calc(100%-1rem))] h-[min(86%,900px)]",
+  wide: "w-[min(var(--container-page),calc(100%-1rem))] h-[min(calc(100%-1rem),900px)]",
   full: "w-[calc(100%-3rem)] h-[calc(100%-3rem)] max-sm:h-[calc(100%-1rem)] max-sm:w-[calc(100%-1rem)]",
 }
 

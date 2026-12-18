@@ -265,7 +265,7 @@ function DocumentContent({ document, loaded }: { document: RunDocument; loaded: 
     return <SourceCode className={sourceClass} content={loaded.text} path={document.title} />;
   }
   // quassel resolves an address only when its Markdown mounts, so a changed grant mounts it again.
-  return <ImagePreviewGroup><QuasselProvider resolveUrl={resolveUrl}><div><Markdown key={grants?.revision} text={loaded.text} /></div></QuasselProvider></ImagePreviewGroup>;
+  return <ImagePreviewGroup><QuasselProvider resolveUrl={resolveUrl}><div className="mx-auto max-w-page"><Markdown key={grants?.revision} text={loaded.text} /></div></QuasselProvider></ImagePreviewGroup>;
 }
 
 function DocumentReload({ document, pending, reload }: { document: RunDocument; pending: boolean; reload: () => void }) {
@@ -304,7 +304,7 @@ export function DocumentModal({ document, onClose }: DocumentModalProps) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
-        className="max-w-[1080px]"
+        className="max-w-page"
         heading={<span className={copyClass}><DocumentHead document={document} /></span>}
         headerActions={<DocumentReload document={document} pending={pending} reload={reload} />}
         scope="run"

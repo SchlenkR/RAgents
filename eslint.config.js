@@ -10,6 +10,7 @@ const uiControls = {
       cancel: 'Use variant="ghost" for Cancel.',
       edge: "Put the divider between entries, clear of rounded bottom corners.",
       frame: "Use Card or a shared popup frame.",
+      width: 'Use size="wide", or set a max-w- class so the dialog has a limit on wide screens.',
     },
   },
   create(context) {
@@ -63,6 +64,10 @@ const uiControls = {
       },
       JSXAttribute(node) {
         if (node.name.name === "title" && tagIsControl(node.parent.name)) context.report({ node, messageId: "forbidden" });
+        if (node.name.name === "size" && node.value?.value === "full" && ["DialogContent", "Modal"].includes(node.parent.name.name)
+          && !node.parent.attributes.some((attribute) => attribute.name?.name === "className" && /\bmax-w-/.test(context.sourceCode.getText(attribute)))) {
+          context.report({ node, messageId: "width" });
+        }
       },
       JSXSpreadAttribute(node) {
         if (tagIsControl(node.parent.name)) reportTitle(node.argument);

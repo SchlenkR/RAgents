@@ -70,7 +70,7 @@ export function HelpDialog({ onClose, sampleEntries, onStartSample }: {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent heading={<span className="flex items-center gap-2"><BookOpenIcon className="size-4" />Guide</span>} aria-label="Help"
-        closeRef={closeRef} closeLabel="Close help" initialFocus={closeRef} scope="page" size="full"
+        closeRef={closeRef} closeLabel="Close help" initialFocus={closeRef} scope="page" size="wide"
         headerActions={page
           ? <Button onClick={() => setPage(undefined)} size="sm" variant="ghost"><ArrowLeftIcon />Chapters</Button>
           : <Button onClick={() => setPage("index.html")} size="sm" variant="ghost">Homepage</Button>}>

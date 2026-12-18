@@ -111,6 +111,17 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   short sentence in `text-destructive` with `role="alert"`, then place the remedies directly
   below it. Use `Alert` for a failure of the whole view. Preserve drafts on failure.
 
+## Wide screens
+
+- Check every view at 2500 px before it ships. Text, forms and lists stay within 1024 px
+  (`max-w-page`), the chat within 900 px. A label and its control must not drift apart.
+- The host centers pages (`WebPlugin.pages`, Runs and Server) within this width. A page sets
+  no width of its own unless it needs less.
+- Use `size="wide"` for a dialog with several views. It is at most 1024 px wide and 900 px
+  high and fills a smaller panel. `size="full"` needs an explicit `max-w-` class.
+- Only graphs, images, code comparisons and apps may use the whole window.
+- The same limit applies in the browser and VS Code. A VS Code panel is usually narrower.
+
 ## Narrow views and hosts
 
 - Respond to container width. Use `min-w-0`, `minmax(0,1fr)`, wrapping actions and
@@ -280,7 +291,7 @@ export const webPlugin = {
 - [ ] Headings, text edges, gaps and button padding match the examples.
 - [ ] Empty, loading, failure and retry work with real data and long paths.
 - [ ] Keyboard focus, Escape, touch and accessible names work without hover.
-- [ ] At 360 px and wide, light and dark, no clipped controls or hidden messages.
+- [ ] At 360 px and 2500 px, light and dark, no clipped controls or hidden messages.
 - [ ] The browser and VS Code both offer the intended actions.
 
 ## Open limits
