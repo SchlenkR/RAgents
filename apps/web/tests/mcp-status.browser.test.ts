@@ -122,9 +122,12 @@ createRoot(document.getElementById("root")).render(<App/>);
   await panel.getByText("files", { exact: true }).waitFor();
   await panel.getByText("docs", { exact: true }).waitFor();
   await panel.getByText("legacy", { exact: true }).waitFor();
-  await panel.getByText("stdio 2024-11-05 - 3 tools", { exact: true }).waitFor();
-  await panel.getByText("http 2026-07-28 - 7 tools", { exact: true }).waitFor();
-  await panel.getByText("sse - 0 tools", { exact: true }).waitFor();
+  await panel.getByText("stdio 2024-11-05", { exact: true }).waitFor();
+  await panel.getByText("3 tools", { exact: true }).waitFor();
+  await panel.getByText("http 2026-07-28", { exact: true }).waitFor();
+  await panel.getByText("7 tools", { exact: true }).waitFor();
+  await panel.getByText("sse", { exact: true }).waitFor();
+  await panel.getByText("0 tools", { exact: true }).waitFor();
   await panel.getByText("Connection refused by the MCP server.", { exact: true }).waitFor();
   assert.equal(await panel.getByText("connected", { exact: true }).count(), 2);
   assert.equal(await panel.getByText("failed", { exact: true }).count(), 1);
@@ -138,9 +141,11 @@ createRoot(document.getElementById("root")).render(<App/>);
     { name: "docs", transport: "http", protocolVersion: "2026-07-28", state: "connecting", toolCount: 7 },
     { name: "legacy", transport: "sse", protocolVersion: "2024-11-05", state: "connected", toolCount: 2 },
   ] }));
-  await panel.getByText("stdio 2024-11-05 - 4 tools", { exact: true }).waitFor();
+  await panel.getByText("stdio 2024-11-05", { exact: true }).waitFor();
+  await panel.getByText("4 tools", { exact: true }).waitFor();
   await panel.getByText("connecting", { exact: true }).waitFor();
-  await panel.getByText("sse 2024-11-05 - 2 tools", { exact: true }).waitFor();
+  await panel.getByText("sse 2024-11-05", { exact: true }).waitFor();
+  await panel.getByText("2 tools", { exact: true }).waitFor();
   assert.equal(await panel.getByText("Connection refused by the MCP server.", { exact: true }).count(), 0);
 
   await page.evaluate(() => window.mcpStatusFixture.fail("run-alpha", "MCP status subscription is unavailable."));

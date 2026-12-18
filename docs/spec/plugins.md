@@ -893,7 +893,8 @@ unchanged. Immutable, versionable run results are created through `artifact_publ
 the Documents view lists these results in addition to files and displays.
 It lists each document once: a file by its path, with the store before the chat, a text by its title
 with the newest showing, and a result without its replaced versions. A refused `show_document` call
-is not listed. A chat card still opens what it showed, also when the list leaves it out.
+is not listed. A compact chat reference shows the title, format and line count when available.
+It still opens what it showed, even when the list leaves that version out.
 The document buttons in the primary chat, in the actor conversations and inspector use the same registered tool presenter and open the Documents view.
 Its chat collection takes all loaded actor histories into account and lists the same
 tool call from the main history and an actor history only once.
@@ -4343,10 +4344,10 @@ path is checked for narrowness before the tool proposes an action owned by `rage
 and ends the turn with a short notice. The model receives no action ID to repeat. The workspace
 prompt binds its instruction to this tool and forbids working around a refusal.
 
-The card shows the reason, canonical path, and "Read only" or "Read and write". "Allow" grants
-the requested path; "Allow folder" grants the containing folder and is available only for an
-existing file; "Deny" grants nothing. `ragents.workspace.accessRequest.availability` supplies
-the current caller's disabled reason; the card stays disabled while checking it or disconnected.
+The request pairs the canonical path with "Read only" or "Read and write" above the reason.
+"Allow" grants the requested path. For an existing file the visible label is "Allow file"
+and "Allow folder" also offers the containing folder. "Deny" grants nothing. `ragents.workspace.accessRequest.availability` supplies
+the current caller's disabled reason. The controls stay disabled while checking it or disconnected.
 Only the run's owner may answer through `ragents.workspace.accessRequest.answer`, including
 denial. A shared user or another administrator cannot answer. A server workspace additionally
 requires its owner's `*` and `PROCESS_SANDBOX` other than `"on"`. The answer method checks these
@@ -5770,8 +5771,9 @@ resource content use short text summaries. Results use an 8000-character default
 1000-character line limit with a truncation note.
 
 A per-run prompt chapter includes bounded server instructions and connection failures. The
-"MCP servers" tab shows server name, transport, negotiated protocol, state, error, and tool
-count through the shared typed channel, without connection definitions or credentials.
+"MCP servers" tab aligns the name, transport, negotiated protocol, state and tool count for
+each server. Narrow rows wrap and errors stay with their server. The shared typed channel omits
+connection definitions and credentials.
 
 Other host components call `setRunServers(runId, servers)` through `mcpRunServersToken` from the
 plugin's declared export `server/service` before the first tool resolution. Run-scoped names

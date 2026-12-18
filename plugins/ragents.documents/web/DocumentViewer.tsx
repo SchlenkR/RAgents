@@ -1,11 +1,10 @@
-import { ArrowLeftIcon, RefreshCw, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRight, FileText, Maximize2, RefreshCw } from "lucide-react";
 import {
   Alert,
   Badge,
   Button,
   Dialog,
   DialogContent,
-  DialogTitle,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -27,11 +26,11 @@ import { baseAddressOf, documentUrlResolver, htmlWithBase, type DocumentBase } f
 
 export type DocumentFormat = "markdown" | "text" | "html" | "image" | "binary";
 
-const copyClass = "grid min-w-0 gap-px";
-const titleClass = "whitespace-normal wrap-anywhere text-base font-semibold";
-const metaClass = "text-sm text-muted-foreground tabular-nums";
+const copyClass = "grid min-w-0 gap-0.5 whitespace-normal wrap-anywhere";
+const titleClass = "text-base font-semibold";
+const metaClass = "text-base font-normal text-muted-foreground tabular-nums";
 const sourceClass = "min-w-0 p-0 whitespace-pre-wrap break-words";
-const groupBadgeClass = "flex size-7 items-center justify-center rounded-[9px] text-sm font-bold ";
+const groupBadgeClass = "flex size-7 items-center justify-center rounded-lg text-base font-bold ";
 
 export interface RunDocument {
   id: string;
@@ -149,26 +148,24 @@ export function DocumentToolCall({ active, document, onOpen, status }: DocumentT
   return (
     <InteractiveItem
       aria-pressed={active}
-      className="group/call grid w-[min(100%,620px)] grid-cols-[42px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-[color-mix(in_srgb,var(--background)_95%,var(--primary))] px-4 py-3 text-left shadow-sm duration-100 data-[status=error]:border-destructive/45 max-[620px]:grid-cols-[38px_minmax(0,1fr)_auto] max-[620px]:gap-3 max-[620px]:px-3 max-[620px]:py-3"
+      className="group/call grid min-h-7 w-[min(100%,620px)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-left whitespace-normal wrap-anywhere"
       data-status={status}
       onClick={onOpen}
       type="button"
     >
-      <span className="flex h-12 w-[42px] items-center justify-center rounded-lg border border-primary/25 bg-primary/12 text-primary group-data-[status=error]/call:text-destructive max-[620px]:h-11 max-[620px]:w-[38px]">
-        <IconDocument size={22} />
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-primary uppercase group-aria-pressed/call:text-selected-foreground">Document</span>
-        <strong className="whitespace-normal wrap-anywhere text-base" aria-label={document.title}>{document.title}</strong>
-        <span className="text-sm text-muted-foreground">
+      <span className="sr-only">Document</span>
+      <FileText aria-hidden className="text-primary group-data-[status=error]/call:text-destructive" size={15} />
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="min-w-0 flex-[1_1_12rem]" aria-label={document.title}>{document.title}</span>
+        <span className="text-muted-foreground">
           {document.content === undefined
             ? formatLabels[document.format]
             : `${formatLabels[document.format]}, ${lineCount.toLocaleString()} ${lineCount === 1 ? "line" : "lines"}`}
         </span>
       </span>
-      <span className="flex items-center gap-1 text-sm font-semibold text-primary group-aria-pressed/call:text-selected-foreground group-data-[status=error]/call:text-destructive">
-        <span className="max-[620px]:sr-only">{statusLabel}</span>
-        {status === "running" ? <Spinner className="size-3" /> : status === "error" ? <IconError /> : <IconOpen />}
+      <span className="flex items-center text-primary group-aria-pressed/call:text-selected-foreground group-data-[status=error]/call:text-destructive">
+        <span className="sr-only">{statusLabel}</span>
+        {status === "running" ? <Spinner className="size-3" /> : status === "error" ? <IconError /> : <ArrowUpRight aria-hidden size={15} />}
       </span>
     </InteractiveItem>
   );
@@ -306,24 +303,18 @@ export function DocumentModal({ document, onClose }: DocumentModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="w-[min(1080px,calc(100%-2*clamp(16px,calc(var(--ragents-viewport-width,100vw)*0.05),72px)))] gap-0 rounded-panel border border-border bg-card p-0 shadow-pop" scope="run" showCloseButton={false} size="full">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-4 py-3">
-        <span className="flex size-8 items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--primary)_12%,var(--background))] text-primary"><IconDocument size={20} /></span>
-        <DialogTitle className={copyClass} render={<span />}>
-          <DocumentHead document={document} />
-        </DialogTitle>
-        <div className="flex items-center gap-1">
-          <DocumentReload document={document} pending={pending} reload={reload} />
-          <Button aria-label="Close" shape="round" onClick={onClose} size="icon" aria-description="Close" variant="outline">
-            <XIcon />
-          </Button>
+      <DialogContent
+        className="max-w-[1080px]"
+        heading={<span className={copyClass}><DocumentHead document={document} /></span>}
+        headerActions={<DocumentReload document={document} pending={pending} reload={reload} />}
+        scope="run"
+        size="full"
+      >
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {error && loaded === undefined ? <ContentFailure failure={error} /> : <DocumentContent key={document.id} document={document} loaded={loaded} />}
         </div>
-      </header>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      <div className="min-h-0 flex-1 overflow-y-auto px-[clamp(18px,calc(var(--ragents-viewport-width,100vw)*0.04),54px)] pt-4 pb-8">
-        {error && loaded === undefined ? <ContentFailure failure={error} /> : <DocumentContent key={document.id} document={document} loaded={loaded} />}
-      </div>
-    </DialogContent>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -371,14 +362,14 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
 
   if (!active) {
     return (
-      <div className="flex h-full flex-col gap-4 overflow-y-auto px-workspace-inset pt-3 pb-4 [scrollbar-width:thin]">
+      <div className="flex h-full flex-col gap-4 overflow-y-auto p-2 [scrollbar-width:thin]">
         {sections.filter((section) => section.documents.length > 0).map((section) => {
           const open = !collapsed.has(section.id);
           return (
             <section key={section.id}>
               <button
                 aria-expanded={open}
-                className="grid w-full grid-cols-[14px_26px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-primary/7"
+                className="grid w-full grid-cols-[14px_26px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-hover"
                 onClick={() => toggle(section.id)}
                 type="button"
               >
@@ -392,28 +383,17 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
                 <Badge className="tabular-nums" variant="secondary">{section.documents.length}</Badge>
               </button>
               {open && (
-                <div className="ml-[23px] border-l border-border-soft pl-3">
-                  <ul className="mt-0.5 list-none">
+                <div className="ml-2 border-l border-border-soft pl-2">
+                  <ul className="entry-list list-none">
                     {section.documents.map((document) => (
                       <li key={document.id}>
-                        <button
-                          className="mt-2 grid w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors duration-100 hover:border-primary/55 hover:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))]"
+                        <InteractiveItem
+                          className="grid w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-1 px-2 text-left"
                           onClick={() => onSelect(document.id)}
-                          type="button"
                         >
                           <span className="flex text-primary"><IconDocument size={18} /></span>
-                          <span className="grid min-w-0 gap-0.5">
-                            <strong className="whitespace-normal wrap-anywhere text-base font-semibold" aria-label={document.title}>{document.title}</strong>
-                            <small className={metaClass}>
-                              {[
-                                formatLabels[document.format],
-                                document.size !== undefined ? formatBytes(document.size) : undefined,
-                                document.createdAt ? formatTime(document.createdAt) : undefined,
-                                document.meta,
-                              ].filter(Boolean).join(" · ")}
-                            </small>
-                          </span>
-                        </button>
+                          <span className={copyClass}><DocumentHead document={document} /></span>
+                        </InteractiveItem>
                       </li>
                     ))}
                   </ul>
@@ -428,8 +408,8 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border-soft px-workspace-inset py-3">
+    <div className="@container flex h-full min-h-0 flex-col">
+      <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border-soft p-2">
         <Button aria-label="Back to overview" onClick={() => onSelect(undefined)} size="icon-sm" aria-description="Back to overview" variant="outline">
           <ArrowLeftIcon />
         </Button>
@@ -438,11 +418,16 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
         </span>
         <div className="flex items-center gap-1">
           <DocumentReload document={active} pending={pending} reload={reload} />
-          {active.format !== "image" && <Button onClick={() => setModalOpen(true)} size="sm" variant="outline">Expand document</Button>}
+          {active.format !== "image" && (
+            <Button aria-label="Expand document" onClick={() => setModalOpen(true)} size="sm" variant="outline">
+              <Maximize2 className="@[420px]:hidden" />
+              <span className="@max-[420px]:hidden">Expand document</span>
+            </Button>
+          )}
         </div>
       </header>
       {error && <Alert variant="destructive">{error}</Alert>}
-      <div className="min-h-0 flex-1 overflow-y-auto px-workspace-inset py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
         {error && loaded === undefined ? <ContentFailure failure={error} /> : <DocumentContent key={active.id} document={active} loaded={loaded} />}
       </div>
       {modalOpen && <DocumentModal document={active} onClose={() => setModalOpen(false)} />}
@@ -455,14 +440,6 @@ function IconDocument({ size = 28 }: { size?: number }) {
     <svg aria-hidden fill="none" height={size} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width={size}>
       <path d="M6 3h8l4 4v14H6z" />
       <path d="M14 3v5h4M9 13h6M9 17h4" />
-    </svg>
-  );
-}
-
-function IconOpen() {
-  return (
-    <svg aria-hidden fill="none" height="14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="14">
-      <path d="m9 18 6-6-6-6" />
     </svg>
   );
 }

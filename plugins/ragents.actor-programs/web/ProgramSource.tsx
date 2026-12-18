@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SourceCode } from "@ragents/web/SourceCode";
-import { Alert, Button, cn, Spinner } from "@ragents/web/ui";
+import { Alert, Button, InteractiveItem, Spinner } from "@ragents/web/ui";
 import type { RunView } from "@ragents/web/run-view";
 import type { ActorProgramSourceFile, ActorProgramsApi } from "./api";
 import { actorProgramSourceReference } from "./program-state";
@@ -44,7 +44,7 @@ export function ProgramSource({ api, moduleId, runId, revision, expandedByDefaul
     : undefined;
 
   return (
-    <section className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-2">
+    <section className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-1">
       <h3 className="text-sm font-semibold text-muted-foreground">Source code</h3>
       {!expanded && (
         <Button onClick={() => setExpanded(true)} size="sm" variant="outline">Show source code</Button>
@@ -60,21 +60,21 @@ export function ProgramSource({ api, moduleId, runId, revision, expandedByDefaul
           )}
           {state.kind === "error" && <Alert className="w-full" variant="destructive">{state.message}</Alert>}
           {state.kind === "ready" && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex max-w-full flex-wrap gap-1">
               {state.files.map((file) => (
-                <button
-                  className={cn("max-w-full cursor-pointer rounded-lg border border-border-soft bg-background/70 px-2 py-1 text-left font-mono text-sm text-muted-foreground [overflow-wrap:anywhere]",
-                    file.path === active?.path && "border-[color-mix(in_srgb,var(--primary)_48%,var(--border))] bg-primary/9 text-foreground")}
+                <InteractiveItem
+                  aria-current={file.path === active?.path || undefined}
+                  className="max-w-full rounded-sm px-2 py-1 text-left font-mono wrap-anywhere text-muted-foreground"
                   key={file.path}
                   onClick={() => setActivePath(file.path)}
                   type="button"
                 >
                   {file.path}
-                </button>
+                </InteractiveItem>
               ))}
             </div>
           )}
-          {active && <SourceCode className="h-full max-h-[340px] w-full min-h-0 min-w-0 overflow-auto rounded-lg border border-border-soft bg-background/70" content={active.content} path={active.path} />}
+          {active && <SourceCode className="h-full max-h-[340px] w-full min-h-0 min-w-0 overflow-auto rounded-lg border border-border-soft bg-background/70 p-2" content={active.content} path={active.path} />}
           {!expandedByDefault && <Button onClick={() => setExpanded(false)} size="sm" variant="outline">Hide source code</Button>}
         </>
       )}

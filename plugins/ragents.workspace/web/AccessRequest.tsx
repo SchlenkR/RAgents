@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { Shield } from "lucide-react";
 import type { ActionViewContext } from "@ragents/web/PluginRegistry";
 import { rpc } from "@ragents/web/rpc";
-import { Alert, AlertDescription, Button, Card } from "@ragents/web/ui";
+import { Alert, AlertDescription, Button } from "@ragents/web/ui";
 import { isWorkspaceAccessRequest, workspaceContracts, type WorkspaceAccessRequest, type WorkspaceGrant } from "../contract";
 import { workspaceGrantsOf } from "./WorkspaceGrants";
 
@@ -67,22 +68,24 @@ export function AccessRequestView({ action, session }: ActionViewContext) {
       setPending(false);
     }
   };
-  return <Card aria-label="Access request" className="min-w-0 gap-1 bg-background px-3 py-2 text-base [overflow-wrap:anywhere]" role="group" size="sm">
-    <strong>Access request</strong>
-    <p>{request.reason}</p>
-    <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5">
-      <dt className="text-muted-foreground">Path</dt><dd className="min-w-0 font-mono text-sm">{request.path}</dd>
-      <dt className="text-muted-foreground">Access</dt><dd>{request.access === "write" ? "Read and write" : "Read only"}</dd>
-    </dl>
+  return <div aria-label="Access request" className="flex min-w-0 flex-col gap-3 text-base wrap-anywhere" role="group">
+    <div className="grid gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Shield aria-hidden size={15} />
+        <strong>{request.access === "write" ? "Read and write" : "Read only"}</strong>
+        <code className="min-w-0 flex-[1_1_10rem] whitespace-pre-wrap">{request.path}</code>
+      </div>
+      <p className="text-muted-foreground">{request.reason}</p>
+    </div>
     {open ? <>
-      <div aria-label="Access decision" className="mt-1 flex flex-wrap gap-2" role="group">
-        <Button disabled={disabled} onClick={() => { void answer("allow"); }} size="sm">Allow</Button>
+      <div aria-label="Access decision" className="flex flex-wrap gap-2" role="group">
+        <Button aria-label="Allow" disabled={disabled} onClick={() => { void answer("allow"); }} size="sm">{request.file ? "Allow file" : "Allow"}</Button>
         {request.file && <Button disabled={disabled} onClick={() => { void answer("allow-folder"); }} size="sm" variant="outline">Allow folder</Button>}
-        <Button disabled={disabled} onClick={() => { void answer("deny"); }} size="sm" variant="outline">Deny</Button>
+        <Button disabled={disabled} onClick={() => { void answer("deny"); }} size="sm" variant="ghost">Deny</Button>
       </div>
       {disabledReason && <p className="text-sm text-muted-foreground">{disabledReason}</p>}
       {!session.connected && <p className="text-sm text-muted-foreground">Reconnect to answer this request.</p>}
     </> : <p className="text-muted-foreground" role="status">{outcome}</p>}
     {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-  </Card>;
+  </div>;
 }

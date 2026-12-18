@@ -60,9 +60,9 @@ new level before its next model call. Embedded and multi-user servers require se
 protection for everyone ([operations.md](operations.md#server-process-sandbox)).
 
 For a path outside the current read or write allowance, the agent can use `request_access` with the path, "read" or
-"write", and its reason. The "Access request" card shows the resolved path and "Read only" or
-"Read and write". "Allow" permits that path; for an existing file, "Allow folder" permits its
-containing folder; "Deny" refuses it. Only the run's owner can answer. On the server the owner
+"write", and its reason. The request shows the resolved path beside "Read only" or
+"Read and write". "Allow" permits that path. For an existing file, choose "Allow file" to
+permit just the file or "Allow folder" to permit its containing folder. "Deny" refuses it. Only the run's owner can answer. On the server the owner
 also needs permission to choose full access. A folder grant includes its contents; allowing one
 file does not allow its neighbours. Write access also permits reading and can target a file that
 does not exist yet; read access requires an existing path. Roots, homes, secret locations, the
@@ -235,9 +235,10 @@ If a panel fails, it shows the cause with Retry and Reload; other panels remain 
 A failed required plugin provider identifies the plugin and blocks the part that depends on it.
 Mini-app listing errors offer Retry and also retry briefly or when the connection returns.
 
-A document an agent shows appears as a card in the chat and opens in Documents: text it wrote,
-or a file, also an image, from the run's document store `@documents` or from the workspace, also
-one on a workstation. Documents renders Markdown and HTML, previews images, shows text as
+A document an agent shows appears in the chat with its title, format and line count when
+available. Select it to open Documents. The list shows each document once, even if an agent
+shared the same file several times. Documents can be text the agent wrote or files, including
+images, from the run's store `@documents` or its workspace on the server or workstation. Documents renders Markdown and HTML, previews images, shows text as
 source, and offers downloads for other files. Open file documents follow file changes, including
 Markdown, text, HTML, images, and downloads; a workspace file needs the permission to inspect the workspace. The
 "Reload document" button in the panel and expanded document reads it again and spins while
@@ -251,6 +252,8 @@ way; addresses with a scheme stay as written. Agents put reports and evidence un
 deliverables into the project, and move files between the two with `copy`. Documents lists the
 store by folder; Files shows it as a tree next to the working directory.
 
+Files keeps the folder tree above the preview. In a diff, the file path and counts of added and
+removed lines sit above each file's changes.
 The Files preview follows changes to the selected file and keeps its content visible while
 reloading, even when reads finish out of order. Markdown files open in "Rendered" view; switch
 to "Source" in the preview header to read their source. The choice stays with this Files panel
@@ -268,8 +271,9 @@ outside the image closes the viewer and returns focus to the preview.
 An agent's to-do list appears on its actor card with the
 completed items checked and the item in progress in its running form, such as "Running tests".
 
-Journal in the bottom status bar shows actual events, newest first, with search, expandable JSON,
-and more results on demand. Executions shows recorded TypeScript calls and their results.
+Activity lists each active step with its kind and elapsed time. Journal shows the newest events
+first, with the event name before the actor, time and sequence number. Search, expand an event
+to see its JSON or load more results on demand. Executions shows recorded TypeScript calls and their results.
 Its "Status" toolbar filter lets you select several state segments together, with the number of
 executions beside each state; "Clear" or no selected state means all states. Search narrows
 actor, code, or result.
@@ -974,7 +978,8 @@ the agent's usable, delegable `actor.input`; an app without that grant cannot be
 Run details lists the run's background processes and services with open ports, on
 the machine where the run works: with a workstation its processes, otherwise those of the
 server. With write permission, the small stop icon ends exactly the selected process instance.
-Every process name appears in full. Names, commands, and port controls wrap in narrow panels.
+Each entry shows its full name, command, process ID and any listening addresses. Commands
+and port controls wrap in narrow panels.
 During the request its button is blocked; errors stay visible at the entry. The next
 process state removes ended entries. When stopping and before deleting a run, the
 run's executor also cleans up marked processes without an open port, on the workstation as on the

@@ -54,7 +54,7 @@ export const messageFrom = (value: unknown): RunProcessMessage => {
 export const serviceUrl = (hostname: string, port: number): string =>
   `http://${hostname.includes(":") ? `[${hostname}]` : hostname}:${port}/`;
 
-/** What a port pill does: a link, a request to the host to open it, or only the port with where it is. */
+/** What a port does: a link, a request to the host to open it, or only the port with where it is. */
 export type PortAction =
   | { kind: "link"; href: string; title: string }
   | { kind: "open"; title: string }
@@ -71,17 +71,10 @@ export const portAction = (host: RunPanelHost["kind"], machine: RunProcessMachin
 
 export const kindLabel = (process: RunProcess): string => process.ports.length > 0 ? "Service" : "Process";
 
-const originText = (origin: RunProcess["origin"]): string =>
-  origin === "background" ? "keeps running in the background" : "runs in a tool call";
+export const originText = (origin: RunProcess["origin"]): string =>
+  origin === "background" ? "Background" : "Tool call";
 
-const timeText = (iso: string): string => {
+export const timeText = (iso: string): string => {
   const parsed = new Date(iso);
   return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleTimeString();
-};
-
-export const titleOf = (process: RunProcess): string => {
-  const ports = process.ports.length > 0
-    ? `\nListening on ${process.ports.map((port) => `${port.address}:${port.port}`).join(", ")}`
-    : "";
-  return `${process.command}\nPID ${process.pid}, ${originText(process.origin)}, observed since ${timeText(process.seenSince)}${ports}`;
 };

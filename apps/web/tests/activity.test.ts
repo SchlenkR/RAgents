@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { SessionContext } from "../src/PluginRegistry";
+import { ActivityHeader } from "../../../plugins/ragents.activity/web/ActivityHeader";
 import { activeActivity, activitySourceFrom, elapsedLabel } from "../../../plugins/ragents.activity/web/activity.ts";
 
 const at = (seconds: number) => `2026-01-01T00:00:0${seconds}.000Z`;
@@ -8,6 +12,14 @@ const turn = (id: string, actorId = "primary", toolCalls: unknown[] = [], status
 const view = (turns: unknown[]) => ({ primaryActorId: "primary", actors: [{ id: "primary", handle: "moderator" }, { id: "worker", handle: "checker", displayName: "Reviewer" }], turns });
 const state = (turns: unknown[]) => activeActivity(activitySourceFrom(view(turns)));
 const toolId = (turnId: string, callId: string) => `tool:${JSON.stringify([turnId, callId])}`;
+
+test("the activity list presents each name before its kind and elapsed time", () => {
+  const runView = view([turn("a", "primary", [tool("open", "browser_navigate")]), turn("b", "worker")]);
+  const html = renderToStaticMarkup(createElement(ActivityHeader, { session: { runView } as SessionContext }));
+  assert.match(html, /browser_navigate<.*>Tool<.*aria-label="Elapsed time /);
+  assert.match(html, /Reviewer<.*>Turn<.*aria-label="Elapsed time /);
+  assert.doesNotMatch(html, /\stitle=/);
+});
 
 test("running tools are projected for primary and secondary actors with their identity", () => {
   assert.deepEqual(state([turn("a", "primary", [tool("read", "read")]), turn("b", "worker", [tool("check", "actor_program_diagnostics")])]).entries, [

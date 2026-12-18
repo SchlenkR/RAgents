@@ -20,9 +20,9 @@ import { fileIconFor, fileToneClass } from "./file-icons";
 import { SourceCode } from "@ragents/web/SourceCode";
 import { Markdown, QuasselProvider } from "@schlenkr/quassel";
 
-const rowClass = "h-auto w-full justify-start gap-2 rounded-none py-1 pr-3 pl-(--row-indent) text-base font-normal";
-const previewSourceClass = "min-w-0 px-3 pt-0 pb-3 whitespace-pre-wrap break-words";
-const indent = (depth: number) => ({ "--row-indent": `${8 + depth * 12}px` }) as CSSProperties;
+const rowClass = "h-auto w-full justify-start gap-2 rounded-none py-0.5 pr-2 pl-(--row-indent) text-base font-normal";
+const previewSourceClass = "min-w-0 px-2 pt-0 pb-3 whitespace-pre-wrap break-words";
+const indent = (depth: number) => ({ "--row-indent": `min(35%, ${8 + depth * 12}px)` }) as CSSProperties;
 const keepUrl = (url: string): string => url;
 type MarkdownView = "rendered" | "source";
 
@@ -238,7 +238,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
           );
         })}
         {listing.truncated && (
-          <div className="py-1 pr-3 pl-(--row-indent) text-sm text-muted-foreground" style={indent(depth)}>
+          <div className="py-1 pr-2 pl-(--row-indent) text-base text-muted-foreground" style={indent(depth)}>
             Further entries are not listed.
           </div>
         )}
@@ -250,7 +250,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
         <ToggleGroup aria-label="File root" className="mr-auto" size="sm" value={[root]} onValueChange={([value]) => { if (value) setRoot(value); }}>
           {roots.map((value) => (
             <ToggleGroupItem key={value} value={value}>
@@ -274,11 +274,11 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
         </div>
       </header>
       {error && (
-        <Alert className="shrink-0 rounded-none border-x-0 border-t-0 border-b-border-soft bg-destructive/8 px-3 py-2 text-sm" variant="destructive">
+        <Alert className="shrink-0 rounded-none border-x-0 border-t-0 border-b-border-soft bg-destructive/8 p-2 text-base" variant="destructive">
           {error}
         </Alert>
       )}
-      {rootListing && <div className="whitespace-normal wrap-anywhere px-3 pt-0.5 pb-2 font-mono text-sm text-muted-foreground" aria-label={rootListing.location}>{rootListing.location}</div>}
+      {rootListing && <div className="whitespace-normal wrap-anywhere px-2 py-1 font-mono text-base text-muted-foreground" aria-label={rootListing.location}>{rootListing.location}</div>}
       {rootListing && rootListing.entries.length === 0 && (
         <Empty className="min-h-30 flex-none gap-2 p-6">
           <EmptyHeader>
@@ -291,7 +291,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
       <div className="min-h-0 flex-1 overflow-auto pb-2">{renderLevel("", 0)}</div>
       {selected && (
         <div className="flex min-h-0 flex-1 flex-col border-t border-border-soft">
-          <header className="flex items-center justify-between gap-2 px-3 py-2">
+          <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1">
             <span className="whitespace-normal wrap-anywhere font-mono text-sm text-muted-foreground" aria-label={selected}>{selected}</span>
             {/\.(md|markdown)$/i.test(selected) && (
               <ToggleGroup aria-label="Markdown view" size="sm" value={[markdownView]} onValueChange={([value]) => { if (value) setMarkdownView(value); }}>
@@ -300,12 +300,12 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
               </ToggleGroup>
             )}
           </header>
-          {previewPending && preview === undefined && <div className="px-3 pb-2 text-sm text-muted-foreground" role="status">Loading preview...</div>}
-          {preview && !preview.previewable && <div className="px-3 pb-2 text-sm text-muted-foreground">{preview.reason}</div>}
+          {previewPending && preview === undefined && <div className="px-2 pb-2 text-base text-muted-foreground" role="status">Loading preview...</div>}
+          {preview && !preview.previewable && <div className="px-2 pb-2 text-base text-muted-foreground">{preview.reason}</div>}
           {preview && preview.previewable && (
             <div className="min-h-0 flex-1 overflow-auto">
               {/\.(md|markdown)$/i.test(selected) && markdownView === "rendered"
-                ? <QuasselProvider resolveUrl={keepUrl}><div className="px-3 pb-3"><Markdown text={preview.content} /></div></QuasselProvider>
+                ? <QuasselProvider resolveUrl={keepUrl}><div className="px-2 pb-3"><Markdown text={preview.content} /></div></QuasselProvider>
                 : <SourceCode className={previewSourceClass} content={preview.content} path={selected} />}
             </div>
           )}
