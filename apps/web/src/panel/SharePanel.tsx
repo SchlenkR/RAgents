@@ -60,7 +60,7 @@ export function ShareContent({ runTitle, sharing, onSave }: {
         {sharing.error && <p className={errorClass} role="alert">{sharing.error}</p>}
       </>
       : <div aria-busy={sharing.pending === true} className="grid gap-3">
-        <ul aria-label="Shared with" className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-3 rounded-lg border border-border bg-card">
+        <ul aria-label="Shared with" className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-3">
           <AccessRow access={current.everyone} disabled={sharing.pending === true} label="Everyone" onChange={(access) => onSave(withEveryone(current, access))} strong />
           {listedUsers(result).map((user) => <AccessRow
             access={current.users.find((entry) => entry.userId === user.id)?.access ?? null}

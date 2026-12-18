@@ -3020,9 +3020,8 @@ OCR fallback processing. TypeScript actors receive files as referenced artifacts
 The composer slot `toolbarLeft` is reachable only for the owner of the surface; the host deliberately offers no general
 composer toolbar slot.
 
-Start tiles appear in the wide Runs view (the building block `StartTiles` in
-`apps/web/src/StartTiles.tsx`) and as single `StartTile` items in the run script list of an open
-run (`RunScriptMenu`); no dialog shows them. These lists omit templates with `listed: false`.
+`StartMenu` in `apps/web/src/StartMenu.tsx` offers a quick start and the template list in Runs.
+`RunScriptMenu` lists scripts that may join the open run. Both omit unlisted templates.
 One path in `RunPanelApp` (`startNew`) handles a click in Runs or a plugin view, a `newRun`
 from the host, and a Help sample, in the browser and in the VS Code panel alike. Unlisted
 templates remain available by ID through this path.
@@ -3036,12 +3035,12 @@ that declares parameters and has no guide opens `StartEntryDialog` with the gene
 in declaration order, labeled with its `title` or name and described by its `description`, required
 ones marked; a string is a text field (a text area above 200 characters), a string with
 `format: "model"` a text field that suggests the configured models but takes any name, an integer or
-number a number field with its bounds, a boolean a checkbox, and a choice the segmented control or
+number a number field with visible bounds, a boolean a checkbox, and a choice the segmented control or
 selection menu. Submitting starts with the filled values; the server's check decides. A refused start names its reason in Runs instead ("New runs are not enabled
 for this user account.", "Free runs are not enabled for this user account.", or "This template is
 not enabled for this user account."). New browser runs use the server workspace.
 
-A template with a guide opens only that guide as the one page-wide dialog over the current page
+A template with a guide opens the guide in a single dialog over the current page
 (`StartEntryDialog` in `apps/web/src/StartEntryDialog.tsx`), titled with the template and its
 description. It belongs to a local draft (`PluginChat` prop `startDialog`) that provides the run,
 start-option, and plugin providers; the journal is created only when the run starts. The X,
@@ -3050,9 +3049,8 @@ the draft without creating a run; the page below stays as it was, in VS Code wit
 the extension. While start options are loading or being saved, such as the preset from VS Code,
 the dialog shows "Opening template" instead of the guide; a preset that does not apply names its
 cause there (`presetErrors`, described with the run panel's host below), and the guide does not open.
-The tile of a running start in the wide layout (`StartTiles` prop `starting`, an `entryId` or none for New chat)
-keeps full opacity, carries `aria-busy`, and shows a `Spinner` with "Starting ..." in the
-top-right action position (`StartTile` prop `starting`); meanwhile every tile is locked.
+While starting, the primary control shows a spinner and "Starting ...", carries `aria-busy`,
+and locks further starts.
 During the start dialog, the live stream and periodic query of the hidden run list pause.
 After closing, they resume with an immediate refresh.
 The draft subscribes only to the run stream to detect the start. Only the started run
@@ -3198,7 +3196,7 @@ five-second fetch remains for further metadata. The actual model response has
 no guaranteed immediate running time. Titles from `run_configure` or a prepared setup
 still take precedence; stored automatic titles are kept when the model changes.
 
-Runs offers start tiles beside the list or compact start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
+Runs offers start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
 visible errors are kept; the profile rights determine whether opening, creating, or
 deleting is offered. Without a run read right and without a visible contribution there is no corner.
 The global header contains the logo, Runs first, plugin page entries, the global coordinator, and
@@ -3488,19 +3486,19 @@ hides controls.
 The header occupies its natural height in the panel layout, so the dock's measured workspace
 begins below it. The title shows a pulsing
 dot during processing, the attention badge, and a chevron; a click opens "Run details" in
-`HeaderDropdown`, with one column of labelled facts and content-sized rows. Metadata and
+`HeaderDropdown`. The full title and any attention notice precede the labelled facts. Metadata and
 detail contributions share ascending `order`, then ID, so a branch contribution can come first
 even when registered after metadata. Uncovered start option badges follow the facts. Labels
-stay on the left, values and optional explanation lines on the right; full branch names,
+and values sit side by side and stack at narrow widths. Full branch names,
 paths, process names, and errors wrap without clipping. `DetailRow` from `@ragents/web/ui`
 provides this layout through semantic `dl`, `dt`, and `dd` elements. Its `label`, optional
 `explanation`, and children keep all contributions consistent. `SessionHeaderContribution`
 adds optional `label` and `explanation` strings and `placement: "actions"` for the separate
 footer; these additive web API changes keep `HOST_API_VERSION` unchanged. A contribution
-returning `null` leaves no visible row. The sheet also shows the full run title, connection
-error, sharing access, and attention when present. The host-owned workspace, sandbox, system
-prompt, turn, and process details include short concrete explanations. Active turns put the
-actor and elapsed time beside each other when space permits and wrap without overlap.
+returning `null` leaves no visible row. Connection errors and sharing access remain visible
+when present. The workspace shows the folder path and machine together. Sandbox, system prompt
+and process details include short explanations. Active turns show actor, activity and elapsed
+time on one line when space permits and wrap without overlap.
 The process contribution lists every process with its full name and controls, without a
 remainder counter. "Stop run" stays in the footer below the facts and calls `ragents.runs.stop`
 directly without confirmation; errors wrap inside the footer.
@@ -3508,11 +3506,10 @@ The system prompt control uses "Show prompt text" and "Hide prompt text" to togg
 complete texts inline below its choices; reading them changes neither selection nor scope.
 With `runs.write`, the code icon opens "Run script" in the fixed trailing controls.
 Its pop-out lists the run scripts from
-`ragents.runs.scripts` (with each script's parameters) as the Runs view's compact `StartTile` items filling their grid cells,
-with title, two lines of description, and a play icon at the top right. Available ones come
-first and unavailable ones after them disabled with their reason, each group in listed order.
-`HeaderDropdown` supplies the shared panel geometry; the script cards form two columns from a
-content width of 480 pixels and one column below it. A click starts a script without parameters through
+`ragents.runs.scripts` (including parameters) in one column. Each entry has a play icon on the
+left, the title and the full wrapping description. Thin rules separate the entries. Available
+scripts come first, followed by disabled scripts with the reason, each group in listed order.
+A click starts a script without parameters through
 `ragents.runs.startScript` with `parameters: {}`; a script with parameters first shows the generated
 `ParameterForm` and starts with its values. Until the answer its item is `starting` ("Starting ..." with a
 spinner in the action position) and every other item is locked. Success closes the pop-out;
@@ -3852,36 +3849,13 @@ a popover with a focused search field, a scrollable list and "All runs" (`page=r
 rows with the latest activity first. A check marks the current run. Arrow keys move focus.
 Enter opens a choice through the same navigation as the full list. Escape dismisses the popover.
 On other pages the entry opens Runs directly.
-Below 1200 pixels of panel content width, `RunsPage` places `StartMenu` beside the view tabs
-and omits the start heading. The Runs H1 remains available to screen readers. The primary button starts the listed default template
-or, if there is none and `canCreateFree` allows it, "New chat". The "Templates" dropdown
-lists the remaining templates with their descriptions, including all permitted templates
-when there is no primary button. An empty menu is omitted. A start disables both controls
-and shows "Starting ..." and a spinner on the primary button or the sole menu trigger.
-Without `canCreate` neither layout shows start controls. From 1200 pixels the page shows
-its "Runs" heading and places `StartTiles` left of the list. Both layouts use `startChoices`
-and the same start handler, including "Set up" for guided templates.
-
-**New run** is absent when the selected server allows no new runs. Its first tile is the default template from
-`ConnectionView.defaultEntry` with the marker "Default" in the title row, or the entry "New chat"
-(plus icon, `newRun` without `entryId`). Then follow the selected server's other templates, the
-default not a second time; the title row has no count. When New chat is the only choice, it shows
-just the title and action. Otherwise cards show up to two lines of description below the title.
-Each card has an always-visible action icon at the top right of the title
-row: plus for "New chat", play for a direct start, and sliders for a template with a guide
-("Set up", `ConnectionEntry.guided` from the template's `guide`). Hover and keyboard focus
-emphasize the action. The whole card is one button, with accessible name "New chat",
-`Start <title>`, or `Set up <title>`. A starting card shows a spinner and "Starting ..." in
-the action position. There is no category row or bottom action bar, and no skill/run-script
-shape or color badge. Category metadata stays intact. Cards use the shared typography;
-the grid is `repeat(auto-fill, minmax(240px, 1fr))`, with cards capped at 320 pixels.
-`StartTiles` measures its own container (`@container/templates`): below 240 pixels it uses one shrinking
-column. Below 640 pixels the cards fill their cells with smaller padding and at most one line of
-description. A single card spans all columns.
-There is no search here, and `ListDetail` does not fit, because it measures itself by its own
-width and would become a list with a detail page at 420 pixels (decisions of 09/19 and
-09/21/2026). The tiles are the building block `StartTiles`; the run script list of an open run
-shows the same single `StartTile`.
+At every width, `RunsPage` places `StartMenu` beside the view tabs. Below 1200 pixels the
+"Runs" heading remains available to screen readers. With `canCreate`, the primary action
+starts the listed default template, otherwise "New chat" if `canCreateFree` allows it,
+otherwise the first permitted template. A plus marks "New chat", play a direct start and
+sliders a template with a guide (`ConnectionEntry.guided`). The accessible names are
+"New chat", `Start <title>` and `Set up <title>`. The "Templates" dropdown lists the remaining
+choices with their descriptions. An empty menu or a start group without actions is omitted.
 
 **The run list** in `panel/RunLine.tsx` orders visible runs by descending last activity.
 `RunList` inserts headings for local calendar days ("Today", "Yesterday", then dates) in
@@ -3981,10 +3955,12 @@ chat area until content appears. A refusal remains visible with "Back to home".
 Home, the logo, and Runs keep the selected server; they preserve its mounted
 toolbar contributions across run navigation.
 
-**Servers** is the page where setup happens: per server a row with icon,
-name, kind, address or profile file (shortened, full path in the title), and state icon, plus
-Connect and Disconnect, Sign in, Sign out, Edit, and Remove with a confirmation question in a dialog; at the bottom,
-next to "New server", the jump into `settings.json`. A
+**Server** has "New server" and the shortcut to `settings.json` in its header. A rule separates
+each connection from the next. Name and kind appear above the address or profile file name.
+A state icon and the available actions follow, with controls wrapping below at narrow widths.
+These include Connect, Disconnect, Sign in, Sign out, Edit and Remove with confirmation. Progress,
+errors, version notices and workstation secrets stay with the connection. "Missing values"
+lists local host variables that do not already have a prompt in a connection. A
 local profile no longer has "Start" and "Stop": the extension starts it silently as a child process on
 activation, and the row shows only "starting" and then "ready". Besides `PRODUCT_PROFILE`,
 `PRODUCT_PROFILE_FILE`, and `DATA_DIR`, the child process also receives `RAGENTS_PARENT_PID`

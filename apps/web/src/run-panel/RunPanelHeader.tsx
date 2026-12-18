@@ -57,11 +57,13 @@ export function RunPanelHeader({ actionsRef, attention, contributions, navigatio
       <ChevronDownIcon aria-hidden className="size-4 flex-none text-muted-foreground" />
     </InteractiveItem>}>
       <div className="min-w-0" data-slot="run-details-sheet">
+        <div className="flex flex-wrap items-baseline justify-between gap-1 pb-1">
+          <strong className="min-w-0">{title}</strong>
+          {attention && <span className="text-warning">{attention.label}</span>}
+        </div>
         {details.map(({ id, content }) => <div className="min-w-0 empty:hidden" key={id}>{content}</div>)}
-        <DetailRow label="Run">{title}</DetailRow>
         {runError && <DetailRow label="Connection"><span className="text-destructive" role="alert">{runError}</span></DetailRow>}
         {sharedAccess && <DetailRow label="Access">{sharedWithYouLabel(sharedAccess)}</DetailRow>}
-        {attention && <DetailRow label="Attention">{attention.label}</DetailRow>}
         <StartOptionBadges covered={new Set(registry.sessionMetadata.map(({ id }) => id))} registry={registry} session={session} />
       </div>
       {actions.length > 0 && <footer className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-3 empty:hidden" data-slot="run-details-footer">

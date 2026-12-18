@@ -14,7 +14,7 @@ Runs is the standard home in both the browser and VS Code. The Runs entry stays 
 header. The logo opens the home, which a plugin can also provide.
 To start work, choose the server's default template or "New chat" beside the run views.
 "New chat" opens an empty run where you can write your task. Open "Templates" for other
-permitted skills and scripts. In wide windows the same choices appear as tiles under "New run".
+permitted skills and scripts.
 Some templates collect values in a setup dialog first ("Set up"). A skill template then
 continues in the preparation chat. There you can discuss the task, give a clear go-ahead such as
 "Start", or choose "Create run". Merely confirming a detail does not start
@@ -522,8 +522,8 @@ storage. A system prompt of the same name in the plugin folder and in
 
 ## Skill templates in Runs
 
-The "Templates" menu lists skills by title and description. In wide windows each skill has
-a tile under "New run". Click anywhere on the tile to start or set up the skill. Categories
+The "Templates" menu lists skills by title and description.
+Click anywhere on an entry to start or set up the skill. Categories
 remain freely chosen template metadata. Every skill template contains a short, freely worded start task that describes the desired result
 without platform knowledge; its `description` explains what the demo is meant to show. The
 settings show the same prompt with a copy action. Format and rules of the templates are
@@ -1058,11 +1058,10 @@ The browser docking layout and addressee are stored per run in the browser. Star
 a run focuses its visible chat input once it is ready, including a remembered chat partner.
 Clicking or typing elsewhere while it loads cancels that focus request.
 
-The run title opens "Run details". Its panel reads as one column of labelled rows: label on the
-left, full value on the right, with a short explanation below it. A contributed branch can appear
-first, ahead of workspace and other facts. It includes all run metadata and start option badges
-(an option already shown as metadata appears once), the full run title, and any connection
-error or sharing access. Branches, paths, process names, and errors wrap as the panel narrows.
+The run title opens "Run details". The full title and any attention notice come first.
+Run metadata and start option badges follow, showing each option once. A contributed branch
+can appear ahead of the workspace. Connection errors and sharing access appear here too.
+Labels and values stack in narrow panels. Branches, paths, process names and errors wrap.
 The workspace says where files and commands run; access explains the file, command, and
 environment limits on that machine; "Grants" lists every approved path with "Read only" or
 "Read and write"; system prompts name their instructions and who receives them.
@@ -1076,16 +1075,14 @@ its content within the available width. The close button, Escape, or clicking ou
 to its button unless it has moved elsewhere.
 
 With write rights, the code icon to the right of the window buttons opens "Run script".
-Its dropdown lists the run scripts you may start, in two columns when there is room
-and one column in narrow panels.
-The scripts appear as compact cards with title, two lines of
-description, and an always-visible play icon at the top right; hover or keyboard focus emphasizes
-the icon, and the whole card starts the script. Those you can start come first, the others
+The dropdown lists scripts in a single column. Each entry has a play icon beside its name and
+the full description below the name. Click anywhere on an entry to select it.
+Those you can start come first, the others
 follow greyed out with the reason when a script cannot
 join this run, because its `RUN.md` does not set `embeddable: true` or because it fixes a start
-option to a value the run does not have. A click starts it inside the run without a start value;
-its card shows a spinner and "Starting ..." in the icon position and the other cards are
-locked until the server accepts the start, then the list closes;
+option to a value the run does not have. A script with parameters asks for values first.
+Other scripts start immediately. A spinner and "Starting ..." show progress while further
+starts are locked. Once the server accepts the start, the list closes and
 the primary actor stays, every start gets a room of its own with its own participants (`name`,
 `name-2`, ...), its main view becomes available as an app, and its output and summary appear in
 the chat as `@room.handle: ...`. If the start is refused,
@@ -1289,7 +1286,7 @@ Opening the same workspace twice joins the first host. When its window closes, a
 window starts a replacement. If the host crashes, choose **Retry** in the owning window.
 When versions differ, close or update the window named by the message and retry.
 
-On **Server**, **Other RAgents hosts on this machine** lists the other local hosts with their
+On **Server**, **Other local hosts** lists the other local hosts with their
 workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
 a new snapshot. This list is read-only. Before starting, the extension provisions the profile's
 tools; the web interface comes finished with the host. With a checkout as host, the host refuses
@@ -1388,14 +1385,13 @@ mount only while open; a page that fails shows its cause and Retry while navigat
 **Runs** shows "All runs" and "Shared by me" with the number of runs you shared.
 Beside them you can start the server's default template or, if available, "New chat".
 Open "Templates" for the remaining choices and their descriptions. If only templates
-are allowed and there is no default, the menu offers all permitted templates. Without
-permission to start a run, there are no start controls. From 1200 pixels of panel content
-width the "Runs" heading becomes visible and the choices appear as tiles under "New run" to the left of the list. A default
-template comes first and is marked "Default". The plus opens a chat, the play icon starts a
-template and the sliders ("Set up") open its guide. No dialog contains template tiles.
+are allowed and there is no default, the first available template is the primary action.
+Without permission to start a run, there are no start controls. From 1200 pixels of panel content
+width the "Runs" heading becomes visible. The plus opens a chat, the play icon starts a
+template and the sliders ("Set up") open its guide.
 
 Clicking a template starts the run on its server and opens the run panel. Until the run opens,
-the start button or tile shows "Starting ..." with a spinner. Other starts are disabled. Cancelling a
+the start button shows "Starting ..." with a spinner. Other starts are disabled. Cancelling a
 folder choice or a guide, or a failed start, releases them and leaves Runs available.
 In VS Code a new run works in an open folder of the window, asking you to choose when several
 are open. A template that fixes its workspace keeps that choice. Without an open folder, VS Code
@@ -1423,8 +1419,9 @@ outgoing shares and recipients with View or Operate access and offers direct rev
 controls are the same in the browser and VS Code.
 
 **Server** is the configuration page. You can add, edit, sign in, sign out, connect,
-disconnect, and remove servers with confirmation, then open `settings.json` from the link
-at the bottom. If a connected server does not accept this window's folders as a workstation, its
+disconnect, and remove servers with confirmation. "New server" and the shortcut to
+`settings.json` are in the page header. Each entry groups the name and address with its
+actions, status and any requests for workstation secrets. If a connected server does not accept this window's folders as a workstation, its
 entry says "Workstation not registered" with the cause, and new runs there that need the
 workstation are refused with it.
 Before registration, the entry shows `Fetching host package <version> ...` and

@@ -164,7 +164,7 @@ test("the Server page lists the rows with their actions, without Start and Stop"
   assert.match(html, /aria-label="\/x\/ragents\.config\.core\.ts"[^>]*>ragents\.config\.core\.ts</);
   assert.match(html, />Disconnect</);
   assert.match(html, />Sign out</);
-  assert.match(html, />Edit</);
+  assert.match(html, /aria-label="Edit"/);
   assert.match(html, />New server</);
   assert.match(html, /aria-label="starting"/);
   assert.match(html, /role="status">Fetching host package 0\.1\.8 \.\.\.<\/p>/);

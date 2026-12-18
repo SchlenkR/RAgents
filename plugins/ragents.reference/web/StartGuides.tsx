@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { EntryGuideContext } from "@ragents/web/PluginRegistry";
-import { Button, Card, Input, Textarea } from "@ragents/web/ui";
+import { Button, Input, Textarea } from "@ragents/web/ui";
 
-const formClass = "grid gap-6 mx-auto max-w-[820px] p-6 text-foreground max-sm:p-4";
+const formClass = "grid w-full min-w-0 gap-3 text-foreground";
 const introClass = "text-muted-foreground";
-const fieldClass = "grid min-w-0 gap-3 [&>span]:font-semibold";
+const fieldClass = "grid min-w-0 gap-1 [&>span]:font-semibold";
 const hintClass = "text-muted-foreground";
-const actionsClass = "flex flex-wrap justify-end gap-3 pt-2";
+const actionsClass = "flex flex-wrap justify-end gap-1";
 
 export function ConversationGuide({ onCancel, onComplete }: EntryGuideContext) {
   const [topic, setTopic] = useState("Should city centers become car-free?");
@@ -30,7 +30,7 @@ export function ConversationGuide({ onCancel, onComplete }: EntryGuideContext) {
           { name: "Jon", role: "Politely disagrees" },
           { name: "Ada", role: "Looks for common ground" },
         ].map((partner) => (
-          <div className="grid gap-2 rounded-lg bg-secondary p-4" key={partner.name}>
+          <div className="grid gap-0.5" key={partner.name}>
             <strong>{partner.name}</strong>
             <span className="text-base text-muted-foreground">{partner.role}</span>
           </div>
@@ -60,8 +60,8 @@ export function SharedBoardGuide({ onCancel, onComplete }: EntryGuideContext) {
       if (valid) onComplete({ title: title.trim(), firstEntry: firstEntry.trim() });
     }}>
       <p className={introClass}>Collects ideas, questions, or tasks in one place. You add to the list in its view, the list helper through its tool.</p>
-      <div className="grid grid-cols-2 gap-6 max-sm:grid-cols-1">
-        <div className="grid min-w-0 gap-6">
+      <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+        <div className="grid min-w-0 gap-3">
           <label className={fieldClass}>
             <span>What do you want to collect?</span>
             <Input autoFocus maxLength={160} onChange={(event) => setTitle(event.target.value)} required value={title} />
@@ -71,13 +71,9 @@ export function SharedBoardGuide({ onCancel, onComplete }: EntryGuideContext) {
             <Textarea maxLength={2000} onChange={(event) => setFirstEntry(event.target.value)} required rows={5} value={firstEntry} />
           </label>
         </div>
-        <aside aria-label="Collection board preview">
-          <Card className="h-full gap-0 bg-secondary p-4 [overflow-wrap:anywhere]">
-            <small className={hintClass}>This is how your collection starts</small>
-            <h3 className="mt-3 mb-4 text-lg">{title.trim() || "Collection title"}</h3>
-            <ol className="list-decimal pl-6 whitespace-pre-wrap"><li>{firstEntry.trim() || "Your first entry"}</li></ol>
-            <p className="mt-6 text-base text-muted-foreground">The list helper adds this entry after the start. After that, both of you can add more.</p>
-          </Card>
+        <aside aria-label="Collection board preview" className="min-w-0 p-2 [overflow-wrap:anywhere]">
+          <h3 className="mb-3 font-semibold">{title.trim() || "Collection title"}</h3>
+          <ol className="list-decimal pl-6 whitespace-pre-wrap"><li>{firstEntry.trim() || "Your first entry"}</li></ol>
         </aside>
       </div>
       <div className={actionsClass}>

@@ -11,7 +11,7 @@ import type { PluginRegistry } from "../PluginRegistry";
 import { usePluginActivation } from "../PluginActivation";
 import { PluginFailureNotice } from "../PluginFailureNotice";
 import { connectionRunOf } from "../run-overview";
-import { connectionEntriesOf } from "../StartTiles";
+import { connectionEntriesOf } from "../StartMenu";
 import { templateStarting } from "../StartEntryDialog";
 import { openSharing, REVOKED_SHARE_NOTICE, revokeSharing, saveSharing } from "../run-sharing";
 import { PanelPage } from "../panel/PanelPage";

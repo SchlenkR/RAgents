@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { FolderIcon } from "lucide-react";
 import { ChoiceSelect, DetailRow, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ragents/web/ui";
 import type {
   SessionMetadataContext,
@@ -250,9 +251,11 @@ export function WorkspaceBindingBadge({ option }: StartOptionBadgeContext) {
 export function WorkspaceMetadata({ session }: SessionMetadataContext) {
   const metadata = workspaceMetadataFrom(session.metadata?.[WORKSPACE_METADATA_ID]);
   if (!metadata) return null;
-  return (
-    <DetailRow explanation={workspaceExplanation(metadata.binding)} label="Workspace">{metadata.summary}</DetailRow>
-  );
+  return <div aria-label="Workspace" aria-description={workspaceExplanation(metadata.binding)} className="flex min-w-0 items-center gap-2 py-1" role="group">
+    <FolderIcon aria-hidden className="size-4 shrink-0" />
+    <code className="min-w-0 [overflow-wrap:anywhere]">{metadata.summary}</code>
+    {metadata.binding.machine === "server" && <span className="text-muted-foreground">Server</span>}
+  </div>;
 }
 
 const workspaceExplanation = (binding: WorkspaceBinding): string => {

@@ -24,9 +24,9 @@ export function PanelPage(props: PanelPageProps) {
       return new DOMRect(bounds.x, bounds.y, bounds.width, 0);
     } };
   };
-  return <main data-page={page === "connections" ? "connections" : "runs"} className="relative h-full min-w-0 overflow-y-auto px-3 pb-12 [scrollbar-gutter:stable]" ref={main} tabIndex={-1}
+  return <main data-page={page === "connections" ? "connections" : "runs"} className="relative h-full min-w-0 overflow-y-auto px-2 pb-12 [scrollbar-gutter:stable]" ref={main} tabIndex={-1}
     onScroll={(event) => { if (event.currentTarget.clientHeight > 0) scrolled.current = event.currentTarget.scrollTop; }}>
-    <div className={`@container/panel mx-auto w-full max-w-[1280px] min-w-0 ${page === "connections" ? "pt-6 lg:pt-8" : ""}`}>
+    <div className={`@container/panel mx-auto w-full max-w-[1280px] min-w-0 ${page === "connections" ? "pt-2" : ""}`}>
       {page === "connections" ? <ConnectionsPage {...props} /> : <RunsPage key={props.state.connections[0]!.name} {...props} />}
     </div>
     {sharing && <SharePanel anchor={shareAnchor} id="run-sharing-dropdown" key={`${sharing.connection}\u0000${sharing.runId}`} onOpenChange={(open) => { if (!open) props.send({ action: "closeSharing" }); }}
