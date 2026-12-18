@@ -23,7 +23,7 @@ function DropdownMenuContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
-  heading = "Menu", children,
+  heading, children,
   className,
   ...props
 }: MenuPrimitive.Popup.Props & Pick<PopupHeading, "heading"> &
@@ -46,14 +46,14 @@ function DropdownMenuContent({
           {...props}
         >
           {children}
-          <MenuHeader heading={heading} />
+          {heading != null && <MenuHeader heading={heading} />}
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
   )
 }
 
-export function MenuHeader({ heading }: PopupHeading) {
+function MenuHeader({ heading }: PopupHeading) {
   return <PopupHeader heading={heading} renderClose={(button) => <MenuPrimitive.Item nativeButton render={button} />} />
 }
 

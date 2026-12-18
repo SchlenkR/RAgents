@@ -8978,7 +8978,6 @@ declare function DropdownMenu({ ...props }: MenuPrimitive.Root.Props): React.JSX
 declare function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props): React.JSX.Element;
 declare function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props): React.JSX.Element;
 declare function DropdownMenuContent({ align, alignOffset, side, sideOffset, heading, children, className, ...props }: MenuPrimitive.Popup.Props & Pick<PopupHeading, "heading"> & Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">): React.JSX.Element;
-export declare function MenuHeader({ heading }: PopupHeading): React.JSX.Element;
 declare function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props): React.JSX.Element;
 declare function DropdownMenuLabel({ className, inset, ...props }: MenuPrimitive.GroupLabel.Props & {
     inset?: boolean;

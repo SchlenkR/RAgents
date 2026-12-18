@@ -108,7 +108,7 @@ function OverflowTabsList({ items, iconOnly = false, className, listClassName, t
       <DropdownMenuTrigger render={<Button aria-label="More tabs" className="flex-none text-muted-foreground" size="icon-sm" aria-description="More tabs" variant="ghost" />}>
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent heading="More tabs" align="end" className="w-auto max-w-[min(20rem,var(--available-width))]">
+      <DropdownMenuContent align="end" className="w-auto max-w-[min(20rem,var(--available-width))]">
         <DropdownMenuRadioGroup onValueChange={(next) => selection.onValueChange(String(next))} value={selection.value}>
           {hidden.map((item) => <DropdownMenuRadioItem key={item.value} value={item.value}>
             {item.icon}

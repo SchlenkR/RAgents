@@ -136,7 +136,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
               <p>Your runs and the model choice are kept.</p>
               {error && <p className="text-base text-destructive" role="alert">{error}</p>}
               <DialogFooter>
-                <Button ref={cancelReset} disabled={resetting} onClick={() => setConfirmReset(false)} variant="outline">Cancel</Button>
+                <Button ref={cancelReset} disabled={resetting} onClick={() => setConfirmReset(false)} variant="ghost">Cancel</Button>
                 <Button disabled={resetting} onClick={() => { void reset(); }} variant="destructive">
                   {resetting ? "Resetting ..." : "Reset conversation"}
                 </Button>

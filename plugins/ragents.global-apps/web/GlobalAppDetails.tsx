@@ -55,7 +55,7 @@ export function GlobalAppDetails({ app, runId, revision, writable, onClose }: { 
           </div>
         </>}
       </DialogBody>
-      <DialogFooter className="flex-row flex-wrap">{writable && <Button variant="destructive" disabled={removing} onClick={() => { void remove(); }}>{removing && <Spinner />}Remove</Button>}<Button className="ml-auto" variant="outline" onClick={onClose}>Close</Button></DialogFooter>
+      <DialogFooter className="flex-row flex-wrap">{writable && <Button variant="destructive" disabled={removing} onClick={() => { void remove(); }}>{removing && <Spinner />}Remove</Button>}<Button className="ml-auto" variant="ghost" onClick={onClose}>Close</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

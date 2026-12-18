@@ -42,7 +42,7 @@ export function ConversationGuide({ onCancel, onComplete }: EntryGuideContext) {
         <small className={hintClass}>1 to 5 rounds, with one contribution per person and round.</small>
       </label>
       <div className={actionsClass}>
-        <Button onClick={onCancel} variant="outline">Cancel</Button>
+        <Button onClick={onCancel} variant="ghost">Cancel</Button>
         <Button disabled={!valid} type="submit">Start conversation</Button>
       </div>
     </form>
@@ -77,7 +77,7 @@ export function SharedBoardGuide({ onCancel, onComplete }: EntryGuideContext) {
         </aside>
       </div>
       <div className={actionsClass}>
-        <Button onClick={onCancel} variant="outline">Cancel</Button>
+        <Button onClick={onCancel} variant="ghost">Cancel</Button>
         <Button disabled={!valid} type="submit">Start collection board</Button>
       </div>
     </form>

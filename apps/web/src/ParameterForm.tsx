@@ -132,7 +132,7 @@ export function ParameterForm({ parameters, ...rest }: ParameterFormProps) {
   const shown = useMemo(() => shownFor(parameters, options), [parameters, options]);
   if ("problem" in shown) return <div className="grid gap-3">
     <p className={alertClass} role="alert">{shown.problem}</p>
-    <div className={actionsClass}><Button onClick={rest.onCancel} type="button" variant="outline">Cancel</Button></div>
+    <div className={actionsClass}><Button onClick={rest.onCancel} type="button" variant="ghost">Cancel</Button></div>
   </div>;
   return <ParameterFields {...rest} fields={shown.fields} models={shown.models} />;
 }
@@ -203,7 +203,7 @@ function ParameterFields({ fields, models, submitLabel = "Start", disabled = fal
       })}
     </FieldGroup>
     <div className={actionsClass}>
-      <Button onClick={onCancel} type="button" variant="outline">Cancel</Button>
+      <Button onClick={onCancel} type="button" variant="ghost">Cancel</Button>
       <Button disabled={disabled} type="submit">{submitLabel}</Button>
     </div>
   </form>;
