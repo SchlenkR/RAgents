@@ -64,9 +64,9 @@ function PopoverContent({
           )}
           {...props}
         >
-          <PopupHeader heading={<PopoverTitle className="truncate">{heading ?? props["aria-label"] ?? "Details"}</PopoverTitle>}
+          {heading !== null && <PopupHeader heading={<PopoverTitle className="truncate">{heading ?? props["aria-label"] ?? "Details"}</PopoverTitle>}
             headerActions={headerActions} closeLabel={closeLabel} closeRef={closeRef} onCloseClick={onCloseClick}
-            renderClose={(button) => onCloseClick ? button : <PopoverPrimitive.Close render={button} />} />
+            renderClose={(button) => onCloseClick ? button : <PopoverPrimitive.Close render={button} />} />}
           {children}
         </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>

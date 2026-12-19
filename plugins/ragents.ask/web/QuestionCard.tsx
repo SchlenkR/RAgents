@@ -12,7 +12,7 @@ interface Draft {
 
 const stack = "flex min-w-0 flex-col gap-2";
 const questionClasses = "min-w-0 qsl:text-body wrap-anywhere [--spacing:4px]";
-const optionClasses = "flex cursor-pointer items-start gap-2 rounded-[4px] border border-border-strong px-[calc(var(--spacing)*3-1px)] py-[calc(var(--spacing)*2-1px)] data-[selected=false]:hover:bg-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:-outline-offset-2 data-selected:border-ring data-selected:bg-selected data-selected:text-selected-foreground";
+const optionClasses = "flex cursor-pointer items-start gap-2 rounded-[4px] bg-fill px-3 py-2 data-[selected=false]:hover:bg-fill-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:-outline-offset-2 data-selected:bg-selected data-selected:text-selected-foreground";
 
 const answerOf = (draft: Draft): QuestionAnswer | undefined =>
   draft.text.trim() !== "" ? { text: draft.text.trim() } : draft.selected.length > 0 ? { selected: draft.selected } : undefined;

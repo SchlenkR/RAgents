@@ -145,8 +145,6 @@ const modeTokens = (mode: PaletteMode, seed: PaletteSeed): Tokens => {
   const selectedLightness = fitLightness(ladder.selected, away, (lightness) => accent(lightness, 0.34), [...content.map((surface) => [surface, 1.2] as const), [tokens.card!, dark ? 1.35 : 1.32]]);
   tokens.selected = accent(selectedLightness, 0.34);
   tokens["selected-hover"] = accent(selectedLightness + (dark ? 0.03 : -0.02), 0.36);
-  tokens["selected-icon"] = accent(selectedLightness + (dark ? -0.04 : 0.02), 0.3);
-  tokens["selected-icon-hover"] = accent(selectedLightness + (dark ? -0.01 : 0), 0.33);
   tokens["selected-foreground"] = accent(ladder.selectedFg, 0.35);
   tokens["selected-border"] = fit(ladder.selectedBorder, away, (lightness) => accent(lightness, 0.8), [[tokens.selected!, 3], [tokens.card!, 3]]);
   tokens["hover-foreground"] = tokens.foreground;
@@ -250,6 +248,15 @@ const modeTokens = (mode: PaletteMode, seed: PaletteSeed): Tokens => {
 };
 
 export const palettes = {
+  midnight: {
+    label: "Midnight",
+    neutral: { hue: 252, chroma: 0.03 },
+    accent: { hue: 235, chroma: 0.13 },
+    activeHue: 295,
+    codeHue: 70,
+    dark: { app: 0.13, shell: 0.16, background: 0.19, card: 0.24, secondary: 0.29, popover: 0.265, foreground: 0.95, muted: 0.79, borderSoft: 0.27, border: 0.36, borderStrong: 0.55, primary: 0.77, primaryHover: 0.83, ring: 0.78, accentSoft: 0.29, selected: 0.31, selectedFg: 0.95, selectedBorder: 0.66 },
+    light: { app: 0.92, shell: 0.94, background: 0.985, card: 0.965, secondary: 0.94, popover: 1, foreground: 0.21, muted: 0.42, borderSoft: 0.92, border: 0.87, borderStrong: 0.64, primary: 0.5, primaryHover: 0.43, ring: 0.52, accentSoft: 0.94, selected: 0.91, selectedFg: 0.3, selectedBorder: 0.58 },
+  },
   schichtwerk: {
     label: "Schichtwerk",
     neutral: { hue: 300, chroma: 0.02 },
@@ -267,15 +274,6 @@ export const palettes = {
     dark: { app: 0.14, shell: 0.17, background: 0.2, card: 0.245, secondary: 0.292, popover: 0.27, foreground: 0.95, muted: 0.79, borderSoft: 0.28, border: 0.37, borderStrong: 0.56, primary: 0.76, primaryHover: 0.82, ring: 0.78, accentSoft: 0.3, selected: 0.33, selectedFg: 0.95, selectedBorder: 0.66 },
     light: { app: 0.93, shell: 0.95, background: 0.99, card: 0.97, secondary: 0.945, popover: 1, foreground: 0.2, muted: 0.42, borderSoft: 0.925, border: 0.875, borderStrong: 0.645, primary: 0.5, primaryHover: 0.43, ring: 0.52, accentSoft: 0.94, selected: 0.91, selectedFg: 0.3, selectedBorder: 0.58 },
   },
-  midnight: {
-    label: "Midnight",
-    neutral: { hue: 252, chroma: 0.03 },
-    accent: { hue: 235, chroma: 0.13 },
-    activeHue: 295,
-    codeHue: 70,
-    dark: { app: 0.13, shell: 0.16, background: 0.19, card: 0.24, secondary: 0.29, popover: 0.265, foreground: 0.95, muted: 0.79, borderSoft: 0.27, border: 0.36, borderStrong: 0.55, primary: 0.77, primaryHover: 0.83, ring: 0.78, accentSoft: 0.29, selected: 0.31, selectedFg: 0.95, selectedBorder: 0.66 },
-    light: { app: 0.92, shell: 0.94, background: 0.985, card: 0.965, secondary: 0.94, popover: 1, foreground: 0.21, muted: 0.42, borderSoft: 0.92, border: 0.87, borderStrong: 0.64, primary: 0.5, primaryHover: 0.43, ring: 0.52, accentSoft: 0.94, selected: 0.91, selectedFg: 0.3, selectedBorder: 0.58 },
-  },
   black: {
     label: "Black",
     neutral: { hue: 270, chroma: 0.004 },
@@ -289,7 +287,7 @@ export const palettes = {
 
 export type PaletteName = keyof typeof palettes;
 
-export const defaultPaletteName: PaletteName = "schichtwerk";
+export const defaultPaletteName: PaletteName = "midnight";
 
 export const paletteTokens = (name: PaletteName, mode: PaletteMode): Tokens => modeTokens(mode, palettes[name]);
 

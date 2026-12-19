@@ -53,15 +53,15 @@ function Fixture() {
       </section>
       <section aria-label="Tab styles" className="space-y-3">
         <h2>Tabs</h2>
-        {(["default", "line"] as const).map((variant) => <Tabs key={variant} defaultValue="overview">
-          <TabsList variant={variant} aria-label={`${variant} tabs`}>
-            <TabsTrigger value="overview">Overview {variant}</TabsTrigger>
-            <TabsTrigger value="details">Details {variant}</TabsTrigger>
-            <TabsTrigger value="disabled" disabled>Disabled {variant}</TabsTrigger>
+        <Tabs defaultValue="overview">
+          <TabsList aria-label="Views">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="disabled" disabled>Disabled tab</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">Overview content</TabsContent>
           <TabsContent value="details">Details content</TabsContent>
-        </Tabs>)}
+        </Tabs>
       </section>
       <section aria-label="Rows" className="space-y-3">
         <h2>Rows</h2>

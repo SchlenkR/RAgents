@@ -291,18 +291,12 @@ test("data grids scroll with the page, retain adjustable columns, virtualize mea
   assert.equal(await grouped.locator('[data-row-id="item-2"]').getAttribute("aria-selected"), "true");
   const selectedLook = await page.evaluate(() => {
     const row = document.querySelector('[data-row-id="item-2"]')!;
-    const probe = document.createElement("span");
-    probe.style.color = "var(--selected-border)";
-    document.body.append(probe);
-    const frame = getComputedStyle(probe).color;
-    probe.remove();
-    return { fill: getComputedStyle(row).backgroundColor, base: getComputedStyle(row.closest('[data-slot="data-grid-frame"]')!).backgroundColor, shadow: getComputedStyle(row).boxShadow, frame };
+    return { fill: getComputedStyle(row).backgroundColor, base: getComputedStyle(row.closest('[data-slot="data-grid-frame"]')!).backgroundColor };
   });
   const channels = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map((value) => { const unit = Number(value) / 255; return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4; });
   const luminanceOf = (color: string) => { const [r, g, b] = channels(color); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratioOf = (first: string, second: string) => { const [high, low] = [luminanceOf(first), luminanceOf(second)].sort((left, right) => right - left); return (high + 0.05) / (low + 0.05); };
   assert.ok(ratioOf(selectedLook.fill, selectedLook.base) >= 1.3, "a selected row differs clearly from the grid surface");
-  assert.ok(selectedLook.shadow.includes(selectedLook.frame), "a selected row carries the selection frame");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.dataGridFixture.opened), "item-2", "Enter opens the focused item");
   assert.equal(await grouped.getByRole("gridcell").filter({ hasText: /^Ready$/ }).first().locator('[data-slot="badge"]').count(), 1, "custom renderers are used for ordinary cells");

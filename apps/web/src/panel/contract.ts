@@ -148,15 +148,16 @@ export interface PanelStateMessage {
   readonly state: PanelState;
 }
 
-/** The run history over the view; without it the history closes. */
-export interface PanelHistory {
+/** What a button in the view's title bar opens over the view; without it the dropdown closes. */
+export interface PanelDropdown {
+  readonly kind: "runs" | "environments";
   readonly state: PanelState;
   readonly current?: { readonly connection: string; readonly runId?: string };
 }
 
-export interface PanelHistoryMessage {
-  readonly type: "ragents.history";
-  readonly history?: PanelHistory;
+export interface PanelDropdownMessage {
+  readonly type: "ragents.dropdown";
+  readonly dropdown?: PanelDropdown;
 }
 
 /** What the panel page sends to the extension. */
@@ -186,10 +187,10 @@ export type PanelAction =
   | { readonly action: "share"; readonly name: string; readonly runId: string; readonly sharing: RunSharing }
   | { readonly action: "revokeShare"; readonly name: string; readonly runId: string; readonly target: RunShareTarget }
   | { readonly action: "closeSharing" }
-  /** The page can draw the history; the extension answers with it while it is open. */
-  | { readonly action: "historyReady" }
-  | { readonly action: "closeHistory" }
-  | { readonly action: "showRuns"; readonly name: string };
+  /** The page can draw the dropdown; the extension answers with it while it is open. */
+  | { readonly action: "dropdownReady" }
+  | { readonly action: "closeDropdown" }
+  | { readonly action: "showRuns" | "selectEnvironment"; readonly name: string };
 
 export type PanelActionMessage = PanelAction & { readonly type: "ragents.panel" };
 
@@ -231,14 +232,14 @@ export const isPanelActionMessage = (value: unknown): value is PanelActionMessag
       return text(value, "name") && text(value, "runId") && typeof target === "object" && target !== null
         && ("kind" in target && (target.kind === "all" || target.kind === "everyone" || target.kind === "user" && text(target, "userId")));
     }
-    case "closeSharing": case "historyReady": case "closeHistory": return true;
-    case "showRuns": return text(value, "name");
+    case "closeSharing": case "dropdownReady": case "closeDropdown": return true;
+    case "showRuns": case "selectEnvironment": return text(value, "name");
     default: return false;
   }
 };
 
-export const isPanelHistoryMessage = (value: unknown): value is PanelHistoryMessage =>
-  typeof value === "object" && value !== null && (value as { type?: unknown }).type === "ragents.history";
+export const isPanelDropdownMessage = (value: unknown): value is PanelDropdownMessage =>
+  typeof value === "object" && value !== null && (value as { type?: unknown }).type === "ragents.dropdown";
 
 export const isPanelStateMessage = (value: unknown): value is PanelStateMessage =>
   typeof value === "object" && value !== null && (value as { type?: unknown }).type === "ragents.panel.state"

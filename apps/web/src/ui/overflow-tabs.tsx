@@ -30,6 +30,8 @@ export interface OverflowTabsListProps {
   "aria-label": string
   /** Every tab shows only its icon; the label stays its accessible name. */
   iconOnly?: boolean
+  /** The strip takes only the width of its tabs, so something can follow directly after them. */
+  fit?: boolean
   className?: string
   listClassName?: string
   triggerClassName?: string
@@ -60,7 +62,7 @@ const sameMeasure = (left: OverflowMeasure | undefined, right: OverflowMeasure) 
   && left.items.length === right.items.length && left.items.every((width, index) => width === right.items[index])
 
 /** A tab list that keeps the active tab visible and moves the tabs that do not fit into a trailing "..." menu instead of clipping or wrapping them. */
-function OverflowTabsList({ items, iconOnly = false, className, listClassName, triggerClassName, "aria-label": label }: OverflowTabsListProps) {
+function OverflowTabsList({ items, iconOnly = false, fit = false, className, listClassName, triggerClassName, "aria-label": label }: OverflowTabsListProps) {
   const selection = useContext(OverflowTabsContext)
   if (!selection) throw new Error("OverflowTabsList needs OverflowTabs around it.")
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
@@ -98,8 +100,10 @@ function OverflowTabsList({ items, iconOnly = false, className, listClassName, t
   const split = measure?.items.length === items.length ? splitOverflow(measure, active) : undefined
   const shown = split ? split.visible.map((index) => items[index]!) : items
   const hidden = split ? split.hidden.map((index) => items[index]!) : []
-  return <div className={cn("relative flex w-full min-w-0 items-center gap-1", className)} data-slot="overflow-tabs" ref={setContainer}>
-    <TabsList aria-label={label} className={cn("min-w-0 max-w-full flex-none justify-start", listClassName)} ref={setList} variant="line">
+  const fitted = fit && measure ? Math.ceil(measure.items.reduce((sum, width) => sum + width, measure.inset + measure.gap * Math.max(0, items.length - 1))) : undefined
+  return <div className={cn("relative flex min-w-0 items-center gap-1", fit ? "w-auto flex-[0_1_auto]" : "w-full", className)} data-slot="overflow-tabs" ref={setContainer}
+    {...(fitted === undefined ? {} : { style: { width: fitted } })}>
+    <TabsList aria-label={label} className={cn("min-w-0 max-w-full flex-none justify-start", listClassName)} ref={setList}>
       {shown.map((item) => <TabsTrigger {...(item.id === undefined ? {} : { id: item.id })} {...(item.controls === undefined ? {} : { "aria-controls": item.controls })}
         {...(iconOnly ? { "aria-label": item.label } : {})} className={cn(item.value === selection.value ? "min-w-0 flex-[0_1_auto]" : "flex-none", triggerClassName)}
         key={item.value} value={item.value}><TabContent iconOnly={iconOnly} item={item} /></TabsTrigger>)}

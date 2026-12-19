@@ -1732,8 +1732,8 @@ The run and application also have error boundaries. Switching the run or replaci
 component resets its boundary; ordinary updates preserve the error until Retry. Independent
 panels and controls remain available when one panel fails.
 
-Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `schichtwerk`, `graphite`,
-`midnight`, or `black`; default `schichtwerk`), a color scheme (light, dark, or according to the system setting), and
+Under Settings, Appearance, the interface offers a palette (`ragents.palette`: `midnight`, `schichtwerk`,
+`graphite`, or `black`; default `midnight`), a color scheme (light, dark, or according to the system setting), and
 controls for corners (`ragents.corners`: `round` or `tight`, the radius token 4 or 2 pixels), inline code
 (`ragents.codeStyle`: `tint`, a tinted background, or `outlined`, a chip with an outline) and table spacing
 (`ragents.density`: `compact`, `comfortable`, or `spacious`, the padding tokens of table and grid cells). Without a stored choice,
@@ -1795,7 +1795,7 @@ Base UI follows popup anchors through scrolling and layout changes.
 The host converts titles from third-party markup into
 accessible descriptions, including chat popovers in portals and diagram controls.
 
-`HeaderDropdown` positions Run details, Run script, Share, Runs, VS Code history and the
+`HeaderDropdown` positions Run details, Run script, Share, Runs, the VS Code title bar dropdowns and the
 global coordinator. By default, the panel opens below the nearest
 header, inset 8 px from the header edge on the side of its trigger (the left edge for a trigger in the left half,
 otherwise the right edge); outside a header it follows the calling row or action.
@@ -1804,7 +1804,8 @@ anchors still give a readable panel and the viewport always limits its width. Ru
 one column of labelled rows at every width, with actions in a separate footer. Height is limited
 to 70 percent of the viewport, 560 px, and the available space. The run switcher uses
 `variant="search"` to focus the search field, align with the trigger and limit the width
-to 800 px or the available space. With `variant="chat"`, it opens
+to 800 px or the available space; `variant="menu"` is the same without a search field at 420 px,
+and `align="end"` aligns either with the trigger's right edge. With `variant="chat"`, it opens
 directly below the calling field, aligned with its left edge and with 8 px collision padding.
 Its width is `min(800px, available width)` and its height is
 `min(max(80vh, 320px), available height)`; the body fills the panel and keeps the composer at
@@ -2340,7 +2341,7 @@ and `UI.ChoiceSelect`.
 `onValueChange`; its `OverflowTabsList` takes `items` (`OverflowTabItem`: `value`, `label`, optional
 `count`, `icon`, and, for panels the caller renders itself instead of `TabsContent`, the tab's `id`
 and the `controls` panel ID), an `aria-label`, and optionally `iconOnly`, where the label becomes
-the accessible name. A hidden ruler renders every tab and the "More tabs" button
+the accessible name, or `fit`, where the strip takes only the width of its tabs. A hidden ruler renders every tab and the "More tabs" button
 (`EllipsisIcon`) with the same classes, and a `ResizeObserver` on the strip and the ruler measures
 them; `splitOverflow` (`ui/overflow-split.ts`) then keeps the leading tabs that fit beside the button,
 always including the active one, which displaces the last of them and alone may truncate. The
@@ -3582,18 +3583,19 @@ including its installed web plugins before a run is opened. A mini-app adds an e
 the selected environment is not connected. That fallback Server page shows only the selected
 environment; the gear opens management of all configured connections.
 The first action in the view's `view/title` menu is "Runs" (`ragents.switchRun`, history icon).
-It opens the run history over the view, with one tab per entry of `ragents.connections`, read from
+It opens the run history at the top right of the view, below the title bar's buttons, with one tab per entry of `ragents.connections`, read from
 the existing `RunStore` of each session, and opens a choice through `selectRun`, also on another
 server. The local page `panel.js` draws it, over a server's iframe as well; there it loads when the
-history first opens. Its `ragents.history` message names the runs of all servers and is never
+dropdown first opens. Its `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
+"environments"), names the runs of all servers and is never
 forwarded to the iframe, and the frame drops `ragents.panel` actions that come from the iframe.
 Switch environment, Home, All runs (`ragents.showRuns`), Server, New run and Refresh remain available.
 The shared server header additionally exposes the logo and view entries.
 `panel/PanelHeader.tsx` gives local Server management a back arrow and title; Runs needs no back
 arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` also
 work while the server's iframe is shown. The server-environment
-button opens the native "Switch environment" Quick Pick for configured remote servers and local
-profiles (`ragents.selectEnvironment`). The view title is "RAgents: <name>".
+button opens "Switch environment" as the second kind of that dropdown, with the configured remote
+servers and local profiles (`ragents.selectEnvironment`); a choice sends `selectEnvironment`. The view title is "RAgents: <name>".
 Home and Runs navigate within the selected server; Refresh refreshes that environment. The gear
 opens local connection and profile management. The new-run picker and view badge are scoped to
 the selected environment.

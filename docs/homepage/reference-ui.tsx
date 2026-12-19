@@ -192,7 +192,7 @@ function ControlsShowcase() {
       <h3>Tabs</h3>
       <p>Tabs switch between views of the same surface and support arrow-key navigation. A count on a tab is a badge: <code>destructive</code> counts items that need the user, while <code>secondary</code> is only a quantity.</p>
       <Tabs onValueChange={(value) => setTab(String(value))} value={tab}>
-        <TabsList aria-label="Sections" variant="line">
+        <TabsList aria-label="Sections">
           <TabsTrigger value="status">Status</TabsTrigger>
           <TabsTrigger value="findings">Findings<Badge variant="destructive">2</Badge></TabsTrigger>
           <TabsTrigger value="evidence">Evidence<Badge variant="secondary">3</Badge></TabsTrigger>

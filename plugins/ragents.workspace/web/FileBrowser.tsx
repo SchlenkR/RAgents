@@ -268,7 +268,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
           >
             {showHidden ? <Eye size={15} strokeWidth={1.8} /> : <EyeOff size={15} strokeWidth={1.8} />}
           </Toggle>
-          <Button aria-label="Refresh files" aria-busy={pending} onClick={() => setReload((value) => value + 1)} size="icon" aria-description="Refresh" variant="ghost">
+          <Button aria-label="Refresh files" aria-busy={pending} onClick={() => setReload((value) => value + 1)} size="icon-sm" aria-description="Refresh" variant="ghost">
             <RefreshCw className={pending ? "animate-spin" : undefined} size={15} strokeWidth={1.8} />
           </Button>
         </div>

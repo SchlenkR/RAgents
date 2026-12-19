@@ -8,7 +8,7 @@ export interface FrameOptions {
   nonce: string;
   title: string;
   zoom?: number;
-  /** The built page that draws the run history over the server's interface; loaded when the history first opens. */
+  /** The built page that draws the title bar's dropdowns over the server's interface; loaded when one first opens. */
   page?: PageAssets;
 }
 
@@ -90,13 +90,13 @@ export const serverOrigin = (serverUrl: string): string => new URL(serverUrl).or
 const pageStyleSources = ({ cspSource }: PageAssets): string =>
   `style-src ${cspSource} 'unsafe-inline'; font-src ${cspSource}; img-src ${cspSource} data:;`;
 
-const historyHtml = ({ scriptUri, styleUri }: PageAssets, nonce: string): string => `<div id="root"></div>
+const dropdownHtml = ({ scriptUri, styleUri }: PageAssets, nonce: string): string => `<div id="root"></div>
 <script nonce="${nonce}">
 (() => {
   const vscode = window.ragentsHost;
   window.acquireVsCodeApi = () => vscode;
   const load = (event) => {
-    if (event.source === document.getElementById("frame").contentWindow || event.data?.type !== "ragents.history" || !event.data.history) return;
+    if (event.source === document.getElementById("frame").contentWindow || event.data?.type !== "ragents.dropdown" || !event.data.dropdown) return;
     window.removeEventListener("message", load);
     const style = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ${JSON.stringify(styleUri)} });
     const script = Object.assign(document.createElement("script"), { type: "module", nonce: ${JSON.stringify(nonce)}, src: ${JSON.stringify(scriptUri)} });
@@ -104,7 +104,7 @@ const historyHtml = ({ scriptUri, styleUri }: PageAssets, nonce: string): string
     document.head.append(style);
   };
   window.addEventListener("message", load);
-  vscode.postMessage({ type: "ragents.panel", action: "historyReady" });
+  vscode.postMessage({ type: "ragents.panel", action: "dropdownReady" });
 })();
 </script>`;
 
@@ -159,11 +159,11 @@ ${typographyHtml(nonce)}
       else vscode.postMessage(event.data);
       return;
     }
-    if (event.data?.type !== "ragents.zoom" && event.data?.type !== "ragents.history" && frame.contentWindow) frame.contentWindow.postMessage(event.data, origin);
+    if (event.data?.type !== "ragents.zoom" && event.data?.type !== "ragents.dropdown" && frame.contentWindow) frame.contentWindow.postMessage(event.data, origin);
   });
 })();
 </script>
-${page ? historyHtml(page, nonce) : ""}
+${page ? dropdownHtml(page, nonce) : ""}
 </body>
 </html>`;
 };

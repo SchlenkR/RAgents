@@ -87,7 +87,7 @@ const pillToneClass: Readonly<Record<string, string>> = {
   interrupted: "bg-destructive-soft text-destructive",
 };
 
-const tabClass = "grid size-6 flex-none place-items-center p-0";
+const tabClass = "grid w-7 flex-none place-items-center p-0";
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
@@ -243,7 +243,7 @@ function SectionTabs({ sections, children, toolbar }: { sections: SectionTab[]; 
     <OverflowTabs className="contents" onValueChange={(value) => setOpenId(value === "chat" ? null : value)} value={open?.id ?? "chat"}>
       <div aria-label="Actor toolbar" className="flex h-8 flex-none items-center gap-1 overflow-x-auto border-b border-border-soft px-1">
         {toolbar}
-        <OverflowTabsList aria-label="Actor views" className="w-auto flex-1" iconOnly listClassName="h-7 gap-0 rounded-none p-0" triggerClassName={tabClass}
+        <OverflowTabsList aria-label="Actor views" className="w-auto flex-1 self-stretch" iconOnly listClassName="h-full gap-0" triggerClassName={tabClass}
           items={[{ value: "chat", label: "Show chat", icon: <SectionIcon kind="chat" />, id: `${id}-chat-tab` }, ...sections.map((section) => ({
             value: section.id, label: section.count === undefined ? section.label : `${section.label} (${section.count})`, icon: section.icon, id: `${id}-${section.id}-tab`,
           }))]} />

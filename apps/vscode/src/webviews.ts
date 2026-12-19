@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import { isRunPanelHostMessage, type RunPanelHostMessage, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme, type HostRunPanelMessage } from "../../web/src/run-panel/host-contract";
-import { isPanelActionMessage, type PanelActionMessage, type PanelHistory, type PanelState } from "../../web/src/panel/contract";
+import { isPanelActionMessage, type PanelActionMessage, type PanelDropdown, type PanelState } from "../../web/src/panel/contract";
 import { errorHtml, frameHtml, panelHtml, type PageAssets } from "./webview-html";
 
 export interface FrameSettings {
@@ -115,9 +115,9 @@ export class PanelView implements vscode.WebviewViewProvider {
     return { scriptUri: asset("panel.js"), styleUri: asset("panel.css"), cspSource: webview.cspSource };
   }
 
-  /** Draws the run history over the view or closes it; it stays with the local page and never reaches a server's interface. */
-  history(history: PanelHistory | undefined): void {
-    void this.#view?.webview.postMessage({ type: "ragents.history", ...(history ? { history } : {}) });
+  /** Draws the runs or environments over the view or closes them; it stays with the local page and never reaches a server's interface. */
+  dropdown(dropdown: PanelDropdown | undefined): void {
+    void this.#view?.webview.postMessage({ type: "ragents.dropdown", ...(dropdown ? { dropdown } : {}) });
   }
 
   zoomChanged(): void {

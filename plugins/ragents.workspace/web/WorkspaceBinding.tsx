@@ -254,7 +254,7 @@ export function WorkspaceMetadata({ session }: SessionMetadataContext) {
   return <div aria-label="Workspace" aria-description={workspaceExplanation(metadata.binding)} className="flex min-w-0 items-center gap-2 py-1" role="group">
     <FolderIcon aria-hidden className="size-4 shrink-0" />
     <code className="min-w-0 [overflow-wrap:anywhere]">{metadata.summary}</code>
-    {metadata.binding.machine === "server" && <span className="text-muted-foreground">Server</span>}
+    {metadata.binding.machine === "server" && <span className="flex-none text-muted-foreground">Server</span>}
   </div>;
 }
 

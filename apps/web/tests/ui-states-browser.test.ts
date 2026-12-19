@@ -35,8 +35,7 @@ const styleOf = (locator: Locator) => locator.evaluate(async (element) => {
   const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
   return { background: style.backgroundColor, surface: `rgb(${r}, ${g}, ${b})`, color: style.color, border: style.borderBottomColor,
     borderWidths: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
-    radius: style.borderRadius, edge: getComputedStyle(element, "::after").content,
-    shadow: style.boxShadow, outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`, fontWeight: Number(style.fontWeight),
+    shadow: style.boxShadow, fontWeight: Number(style.fontWeight),
     opacity: style.opacity, pointerEvents: style.pointerEvents, textDecoration: style.textDecorationLine };
 });
 
@@ -66,13 +65,17 @@ test("shared controls retain readable states and status tones in both themes", {
     await button("Selected toggle").waitFor();
     await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
     const tokens = await page.evaluate(() => {
-      const names = ["background", "foreground", "hover", "hover-foreground", "selected", "selected-hover", "selected-foreground", "selected-border", "ring", "primary", "primary-hover", "primary-foreground", "secondary", "muted-foreground", "success", "success-soft", "warning", "warning-soft", "destructive", "destructive-soft", "info", "info-soft", "active", "active-soft"];
+      const names = ["background", "foreground", "hover", "hover-foreground", "selected", "selected-hover", "selected-foreground", "ring", "primary", "primary-hover", "primary-foreground", "secondary", "muted-foreground", "success", "success-soft", "warning", "warning-soft", "destructive", "destructive-soft", "info", "info-soft", "active", "active-soft"];
       const sample = document.createElement("span");
       document.documentElement.append(sample);
       const values = Object.fromEntries(names.map((name) => {
         sample.style.color = `var(--${name})`;
         return [name, getComputedStyle(sample).color];
       }));
+      for (const [name, share] of [["fill-hover", 13], ["fill-strong", 17]] as const) {
+        sample.style.color = `color-mix(in srgb, var(--foreground) ${share}%, transparent)`;
+        values[name] = getComputedStyle(sample).color;
+      }
       sample.remove();
       const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
       for (const layer of [values.background, values.hover]) { canvas.fillStyle = layer; canvas.fillRect(0, 0, 1, 1); }
@@ -93,37 +96,27 @@ test("shared controls retain readable states and status tones in both themes", {
         assert.ok(contrast(before.color, before.surface) >= 4.5, `${label}: selected text reaches AA`);
         return;
       }
-      assert.ok([tokens.selected, tokens["selected-hover"]].includes(before.background), `${label}: selected background`);
-      assert.equal(before.color, tokens["selected-foreground"], `${label}: selected foreground`);
-      const row = slot === "table-row";
-      if (row) {
-        assert.match(before.shadow, /inset/, `${label}: a selected row is framed inside its box`);
-        assert.ok(before.shadow.includes(tokens["selected-border"]), `${label}: the row frame uses the selection hue`);
-      } else assert.equal(before.shadow, "none", `${label}: selection adds no shadow, ring, or bar`);
-      if (slot === "toggle-group-item") {
-        assert.deepEqual(before.borderWidths.slice(0, 3), ["0px", "0px", "0px"], `${label}: segments share their group's outer border`);
-        assert.ok(["0px", "1px"].includes(before.borderWidths[3]), `${label}: only a divider may border the segment`);
-        assert.equal(before.outline, `solid 1px ${tokens["selected-border"]}`, `${label}: the selected segment is framed inside its box`);
-      } else if (row) {
-        assert.deepEqual(before.borderWidths, ["0px", "0px", "1px", "0px"], `${label}: a selected row keeps only its divider`);
-      } else {
-        assert.deepEqual(before.borderWidths, ["1px", "1px", "1px", "1px"], `${label}: selection has a uniform one-pixel border`);
-        assert.equal(before.border, tokens["selected-border"], `${label}: selection border uses its hue`);
-      }
-      assert.ok(contrast(before.color, before.background) >= 4.5, `${label}: selected text reaches AA`);
+      const pressable = ["button", "toggle", "toggle-group-item"].includes(slot);
+      assert.equal(before.background, tokens[pressable ? "fill-strong" : "selected"], `${label}: selected background`);
+      assert.equal(before.color, tokens[pressable ? "foreground" : "selected-foreground"], `${label}: selected foreground`);
+      assert.equal(before.shadow, "none", `${label}: selection adds no shadow, ring, or bar`);
+      if (slot === "toggle-group-item") assert.deepEqual(before.borderWidths, ["0px", "0px", "0px", "0px"], `${label}: segments have no borders or dividers`);
+      else if (slot === "table-row") assert.deepEqual(before.borderWidths, ["0px", "0px", "1px", "0px"], `${label}: a selected row keeps only its divider`);
+      else assert.equal(before.border, "rgba(0, 0, 0, 0)", `${label}: selection has no visible frame`);
+      assert.ok(contrast(before.color, before.surface) >= 4.5, `${label}: selected text reaches AA`);
       await control.hover();
       const hovered = await styleOf(control);
       assert.notEqual(hovered.background, tokens.hover, `${label}: selection remains distinct from ordinary hover`);
-      assert.equal(hovered.background, tokens["selected-hover"], `${label}: hover gently strengthens selection`);
+      assert.equal(hovered.background, tokens[pressable ? "fill-strong" : "selected-hover"], `${label}: hover keeps the selection surface`);
       assert.equal(hovered.shadow, before.shadow, `${label}: selected hover stays flat`);
       assert.equal(hovered.color, before.color, `${label}: hover retains selected text`);
     };
-    const hover = async (control: Locator, label: string) => {
+    const hover = async (control: Locator, label: string, surface = tokens.hover) => {
       await page.mouse.move(0, 0);
       const before = await styleOf(control);
       await control.hover();
       const hovered = await styleOf(control);
-      assert.equal(hovered.background, tokens.hover, `${label}: shared hover background`);
+      assert.equal(hovered.background, surface, `${label}: shared hover background`);
       assert.equal(hovered.color, tokens["hover-foreground"], `${label}: shared hover foreground`);
       assert.notEqual(hovered.background, before.background, `${label}: hover changes the surface`);
       assert.ok(contrast(hovered.color, hovered.surface) >= 4.5, `${label}: hover text reaches AA`);
@@ -135,8 +128,6 @@ test("shared controls retain readable states and status tones in both themes", {
         [button("Selected toggle"), "toggle"],
         [button("Selected outline toggle"), "outline toggle"], [button("Read option"), "multiple option"],
         [button("Write option"), "second multiple option"], [button("List mode"), "segmented option"],
-        [page.getByRole("tab", { name: "Overview default", exact: true }), "default tab"],
-        [page.getByRole("tab", { name: "Overview line", exact: true }), "line tab"],
         [button("Current page"), "current page"], [button("Current item"), "current item"],
         [page.getByRole("row", { name: "Selected row", exact: true }), "selected row"],
       ];
@@ -148,14 +139,8 @@ test("shared controls retain readable states and status tones in both themes", {
     });
 
     await context.test(`${theme}: ordinary actions and rows share visible hover`, async () => {
-      for (const name of ["Action outline", "Action ghost", "Action link", "Unselected toggle", "Share option", "Grid mode", "Other page", "Inactive item"]) await hover(button(name), name);
-      await page.mouse.move(0, 0);
-      const beforeSecondary = await styleOf(button("Action secondary"));
-      await button("Action secondary").hover();
-      const secondary = await styleOf(button("Action secondary"));
-      assert.notEqual(secondary.background, beforeSecondary.background, "secondary hover tints its own fill");
-      assert.ok(contrast(secondary.color, secondary.surface) >= 4.5, "secondary hover text reaches AA");
-      for (const name of ["Details default", "Details line"]) await hover(page.getByRole("tab", { name, exact: true }), name);
+      for (const name of ["Action outline", "Action secondary"]) await hover(button(name), name, tokens["fill-hover"]);
+      for (const name of ["Action ghost", "Action link", "Unselected toggle", "Share option", "Grid mode", "Other page", "Inactive item"]) await hover(button(name), name);
       await page.mouse.move(0, 0);
       const row = page.getByRole("row", { name: "Unselected row", exact: true });
       const rowBefore = await styleOf(row);
@@ -189,22 +174,20 @@ test("shared controls retain readable states and status tones in both themes", {
       await button("Grid mode").click();
       assert.equal(await button("List mode").getAttribute("aria-pressed"), "false");
       await selected(button("Grid mode"), "new segmented option");
-      for (const variant of ["default", "line"]) {
-        await page.getByRole("tab", { name: `Details ${variant}`, exact: true }).click();
-        assert.equal(await page.getByRole("tab", { name: `Overview ${variant}`, exact: true }).getAttribute("aria-selected"), "false");
-        await selected(page.getByRole("tab", { name: `Details ${variant}`, exact: true }), "new tab");
-      }
+      await page.getByRole("tab", { name: "Details", exact: true }).click();
+      assert.equal(await page.getByRole("tab", { name: "Overview", exact: true }).getAttribute("aria-selected"), "false");
+      assert.equal(await page.getByRole("tab", { name: "Details", exact: true }).getAttribute("aria-selected"), "true");
     });
 
     await context.test(`${theme}: tabs and icon toggles stay flat under pointer input`, async () => {
-      for (const variant of ["default", "line"]) {
-        const tab = page.getByRole("tab", { name: `Details ${variant}`, exact: true });
-        await tab.click();
-        const style = await styleOf(tab);
-        assert.notEqual(style.radius, "0px", "tabs follow the shared radius");
-        assert.equal(style.shadow, "none", "pointer selection has no focus ring");
-        assert.equal(style.edge, "none", "tabs have no added indicator edge");
-      }
+      const tab = page.getByRole("tab", { name: "Details", exact: true });
+      await tab.click();
+      const tabStyle = await styleOf(tab);
+      assert.equal(tabStyle.background, "rgba(0, 0, 0, 0)", "the chosen tab has no fill");
+      assert.equal(tabStyle.color, tokens.foreground, "the chosen tab has bright text");
+      assert.equal(tabStyle.shadow, "none", "pointer selection has no focus ring");
+      const line = await styleOf(page.locator('[data-slot="tabs-indicator"]'));
+      assert.equal(line.background, tokens.primary, "one accent line marks the chosen tab");
       for (const name of ["Pin", "Maximize"]) {
         const icon = button(name);
         for (const pressed of [true, false]) {
@@ -224,19 +207,19 @@ test("shared controls retain readable states and status tones in both themes", {
     });
 
     await context.test(`${theme}: disabled controls retain a distinct appearance`, async () => {
-      for (const control of [button("Disabled action"), button("Disabled pressed action"), button("Disabled toggle"), button("Disabled option"), button("Disabled item"), page.getByRole("tab", { name: "Disabled default", exact: true }), page.getByRole("tab", { name: "Disabled line", exact: true })]) {
+      for (const control of [button("Disabled action"), button("Disabled pressed action"), button("Disabled toggle"), button("Disabled option"), button("Disabled item"), page.getByRole("tab", { name: "Disabled tab", exact: true })]) {
         assert.equal(await control.isDisabled(), true);
         const style = await styleOf(control);
         assert.ok(Number(style.opacity) <= 0.5, "disabled controls are visually muted");
         assert.equal(style.pointerEvents, "none");
       }
-      assert.equal((await styleOf(button("Disabled pressed action"))).background, tokens.selected, "disabled selection stays visible");
+      assert.equal((await styleOf(button("Disabled pressed action"))).background, tokens["fill-strong"], "disabled selection stays visible");
     });
 
     await context.test(`${theme}: keyboard focus uses the same visible ring`, async () => {
       await page.mouse.move(0, 0);
       await page.keyboard.press("Tab");
-      for (const control of [button("Action outline"), button("Unselected toggle"), button("Grid mode"), page.getByRole("tab", { name: "Details default", exact: true }), button("Current page"), page.getByRole("row", { name: "Unselected row", exact: true }), page.getByRole("combobox", { name: "Single choice", exact: true })]) {
+      for (const control of [button("Action outline"), button("Unselected toggle"), button("Grid mode"), page.getByRole("tab", { name: "Details", exact: true }), button("Current page"), page.getByRole("row", { name: "Unselected row", exact: true }), page.getByRole("combobox", { name: "Single choice", exact: true })]) {
         await control.focus();
         assert.equal(await control.evaluate((element) => element.matches(":focus-visible")), true);
         const style = await styleOf(control);

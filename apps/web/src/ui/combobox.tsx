@@ -5,9 +5,9 @@ import { cn } from "cn"
 import { controlRadius, controlSizes, type ControlSize } from "./control-size"
 import { dropdownAnchorWidth, dropdownCheckStyle, dropdownChevronStyle, dropdownItemStyle, dropdownLabelStyle, dropdownPanelStyle, dropdownSeparatorStyle } from "./dropdown-panel"
 import { Input } from "./input"
-import { interactionStyle, menuItemStyle, outlinedControl } from "./interaction"
+import { controlStyle, filledControl, filledHover, menuItemStyle } from "./interaction"
 
-export const dropdownTriggerStyle = `flex w-fit max-w-full shrink-0 items-center justify-between gap-1.5 border py-0 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 ${outlinedControl}`
+export const dropdownTriggerStyle = `flex w-fit max-w-full shrink-0 items-center justify-between gap-1.5 border py-0 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 ${filledControl} ${filledHover}`
 
 const ComboboxContext = React.createContext<{ query: string; anchor: React.RefObject<HTMLButtonElement | null> | undefined }>({ query: "", anchor: undefined })
 
@@ -42,7 +42,7 @@ function ComboboxTrigger({ className, size = "default", children, ref, ...props 
     if (ref) ref.current = element
   }, [anchor, ref])
   return <ComboboxPrimitive.Trigger data-slot="combobox-trigger" data-size={size}
-    ref={setTrigger} className={cn(interactionStyle, dropdownTriggerStyle, controlSizes[size], controlRadius[size], className)} {...props}>
+    ref={setTrigger} className={cn(controlStyle, dropdownTriggerStyle, controlSizes[size], controlRadius[size], className)} {...props}>
     {children}
     <ComboboxPrimitive.Icon className="flex"><ChevronDownIcon className={dropdownChevronStyle[size]} /></ComboboxPrimitive.Icon>
   </ComboboxPrimitive.Trigger>

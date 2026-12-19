@@ -46,12 +46,19 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   `border` for dividers and `code` with `code-border` for source blocks.
   Text including secondary labels must meet AA in both modes.
 - Use `InteractiveItem` for clickable rows and navigation. Set `aria-current`, `aria-pressed`
-  or `aria-selected` as appropriate. Shared controls supply subtle `hover`, a `selected` tint
-  with a 1 px `selected-border` frame and a 2 px `ring` on keyboard focus. Disabled actions
-  stay visibly unavailable.
+  or `aria-selected` as appropriate. Shared controls supply subtle `hover` and a 2 px `ring` on
+  keyboard focus. Disabled actions stay visibly unavailable.
+- Every control rests on one quiet surface instead of a frame: `fill` for buttons, inputs,
+  selects and the track of a `ToggleGroup`, `fill-hover` under the pointer and `fill-strong`
+  for a pressed button, toggle or segment. A chosen row, navigation entry or answer card
+  uses the `selected` tint, also without a frame. The accent belongs to the primary action,
+  the line under a tab and checked marks. Only `Checkbox`, `Switch`, `RadioGroupItem` and the chat's
+  message field keep an outline.
+- Controls are 28 px high (`default` and `sm`), so buttons, inputs, selects and segments line
+  up in any row. `xs` is 24 px, `lg` 32 px. Leave the height to the component.
 - Opening a popup lightly fills its trigger. Expanding a disclosure does not select it.
   Options and menu items mark the choice with a check and heavier text so keyboard highlight
-  stays distinct. Icon toggles use a tinted icon surface without a border.
+  stays distinct.
 - An open **window in the header** has bright text and an accent icon only. Never mark it
   with a fill or a line. Never run a bottom border around rounded corners.
 - Pair status with words or a named icon. Use `Badge` tones `success` for completion,
@@ -78,13 +85,15 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   `Input` or `Textarea`. Keep hints and validation by the field. A placeholder disappears
   when typing, so it cannot replace a label.
 - Use `Switch` for a boolean setting, `Toggle` for an on/off action, `ToggleGroup` for a
-  short choice (`multiple` for independent choices). Join segments inside one rounded
-  outline with a divider between neighbors. `ChoiceSelect` keeps one required
+  short choice (`multiple` for independent choices). Segments share one filled track without
+  dividers; the chosen one is raised. `ChoiceSelect` keeps one required
   value, `FilterSelect` filters by several. Both switch from segments to a menu above five
   options. Use `Select` with `items` for the labels and `multiple` for several values.
   Search appears by default above eight options. Name the group. Never build a custom
   control or use a native `select`.
-- Use tabs to change views. Show counts with a `secondary` badge or a `destructive` one
+- Use tabs to change views, never a `ToggleGroup`. Tabs are plain text with a 2 px accent line
+  under the chosen one. Put the divider directly below the list so the line lies on it.
+  Windows that share a dock area use the same line. Show counts with a `secondary` badge or a `destructive` one
   when items need attention.
 
 ## Actions and feedback
@@ -94,7 +103,7 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   destructive action explicitly and use `destructive`. Immediate settings need no footer.
 - Use `outline` for ordinary actions, `ghost` for quiet row and toolbar actions.
   Use the same size throughout a row (`sm` in toolbars and lists, default in forms,
-  `xs` for compact controls, `lg` for prominent actions). Let the component set height.
+  `xs` for compact controls, `lg` for the header).
 - Keep horizontal padding equal on buttons, toggles and tabs, even when a grip or icon
   appears on hover, so labels stay centered. Give icon buttons a Lucide icon, `size="icon"` (or `icon-xs`, `icon-sm`,
   `icon-lg`) and an `aria-label`. Use `shape="round"` for a circular play button.

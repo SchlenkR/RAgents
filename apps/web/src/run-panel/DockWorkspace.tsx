@@ -35,7 +35,8 @@ export function useDockPanelDrag(): DockPanelDrag | undefined {
 }
 const areaHeaderClass = "absolute z-20 flex min-w-0 items-stretch overflow-hidden rounded-t-lg border-b border-border bg-card";
 const cardClass = cn(cardFrame, "pointer-events-none absolute");
-const tabClass = "flex min-w-0 flex-1 items-center hover:bg-hover";
+const tabClass = "relative flex min-w-0 flex-1 items-center";
+const tabLineClass = "pointer-events-none absolute inset-x-0 bottom-0 h-0.5";
 const gripClass = "group/grip flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground focus-visible:text-primary data-[dragging=true]:text-primary";
 const resizeClass = `absolute z-30 touch-none outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-ring ${gripClass}`;
 function DockGrip({ horizontal = false }: { horizontal?: boolean }) {
@@ -356,9 +357,10 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
       {geometry.groups.map(({ group, rect }) => <div className="contents" key={group.id}>
         <div aria-hidden data-dock-card={group.id} className={cn(cardClass, "z-0", areaFocused(group.id) ? "border-primary/70" : "border-border")} style={rect} />
         <div aria-label="Area tabs" className={areaHeaderClass} data-dock-group={group.id} role="tablist" style={headerRect(rect)} onFocusCapture={() => { if (state.focused !== group.id || state.side.focused) update((current) => ({ ...current, focused: group.id, side: { ...current.side, focused: false } })); }}>
-          {group.tabs.map((id) => <div className={cn(tabClass, id === group.active && (areaFocused(group.id) ? "bg-selected text-selected-foreground hover:bg-selected-hover" : group.tabs.length > 1 && "bg-band"))} key={id} role="presentation">
+          {group.tabs.map((id) => <div className={tabClass} key={id} role="presentation">
+            {id === group.active && group.tabs.length > 1 && <span aria-hidden className={cn(tabLineClass, areaFocused(group.id) ? "bg-primary" : "bg-border-strong")} />}
             {id === (group.active ?? group.tabs[0]) && <Button aria-label={`Move ${title(id)}`} className={cn(gripClass, "flex-none touch-none cursor-grab hover:bg-transparent active:cursor-grabbing")} onPointerDown={(event) => startDrag(event, [id])} size="icon-xs" aria-description="Drag this window" variant="ghost"><DockGrip /></Button>}
-            <InteractiveItem id={`dock-tab-${encodeURIComponent(id)}`} aria-controls={`dock-panel-${encodeURIComponent(id)}`} aria-label={title(id)} aria-selected={id === group.active} className="flex h-7 min-w-0 flex-1 touch-none cursor-grab items-center gap-2 border-0 px-2 text-left text-sm text-muted-foreground hover:bg-transparent hover:text-foreground selected:border-0 selected:bg-transparent selected:text-selected-foreground selected:hover:bg-transparent [&>svg]:size-4 [&>svg]:shrink-0"
+            <InteractiveItem id={`dock-tab-${encodeURIComponent(id)}`} aria-controls={`dock-panel-${encodeURIComponent(id)}`} aria-label={title(id)} aria-selected={id === group.active} className="flex h-7 min-w-0 flex-1 touch-none cursor-grab items-center gap-2 border-0 px-2 text-left text-sm text-muted-foreground hover:bg-transparent hover:text-foreground selected:bg-transparent selected:text-foreground selected:hover:bg-transparent selected:hover:text-foreground [&>svg]:size-4 [&>svg]:shrink-0"
               onClick={(event) => { if (event.detail === 0) select(id); }} onKeyDown={(event) => selectFromKeyboard(event, group, id)}
               onPointerDown={(event) => startDrag(event, [id], () => select(id))} role="tab" tabIndex={id === group.active ? 0 : -1} aria-description={title(id)} type="button">{icon(id)}<span className="truncate">{title(id)}</span></InteractiveItem>
             {id === group.active && <>

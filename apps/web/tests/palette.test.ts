@@ -76,7 +76,7 @@ test("another browser tab changes the palette without writing back", () => {
 
 test("invalid values, blocked storage and a failed save are reported with a cause", () => {
   for (const value of ["", "GRAPHITE", "sepia"]) {
-    assert.throws(() => parseAppearanceValue("palette", value), /Allowed are schichtwerk, graphite, midnight, black/);
+    assert.throws(() => parseAppearanceValue("palette", value), /Allowed are midnight, schichtwerk, graphite, black/);
     assert.throws(() => createChoiceStore(browserFixture("palette", value).browser, "palette"), /The saved palette could not be loaded/);
   }
   const blocked = browserFixture();
@@ -93,7 +93,7 @@ test("invalid values, blocked storage and a failed save are reported with a caus
 
 test("corners, inline code and table spacing are choices with their own attribute, key and default", () => {
   assert.deepEqual(appearanceChoiceIds, ["palette", "codeStyle", "corners", "density", "timestampAlign", "timestampGap", "timestampIndent"]);
-  assert.deepEqual(defaultAppearance, { palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable", timestampAlign: "right", timestampGap: "4", timestampIndent: "0" });
+  assert.deepEqual(defaultAppearance, { palette: "midnight", codeStyle: "tint", corners: "round", density: "comfortable", timestampAlign: "right", timestampGap: "4", timestampIndent: "0" });
   const fixture = browserFixture("density");
   const store = createChoiceStore(fixture.browser, "density");
   assert.equal(fixture.dataset.density, "comfortable");
@@ -150,7 +150,7 @@ test("every palette defines the same tokens in a light and a dark block", () => 
 test("the palette options are the generated palettes, and palettes.css is the generator output", () => {
   assert.deepEqual(paletteOptions.map((option) => option.value), Object.keys(palettes));
   assert.deepEqual(paletteOptions.map((option) => option.label), Object.values(palettes).map((palette) => palette.label));
-  assert.equal(defaultPalette, "schichtwerk");
+  assert.equal(defaultPalette, "midnight");
   assert.equal(readFileSync(new URL("../src/ui/palettes.css", import.meta.url), "utf8"), paletteStylesheet(), "run pnpm generate:palettes");
 });
 

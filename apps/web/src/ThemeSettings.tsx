@@ -62,7 +62,7 @@ function ZoomSettings() {
   return <SettingRow label="Zoom" description="Scales the whole interface including mini-apps. Saved in this browser.">
     <ToggleGroup aria-label="Zoom" className="h-auto max-w-full flex-wrap" size="sm" value={[String(zoom)]}
       onValueChange={([value]) => { if (value) store.setZoom(parseZoom(value)); }}>
-      {zoomSteps.map((step) => <ToggleGroupItem className="h-(--control-height) shrink-0 @max-[720px]/setting:px-0.5" key={step} value={String(step)}>{step}%</ToggleGroupItem>)}
+      {zoomSteps.map((step) => <ToggleGroupItem className="h-auto shrink-0 @max-[720px]/setting:px-0.5" key={step} value={String(step)}>{step}%</ToggleGroupItem>)}
     </ToggleGroup>
     {error && <p className="text-destructive" role="alert">{error}</p>}
   </SettingRow>;

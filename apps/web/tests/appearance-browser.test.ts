@@ -37,7 +37,7 @@ test("the palette, color scheme, corners, inline code and table spacing switch l
   const pressed = (name: string, scope: Page | Locator = page) => scope.getByRole("button", { name, exact: true }).first().getAttribute("aria-pressed");
 
   await page.getByRole("radio", { name: /Schichtwerk/ }).first().waitFor();
-  assert.deepEqual(await documentData(), { ...defaultTimes, theme: "dark", palette: "schichtwerk", codeStyle: "tint", corners: "round", density: "comfortable" });
+  assert.deepEqual(await documentData(), { ...defaultTimes, theme: "dark", palette: "midnight", codeStyle: "tint", corners: "round", density: "comfortable" });
   const comfortable = (await page.locator("#cell").boundingBox())!.height;
   assert.match(await style("#inline code", "box-shadow"), /^rgba\(0, 0, 0, 0\) 0px 0px 0px 1px inset$/, "tinted inline code has no edge");
 
