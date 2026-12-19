@@ -6,8 +6,7 @@ import path from "node:path";
 import { hostPidAt, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
 import { selectProfileTarget, type ProfileTarget } from "../../apps/server/src/profile-target.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
-import { RpcError } from "../../packages/ragents/src/rpc/protocol.ts";
+import { RpcClient, RpcError } from "@ragents/rpc-client";
 
 export const DEFAULT_PROFILE = "developer";
 const HOST_START_TIMEOUT_MS = 120_000;

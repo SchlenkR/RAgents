@@ -26,10 +26,10 @@
         "../../plugins/*"
       ],
       "@ragents/client/ui": [
-        "../../apps/web/src/actor-programs/client-ui/index.tsx"
+        "../../packages/ui/src/actor-programs/client-ui/index.tsx"
       ],
       "@ragents/workflow": [
-        "../../apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+        "../../packages/workflow/src/index.ts"
       ]
     },
     "noEmit": true

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createChoiceStore, parseAppearanceValue } from "../src/appearance";
-import { appearanceChoices, type AppearanceValue } from "../src/appearance-options";
+import { appearanceChoices, type AppearanceValue } from "@ragents/ui/appearance-options.ts";
 import { createThemeStore, THEME_STORAGE_KEY } from "../src/theme";
 
 const DENSITY_STORAGE_KEY = appearanceChoices.density.storageKey;

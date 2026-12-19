@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { controlStyle } from "./ui/interaction";
+import { controlStyle } from "@ragents/ui/ui/interaction.ts";
 import { createElement, type ComponentProps } from "react";
 
 const toolbarItemClass = "flex flex-none items-center gap-2 self-stretch min-h-header max-w-[220px] px-3 py-2 border-r border-border text-left text-sm text-foreground no-underline [&>svg]:flex-none";

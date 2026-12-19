@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from "node:fs/promis
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { build } from "esbuild";
-import { defineWorkflow, workflowGraph, workflowInstructions, type WorkflowDefinition } from "../../../apps/server/src/plugin-support/actor-programs/workflow/index.ts";
+import { defineWorkflow, workflowGraph, workflowInstructions, type WorkflowDefinition } from "../../../packages/workflow/src/index.ts";
 import { createPromptReader } from "../../../apps/server/src/plugin-support/actor-programs/workflow/prompt-reader.ts";
 import { prepareAppProject, typecheckServerProject } from "../../../apps/server/src/plugin-support/actor-programs/app-project.ts";
 import { installClientSdk, compileClientProject } from "../../../apps/server/src/plugin-support/actor-programs/client-compiler.ts";

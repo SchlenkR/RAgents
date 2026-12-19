@@ -53,7 +53,7 @@ function reference(catalog: HomepageCatalog): string {
     "The client API is generated from the actor contract in @ragents/client. The general reference shows the structure without concrete functions. The package contains the specialized type files for the TypeScript compiler and the language server.",
     "### Client", markdownCode(catalog.actorProgramAuthoring.client, "typescript"),
     "## Type contract of the mini-app UI",
-    "Entry point: apps/web/src/actor-programs/client-ui/contracts.d.ts. All locally referenced type files follow automatically; TypeScript generates declarations from implementation files. External standard types such as React and DOM belong to their libraries. In the app package, these building blocks are available for regular import as @ragents/client/ui; context and useAppState are imported from @ragents/client.",
+    "Entry point: packages/ui/src/actor-programs/client-ui/contracts.d.ts. All locally referenced type files follow automatically; TypeScript generates declarations from implementation files. External standard types such as React and DOM belong to their libraries. In the app package, these building blocks are available for regular import as @ragents/client/ui; context and useAppState are imported from @ragents/client.",
     ...files(catalog.clientUiFiles),
     exampleOverviewMarkdown(catalog.starts),
     exampleWalkthroughsMarkdown(),

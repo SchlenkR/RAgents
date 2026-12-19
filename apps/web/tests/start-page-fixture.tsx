@@ -8,7 +8,7 @@ import { WorkspaceBindingControl } from "../../../plugins/ragents.workspace/web/
 import { parseRunPanelLocation } from "../src/run-panel/run-panel-location";
 import { AccessContext } from "../src/AccessContext";
 import { initializeAppearance } from "../src/appearance";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { initializeTheme } from "../src/theme";
 import type { PluginActivationState } from "../src/PluginActivation";
 import { PluginRegistry, type EntryGuideContext } from "../src/PluginRegistry";
@@ -17,7 +17,7 @@ import type { ConnectionView, PanelState } from "../src/panel/contract";
 import { productStartOptions } from "../src/product/start-options";
 import { RunPanelApp } from "../src/run-panel/RunPanelApp";
 import { createBrowserHost, RunPanelHostProvider, type RunPanelHost } from "../src/run-panel/host";
-import type { HostRunPanelMessage, RunPanelHostMessage } from "../src/run-panel/host-contract";
+import type { HostRunPanelMessage, RunPanelHostMessage } from "@ragents/ui/run-panel/host-contract.ts";
 import "../src/ui/tailwind.css";
 
 type Subscription = { id: string; runId?: string; message: (event: unknown) => void };

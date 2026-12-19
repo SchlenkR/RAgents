@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessages, useQuasselComponents, type Message } from "@schlenkr/quassel";
-import { chatTimestampOptions, QuasselHost, stepPopoverParts } from "../src/chat/QuasselHost";
+import { chatTimestampOptions, QuasselHost, stepPopoverParts } from "@ragents/ui/chat/QuasselHost.tsx";
 import { applyEvents, renderSystemIcon } from "../src/chat/system-lines";
 
 const messages: Message[] = [

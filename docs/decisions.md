@@ -1,5 +1,40 @@
 # Decisions
 
+## 2026-12-19: Ship a second host without the web interface
+
+Chapters `spec/overview.md`, `spec/plugins.md`, `spec/profiles.md`, `spec/actor-programs.md`,
+`development.md`, `operations.md` and `usage.md`.
+
+Servers and command line clients can install `@schlenkr/ragents-headless` from the same
+source and at the same version as `@schlenkr/ragents`. The installed manifest selects the
+mode so a damaged full installation still fails. Each shipped bundle has a revision over
+its actual files. Bootstrap reports the absence of an interface before a client adopts
+a profile. The extension interface number stays at 3 for servers with a web interface.
+The release publishes shared tools first, then headless, then the full host. An older
+draft keeps its original set of archives.
+
+## 2026-12-19: Share RPC, controls and workflow definitions
+
+Chapters `spec/overview.md`, `spec/plugins.md`, `spec/profiles.md`, `spec/actor-programs.md`,
+`spec/typescript-platform.md`, `spec/interface.md`, `development.md`, `operations.md` and `usage.md`.
+
+The CLI and workstation need the same RPC transport as the browser. Keeping it in
+`@ragents/rpc-client` makes the engine its only runtime dependency. Mini-app builds need
+controls and styles even when the host serves no pages. They share `@ragents/ui` with
+the web shell and use `@ragents/workflow` for definitions that also run without React.
+Plugin and SDK module names stay stable so installed plugins and authoring tools keep working. The import check names only the permitted crossings.
+
+## 2026-12-19: Run the host without serving the web interface
+
+Chapters `spec/overview.md`, `spec/plugins.md`, `spec/profiles.md`, `spec/actor-programs.md`,
+`development.md`, `operations.md` and `usage.md`.
+
+Stdio alone has no page to serve. HTTP clients with their own interface can choose
+`--no-web`. An explicit switch keeps a missing build visible to browser and VS Code users,
+including those who open a host started by `ragents run`. The mini-app plugin loads its
+frame code on demand so the host can start without compiling browser assets.
+The import test freezes existing dependencies so new ones fail during development.
+
 ## 2026-12-18: Keep interface examples in step with the shared controls
 
 Chapters `spec/interface.md`, `spec/plugins.md`, `spec/overview.md`, `spec/actor-programs.md`,

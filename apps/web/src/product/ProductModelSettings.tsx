@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccess } from "../AccessContext";
 import { Alert, AlertAction, AlertDescription, Button } from "../ui";
-import { SettingRow } from "../ui/setting-row";
+import { SettingRow } from "@ragents/ui/ui/setting-row.tsx";
 import { ModelPickers } from "./ModelPickers";
 import { thinkingLabel } from "../lib/labels";
 import type { ProductModelDraft, ProductModelSettings as Settings } from "@ragents/host/plugin-support/product-model-settings-contract";

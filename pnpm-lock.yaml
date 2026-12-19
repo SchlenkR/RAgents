@@ -29,9 +29,18 @@ importers:
       '@ragents/plugins':
         specifier: workspace:*
         version: link:plugins
+      '@ragents/rpc-client':
+        specifier: workspace:*
+        version: link:packages/rpc-client
+      '@ragents/ui':
+        specifier: workspace:*
+        version: link:packages/ui
       '@ragents/web':
         specifier: workspace:*
         version: link:apps/web
+      '@ragents/workflow':
+        specifier: workspace:*
+        version: link:packages/workflow
       '@ragents/workspace-executor':
         specifier: workspace:*
         version: link:packages/workspace-executor
@@ -141,6 +150,9 @@ importers:
       '@ragents/engine':
         specifier: workspace:*
         version: link:../../packages/ragents
+      '@ragents/workflow':
+        specifier: workspace:*
+        version: link:../../packages/workflow
       '@ragents/workspace-executor':
         specifier: workspace:*
         version: link:../../packages/workspace-executor
@@ -169,6 +181,12 @@ importers:
 
   apps/vscode:
     devDependencies:
+      '@ragents/rpc-client':
+        specifier: workspace:*
+        version: link:../../packages/rpc-client
+      '@ragents/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@ragents/workspace-executor':
         specifier: workspace:*
         version: link:../../packages/workspace-executor
@@ -193,6 +211,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@ragents/rpc-client':
+        specifier: workspace:*
+        version: link:../../packages/rpc-client
+      '@ragents/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@schlenkr/quassel':
         specifier: 0.17.0
         version: 0.17.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -343,6 +367,89 @@ importers:
       yaml:
         specifier: ^2.9.0
         version: 2.9.0
+
+  packages/rpc-client:
+    dependencies:
+      '@ragents/engine':
+        specifier: workspace:*
+        version: link:../ragents
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.1
+        version: 22.20.1
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.12
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
+  packages/ui:
+    dependencies:
+      '@base-ui/react':
+        specifier: ^1.8.0
+        version: 1.8.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@ragents/workflow':
+        specifier: workspace:*
+        version: link:../workflow
+      '@schlenkr/quassel':
+        specifier: 0.17.0
+        version: 0.17.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@tanstack/react-table':
+        specifier: ^8.21.3
+        version: 8.21.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@tanstack/react-virtual':
+        specifier: ^3.14.13
+        version: 3.14.13(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@xyflow/react':
+        specifier: ^12.11.6
+        version: 12.11.6(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      class-variance-authority:
+        specifier: ^0.7.1
+        version: 0.7.1
+      cn:
+        specifier: ^0.3.0
+        version: 0.3.0
+      elkjs:
+        specifier: ^0.12.0
+        version: 0.12.0
+      highlight.js:
+        specifier: ^11.12.0
+        version: 11.12.0
+      lucide-react:
+        specifier: ^1.46.0
+        version: 1.46.0(react@19.2.8)
+      react:
+        specifier: ^19.2.0
+        version: 19.2.8
+      react-diff-view:
+        specifier: ^3.3.3
+        version: 3.3.3(react@19.2.8)
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.8(react@19.2.8)
+      tailwindcss:
+        specifier: ^4.3.3
+        version: 4.3.3
+      tw-animate-css:
+        specifier: ^1.4.0
+        version: 1.4.0
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.4(@types/react@19.2.18)
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
+  packages/workflow:
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
 
   packages/workspace-executor:
     dependencies:

@@ -409,6 +409,8 @@
     "test:host": "node tests/host/launch.mjs"
   },
   "devDependencies": {
+    "@ragents/rpc-client": "workspace:*",
+    "@ragents/ui": "workspace:*",
     "@ragents/workspace-executor": "workspace:*",
     "@types/node": "^22.15.0",
     "@types/vscode": "^1.134.0",

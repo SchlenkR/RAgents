@@ -118,6 +118,9 @@ from plugins.
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
 | `plugins`             | one folder per plugin, with `server/`, `web/`, and its assets                                        |
 | `packages/ragents`    | the engine: journal, actors, turns, events, scheduler, TypeScript platform                           |
+| `packages/rpc-client` | RPC, event streams and sessions for the web, command line tools, workstation and extension |
+| `packages/ui`         | controls, chat integration, theme, mini-app SDK views, frame layout and input bridge |
+| `packages/workflow`   | workflow definitions and validation for server code and views |
 | `packages/agent`      | the agent runtime: agent loop, compaction, tools (read, write, edit, bash)                           |
 | `packages/workspace-executor` | the workstation executor made of modules: sandbox tools, language server client, files, processes, commands; plugins bring language servers and the browser as a contribution to the executor; with the same contributions in the server as on the workstation |
 | `packages/ai`         | the LLM integration (OpenRouter, AI SDK packages of profile providers)                               |
@@ -128,8 +131,7 @@ from plugins.
 | `selftest`            | catalog and log of the autonomous test rounds                                                        |
 | `docs`                | spec, concepts, decisions, operations, product homepage, drafts                                      |
 
-`apps/server`, `apps/web`, and the packages under `packages/` except `workspace-executor` each have
-a short README. `packages/agent` and `ai` are a
+`packages/agent` and `ai` are a
 forked agent runtime; origin and our own changes are in `docs/decisions.md`. Their
 `dist/` is gitignored and provides the types, so run `pnpm build:agent` once after a fresh
 clone.
@@ -229,13 +231,13 @@ The server does not load this folder itself: `pnpm build:plugins` builds every b
 repo, and the profile names the bundle by path. The host's web is the same for every profile;
 the browser loads the web halves at runtime with `import(url)` from the profile's bundles,
 which the server serves under `/plugins/<id>/web/`, and the Tailwind classes of all
-bundles go into the one stylesheet that the server compiles at startup and after every changed
+bundles go into the one stylesheet that a host with the interface compiles at startup and after every changed
 class list. There is no
 compiled catalog and no loading from a foreign source: what exists as a bundle and is listed in
 the profile can be composed, nothing more.
 
-Plugins are NOT npm packages. Currently there are 25, 17 of them with a web part. The five packages under
-`packages/` are libraries that plugins are built against - not plugins.
+Plugins are NOT npm packages. Currently there are 25, 17 of them with a web part. The libraries
+under `packages/` are shared by the host and its clients.
 
 Even things that seem deeply embedded are plugins: the three language servers (`ragents.lsp-roslyn`,
 `ragents.lsp-fsharp`, `ragents.lsp-typescript`) each sit in their own folder, together with their
@@ -251,6 +253,15 @@ configuration key and their own `provision.ts`; `lsp-typescript` needs neither,
 because typescript-language-server is an npm dependency of the repository root. If you remove
 `ragents.lsp-roslyn` from the profile, the C# diagnostics disappear together with their configuration, also on
 the workstations.
+
+`apps/server/tests/import-boundary.test.ts` checks import direction in packages, the server,
+plugin halves, contracts, executors and the scripts reached from the `ragents` command table.
+It resolves type imports, re-exports, dynamic imports and literal paths, including module URLs.
+Only `packages/ui` may depend on UI libraries. Package tests can use plugin servers as
+fixtures. The server uses the shared UI only in the mini-app compiler and stylesheet
+build. The test lists the precise paths for these builds, plugin web builds
+and serving the finished web. A plugin web half can use shared contracts listed in the web
+host API. Keep plugin imports under `@ragents/web/*` and mini-app imports under `@ragents/client/ui`.
 
 ### Extension points in the server
 
@@ -425,8 +436,8 @@ scripts/start.sh core     # server on port 4710, data ~/.local/share/ragents/cor
 scripts/start.sh showcase # the same profile plus examples, port 4713
 pnpm check                # build, typecheck, tests, web build
 pnpm provision core       # fetch the tools of the profile's plugins (language servers, browser)
-pnpm build:package        # build the host as the npm package @schlenkr/ragents (dist/ragents), including bundles and finished web
-pnpm check:package        # install the built package, build a foreign plugin from it, and start it (needs npm)
+pnpm build:package        # build the full and headless hosts under dist/
+pnpm check:package        # install and exercise both host tarballs with foreign plugins (needs npm)
 pnpm release              # publish npm, Marketplace, and standalone archives together from this machine
 RAGENTS_TOKEN=... pnpm connect https://<server>   # profile and models of another RAgents server
 ```
@@ -443,16 +454,16 @@ and a built-in bundle for every plugin named by ID, and starts the local server
 with it, with this host's web; nothing is built or installed, and the models come through the
 server's relay. Operations in `docs/operations.md` under "Connect to a server".
 
-Anyone who only uses the host does not need this repository: `pnpm build:package` creates
-the npm package `@schlenkr/ragents` from it with server, engine, plugins, and scripts, and `pnpm publish:package`
-publishes it. Node 22 is then enough -
+`pnpm build:package` creates `@schlenkr/ragents` and `@schlenkr/ragents-headless` with
+the server, engine, plugins and scripts. Both provide `ragents`, so install just one
+globally. Use Node 22.19 or newer. With the full package, run
 `npm install -g @schlenkr/ragents`, then `ragents connect <server-url>`, `ragents start
 <profile|path>`, `ragents provision`, `ragents workspace-client`, and `ragents plugin build`.
 `ragents start` also accepts your own `ragents.config.<profile>.ts` with your own plugins in
 any location; their author builds their bundles with `ragents plugin build` from the package, including
 type checking against the host API. The package brings everything needed for this, plus the finished web and all
 built-in plugins as bundles; nothing is built on the user's machine, and Vite is not included. The package version is the
-`version` of this root `package.json`. The npm package and the VS Code extension always carry the same
+`version` of this root `package.json`. Both npm hosts and the VS Code extension always carry the same
 version, as do the standalone archives. `pnpm release` selects one version above all published
 channels, waits for the shared native build, and publishes every channel locally. `publish:all`, `publish:package`, and
 `publish:vscode` are aliases for that same release (see "Releasing all channels" below). Operations in `docs/operations.md` under "Work without a checkout", the guide
@@ -475,15 +486,17 @@ Browser checks need Chrome or Chromium on the machine where the run's workspace
 is located; provisioning is described in `docs/operations.md` under "Provide a browser for browser
 checks", the real browser test below.
 
-The web is served statically from `apps/web/dist`, one for all profiles; after changes there run
-`pnpm build:web`. The server runs from the sources through `tsx`; code changes take effect only after a
+The web is served statically from `apps/web/dist`, one for all profiles. Run
+`pnpm build:web` after changing the shell or the shared modules in its source record.
+Mini-app builds scan the shared UI and the view sources. Their cache keys include the UI
+and workflow sources. Reactivate installed programs to pick up changed controls. The server runs from the sources through `tsx`; code changes take effect only after a
 restart. It loads plugins only as bundles: a change to `plugins/` only takes effect after
 `pnpm build:plugins` and a restart; `scripts/start.sh` rebuilds the outdated plugins before every start and the
 web when it no longer matches its sources (`apps/web/dist/host-web.json`), with `--dev` the
 plugins continuously (`pnpm build:plugins --watch`), while Vite serves the web from the sources; `tsx
 watch` restarts the server after every new bundle, and a changed plugin interface takes effect
 after reloading the page. In a checkout, the server refuses to start as long as a
-built-in bundle of the profile or the web does not match the sources, and names the command; this
+built-in bundle of the profile or the web it serves does not match the sources, and names the command; this
 applies to `ragents run`, `ragents start`, a direct `pnpm start`, and the VS Code extension with
 a checkout as host, none of which build anything themselves.
 
@@ -492,8 +505,8 @@ also covers the `server/` halves of the plugins, the one of `apps/web` the `web/
 browser test of the registry and the web bundles (`RAGENTS_BROWSER_TESTS=1`,
 `apps/web/tests/host-modules.browser.test.ts`) runs against the built web and a real server;
 engine tests `cd packages/ragents && pnpm test`; server tests
-`cd apps/server && pnpm test` (builds the bundles first, because the composing tests load them); lint `pnpm lint` in the root (`apps/web/src`
-and `plugins/*/web`). The language server live tests (real servers against `tests/fixtures/lsp`)
+`cd apps/server && pnpm test` (builds the bundles first, because the composing tests load them); lint `pnpm lint` in the root (`apps/web/src`,
+the shared client, UI and workflow packages, plugin web and client code and the extension). The language server live tests (real servers against `tests/fixtures/lsp`)
 run only on request: `pnpm provision --workspace` once, then
 `RAGENTS_LSP_TESTS=1 PRODUCT_PROFILE=core pnpm test`; the adapters from the plugins' contributions
 find the servers in the tools folder, `ROSLYN_LANGUAGE_SERVER` and `FSHARP_LANGUAGE_SERVER`
@@ -506,8 +519,10 @@ Brave Search API and runs only with the key in the environment:
 Checking behavior live: send a message by `POST http://localhost:<port>/rpc` with
 `{"jsonrpc":"2.0","id":1,"method":"ragents.chat.send","params":{"runId":"<uuid>","text":"..."}}`
 and read the journal under `${DATA_DIR}/runs/<uuid>/`. Server startup modes:
-`pnpm start -- --stdio` (JSON-RPC over stdin and stdout, no port) and `pnpm start -- --port 0`
-(free port announced on stdout), details in `docs/spec/profiles.md`. Creating, controlling, and
+`pnpm start --stdio` uses JSON-RPC over stdin and stdout without a port or web build.
+`pnpm start --port 0` announces a free port on stdout. Add `--no-web` to skip the interface
+over HTTP. Both modes need current plugin bundles. `apps/server/tests/without-web.test.ts`
+starts an isolated host without `apps/web`. See `docs/spec/profiles.md`. Creating, controlling, and
 analyzing whole runs from outside: `pnpm driver` (`scripts/driver/run-driver.ts`), usage in
 `docs/usage.md` under "Drive runs from external clients".
 
@@ -527,7 +542,7 @@ machine, with Docker), and `scripts/maintenance/` (concept audit).
 ### Developing quassel and RAgents together
 
 The chat building blocks are the quassel library (github.com/SchlenkR/quassel, npm `@schlenkr/quassel`; up to
-0.4.9 the unscoped `quassel`). The root, `apps/web`, and `apps/server` each pin the package.
+0.4.9 the unscoped `quassel`). The root, `apps/web`, `packages/ui` and `apps/server` each pin the package.
 The web client uses the `suggestions` prop from 0.10.0. The `minimumReleaseAgeExclude` entry in
 `pnpm-workspace.yaml` allows freshly published versions. Anyone changing both at the same time
 temporarily links quassel to its sources:
@@ -573,8 +588,9 @@ overwriting them; that is why it comes before the web build in the complete chec
 and the run through distribution, `connect`, and startup (`scripts/remote/connect-start.test.ts`)
 run afterwards, because the package and the fetched version need the host's built web. Not in the
 complete check, because it needs `npm install` against the registry: `pnpm check:package` installs
-the built package into its own prefix, builds a foreign plugin from it in an empty folder including
-type checking, and starts it with its own profile.
+each tarball into an empty prefix, builds and type checks a foreign plugin, and starts
+the installed host. The headless test also starts `core` over stdio and HTTP and exercises
+a backend and a refused view in a scripted turn.
 
 For targeted work, `pnpm build:agent`, `pnpm build:web`, `pnpm lint`, and
 `pnpm test:engine` remain available. They call the respective tools directly. Further
@@ -821,9 +837,9 @@ Setup for developing:
    `--extensionDevelopmentPath=${workspaceFolder}/apps/vscode`, `outFiles` set to
    `${workspaceFolder}/apps/vscode/dist/**/*.js`, and `preLaunchTask` `vscode: build`.
 2. `pnpm --filter ragents-vscode build` builds `dist/extension.js` (esbuild, CommonJS) and
-   `dist/webview`, `watch` does the same continuously. The tests' stub is the server's real
-   transport; so that its modules can be loaded, `apps/vscode/tests/` is an ESM folder through its own
-   `package.json`, while the bundled extension stays CommonJS.
+   `dist/webview`. The `watch` command does the same continuously. The tests use the server's
+   real transport. Both `apps/vscode/src/` and `apps/vscode/tests/` declare ESM in their own
+   `package.json` so the tests and extension share the same RPC error classes.
 
 Testing: `pnpm --filter ragents-vscode test` runs without VS Code against a stub server and
 is part of `pnpm check`; `RAGENTS_HOST_TEST_SERVER=http://localhost:4710 pnpm --filter
@@ -854,14 +870,20 @@ extension or server breaks with it, raise the number if so, and run `pnpm update
 
 ### Building and publishing the package
 
-The package is built from what the host actually loads; the build determines the dependencies
+`scripts/package/build-package.ts` builds both variants. The full host and the VS Code
+extension use the finished web. The headless package omits `apps/web`, `packages/ui`,
+plugin web halves and examples that require views. Its `ragents.headless` flag disables
+the interface at startup. The builder checks the original bundles before computing the
+revisions for the shipped files. Keep the two package READMEs under `scripts/package/`.
+
+The build determines the dependencies
 from the imports of the included files, the packages that an executor contribution resolves from
 the host with `hostPackageFile`, and the libraries that the actor programs link at
 runtime. If a package exists in the checkout in two versions, the package names one of them
 and the build says which.
 
 A normal package build uses the root `package.json` version; CI supplies the shared release version.
-`pnpm build:package --pack` also writes the npm tarball. For deployment without publishing, run
+`pnpm build:package --pack` also writes both npm tarballs. For deployment without publishing, run
 from a clean Git checkout:
 
 ```sh
@@ -871,8 +893,8 @@ pnpm build:package --local --pack
 
 `--local` derives `<base-version>-local.<full-commit>` from the X.Y.Z base of the root package
 version and the full 40-character Git commit, without editing tracked manifests. It rejects
-tracked changes and untracked files. The host folder is `dist/ragents`, the tarball
-`dist/schlenkr-ragents-<version>.tgz`. The build queries npm for each of the six
+tracked changes and untracked files. The folders are `dist/ragents` and `dist/ragents-headless`.
+The tarballs are `dist/schlenkr-ragents-<version>.tgz` and `dist/schlenkr-ragents-headless-<version>.tgz`. The build queries npm for each of the six
 `@schlenkr/ragents-tools-*` packages and pins its newest published stable version as an exact
 optional dependency through the configured npm registry. This needs registry access and a
 published stable version for every target; it emits no tool tarballs and does not depend on
@@ -889,7 +911,7 @@ folders locally, run `pnpm --filter @ragents/host exec node --import tsx ../../s
 ### Releasing all channels
 
 `pnpm release`, `pnpm publish:all`, `pnpm publish:package`, and `pnpm publish:vscode` all run the
-same local release command. Every release contains the host and six tool packages on npm, the
+same local release command. Every release contains both hosts and six shared tool packages on npm, the
 universal extension and six platform VSIX files in the Marketplace, and six standalone archives
 with checksums and installers in GitHub Releases.
 
@@ -907,7 +929,7 @@ they are not sent to the native build workflow.
 A new release requires a clean checkout whose source commit is already on GitHub, so all native
 builders use the same source. The command never commits or pushes. It selects one stable X.Y.Z
 version above the versions published on npm, in the Marketplace, and in GitHub tags or reserved
-releases, or uses a higher local version. `--version` keeps an explicit version. The build sets
+releases, or uses a higher local version. An npm package that has never been published contributes no versions. `--version` keeps an explicit version. The build sets
 the root version, extension version, and extension host-package version in its own checkout.
 
 `.github/workflows/release.yml` only builds and checks. The local command starts it with the
@@ -918,8 +940,10 @@ workflow also only builds; it cannot publish. Local `--dry-run` prints the plan 
 GitHub Actions or modifying files.
 
 After all builders succeed, the local publisher verifies the artifacts and reserves them with
-a checksum manifest in a draft GitHub Release. It publishes the tool packages before the npm
-host, then every Marketplace variant, then makes the GitHub Release public. A failure can leave
+a checksum manifest in a draft GitHub Release. It publishes the six tools, the headless host, the full host
+and then every Marketplace variant before making the GitHub Release public.
+Format 2 of `release-manifest.json` requires all eight archives listed in `npm-packages.json`. A saved draft without
+the format number resumes with its original six tools and full host. A failure can leave
 npm or Marketplace temporarily ahead: the services do not share a transaction. Run the same
 version with `--version` to resume from the draft's original source and artifacts without
 rebuilding; the current working tree is not part of that retry. Existing npm packages must match their saved integrity; already published VSIX
@@ -937,8 +961,8 @@ pnpm prepare:release
 pnpm build:standalone
 ```
 
-`scripts/release/prepare-release.ts` writes `dist/release-input`: the host, six tool tarballs, and
-one dependency lock shared by all native jobs. It also writes the seven registry-ready npm
+`scripts/release/prepare-release.ts` writes the full host and six tool tarballs to `dist/release-input` with
+one dependency lock shared by all native jobs. It also writes the eight registry-ready npm
 tarballs with their integrity metadata to `dist/release-publish`. It requires npm, network access, and 7-Zip for the
 Windows Bash packages. `build-standalone.mjs` downloads the Node.js distribution pinned by version
 and SHA-256 in `node-runtime.json`, uses its npm to install from that lock on the current platform,

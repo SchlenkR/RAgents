@@ -1,11 +1,10 @@
 import { canStartEntry, hasRight, type AccessSnapshot, type AccessUser } from "../../../packages/ragents/src/access";
 import { workstationSecret } from "../../../packages/ragents/src/workstation-secrets";
 import type { PublicStartEntry, WorkstationSecret } from "../../../packages/ragents/src/plugin-types";
-import { RpcError } from "../../../packages/ragents/src/rpc/protocol";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { ListedSession } from "../../web/src/api";
-import type { RpcStreamStatus } from "../../web/src/rpc/client";
-import { ServerClient, ServerError, UnreachableError } from "./server-client";
+import { RpcError, type RpcStreamStatus } from "@ragents/rpc-client";
+import { ServerClient, ServerError, UnreachableError } from "@ragents/rpc-client/server-client";
 
 export type ConnectionStatus =
   | { kind: "connecting" }
@@ -152,15 +151,26 @@ export class RunStore {
     } catch (cause) {
       if (generation !== this.#generation) return;
       this.#fail(cause);
-      // A missing server is reported visibly and retried every five seconds; the pages of the extension show both.
-      if (this.#status.kind === "unreachable") this.#reconnect = setTimeout(() => { this.#reconnect = undefined; void this.start(); }, RECONNECT_DELAY_MS);
+      this.#retryUnreachable();
+      return;
+    }
+    await this.#loadProfile(generation);
+    if (generation !== this.#generation) return;
+    if (this.#status.kind !== "connecting") {
+      this.#retryUnreachable();
       return;
     }
     this.#set({ kind: "connected" });
     this.#sessionsSubscription = this.client.rpc.subscribe(coreContracts.channels.runs, {}, () => void this.refresh());
     for (const runId of this.#watches.keys()) this.#subscribeRun(runId);
     this.#poll = setInterval(() => void this.refresh(), POLL_INTERVAL_MS);
-    await Promise.all([this.#loadProfile(generation), this.refresh()]);
+    await this.refresh();
+  }
+
+  /** A missing server is reported visibly and retried every five seconds; the pages of the extension show both. */
+  #retryUnreachable(): void {
+    if (this.#status.kind !== "unreachable") return;
+    this.#reconnect = setTimeout(() => { this.#reconnect = undefined; void this.start(); }, RECONNECT_DELAY_MS);
   }
 
   /** Product and permitted templates of the server; the overview offers them per server. */
@@ -168,6 +178,10 @@ export class RunStore {
     try {
       const profile = await this.client.rpc.call(coreContracts.plugins.bootstrap, {});
       if (generation !== this.#generation) return;
+      if (profile.headless) {
+        this.#set({ kind: "forbidden", message: "This server runs without the web interface. For VS Code, start @schlenkr/ragents on the server without --no-web." });
+        return;
+      }
       const defaultEntry = profile.defaultStartEntry;
       if (defaultEntry !== undefined && !profile.startEntries.some((entry: PublicStartEntry) => entry.id === defaultEntry)) {
         throw new Error(`The server names the default template ${defaultEntry} but does not deliver it as a template`);

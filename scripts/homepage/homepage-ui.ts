@@ -42,17 +42,15 @@ const showcaseStyles = `
 
 export async function buildHomepageUi(repoRoot: string): Promise<HomepageUiResult> {
   const { components } = readHomepageUiContracts(repoRoot);
-  const webRequire = createRequire(path.join(repoRoot, "apps/web/package.json"));
+  const uiRequire = createRequire(path.join(repoRoot, "packages/ui/package.json"));
   const assertPublicSource = (input: string) => {
     const relative = path.relative(repoRoot, path.resolve(repoRoot, input)).replaceAll(path.sep, "/");
     const allowed = relative === "docs/homepage/reference-ui.tsx"
-      || relative === "apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+      || relative === "packages/workflow/src/index.ts"
       || relative === "plugins/ragents.reference/run-scripts/learning-afternoon/src/workflow.ts"
-      || relative.startsWith("apps/web/src/actor-programs/client-ui/")
-      || relative.startsWith("apps/web/src/chat/")
-      || relative.startsWith("apps/web/src/ui/")
-      || ["apps/web/src/SourceCode.tsx", "apps/web/src/DiffCode.tsx", "apps/web/src/highlighting.ts", "apps/web/src/highlighting.css", "apps/web/src/diff-view.css", "apps/web/src/Toolbar.tsx"].includes(relative)
-      || relative.startsWith("node_modules/") || /^apps\/web\/node_modules\//.test(relative);
+      || relative.startsWith("packages/ui/src/")
+      || relative.startsWith("packages/ui/node_modules/")
+      || relative.startsWith("node_modules/");
     if (!allowed) throw new Error(`The public UI reference imports a source that is not approved: ${relative}`);
   };
   const result = await build({
@@ -71,7 +69,7 @@ export async function buildHomepageUi(repoRoot: string): Promise<HomepageUiResul
     minify: true,
     legalComments: "eof",
     define: { "process.env.NODE_ENV": '"production"' },
-    alias: { "react-dom/client": webRequire.resolve("react-dom/client"), "react-dom": webRequire.resolve("react-dom") },
+    alias: { "react-dom/client": uiRequire.resolve("react-dom/client"), "react-dom": uiRequire.resolve("react-dom") },
     plugins: [{
       name: "public-homepage-ui",
       setup(builder) {

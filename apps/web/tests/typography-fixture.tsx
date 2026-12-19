@@ -1,9 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { ChatInputToolbar, ChatMessages, ChatPanel, type Message } from "@schlenkr/quassel";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { RunPanelHostProvider, type RunPanelHost } from "../src/run-panel/host";
-import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../src/ui";
+import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@ragents/ui";
 import { QuestionCard } from "../../../plugins/ragents.ask/web/QuestionCard";
 import { DocumentPanel } from "../../../plugins/ragents.documents/web/DocumentViewer";
 import { FileBrowserPanel } from "../../../plugins/ragents.workspace/web/FileBrowser";

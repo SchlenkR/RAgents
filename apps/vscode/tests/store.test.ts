@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ServerClient } from "../src/server-client";
-import { RunStore } from "../src/store";
+import { ServerClient } from "@ragents/rpc-client/server-client";
+import { RECONNECT_DELAY_MS, RunStore } from "../src/store";
 import { SESSION_TOKEN, session, startStubServer, stubProfile, waitFor } from "./fixtures";
 
 test("without login the store takes state and pending actions from the run list and refreshes it on run events while a run is watched", async () => {
@@ -68,6 +68,24 @@ test("a token gate is recognised by its 401 without login code and an unreachabl
   await offline.start();
   assert.equal(offline.status.kind, "unreachable");
   offline.dispose();
+});
+
+test("a server that fails while its profile loads is retried without help", async (t) => {
+  const server = await startStubServer();
+  const client = new ServerClient(server.url, undefined);
+  const store = new RunStore(client);
+  const call = client.rpc.call.bind(client.rpc);
+  const failing = t.mock.method(client.rpc, "call", (() => Promise.reject(new Error("The server is restarting"))) as typeof call);
+  try {
+    await store.start();
+    assert.deepEqual(store.status, { kind: "unreachable", message: "The server is restarting" });
+    failing.mock.mockImplementation(call);
+    await waitFor(() => store.status.kind === "connected", RECONNECT_DELAY_MS + 2000);
+    assert.equal(store.startEntries.length, 2);
+  } finally {
+    store.dispose();
+    await server.close();
+  }
 });
 
 test("the store follows the server's list: a run that disappears is gone, the badge counts the remaining pending actions", async () => {

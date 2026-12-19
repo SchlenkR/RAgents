@@ -5,7 +5,7 @@ import type { AttentionState, PluginRegistry, SessionContext, SessionNavigation 
 import { sharedWithYouLabel } from "../run-sharing";
 import { StartOptionBadges } from "../StartOptions";
 import { DetailRow, HeaderDropdown, InteractiveItem } from "../ui";
-import { HeaderLabel, ProcessingDot } from "../ui/header-label";
+import { HeaderLabel, ProcessingDot } from "@ragents/ui/ui/header-label.tsx";
 import { RunScriptMenu } from "./RunScriptMenu";
 import { RunShareButton } from "./RunShareButton";
 import { HeaderControls, useRunHeader } from "./RunHeader";

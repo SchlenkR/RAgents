@@ -6,13 +6,13 @@ import { createBrowserHost, RunPanelHostProvider } from "../src/run-panel/host";
 import type { RunApp } from "../src/run-apps";
 import { initializeAppearance } from "../src/appearance";
 import { initializeTheme } from "../src/theme";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from "../src/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from "@ragents/ui";
 import { initializeZoom, getZoomStore } from "../src/zoom";
 import { AccessContext, useAccess } from "../src/AccessContext";
 import { SettingsModal } from "../src/SettingsModal";
 import { PluginRegistry } from "../src/PluginRegistry";
-import { HeaderDropdown } from "../src/ui/HeaderDropdown";
-import { Button } from "../src/ui";
+import { HeaderDropdown } from "@ragents/ui/ui/HeaderDropdown.tsx";
+import { Button } from "@ragents/ui";
 import "../src/ui/tailwind.css";
 
 initializeTheme(window);

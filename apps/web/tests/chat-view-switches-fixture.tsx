@@ -14,7 +14,7 @@ import { RunPanelApp } from "../src/run-panel/RunPanelApp";
 import { RunPanelHostProvider, type RunPanelHost } from "../src/run-panel/host";
 import type { RunActor, RunView } from "../src/run-view";
 import "../src/ui/tailwind.css";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 
 type Subscription = { id: string; runId?: string; message: (event: unknown) => void };
 const subscriptions = new Set<Subscription>();

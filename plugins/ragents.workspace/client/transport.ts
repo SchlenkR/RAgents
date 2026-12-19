@@ -1,4 +1,4 @@
-import { ServerClient } from "../../../apps/web/src/server-client";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 
 export const workspaceClientTransport = (baseUrl: string, token: string | undefined, environment: NodeJS.ProcessEnv = process.env): ServerClient =>
   new ServerClient(baseUrl, token, fetch, {

@@ -19,7 +19,7 @@ import { coreContracts } from "../../server/src/api/contracts";
 import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract";
 import { type WorkspaceClientOptions, WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client";
 import { typescriptLanguageServer } from "../../../plugins/ragents.lsp-typescript/executor";
-import { ServerClient } from "../src/server-client";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 import { hostEnvironmentSecretKey, workstationSecretEnvironment, workstationSecretKey } from "../src/settings";
 import { startStubServer, waitFor, type StubServer } from "./fixtures";
 

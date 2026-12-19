@@ -4,7 +4,7 @@ import { cn } from "cn";
 import type { RunPreparationMessage } from "../../server/src/run-preparation-contract";
 import { Button } from "./ui";
 import { type ChatInputHandle, ChatMessages, ChatPanel, type ChatAttachmentInput, type Message } from "@schlenkr/quassel";
-import { chatCodeBlocks } from "./chat/QuasselHost";
+import { chatCodeBlocks } from "@ragents/ui/chat/QuasselHost.tsx";
 import { useAttachmentCapabilities } from "./chat/useAttachmentCapabilities";
 import type { PluginRegistry, SessionContext, SkillStartEntry } from "./PluginRegistry";
 import { ChatViewSwitches, useChatViewSettings } from "./chat-view-settings";

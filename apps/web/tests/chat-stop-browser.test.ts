@@ -19,7 +19,7 @@ test("a chat's stop interrupts only its partner's running turn, the stopped stat
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChatInputToolbar} from '@schlenkr/quassel';
-import {QuasselHost} from './apps/web/src/chat/QuasselHost';
+import {QuasselHost} from './packages/ui/src/chat/QuasselHost';
 import {StoppedRunNotice} from './apps/web/src/chat/StoppedRunNotice';
 import {interruptActorTurn} from './apps/web/src/api';
 import {StopRunHeader} from './plugins/ragents.orchestration/web/StopRunButton';

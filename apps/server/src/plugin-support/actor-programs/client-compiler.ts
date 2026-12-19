@@ -7,6 +7,7 @@ import { build, type Message } from "esbuild";
 import ts from "typescript";
 import { canonicalTypeScriptBuildContract, typeScriptTypeFromSchema, type VirtualTypeScriptDiagnostic } from "@ragents/engine";
 import { installWorkflowSdk, runProjectJob, throughProjectCache, type ProjectCheckOptions } from "./app-project.js";
+import { isHeadlessPackage } from "../../host-version.js";
 import { readClientUiContractFiles } from "./client-contracts.js";
 import { viewHookDiagnostics } from "./view-hooks.js";
 
@@ -26,9 +27,9 @@ export interface ClientProjectRequest extends ClientContracts {
   entryPoint: string;
 }
 
-const webRequire = createRequire(new URL("../../../../web/package.json", import.meta.url));
-const packageRoot = (id: string): string => path.dirname(webRequire.resolve(`${id}/package.json`));
-const uiSource = fileURLToPath(new URL("../../../../web/src/actor-programs/client-ui/index.tsx", import.meta.url));
+const uiRequire = createRequire(new URL("../../../../../packages/ui/package.json", import.meta.url));
+const packageRoot = (id: string): string => path.dirname(uiRequire.resolve(`${id}/package.json`));
+const uiSource = fileURLToPath(new URL("../../../../../packages/ui/src/actor-programs/client-ui/index.tsx", import.meta.url));
 
 const actionMap = (actions: readonly ClientActionContract[]): string => {
   const seen = new Set<string>();
@@ -96,6 +97,7 @@ export const clientCompilerConfig = {
 
 export const installClientSdk = async (directory: string, contracts: ClientContracts): Promise<void> => {
   await installWorkflowSdk(directory);
+  if (isHeadlessPackage()) return;
   const target = path.join(directory, "node_modules/@ragents/client");
   const files: Record<string, string> = {
     "package.json": JSON.stringify({ name: "@ragents/client", version: "0.0.0", type: "module",
@@ -103,7 +105,7 @@ export const installClientSdk = async (directory: string, contracts: ClientContr
     "tsconfig.json": JSON.stringify(clientCompilerConfig, null, 2),
     "index.d.ts": clientDeclarations(contracts),
     "index.js": clientSdkSource,
-    "ui.d.ts": 'export * from "./contracts/apps/web/src/actor-programs/client-ui/contracts";\n',
+    "ui.d.ts": 'export * from "./contracts/packages/ui/src/actor-programs/client-ui/contracts";\n',
     "ui.js": `export * from ${JSON.stringify(uiSource)};\n`,
     ...Object.fromEntries(Object.entries(readClientUiContractFiles()).map(([name, text]) => [`contracts/${name}`, text])),
   };

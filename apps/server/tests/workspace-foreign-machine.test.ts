@@ -37,7 +37,7 @@ import {
   type WorkspaceModuleFactory,
   type WorkspaceProcessContext,
 } from "@ragents/workspace-executor";
-import { RpcClient } from "../../web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { allGrants, catalog, postTo, setupRun } from "../../../packages/ragents/tests/support.ts";
 import {
   WORKSPACE_BINDING_OPTION_ID,

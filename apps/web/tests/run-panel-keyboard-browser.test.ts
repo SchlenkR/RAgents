@@ -37,8 +37,8 @@ test("nested run-panel keyboard shortcuts reach the hull while Hex-style paste s
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const bundle = await build({
     stdin: {
-      contents: `import { installKeyboardBridge } from './src/run-panel/keyboard';
-import { installClipboardBridge } from './src/run-panel/clipboard';
+      contents: `import { installKeyboardBridge } from '@ragents/ui/run-panel/keyboard.ts';
+import { installClipboardBridge } from '@ragents/ui/run-panel/clipboard.ts';
 installClipboardBridge(window);
 window.disposeKeyboardBridge = installKeyboardBridge(window);
 window.keyboardInput = [];

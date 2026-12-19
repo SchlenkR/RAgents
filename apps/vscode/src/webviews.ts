@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import { isRunPanelHostMessage, type RunPanelHostMessage, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme, type HostRunPanelMessage } from "../../web/src/run-panel/host-contract";
+import { isRunPanelHostMessage, type RunPanelHostMessage, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme, type HostRunPanelMessage } from "@ragents/ui/run-panel/host-contract.ts";
 import { isPanelActionMessage, type PanelActionMessage, type PanelDropdown, type PanelState } from "../../web/src/panel/contract";
 import { errorHtml, frameHtml, panelHtml, type PageAssets } from "./webview-html";
 

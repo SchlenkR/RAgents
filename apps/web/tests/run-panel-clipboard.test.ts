@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installClipboardBridge } from "../src/run-panel/clipboard.ts";
+import { installClipboardBridge } from "@ragents/ui/run-panel/clipboard.ts";
 
 const field = (tagName: string) => ({ tagName, isConnected: true, isContentEditable: false, focused: 0, focus() { this.focused += 1; } });
 

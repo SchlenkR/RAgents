@@ -7,7 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FilterSelect, Input,
   Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectGroup, SelectItem, SelectLabel,
   SelectTrigger, SelectValue, Textarea, Toggle, ToggleGroup, ToggleGroupItem,
-} from "../src/ui";
+} from "@ragents/ui";
 import "../src/ui/tailwind.css";
 
 const sizes = ["xs", "sm", "default", "lg"] as const;

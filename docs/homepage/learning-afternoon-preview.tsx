@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { LearningAfternoonView } from "../../plugins/ragents.reference/run-scripts/learning-afternoon/src/view";
 import { initialState, type LearningState } from "../../plugins/ragents.reference/run-scripts/learning-afternoon/src/state";
 import { PreviewControls, useSamplePreview } from "./sample-preview";
-import "../../apps/web/src/actor-programs/client-ui/flow-diagram.css";
+import "../../packages/ui/src/actor-programs/client-ui/flow-diagram.css";
 
 const exampleIdeas = [
   "Example idea: Explore together. Which objects float in water? Predict first, then test and compare the observations.",

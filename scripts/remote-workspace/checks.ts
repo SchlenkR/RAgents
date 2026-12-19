@@ -3,7 +3,7 @@ import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
 import { coreContracts, runContracts } from "../../apps/server/src/api/contracts.ts";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import type { JournalEvent } from "../../packages/ragents/src/domain/events.ts";
 import { processesContracts, type RunProcess } from "../../plugins/ragents.processes/contract.ts";
 import { TUNNEL_END, bytesOf, openTunnelLeg, tunnelAddress } from "../../packages/workspace-executor/src/processes/tunnel.ts";

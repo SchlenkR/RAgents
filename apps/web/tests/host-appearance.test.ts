@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { initializeAppearance } from "../src/appearance";
 import { bindHostAppearance } from "../src/run-panel/host-appearance";
 import type { RunPanelHost } from "../src/run-panel/host";
-import type { HostRunPanelMessage, RunPanelHostMessage } from "../src/run-panel/host-contract";
+import type { HostRunPanelMessage, RunPanelHostMessage } from "@ragents/ui/run-panel/host-contract.ts";
 import { parseRunPanelLocation } from "../src/run-panel/run-panel-location";
 import { createEditorSystemScheme, createThemeStore } from "../src/theme";
 

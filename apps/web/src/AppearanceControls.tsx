@@ -3,10 +3,10 @@ import { Fragment, useSyncExternalStore } from "react";
 import { PaletteIcon } from "lucide-react";
 import { useAccess } from "./AccessContext";
 import { getChoiceStore, useChoice } from "./appearance";
-import { appearanceChoices, isAppearanceValue, paletteOptions, type AppearanceChoiceId, type ChoiceOption } from "./appearance-options";
+import { appearanceChoices, isAppearanceValue, paletteOptions, type AppearanceChoiceId, type ChoiceOption } from "@ragents/ui/appearance-options.ts";
 import { getThemeStore, parseThemePreference, themeOptions, type ResolvedTheme } from "./theme";
 import { Button, Popover, PopoverContent, PopoverTrigger, RadioGroup, ToggleGroup, ToggleGroupItem, cn } from "./ui";
-import { focusRing } from "./ui/interaction";
+import { focusRing } from "@ragents/ui/ui/interaction.ts";
 
 export function SchemeToggle({ writable, className }: { writable: boolean; className?: string }) {
   const store = getThemeStore();

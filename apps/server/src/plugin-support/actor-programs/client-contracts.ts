@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { isHeadlessPackage } from "../../host-version.js";
 
 export function clientUiContractPaths(directory: string, paths: typeof path.posix = path) {
   const canonical = (name: string) => paths.resolve(name).replaceAll(paths.sep, "/").replace(/^[a-z]:/, (drive) => drive.toUpperCase());
@@ -21,7 +22,7 @@ export function clientUiContractPaths(directory: string, paths: typeof path.posi
 
 function readContracts(directory: string): { names: string[]; files: Record<string, string> } {
   const { root, physical, virtual, isVirtual } = clientUiContractPaths(realpathSync(directory));
-  const filename = `${root}/apps/web/src/actor-programs/client-ui/contracts.d.ts`;
+  const filename = `${root}/packages/ui/src/actor-programs/client-ui/contracts.d.ts`;
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX,
@@ -93,7 +94,7 @@ function readContracts(directory: string): { names: string[]; files: Record<stri
   };
   collect(source);
   if (diagnostics.length) throw new Error(`The public UI contract cannot be checked: ${diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")).join("; ")}`);
-  return { names, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b, "en"))) };
+  return { names, files };
 }
 
 let cached: ReturnType<typeof readContracts> | undefined;
@@ -101,11 +102,16 @@ const contracts = (repoRoot?: string) => repoRoot === undefined
   ? cached ??= readContracts(fileURLToPath(new URL("../../../../../", import.meta.url)))
   : readContracts(repoRoot);
 
+const sortedDeclarations = (files: Record<string, string>) => Object.fromEntries(
+  Object.entries(files).sort(([a], [b]) => a.localeCompare(b, "en")),
+);
+
 export function readClientUiContractFiles(repoRoot?: string): Record<string, string> {
-  return { ...contracts(repoRoot).files };
+  return sortedDeclarations(contracts(repoRoot).files);
 }
 
 export function readClientUiComponentNames(repoRoot?: string): string[] {
+  if (isHeadlessPackage(repoRoot)) return [];
   return [...contracts(repoRoot).names];
 }
 
@@ -133,7 +139,7 @@ export function readClientUiExportContracts(component: string, repoRoot?: string
     const text = host.readFile(name);
     return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
   };
-  const entry = path.join(root, "apps/web/src/actor-programs/client-ui/contracts.d.ts");
+  const entry = path.join(root, "packages/ui/src/actor-programs/client-ui/contracts.d.ts");
   const program = ts.createProgram([entry], options, host);
   const checker = program.getTypeChecker();
   const selected = new Set<ts.Statement>();
@@ -222,5 +228,5 @@ export function readClientUiExportContracts(component: string, repoRoot?: string
     }
     result[path.relative(root, file.fileName).replaceAll(path.sep, "/")] = `${lines.join("\n\n")}\n`;
   }
-  return Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b, "en")));
+  return sortedDeclarations(result);
 }

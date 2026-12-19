@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { nextVersion, readVersion, releaseVersion, versionLine, writeHostPackageVersion, writeVersion } from "../publish-version.ts";
-import { PACKAGE_NAME } from "./build-package.ts";
+import { HEADLESS_PACKAGE_NAME, PACKAGE_NAME } from "./build-package.ts";
 import { latestPublishedVersion, oneLine, publishDirectory, publishedVersions, publishEnvironment, publishPlan, publishToolsPackages, redacting, type NpmResult, type NpmRunner } from "./publish-package.ts";
 
 const manifest = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   name: PACKAGE_NAME,
   version: "0.1.0",
   publishConfig: { access: "public" },
-  ragents: { hostVersion: "a".repeat(40) },
+  ragents: { hostVersion: "a".repeat(40), headless: false },
   ...over,
 });
 
@@ -66,6 +66,16 @@ test("the plan rejects what must not be published", () => {
   assert.throws(() => publishPlan(manifest(), [], "new"), /is not a version/);
   assert.throws(() => publishPlan(manifest(), [], "0.1.1"), /does not match the release/);
   assert.throws(() => publishPlan(manifest({ ragents: {} }), [], "0.1.0"), /ragents\.hostVersion/);
+});
+
+test("the published name matches the host variant", () => {
+  const hostVersion = "a".repeat(40);
+  const headless = manifest({ name: HEADLESS_PACKAGE_NAME, ragents: { hostVersion, headless: true } });
+  assert.deepEqual(publishPlan(headless, [], "0.1.0"), { name: HEADLESS_PACKAGE_NAME, version: "0.1.0", hostVersion });
+  assert.throws(() => publishPlan(headless, ["0.1.0"], "0.1.0"), /ragents-headless@0.1.0 is already on npm/);
+  assert.throws(() => publishPlan(manifest({ name: HEADLESS_PACKAGE_NAME }), [], "0.1.0"), /is named/);
+  assert.throws(() => publishPlan(manifest({ ragents: { hostVersion, headless: true } }), [], "0.1.0"), /is named/);
+  assert.throws(() => publishPlan(manifest({ ragents: { hostVersion } }), [], "0.1.0"), /ragents\.headless/);
 });
 
 test("platform packages use the release version, skip already published versions, and keep dry runs unpublished", () => {

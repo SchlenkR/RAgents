@@ -1,5 +1,5 @@
 import { ACCESS_TOKEN_QUERY } from "../../../../packages/ragents/src/access";
-import { isRunPanelScheme, isRunPanelTheme, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme } from "./host-contract";
+import { isRunPanelScheme, isRunPanelTheme, type RunPanelLooks, type RunPanelScheme, type RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
 
 interface RunPanelLocationCommon {
   host: RunPanelHostKind;

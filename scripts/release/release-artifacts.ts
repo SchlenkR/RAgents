@@ -7,9 +7,9 @@ import { oneLine, publishedVersions as npmVersions, redacting, runNpm, type NpmR
 import { compareVersions } from "../publish-version.ts";
 import { EXTENSION_ID, PUBLISHER, publishedVersions, publishVsix, runVsce, verifyToken } from "../vscode/publish-extension.ts";
 import { assembleManifest, manifestName, validateManifest, verifyArtifacts } from "./release-manifest.mjs";
-import { releasePattern, run } from "./publish-release.ts";
+import { npmReleaseOrder, releasePattern, run } from "./publish-release.ts";
 
-interface NpmArtifact {
+export interface NpmArtifact {
   readonly name: string;
   readonly version: string;
   readonly filename: string;
@@ -17,6 +17,7 @@ interface NpmArtifact {
 }
 
 interface ReleaseManifest {
+  readonly format?: number;
   readonly version: string;
   readonly source: string;
   readonly npm: readonly NpmArtifact[];
@@ -48,6 +49,10 @@ export const needsNpmPublish = (artifact: NpmArtifact, npm: NpmRunner = runNpm):
   return false;
 };
 
+export const pendingNpmPackages = (artifacts: readonly NpmArtifact[], npm: NpmRunner): readonly NpmArtifact[] =>
+  artifacts.filter((artifact) => needsNpmPublish(artifact, npm))
+    .sort((left, right) => npmReleaseOrder.indexOf(left.name) - npmReleaseOrder.indexOf(right.name));
+
 const optionalGh = <T>(args: readonly string[]): T | undefined => {
   const result = spawnSync("gh", [...args], { encoding: "utf8" });
   if (result.error) throw result.error;
@@ -75,7 +80,7 @@ export const preparedReleaseSource = (version: string): string | undefined => {
   const release = optionalGh<Release>(["release", "view", `v${version}`, "--json", "isDraft,targetCommitish,assets"]);
   if (!release?.assets.some((asset) => asset.name === manifestName)) return undefined;
   const manifest = JSON.parse(run("gh", ["release", "download", `v${version}`, "--pattern", manifestName, "--output", "-"])) as ReleaseManifest;
-  validateManifest(manifest, version, manifest.source);
+  validateManifest(manifest, version, manifest.source, true);
   return manifest.source;
 };
 
@@ -95,7 +100,7 @@ export const publishArtifacts = (directory: string | undefined, version: string,
   try {
     if (previous) run("gh", ["release", "download", tag, "--dir", saved]);
     const manifest = JSON.parse(readFileSync(path.join(saved, manifestName), "utf8")) as ReleaseManifest;
-    verifyArtifacts(saved, manifest, version, source);
+    verifyArtifacts(saved, manifest, version, source, previous);
     if (release && !release.isDraft) {
       console.log(`== All channels already released: ${version}`);
       return;
@@ -104,7 +109,7 @@ export const publishArtifacts = (directory: string | undefined, version: string,
     const later = [...marketplace, ...manifest.npm.flatMap((artifact) => npmVersions(artifact.name, runNpm))]
       .find((published) => compareVersions(published, version) > 0);
     if (later) throw new Error(`Version ${later} is already published. Refusing to move latest back to ${version}.`);
-    const pending = manifest.npm.filter((artifact) => needsNpmPublish(artifact));
+    const pending = pendingNpmPackages(manifest.npm, runNpm);
     if (!previous) {
       if (pending.length !== manifest.npm.length || marketplace.includes(version)) {
         throw new Error(`Version ${version} already exists outside this release. Choose a new version.`);

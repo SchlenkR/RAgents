@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { newestRuns } from "../run-overview";
 import { StartMenu } from "../StartMenu";
 import { Button, OverflowTabs, OverflowTabsList, TabsContent, Toggle } from "../ui";
-import { SearchInput } from "../ui/search-input";
+import { SearchInput } from "@ragents/ui/ui/search-input.tsx";
 import type { PanelAction, PanelState } from "./contract";
 import type { PanelPageProps } from "./page-props";
 import { ConfirmDialog } from "./PanelDialogs";

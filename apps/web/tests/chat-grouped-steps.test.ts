@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessages, type Message } from "@schlenkr/quassel";
-import { chatTimestampOptions } from "../src/chat/QuasselHost";
+import { chatTimestampOptions } from "@ragents/ui/chat/QuasselHost.tsx";
 
 const render = (messages: Message[], running = false) => renderToStaticMarkup(createElement(ChatMessages, { messages, running, detailMode: "grouped" }));
 

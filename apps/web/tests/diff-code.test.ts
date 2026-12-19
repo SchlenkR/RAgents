@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DiffCode } from "../src/DiffCode";
+import { DiffCode } from "@ragents/ui/DiffCode.tsx";
 
 test("a multi-file diff associates counts and accessible status with each path", () => {
   const content = `diff --git a/src/cart.ts b/src/cart.ts

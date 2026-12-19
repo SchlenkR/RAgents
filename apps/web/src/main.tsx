@@ -1,11 +1,11 @@
 // Foreign classes of highlight.js and react-diff-view; here instead of in the components that mini-apps also bundle.
-import "./highlighting.css";
-import "./diff-view.css";
+import "../../../packages/ui/src/highlighting.css";
+import "../../../packages/ui/src/diff-view.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "./ui";
 import { AccessGate, AccessScreen } from "./AccessContext";
-import { QuasselHost } from "./chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { installAccessToken } from "./access-token";
 import { installRunPanelInputBridge } from "./run-panel/input-bridge";
 import { RunPanelApp, HostLogin } from "./run-panel/RunPanelApp";

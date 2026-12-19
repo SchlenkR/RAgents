@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
 
 /** Only the running turn of the primary actor ends, run and actors stay active. */

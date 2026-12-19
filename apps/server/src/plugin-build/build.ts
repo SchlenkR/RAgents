@@ -2,13 +2,12 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSyn
 import { mkdir, rm, writeFile, copyFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import path from "node:path";
-import { Scanner } from "@tailwindcss/oxide";
 import { build as esbuild, type Message, type Metafile, type OutputFile, type PartialMessage, type Plugin } from "esbuild";
 import ts from "typescript";
 import { EXECUTOR_CONTRIBUTION_FILE } from "@ragents/workspace-executor";
 import { installFolder, withLock } from "../folder-install.js";
 import { HOST_API_VERSION, HOST_MODULES_GLOBAL, LIBRARY, hostApi, hostOnly, providedByHost, type HostApiHalf } from "../host-api.js";
-import { checkedHostApiRecord, hostRoot, type HostApiRecord } from "../host-version.js";
+import { checkedHostApiRecord, hostRoot, isHeadlessPackage, type HostApiRecord } from "../host-version.js";
 import {
   BUNDLE_FORMAT,
   BUNDLE_MANIFEST_FILE,
@@ -25,7 +24,7 @@ import {
   sourceFileOf,
   type PluginSource,
 } from "./plugin-description.js";
-import { typecheckPlugins } from "./typecheck.js";
+import { halfEntries, typecheckPlugins } from "./typecheck.js";
 
 export type PluginBuildOutcome =
   | { readonly kind: "built"; readonly id: string; readonly bundle: string; readonly manifest: BundleManifest; readonly milliseconds: number }
@@ -449,7 +448,8 @@ const buildHalf = async (
 };
 
 /** Tailwind candidates of the plugin's own bundled web sources; the host compiles one stylesheet from all lists. */
-const tailwindCandidates = (source: PluginSource, metafile: Metafile): readonly string[] => {
+const tailwindCandidates = async (source: PluginSource, metafile: Metafile): Promise<readonly string[]> => {
+  const { Scanner } = await import("@tailwindcss/oxide");
   const files = Object.keys(metafile.inputs)
     .filter((input) => !/^[a-z-]+:/.test(input))
     .map((input) => path.resolve(source.folder, input))
@@ -488,6 +488,9 @@ const buildPlugin = async (folder: string, environment: BuildEnvironment, typeEr
   if (source instanceof Error) return failedAt(path.basename(folder), [source.message]);
   const id = source.description.id;
   const failed = (problems: readonly string[]): PluginBuildOutcome => failedAt(id, [...typeErrors, ...problems]);
+  if (isHeadlessPackage(environment.root) && halfEntries(source, "web").length) {
+    return failed(["This plugin has a web half. Install @schlenkr/ragents to build it."]);
+  }
   const assets = assetsOf(source);
   const serverEntry = sourceFileOf(path.join(source.folder, "server/index"));
   const webEntry = sourceFileOf(path.join(source.folder, "web/index"));
@@ -527,7 +530,7 @@ const buildPlugin = async (folder: string, environment: BuildEnvironment, typeEr
       await mkdir(path.dirname(destination), { recursive: true });
       await writeFile(destination, file.contents);
     }
-    if (web && webEntry) await writeFile(path.join(staging, "web/classes.json"), `${JSON.stringify(tailwindCandidates(source, web.metafile))}\n`);
+    if (web && webEntry) await writeFile(path.join(staging, "web/classes.json"), `${JSON.stringify(await tailwindCandidates(source, web.metafile))}\n`);
     for (const asset of assets) await copyAsset(path.join(source.folder, asset), path.join(staging, asset), asset);
     const manifest: BundleManifest = {
       format: BUNDLE_FORMAT,
@@ -600,7 +603,8 @@ export const buildPlugins = async (folders: readonly string[], options: PluginBu
   await mkdir(context.out, { recursive: true });
   return withLock(path.join(context.out, LOCK_FILE), async () => {
     const chosen = options.onlyOutdated ? sources.filter((source) => !bundleIsCurrent(source.folder, context.out, context.root)) : sources;
-    const typeProblems = options.typecheck ? typecheckPlugins(chosen, context.root) : new Map<string, readonly string[]>();
+    const checked = isHeadlessPackage(context.root) ? chosen.filter((source) => !halfEntries(source, "web").length) : chosen;
+    const typeProblems = options.typecheck ? typecheckPlugins(checked, context.root) : new Map<string, readonly string[]>();
     const outcomes: PluginBuildOutcome[] = [];
     for (const source of chosen) {
       const typeErrors = (typeProblems.get(source.description.id) ?? []).map((problem) => `Types: ${problem}`);

@@ -165,6 +165,12 @@ The first start is the same as for a standalone release, see [First start](#firs
 Then open `http://localhost:4710`. Other subcommands work the same way, for example
 `npx --yes @schlenkr/ragents connect <server-url>`.
 
+For a server used over JSON-RPC or from the command line, run
+`npm install -g @schlenkr/ragents-headless` and then `ragents start core`.
+Install only one package globally. Both provide `ragents` and use the same profiles
+and platform tools. Choose `@schlenkr/ragents` for the browser, VS Code, `ragents connect`,
+React views or building a plugin with a web half.
+
 ## Install from the repository
 
 The application is built from the repository with Node.js and pnpm. Run these commands from
@@ -279,6 +285,11 @@ in `~/.local/share/ragents/showcase`; both can run side by side. Without a user 
 disabled. [Users and permissions](guide-access.html) explains how to configure access.
 Additional language servers must be installed separately for their diagnostic functions; the
 first chat message does not start them.
+
+For a server used through JSON-RPC, run `ragents start core --no-web`. In a checkout,
+run `pnpm build:agent` and `pnpm build:plugins`, then `PRODUCT_PROFILE=core pnpm start --no-web`.
+This needs no web build. Sign-in, permissions and network settings still apply.
+The headless package always starts this way. For the browser or VS Code, start the full host without `--no-web`.
 
 The fixed server port is configured as `host.PORT` in the profile file. If it is occupied,
 startup fails. The address stays fixed and a running instance is not terminated. An explicitly
@@ -441,9 +452,12 @@ interface only when it is missing or no longer matches its sources, so restartin
 changes. `pnpm build:web` builds it directly. Started any other way from a checkout (`pnpm start`,
 `ragents run`, `ragents start`, the VS Code extension), the server refuses outdated built-in
 bundles or an outdated interface and names `pnpm build:plugins` or `pnpm build:web`.
+The interface check includes shared controls and client files used by the web build.
+Stdio without a port and `--no-web` skip the interface check and the host stylesheet build.
+Mini-apps use their own frame styles. Reactivate them after changing shared controls.
 `pnpm check` runs the project checks, including tests, type checking, and the web build.
-`pnpm build:package` creates the host as an npm package for machines without a checkout, and
-`pnpm release` publishes it together with the extension and standalone archives (see `development.md`). The question mark next to
+`pnpm build:package` creates both npm hosts for machines without a checkout, and
+`pnpm release` publishes them together with the extension and standalone archives (see `development.md`). The question mark next to
 Settings opens the included help. For separate static hosting, `pnpm generate:homepage` creates
 the same website under `docs/homepage/dist`.
 

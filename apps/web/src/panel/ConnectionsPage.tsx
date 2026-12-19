@@ -2,7 +2,7 @@ import { FolderIcon, KeyIcon, PencilIcon, PlusIcon, ServerIcon, SettingsIcon, Tr
 import { useState } from "react";
 import { cn } from "cn";
 import { Button, ConnectionStateIcon } from "../ui";
-import { SectionHeading } from "../ui/SectionLabel";
+import { SectionHeading } from "@ragents/ui/ui/SectionLabel.tsx";
 import { busyState, connectionState, kindLabel, stateDetail } from "./connection-state";
 import type { ConnectionView, PanelAction } from "./contract";
 import type { PanelPageProps } from "./page-props";

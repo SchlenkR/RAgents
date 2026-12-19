@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { implement } from "@ragents/engine";
 import { startRpcServer } from "../../apps/server/tests/rpc-fixture.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import type { RunView } from "../../packages/ragents/src/domain/model.ts";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
 import { loadConfig, stopCommand } from "./run-driver.ts";

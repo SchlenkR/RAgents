@@ -6,8 +6,8 @@ import { RunAppView, useRunAppAddition, type RunApp, type RunAppAddition } from 
 import { Badge, InteractiveItem, Button, cn } from "../ui";
 import { activateAvailableDockTabs, activeDockTool, addDockEmptyPane, addDockView, appPanelId, closeDockPanels, dockButtonPlacement, dockGroups, dockWindowOrder, emptyPanelId, focusedDockWindow, initialDockState, isEmptyPanel, isToolPanel, moveDockButton, moveDockPanels, moveDockWindow, reconcileDockState, resizeDockSplit, returnDockTool, revealDockPanel, transitionDockSide, selectDockPanel, tabWindowId, toolPanelId, viewPanelId, visibleDockState, workspaceTabPanelId, type DockGroup, type DockButtonPlacement, type DockPlacement, type DockState } from "./dock-state";
 import { DOCK_DIVIDER_SIZE, DOCK_HEADER_HEIGHT, containsPoint, dockGeometry, dockHitTest, dockWorkspaceRect, type DockPoint, type DockRect } from "./dock-geometry";
-import { cardFrame } from "../ui/card";
-import { dropdownPanelStyle } from "../ui/dropdown-panel";
+import { cardFrame } from "@ragents/ui/ui/card.tsx";
+import { dropdownPanelStyle } from "@ragents/ui/ui/dropdown-panel.ts";
 import { usePointerDrag } from "../lib/pointer-drag";
 import { useDockStorage } from "./dock-storage";
 import { DockWindowActions } from "./DockWindowActions";

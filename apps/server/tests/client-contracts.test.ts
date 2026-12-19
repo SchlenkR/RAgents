@@ -15,13 +15,13 @@ for (const [platform, paths, directory] of [
   test(`${platform} UI paths map normalized compiler names and preserve source boundaries`, () => {
     const mapping = clientUiContractPaths(directory, paths);
     const physicalRoot = paths.resolve(directory).replace(/^[a-z]:/, (drive) => drive.toUpperCase());
-    const file = `${mapping.root}/apps/web/src/ui/index.ts`;
-    const native = paths.join(physicalRoot, "apps/web/src/ui/index.ts");
+    const file = `${mapping.root}/packages/ui/src/ui/index.ts`;
+    const native = paths.join(physicalRoot, "packages/ui/src/ui/index.ts");
     assert.equal(mapping.physical(file), native);
     assert.equal(mapping.physical(paths.normalize(file)), native);
     assert.equal(mapping.virtual(native), file);
     assert.equal(mapping.virtual(native.replaceAll(paths.sep, "/")), file);
-    assert.equal(mapping.physical(`${mapping.root}/apps/../apps/web/src/ui/index.ts`), native);
+    assert.equal(mapping.physical(`${mapping.root}/apps/../packages/ui/src/ui/index.ts`), native);
     assert.equal(mapping.virtual(physicalRoot), mapping.root);
     assert.equal(mapping.physical(mapping.root), physicalRoot);
     assert.equal(mapping.isVirtual(file), true);
@@ -46,14 +46,14 @@ for (const layout of ["hoisted", "nested", "linked"]) {
     const installed = path.join(directory, "node_modules/@example/host");
     const sources = layout === "linked" ? path.join(directory, "node_modules/.pnpm/host/node_modules/@example/host") : installed;
     try {
-      for (const folder of ["apps/web/src", "apps/web/package.json", "apps/server/src/plugin-support/actor-programs/workflow"]) {
+      for (const folder of ["packages/ui/src", "packages/ui/package.json", "packages/workflow/src"]) {
         await cp(path.join(root, folder), path.join(sources, folder), { recursive: true });
       }
       if (layout === "linked") {
         await mkdir(path.dirname(installed), { recursive: true });
         await symlink(sources, installed, "junction");
       }
-      for (const folder of ["node_modules", "apps/web/node_modules"]) {
+      for (const folder of ["node_modules", "packages/ui/node_modules"]) {
         const source = path.join(root, folder);
         const names = (await Promise.all((await readdir(source)).filter((name) => !name.startsWith(".")).map(async (name) =>
           name.startsWith("@") ? (await readdir(path.join(source, name))).map((entry) => `${name}/${entry}`) : [name]))).flat();
@@ -68,7 +68,7 @@ for (const layout of ["hoisted", "nested", "linked"]) {
       const names = readClientUiComponentNames();
       const files = readClientUiContractFiles();
       assert.ok(names.includes("Button"));
-      assert.ok(files["apps/web/src/ui/index.d.ts"]);
+      assert.ok(files["packages/ui/src/ui/index.d.ts"]);
       assert.deepEqual(readClientUiComponentNames(installed), names);
       assert.deepEqual(readClientUiContractFiles(installed), files);
       assert.deepEqual(readClientUiComponentContracts("Button", installed), readClientUiComponentContracts("Button"));
@@ -82,7 +82,7 @@ for (const dependency of ["../outside.d.ts", "node_modules/dependency/index.d.ts
   test(`UI type references cannot leave public sources through ${dependency}`, async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "ragents-ui-boundary-"));
     const installed = path.join(directory, "node_modules/@example/host");
-    const entry = path.join(installed, "apps/web/src/actor-programs/client-ui/contracts.d.ts");
+    const entry = path.join(installed, "packages/ui/src/actor-programs/client-ui/contracts.d.ts");
     const target = path.resolve(installed, dependency);
     try {
       await mkdir(path.dirname(entry), { recursive: true });

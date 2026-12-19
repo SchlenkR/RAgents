@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const tokens = "apps/web/src/ui/theme.css";
+const tokens = "packages/ui/src/ui/theme.css";
 const extensions = /\.(?:[cm]?[jt]sx?|css)$/;
 const length = /^(?:length:|[-+\d.]|(?:calc|min|max|clamp)\(|(?:var\()?--(?:text|font|type))/;
 const declarations = /(?<![\w-])(?:font-size|line-height|letter-spacing|font)\s*:/g;
@@ -32,6 +32,7 @@ function violations(text: string, path: string) {
 test("host and plugin typography use the shared scale", () => {
   const files = [
     ...sources(join(root, "apps/web/src")),
+    ...sources(join(root, "packages/ui/src")),
     ...readdirSync(join(root, "plugins")).flatMap((plugin) => {
       const web = join(root, "plugins", plugin, "web");
       return existsSync(web) ? sources(web) : [];

@@ -6,7 +6,8 @@ import test from "node:test";
 import { hostRoot } from "../src/host-version.ts";
 
 /** The core knows no plugin and no language server (docs/spec/plugins.md, Core boundary); plugin-support holds shared building blocks of the plugins. */
-const CORE = ["packages/workspace-executor/src", "packages/ragents/src", "apps/server/src", "apps/vscode/src", "apps/web/src"];
+const CORE = ["packages/workspace-executor/src", "packages/ragents/src", "packages/rpc-client/src", "packages/ui/src", "packages/workflow/src",
+  "apps/server/src", "apps/vscode/src", "apps/web/src"];
 const OUTSIDE_CORE = ["apps/server/src/plugin-support"];
 
 const LANGUAGE_SERVERS = [

@@ -27,7 +27,7 @@ const webBundle = (folder: string, classes: unknown): string => writeBundle(fold
 test("the built web is missing, has no source record or no longer matches its sources", () => {
   const host = scratch();
   const web = path.join(host, "apps/web/dist");
-  const source = path.join(host, "apps/web/src/main.tsx");
+  const source = path.join(host, "packages/ui/src/ui/button.tsx");
   mkdirSync(path.dirname(source), { recursive: true });
   writeFileSync(source, "export {};\n");
   assert.match(hostWebProblem(web, host, false) ?? "", /The host's web is missing under .*dist \(index\.html, run-panel\.html\)/);
@@ -42,7 +42,7 @@ test("the built web is missing, has no source record or no longer matches its so
   writeFileSync(path.join(web, HOST_WEB_RECORD), JSON.stringify(hostWebRecordOf(host, [source])));
   assert.equal(hostWebProblem(web, host, true), undefined);
   writeFileSync(source, "export const changed = 1;\n");
-  assert.match(hostWebProblem(web, host, true) ?? "", /no longer matches its sources \(changed: apps\/web\/src\/main\.tsx\)/);
+  assert.match(hostWebProblem(web, host, true) ?? "", /no longer matches its sources \(changed: packages\/ui\/src\/ui\/button\.tsx\)/);
 });
 
 test("under /plugins/<id>/web/ the host serves only the web half of the profile's bundles, with an ETag", async () => {
@@ -89,7 +89,7 @@ test("one stylesheet from the candidates of the host and the bundles, in Tailwin
   assert.ok(css.indexOf(".hidden") < css.indexOf(".max-md\\:inline"), "a base utility comes before its variant");
   assert.ok(css.indexOf(".bg-background") < css.indexOf(".dark\\:bg-input\\/30"));
   assert.match(css, /--spacing: 4px/, "the host theme is included");
-  assert.ok(hostWebClasses(root).includes("bg-background"), "the sources of the host web provide their classes");
+  assert.ok((await hostWebClasses(root)).includes("bg-background"), "the sources of the host web provide their classes");
 
   const bundles = scratch();
   const folder = webBundle(path.join(bundles, "acme.probe"), ["bg-[#123456]"]);

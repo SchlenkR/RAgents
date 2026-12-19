@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TitleModelSelection, TitleModelSettings as Settings } from "../../server/src/title-settings-contract";
 import { useAccess } from "./AccessContext";
 import { Alert, AlertDescription, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui";
-import { SettingRow } from "./ui/setting-row";
+import { SettingRow } from "@ragents/ui/ui/setting-row.tsx";
 import { modelFieldsClass } from "./product/ModelPickers";
 import { requestTitleModelSettings, titleModelOptions, titleModelSettingsChangedEvent, titleSelectionFromKey, titleSelectionKey } from "./title-model-settings";
 

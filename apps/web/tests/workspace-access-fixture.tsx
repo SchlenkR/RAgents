@@ -7,7 +7,7 @@ import { WORKSPACE_ACCESS_OPTION_ID } from "../../../plugins/ragents.workspace/c
 import type { SessionContext, StartOptionState } from "../src/PluginRegistry";
 import { ChatViewSwitches, useChatViewSettings } from "../src/chat-view-settings";
 import { ContextUsageControl } from "../src/chat/ChatContextUsage";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { ModelControl } from "../src/product/ModelControl";
 import type { RunActor, RunView } from "../src/run-view";
 import { initializeTheme } from "../src/theme";

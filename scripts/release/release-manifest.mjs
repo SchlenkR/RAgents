@@ -1,20 +1,27 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { archiveName, nodeRuntime } from "./build-standalone.mjs";
 
 export const manifestName = "release-manifest.json";
 export const targets = Object.keys(nodeRuntime.sha256).sort();
+const format = 2;
 const hash = (directory, file, algorithm = "sha256", encoding = "hex") => createHash(algorithm).update(readFileSync(path.join(directory, file))).digest(encoding);
 
-export const validateManifest = (manifest, version, source) => {
+export const validateManifest = (manifest, version, source, saved = false) => {
   if (manifest.version !== version || manifest.source !== source) throw new Error(`Release ${version} is already reserved for another source commit or version`);
   if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{40}$/.test(source)) throw new Error("Invalid release identity");
-  const expectedPackages = ["@schlenkr/ragents", ...targets.map((target) => `@schlenkr/ragents-tools-${target}`)].sort();
-  if (JSON.stringify(manifest.npm?.map((entry) => entry.name).sort()) !== JSON.stringify(expectedPackages)) throw new Error("Release needs the host and all six npm tools packages");
+  const legacy = saved && manifest.format === undefined;
+  if (!legacy && manifest.format !== format) throw new Error("Unexpected release manifest format. Use the release tools for this source commit.");
+  const hosts = legacy ? ["@schlenkr/ragents"] : ["@schlenkr/ragents-headless", "@schlenkr/ragents"];
+  const expectedPackages = [...hosts, ...targets.map((target) => `@schlenkr/ragents-tools-${target}`)].sort();
+  if (!isDeepStrictEqual(manifest.npm?.map((entry) => entry.name).sort(), expectedPackages)) {
+    throw new Error(`Release needs ${hosts.join(" and ")} and all six npm tools packages. Check npm-packages.json.`);
+  }
   for (const entry of manifest.npm) {
     if (entry.version !== version || !/^sha512-[A-Za-z0-9+/]+=*$/.test(entry.integrity)) throw new Error(`Invalid npm artifact: ${entry.name}`);
-    if (!entry.filename.endsWith(".tgz")) throw new Error(`Invalid npm filename: ${entry.filename}`);
+    if (entry.filename !== `${entry.name.slice(1).replace("/", "-")}-${version}.tgz`) throw new Error(`Invalid npm filename: ${entry.filename}`);
   }
   const expectedVsix = ["universal", ...targets].map((target) => `ragents-vscode${target === "universal" ? "" : `-${target}`}-${version}.vsix`).sort();
   if (JSON.stringify(manifest.vsix?.slice().sort()) !== JSON.stringify(expectedVsix)) throw new Error("Release needs all seven VSIX targets");
@@ -25,13 +32,16 @@ export const validateManifest = (manifest, version, source) => {
   }
 };
 
-export const verifyArtifacts = (directory, manifest, version, source) => {
-  validateManifest(manifest, version, source);
+export const verifyArtifacts = (directory, manifest, version, source, saved = false) => {
+  validateManifest(manifest, version, source, saved);
   for (const [file, expected] of Object.entries(manifest.files)) {
     if (hash(directory, file) !== expected) throw new Error(`Release checksum mismatch: ${file}`);
   }
   for (const entry of manifest.npm) {
     if (`sha512-${hash(directory, entry.filename, "sha512", "base64")}` !== entry.integrity) throw new Error(`npm integrity mismatch: ${entry.name}`);
+  }
+  if (!isDeepStrictEqual(manifest.npm, JSON.parse(readFileSync(path.join(directory, "npm-packages.json"), "utf8")))) {
+    throw new Error("npm-packages.json differs from the release manifest. Check the saved release artifacts.");
   }
 };
 
@@ -45,6 +55,7 @@ export const assembleManifest = (directory, version, source) => {
   const files = readdirSync(directory).filter((file) => file !== manifestName && file !== "SHA256SUMS").sort();
   writeFileSync(path.join(directory, "SHA256SUMS"), `${files.map((file) => `${hash(directory, file)}  ${file}`).join("\n")}\n`);
   const manifest = {
+    format,
     version,
     source,
     npm: JSON.parse(readFileSync(path.join(directory, "npm-packages.json"), "utf8")),

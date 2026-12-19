@@ -18,7 +18,7 @@ test("foreign chat and Markdown markup keeps accessible descriptions without nat
     stdin: { contents: `import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatInputToolbar, ChatMessages, Markdown } from "@schlenkr/quassel";
-import { QuasselHost } from "./src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import "./src/ui/tailwind.css";
 const tool = { key: "tool", role: "tool", text: "Inspect files", tool: { id: "inspect", name: "inspect_files", arguments: "{}" } };
 function App() {
@@ -39,7 +39,7 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(<App />);`, resolveDir: `${root}apps/web`, loader: "tsx" },
     outfile: join(directory, "fixture.js"), bundle: true, format: "iife", platform: "browser", jsx: "automatic",
-    plugins: [tailwindPlugin([`${root}apps/web/src`])], logLevel: "silent",
+    plugins: [tailwindPlugin([])], logLevel: "silent",
   });
   await writeFile(join(directory, "index.html"), '<!doctype html><html><head><link rel="stylesheet" href="fixture.css"></head><body><div id="root"></div><script src="fixture.js"></script></body></html>');
   const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" });

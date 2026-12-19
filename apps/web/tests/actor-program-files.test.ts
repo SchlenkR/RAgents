@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileSelection } from "../../../apps/web/src/actor-programs/client-ui/file-selection.ts";
+import { fileSelection } from "../../../packages/ui/src/actor-programs/client-ui/file-selection.ts";
 
 const file = (name: string, type: string, size = 3) => new File(["x".repeat(size)], name, { type, lastModified: 1 });
 

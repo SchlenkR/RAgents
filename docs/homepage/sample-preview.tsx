@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "../../apps/web/src/ui";
+import { Button } from "../../packages/ui/src/ui";
 import "./preview-size";
 
 export function useSamplePreview(lastStep: number) {

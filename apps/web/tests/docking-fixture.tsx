@@ -16,7 +16,7 @@ import { webPlugin } from "../../../plugins/ragents.orchestration/web/index";
 import { AGENTS_TAB_ID } from "../../../plugins/ragents.orchestration/web/run-panel/AgentsPanel";
 import { useRunPanelState } from "../../../plugins/ragents.orchestration/web/run-panel/run-panel-state";
 import type { RunApp, RunAppAddition } from "../src/run-apps";
-import { Badge, Button, Dialog, DialogContent, DialogTitle, HeaderLabel } from "../src/ui";
+import { Badge, Button, Dialog, DialogContent, DialogTitle, HeaderLabel } from "@ragents/ui";
 import { initializeTheme } from "../src/theme";
 import { initializeAppearance } from "../src/appearance";
 import "../src/ui/tailwind.css";

@@ -21,7 +21,6 @@ import { syncWorkspaceOwnership } from "@ragents/host/plugin-support/workspace-o
 import { runManagedProcess, sandboxedLaunch, type ProcessSandbox, type WorkspaceProcessContext } from "@ragents/workspace-executor";
 import { runModuleTemplates, templateById, templateFiles } from "./templates.js";
 import { createTestReport, testReporterArgument } from "./test-report.js";
-import { FRAME_BODY_CLASS, FRAME_DOCUMENT_CLASS, FRAME_ROOT_CLASS } from "@ragents/host/plugin-support/actor-programs/client-runtime.js";
 import { buildTailwind } from "@ragents/host/plugin-support/actor-programs/tailwind.js";
 import type { AskService } from "@ragents/plugins/ragents.ask/server/contract.js";
 import { grantedPermissions, permittedFileHash, ungrantedHelpers, watchedFolders } from "./permissions.js";
@@ -954,8 +953,9 @@ export class ActorProgramRuntime implements ActorProgramsService, ActorProgramEx
                 throw new Error("View CSS must not load external resources.");
             const clientFile = `view-${view.id}.mjs`;
             clients.push({ file: clientFile, javaScript: client.javaScript });
+            const { frameDocument } = await import("./frame.js");
             views.push({ id: `${name}--${view.id}`, key: view.id, title: view.title ?? pkg.title, visible: previous?.views.find((item) => item.key === view.id)?.visible ?? true,
-                html: `<!doctype html><html class="${FRAME_DOCUMENT_CLASS}"><head><meta charset="utf-8"></head><body class="${FRAME_BODY_CLASS}"><div id="root" class="${FRAME_ROOT_CLASS}"></div></body></html>`, styles, clientFile });
+                html: frameDocument, styles, clientFile });
         }
         const viewSources = [...new Set((pkg.views ?? []).map((view) => path.dirname(path.resolve(directory, view.client))))];
         const frameStyles = viewSources.length > 0 ? await buildTailwind(viewSources) : "";

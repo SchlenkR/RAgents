@@ -15,7 +15,7 @@ import {
   type ProcessTable,
 } from "@ragents/workspace-executor";
 import { processesContracts } from "../../../plugins/ragents.processes/contract";
-import { ServerClient } from "../src/server-client";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 import { ServiceTunnels, serviceOnThisMachine } from "../src/service-tunnels";
 import { startStubServer, waitFor } from "./fixtures";
 

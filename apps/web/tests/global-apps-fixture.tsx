@@ -7,7 +7,7 @@ import { GlobalAppsPage } from "../../../plugins/ragents.global-apps/web/GlobalA
 import { AccessContext } from "../src/AccessContext";
 import { initializeAppearance } from "../src/appearance";
 import { initializeTheme } from "../src/theme";
-import { Button } from "../src/ui";
+import { Button } from "@ragents/ui";
 import "../src/ui/tailwind.css";
 
 const app: GlobalAppSummary = {

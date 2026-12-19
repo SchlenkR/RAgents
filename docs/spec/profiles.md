@@ -577,7 +577,7 @@ scope freeze with the first message into the journal state `ragents.system-promp
 The start menu offers the profile files of the repository. `./start.sh core` uses port 4710 and
 `~/.local/share/ragents/core` by default, `./start.sh showcase` port 4713 and
 `~/.local/share/ragents/showcase`, `./start.sh developer` port 4715 and
-`~/.local/share/ragents/developer`. All three profiles are also in the `@schlenkr/ragents` package;
+`~/.local/share/ragents/developer`. Both npm packages include all three profiles.
 `ragents start <profile|path>` takes a profile name of the host, the path of your own
 `ragents.config.<profile>.ts` anywhere, or, if neither applies, a version of fetched profiles from
 the cache.
@@ -589,21 +589,37 @@ changes. Plugins outside the host are built by their own repo. The web exists on
 profiles under `apps/web/dist/`, built with the host (`pnpm build:web`); `scripts/start.sh` builds
 it only if it is missing or no longer matches its sources, and with `--dev` not at all, because
 the Vite dev server then delivers the interface. The package ships it ready-made. The server itself
-builds nothing: in a checkout, its start aborts if a built-in bundle of the profile or the web does
-not match the sources, and names `pnpm build:plugins` or `pnpm build:web` (section Bundle, build
+builds nothing. In a checkout, stale built-in bundles stop startup. With the interface
+enabled, a missing or stale web build also stops startup. The source check includes
+the shared controls and RPC modules that Vite used. The error names the command
+to run, `pnpm build:plugins` or `pnpm build:web` (section Bundle, build
 tool, and host API in [plugins.md](plugins.md)). This also applies to `pnpm start`, `ragents run`,
 `ragents start`, and the VS Code extension with a checkout as host. A server-delivered profile also
 takes the web of its host (section Server-delivered profiles).
 
-The server knows three start modes (`pnpm start -- <arguments>`, `apps/server/src/main.ts`):
-`--port N` listens as before on the port of the profile or the environment and aborts if the port
-is in use; `--port 0` listens on a free port only on `127.0.0.1` (unless `BIND_ADDRESS` or
+The server (`pnpm start <arguments>`, `apps/server/src/main.ts`) listens on the profile or
+environment port by default. `--port N` overrides it. An occupied port stops startup.
+`--port 0` listens on a free port only on `127.0.0.1` (unless `BIND_ADDRESS` or
 `--bind-address <address>` names an interface), generates an access token per process without
 configured users and without `ACCESS_TOKEN`, and writes the announcement
-`{"ragents":{"url","token","pid"}}` for the caller as the only line on stdout; `--stdio` speaks
-JSON-RPC over stdin and stdout, without `--port` without HTTP, and ends the server when the input
-ends. With `--stdio` and `--port 0`, the console goes to stderr so that stdout belongs to the
-protocol. The server binds its port before it builds its plugins and runs, and answers requests only
+`{"ragents":{"url","token","pid"}}` for the caller. `--stdio` speaks JSON-RPC over stdin and
+stdout and ends the server when input ends. In either case console output goes to stderr
+from profile loading onwards.
+
+`--stdio` alone sets `RAGENTS_NO_HTTP=1`, which also disables the web interface. With HTTP,
+including `--stdio --port 0`, the full host serves the interface by default. Both the server and
+`ragents start` accept `--no-web` (`RAGENTS_NO_WEB=1`) for HTTP without the interface.
+The profile, plugin checks and access rules stay the same. A host started by `ragents run`
+keeps the package's HTTP default. Installed hosts read `ragents.headless` next to
+`ragents.hostVersion` in `package.json`. Only `@schlenkr/ragents-headless` sets it to true,
+which disables the interface on every start. Missing or outdated pages still stop a
+normal HTTP start of the full host.
+
+`ragents connect` needs the full local package or a checkout with the web build. Both
+it and the VS Code extension check `ragents.plugins.bootstrap` before adopting a
+remote profile. If the server has no interface they explain how to start a full server.
+
+The server binds its port before it builds its plugins and runs, and answers requests only
 afterwards; so every address it assigns during setup, such as `RAGENTS_API_BASE_URL` of the global
 coordinator, names the port and interface actually bound, even with `--port 0`. Without HTTP (only
 `--stdio`), it does not set this variable. If the caller names itself in `RAGENTS_PARENT_PID`, the

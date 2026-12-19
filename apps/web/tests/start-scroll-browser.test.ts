@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { chromium, type Page } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./start-scroll-fixture";
-import type { AppearanceValue } from "../src/appearance-options";
+import type { AppearanceValue } from "@ragents/ui/appearance-options.ts";
 
 interface ScrollWrite {
   target: string;

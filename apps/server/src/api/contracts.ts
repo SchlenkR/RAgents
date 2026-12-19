@@ -73,12 +73,18 @@ export type RunSharingResult = Static<typeof runSharingResult>;
 
 /** The retained installed host tarball available to workstation users. */
 export interface HostPackageDownload {
+  readonly headless?: boolean;
   readonly path: string;
   readonly integrity: string;
 }
 
 /** The plugins' profile, server version, extension interface number and optional workstation host download. */
-export type HostBootstrap = PublicPluginProfile & { readonly version: string; readonly extensionApi: number; readonly hostPackage: HostPackageDownload | null };
+export type HostBootstrap = PublicPluginProfile & {
+  readonly version: string;
+  readonly extensionApi: number;
+  readonly headless?: boolean;
+  readonly hostPackage: HostPackageDownload | null;
+};
 
 const chatContextUsage = Type.Object({
   tokens: Type.Integer({ minimum: 0 }),
@@ -311,7 +317,7 @@ export const coreContracts = {
   plugins: {
     bootstrap: defineOperation({
       id: "ragents.plugins.bootstrap",
-      description: "Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension. Optional workstationSecrets lists the name, label, description and optional HTTPS url of each secret requested by plugins. Values stay out of the response.",
+      description: "Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension. Without a web interface headless is true and extensionApi is zero. Optional workstationSecrets lists the name, label, description and optional HTTPS url of each secret requested by plugins. Values stay out of the response.",
       input: Type.Object({}, { additionalProperties: false }),
       result: openJson<HostBootstrap>("HostBootstrap"),
     }),

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { runContracts } from "../../../packages/ragents/src/http/contracts";
-import type { ServerClient } from "./server-client";
+import type { ServerClient } from "@ragents/rpc-client/server-client";
 
 export const DOCUMENT_SCHEME = "ragents";
 

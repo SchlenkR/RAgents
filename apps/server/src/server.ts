@@ -31,7 +31,7 @@ import { readHelpResponse } from "./help-files.js";
 import { registerHost } from "./host-registry.js";
 import { loopbackUrl, noteHost, removeHostRecord, writeHostRecord } from "./host-record.js";
 import { watchParentProcess } from "./parent-watch.js";
-import { hostRoot, readPackageVersion } from "./host-version.js";
+import { hostRoot, isHeadlessPackage, readPackageVersion } from "./host-version.js";
 import { hostPackageRoute, loadServedHostPackage } from "./host-package.js";
 import { isLoopbackRequest } from "./local-request.js";
 import { hostWebProblem, isCheckout } from "./host-web.js";
@@ -43,11 +43,7 @@ const stdioMode = process.env.RAGENTS_STDIO === "1";
 const devMode = process.env.RAGENTS_DEV === "1";
 const announce = process.env.RAGENTS_ANNOUNCE === "1";
 const withoutHttp = process.env.RAGENTS_NO_HTTP === "1";
-// In stdio mode, stdout belongs to the protocol; everything else goes to stderr.
-if (stdioMode || announce) {
-  console.log = console.error.bind(console);
-  console.info = console.error.bind(console);
-}
+const withoutWeb = withoutHttp || process.env.RAGENTS_NO_WEB === "1" || isHeadlessPackage();
 teeConsole(Protocol.forServer());
 process.on("uncaughtException", (error) => {
   Protocol.fatal(`Unhandled error: ${error.stack ?? error.message}`);
@@ -166,14 +162,16 @@ const root = hostRoot();
 const servedHostPackage = await loadServedHostPackage(config.hostTarball, root);
 const checkout = isCheckout(root);
 const rebuild = (command: string): string => checkout ? `rebuild in the checkout with ${command}` : "the package is incomplete; reinstall it";
-if (!devMode) {
+if (!devMode && !withoutWeb) {
   const problem = hostWebProblem(config.webDistDir, root, checkout);
   if (problem) throw new Error(`${problem}; ${rebuild("pnpm build:web")}`);
+}
+if (!devMode) {
   const stale = checkout ? staleBuiltInBundles(resolvePluginEntries(config.plugins)) : [];
   if (stale.length > 0) throw new Error(`Built-in bundles no longer match their sources under plugins/: ${stale.join(", ")}; ${rebuild("pnpm build:plugins")}`);
 }
 const loaded = await loadPlugins(config.plugins);
-const stylesheet = await createStylesheet({ root, bundles: loaded.bundles, dev: devMode });
+const stylesheet = withoutWeb ? undefined : await createStylesheet({ root, bundles: loaded.bundles, dev: devMode });
 const bundleFolders: ReadonlyMap<string, string> = new Map(loaded.bundles.map((plugin) => [plugin.id, plugin.folder]));
 const defaultStartEntry = configuredDefaultStartEntry();
 const composition: ProfileComposition = {
@@ -242,6 +240,7 @@ provider.plugins.methods.register("host", [
     authentication: accessSessions.enabled
       ? { kind: "users", cookieName: profileAccessCookieName(product.id, config.productProfile) }
       : process.env.ACCESS_TOKEN ? { kind: "token" } : { kind: "open" },
+    headless: withoutWeb,
     hostPackage: servedHostPackage?.download,
     global: globalAccess,
     runOwner: (runId) => provider.runOwner(runId),
@@ -273,9 +272,10 @@ const jsonResponse = (res: ServerResponse, status: number, body: unknown): void 
   res.end(JSON.stringify(body));
 };
 
-// A bundle may be being rebuilt right now; that costs this request, not the server.
-const currentStylesheet = (): Promise<Stylesheet | Error> =>
-  stylesheet().catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
+const webUnavailable = (res: ServerResponse): void => {
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("This server runs without the web interface.");
+};
 
 const stylesheetFailed = (res: ServerResponse, error: Error): void => {
   res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
@@ -329,6 +329,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (protectedPath && !serviceRequest) accessSessions.track(req, res);
 
   if (isWebBundlePath(bundleFolders, url.pathname)) {
+    if (withoutWeb) return webUnavailable(res);
     const file = await webBundleFile(bundleFolders, url.pathname, req.headers["if-none-match"]);
     res.writeHead(file.status, file.headers);
     res.end(req.method === "HEAD" ? undefined : file.body);
@@ -342,6 +343,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  if (!stylesheet) return webUnavailable(res);
+
+  // A bundle may be being rebuilt right now; that costs this request, not the server.
+  const currentStylesheet = (): Promise<Stylesheet | Error> =>
+    stylesheet().catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
   if (url.pathname === STYLESHEET_PATH) {
     const built = await currentStylesheet();
     if (built instanceof Error) {
@@ -431,18 +437,6 @@ if (apiAddress && config.port && process.env.RAGENTS_HOST_KIND === "cli") {
   else noteHost(config.productProfile, config.dataDir, config.port, config.bindAddress)!(process.pid);
   process.once("exit", () => removeHostRecord(config.dataDir, process.pid));
 }
-opened.resolve();
-if (bound !== undefined) {
-  console.log(`${productTitle} server: ${localHttpUrl(bound.address, bound.port)} (workspace mode: ${workspaceMode}, data: ${config.dataDir})`);
-  if (announce) {
-    process.stdout.write(`${JSON.stringify({ ragents: { url: apiAddress, token: process.env.ACCESS_TOKEN ?? null, pid: process.pid } })}\n`);
-  }
-}
-if (stdioMode) {
-  const stdio = startStdioTransport({ dispatcher, input: process.stdin, output: process.stdout });
-  console.log(`${productTitle} server: JSON-RPC over stdio (data: ${config.dataDir})`);
-  void stdio.closed.then(() => shutdown());
-}
 
 let shutdownPromise: Promise<void> | undefined;
 const shutdown = (): void => {
@@ -459,7 +453,7 @@ const shutdownInner = async (): Promise<void> => {
     process.exit(1);
   }, 15_000);
   timeout.unref();
-  const serverClosed = new Promise<void>((resolve, reject) => {
+  const serverClosed = withoutHttp ? Promise.resolve() : new Promise<void>((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   });
   try {
@@ -490,3 +484,16 @@ watchParentProcess({
 });
 // Crash and shutdown timeout end in process.exit: the lock is still released.
 process.on("exit", () => provider.closeJournal());
+
+opened.resolve();
+if (bound !== undefined) {
+  console.log(`${productTitle} server: ${localHttpUrl(bound.address, bound.port)} (workspace mode: ${workspaceMode}, data: ${config.dataDir})`);
+  if (announce) {
+    process.stdout.write(`${JSON.stringify({ ragents: { url: apiAddress, token: process.env.ACCESS_TOKEN ?? null, pid: process.pid } })}\n`);
+  }
+}
+if (stdioMode) {
+  const stdio = startStdioTransport({ dispatcher, input: process.stdin, output: process.stdout });
+  console.log(`${productTitle} server: JSON-RPC over stdio (data: ${config.dataDir})`);
+  void stdio.closed.then(() => shutdown());
+}

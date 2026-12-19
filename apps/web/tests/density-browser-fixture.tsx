@@ -4,8 +4,8 @@ import { initializeAppearance } from "../src/appearance";
 import { getThemeStore, initializeTheme } from "../src/theme";
 import { initializeZoom } from "../src/zoom";
 import { createBrowserHost, RunPanelHostProvider } from "../src/run-panel/host";
-import { DataGrid, type DataGridColumn } from "../src/ui/data-grid";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../src/ui/table";
+import { DataGrid, type DataGridColumn } from "@ragents/ui/ui/data-grid.tsx";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ragents/ui/ui/table.tsx";
 import "../src/ui/tailwind.css";
 
 interface Item {

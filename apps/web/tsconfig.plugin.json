@@ -11,7 +11,7 @@
         "../server/src/*"
       ],
       "@ragents/web/ui": [
-        "./src/ui/index.ts"
+        "../../packages/ui/src/ui/index.ts"
       ],
       "@ragents/web/*": [
         "./src/*"
@@ -26,7 +26,7 @@
         "../../packages/ragents/*"
       ],
       "@ragents/workflow": [
-        "../server/src/plugin-support/actor-programs/workflow/index.ts"
+        "../../packages/workflow/src/index.ts"
       ],
       "typebox/*": [
         "../../node_modules/typebox/build/*/index.d.mts"

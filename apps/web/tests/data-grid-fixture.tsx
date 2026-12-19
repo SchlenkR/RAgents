@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DataGrid, type DataGridColumn } from "../src/ui/data-grid";
-import { Badge } from "../src/ui/badge";
+import { DataGrid, type DataGridColumn } from "@ragents/ui/ui/data-grid.tsx";
+import { Badge } from "@ragents/ui/ui/badge.tsx";
 import "../src/ui/tailwind.css";
 
 interface WorkItem {

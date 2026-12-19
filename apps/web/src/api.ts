@@ -3,7 +3,7 @@ import type { RunShareAccess, RunSharing } from "@ragents/engine/src/domain/mode
 import { coreContracts, type RunShareTarget, type RunSharingResult } from "@ragents/host/api/contracts";
 import { hasExactKeys, isRecord } from "./lib/guards";
 import { rpc } from "./rpc";
-import type { RpcClient } from "./rpc/client";
+import type { RpcClient } from "@ragents/rpc-client";
 import type { ChatAttachmentInput, Message } from "@schlenkr/quassel/events";
 import { startOptionStateFrom, type StartOptionState } from "../../server/src/plugin-support/start-options-contract";
 import type { ListedSession } from "@ragents/host/chat-handler";

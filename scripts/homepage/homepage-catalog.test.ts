@@ -48,7 +48,7 @@ function uiFixture() {
     mkdirSync(path.dirname(filename), { recursive: true });
     writeFileSync(filename, text);
   };
-  const ui = "apps/web/src/actor-programs/client-ui/";
+  const ui = "packages/ui/src/actor-programs/client-ui/";
   write(ui + "contracts.d.ts", 'export { Widget } from "./widget-contracts";\n');
   write(ui + "widget-contracts.d.ts", `import type { Details } from "./nested/details";
 interface Base {

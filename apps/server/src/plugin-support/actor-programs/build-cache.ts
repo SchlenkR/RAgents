@@ -157,7 +157,10 @@ export class ProgramBuildCache {
   }
 }
 
-const IMPLEMENTATION = ["app-project.ts", "build-cache.ts", "client-compiler.ts", "program-guards.ts", "runtime-libraries.ts", "server-typecheck.ts", "view-hooks.ts"] as const;
+const IMPLEMENTATION = [
+  "app-project.ts", "build-cache.ts", "client-compiler.ts", "client-contracts.ts", "client-runtime.ts",
+  "program-guards.ts", "runtime-libraries.ts", "server-typecheck.ts", "tailwind.ts", "view-hooks.ts",
+] as const;
 
 let identity: string | undefined;
 
@@ -167,15 +170,30 @@ export const hostBuildIdentity = (): string => identity ??= canonicalHash({
   implementation: IMPLEMENTATION.map((name) => digest(readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url))))),
 });
 
-const installedFiles = async (directory: string, prefix = ""): Promise<{ path: string; digest: string }[]> => {
-  const entries = await readdir(path.join(directory, prefix), { withFileTypes: true }).catch((error: unknown) => {
+const fileDigests = async (directory: string, prefix: string): Promise<{ path: string; digest: string }[]> => {
+  const entries = await readdir(path.join(directory, prefix), { withFileTypes: true });
+  return (await Promise.all(entries.map(async (entry) => {
+    const relative = path.join(prefix, entry.name);
+    return entry.isDirectory() ? fileDigests(directory, relative) : [{ path: relative, digest: digest(await readFile(path.join(directory, relative))) }];
+  }))).flat().sort((left, right) => left.path.localeCompare(right.path));
+};
+
+const sdkFiles = (directory: string, name: string) =>
+  fileDigests(path.join(directory, "node_modules/@ragents"), name).catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
   });
-  return (await Promise.all(entries.map(async (entry) => {
-    const relative = path.join(prefix, entry.name);
-    return entry.isDirectory() ? installedFiles(directory, relative) : [{ path: relative, digest: digest(await readFile(path.join(directory, relative))) }];
-  }))).flat().sort((left, right) => left.path.localeCompare(right.path));
+
+// Simultaneous activations share a scan, but the next build must see edits to the controls.
+const scans = new Map<string, Promise<string>>();
+const viewSourcesHash = (root: string): Promise<string> => {
+  const running = scans.get(root);
+  if (running) return running;
+  const scan = Promise.all(["packages/ui/src", "packages/workflow/src"].map((folder) => fileDigests(root, folder)))
+    .then((files) => canonicalHash(files))
+    .finally(() => scans.delete(root));
+  scans.set(root, scan);
+  return scan;
 };
 
 export const projectCacheKey = async (directory: string, request: {
@@ -183,10 +201,11 @@ export const projectCacheKey = async (directory: string, request: {
   readonly files: readonly { readonly path: string; readonly content: string }[];
   readonly sdk: readonly string[];
   readonly extra: Readonly<Record<string, unknown>>;
-}): Promise<string> => canonicalHash({
+}, root = hostRoot()): Promise<string> => canonicalHash({
   kind: request.kind,
   host: hostBuildIdentity(),
-  sdk: await Promise.all(request.sdk.map(async (name) => [name, await installedFiles(path.join(directory, "node_modules/@ragents"), name)])),
+  views: request.kind === "client" ? await viewSourcesHash(root) : null,
+  sdk: await Promise.all(request.sdk.map(async (name) => [name, await sdkFiles(directory, name)])),
   files: request.files,
   extra: request.extra,
 });

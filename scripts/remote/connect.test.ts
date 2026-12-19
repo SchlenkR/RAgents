@@ -35,7 +35,7 @@ const packWithSymlink = async (folder: string): Promise<{ archive: Buffer; versi
   return { archive, version: createHash("sha256").update(archive).digest("hex") };
 };
 
-const fakeServer = async (t: TestContext, options: { bundleRevision?: string; symlink?: boolean } = {}) => {
+const fakeServer = async (t: TestContext, options: { bundleRevision?: string; symlink?: boolean; headless?: boolean } = {}) => {
   const root = await mkdtemp(path.join(tmpdir(), "ragents-connect-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const serverBundles = path.join(root, "server-host", "bundles");
@@ -60,9 +60,10 @@ const fakeServer = async (t: TestContext, options: { bundleRevision?: string; sy
     }
     if (request.method === "POST" && request.url === "/rpc") {
       const message = JSON.parse(await readBody(request)) as { id: unknown; method: string };
-      assert.equal(message.method, "ragents.profile.describe");
+      const bootstrap = message.method === "ragents.plugins.bootstrap";
+      if (!bootstrap) assert.equal(message.method, "ragents.profile.describe");
       response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: description }));
+      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: bootstrap ? { headless: options.headless } : description }));
       return;
     }
     if (request.method === "GET" && request.url === description.archivePath) {
@@ -81,6 +82,13 @@ const fakeServer = async (t: TestContext, options: { bundleRevision?: string; sy
   if (!address || typeof address === "string") throw new Error("No port");
   return { root, url: `http://127.0.0.1:${address.port}`, description, tokens, archiveRequests: () => archiveRequests };
 };
+
+test("connect stops before fetching a profile from a server without a web interface", async (t) => {
+  const { url, tokens, archiveRequests } = await fakeServer(t, { headless: true });
+  await assert.rejects(prepareProfile({ serverUrl: url, token: testToken }), /without the web interface.*@schlenkr\/ragents/);
+  assert.equal(tokens.length, 1);
+  assert.equal(archiveRequests(), 0);
+});
 
 test("arguments, server folder and storage follow fixed rules", () => {
   assert.deepEqual(parseArguments(["https://workshop.example.com", "--clean", "--port", "0", "--no-start"]), { serverUrl: "https://workshop.example.com", port: 0, bindAddress: undefined, clean: true, start: false });

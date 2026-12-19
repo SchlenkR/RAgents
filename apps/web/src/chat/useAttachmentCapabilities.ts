@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { coreContracts } from "@ragents/host/api/contracts";
 import type { ChatAttachmentCapabilities } from "@schlenkr/quassel/events";
 import { rpc } from "../rpc";
-import type { RpcClient } from "../rpc/client";
+import type { RpcClient } from "@ragents/rpc-client";
 
 export async function getAttachmentCapabilities(runId: string, actor = "primary", signal?: AbortSignal, client: RpcClient = rpc): Promise<ChatAttachmentCapabilities> {
   const result = await client.call(coreContracts.chat.capabilities, { runId, actor }, { signal });

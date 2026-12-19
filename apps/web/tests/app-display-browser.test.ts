@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
-import { frameContentSecurityPolicy, frameHtml } from "../../../plugins/ragents.actor-programs/server/routes.ts";
+import { frameContentSecurityPolicy, frameHtml } from "../../../plugins/ragents.actor-programs/server/frame.ts";
 import { tailwindPlugin } from "./tailwind-plugin";
 
 const nonce = "display-test-nonce";

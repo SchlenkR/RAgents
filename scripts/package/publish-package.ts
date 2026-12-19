@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareVersions } from "../publish-version.ts";
 import { packageManagerInvocation } from "../release/package-manager.ts";
-import { PACKAGE_NAME } from "./build-package.ts";
+import { HEADLESS_PACKAGE_NAME, PACKAGE_NAME } from "./build-package.ts";
 import { type BuiltToolsPackage } from "./tools-package.ts";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -65,9 +65,10 @@ export interface PublishPlan {
 export const publishPlan = (manifest: Record<string, unknown>, published: readonly string[], version: string): PublishPlan => {
   const { name } = manifest as { name?: unknown };
   const access = (manifest.publishConfig as { access?: unknown } | undefined)?.access;
-  const hostVersion = (manifest.ragents as { hostVersion?: unknown } | undefined)?.hostVersion;
-  if (name !== PACKAGE_NAME) throw new Error(`The built package is named ${String(name)}, but ${PACKAGE_NAME} is published`);
-  if (access !== "public") throw new Error(`${PACKAGE_NAME} has a scope and needs publishConfig.access "public", not ${JSON.stringify(access)}`);
+  const { hostVersion, headless } = (manifest.ragents ?? {}) as { hostVersion?: unknown; headless?: unknown };
+  const expected = headless === true ? HEADLESS_PACKAGE_NAME : PACKAGE_NAME;
+  if (name !== expected) throw new Error(`The built package is named ${String(name)}, but ${expected} is published`);
+  if (access !== "public") throw new Error(`${name} has a scope and needs publishConfig.access "public", not ${JSON.stringify(access)}`);
   if (!/^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$/.test(version)) {
     throw new Error(`The version ${JSON.stringify(version)} is not a version; it is the version in the root package.json`);
   }
@@ -75,11 +76,12 @@ export const publishPlan = (manifest: Record<string, unknown>, published: readon
   if (typeof hostVersion !== "string" || !/^[0-9a-f]{40}$/.test(hostVersion)) {
     throw new Error("The package lacks ragents.hostVersion as a full Git commit; it is built only from a checkout");
   }
+  if (typeof headless !== "boolean") throw new Error("Missing or invalid ragents.headless in the package manifest. Rebuild both hosts.");
   if (published.includes(version)) {
-    throw new Error(`${PACKAGE_NAME}@${version} is already on npm (there: ${published.join(", ")}); `
+    throw new Error(`${name}@${version} is already on npm (there: ${published.join(", ")}); `
       + "raise version in the root package.json and rebuild");
   }
-  return { name: PACKAGE_NAME, version, hostVersion };
+  return { name: expected, version, hostVersion };
 };
 
 export interface PublishOptions {

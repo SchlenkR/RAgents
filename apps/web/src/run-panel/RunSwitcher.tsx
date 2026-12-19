@@ -4,7 +4,7 @@ import type { ConnectionRun } from "../panel/contract";
 import { matchesRun, RunLine, RunList } from "../panel/RunLine";
 import { newestRuns } from "../run-overview";
 import { Button, HeaderDropdown, HeaderLabel } from "../ui";
-import { SearchInput } from "../ui/search-input";
+import { SearchInput } from "@ragents/ui/ui/search-input.tsx";
 
 interface RunSwitcherProps {
   current: string | undefined;

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import type { PluginWebAddresses } from "@ragents/engine";
 import { loadExecutorContribution, type LoadedExecutorContribution } from "@ragents/workspace-executor";
 import { announceBundles } from "../host-resolution.js";
-import { checkedHostApiRecord } from "../host-version.js";
+import { checkedHostApiRecord, isHeadlessPackage } from "../host-version.js";
 import { isPluginModule, type PluginModule } from "../plugin-support/plugin-module.js";
 import {
   bundlesRoot,
@@ -14,7 +14,7 @@ import {
   pluginsRoot,
   registerPluginFolder,
 } from "../plugin-support/plugins-root.js";
-import { assertHostNames, BUNDLE_MANIFEST_FILE, isBuiltInBundle, readBundleManifest, sourceRevisionOf, type BundleManifest } from "./bundle-manifest.js";
+import { assertBundleRevision, assertHostNames, BUNDLE_MANIFEST_FILE, isBuiltInBundle, readBundleManifest, sourceRevisionOf, type BundleManifest } from "./bundle-manifest.js";
 
 /** The built-in bundles; build folders of the build tool start with a dot and do not count. */
 export const discoverPluginIds = (root = bundlesRoot): readonly string[] => {
@@ -51,12 +51,14 @@ export const resolvePluginEntries = (
   root = bundlesRoot,
 ): readonly ResolvedPlugin[] => {
   const record = checkedHostApiRecord();
+  const headless = isHeadlessPackage();
   const resolved = entries.map((entry) => {
     const folder = isPluginPath(entry) ? pluginFolderFor(entry, base, root) : builtInFolder(entry, root);
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
       throw new Error(`The plugin ${entry} has no folder ${folder}`);
     }
     const manifest = readBundleManifest(folder);
+    if (headless && isBuiltInBundle(folder, root)) assertBundleRevision(folder, manifest);
     assertHostNames(folder, manifest, record);
     return { id: pluginIdOf(folder), folder, manifest };
   });

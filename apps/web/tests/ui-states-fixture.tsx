@@ -1,14 +1,14 @@
 import { PinIcon, MaximizeIcon } from "lucide-react";
 import { createRoot } from "react-dom/client";
-import { Badge, BadgeDisplayProvider, type BadgeTone } from "../src/ui/badge";
-import { Button } from "../src/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../src/ui/dropdown-menu";
-import { InteractiveItem } from "../src/ui/interactive-item";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../src/ui/select";
-import { Table, TableBody, TableCell, TableRow } from "../src/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../src/ui/tabs";
-import { Toggle } from "../src/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "../src/ui/toggle-group";
+import { Badge, BadgeDisplayProvider, type BadgeTone } from "@ragents/ui/ui/badge.tsx";
+import { Button } from "@ragents/ui/ui/button.tsx";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@ragents/ui/ui/dropdown-menu.tsx";
+import { InteractiveItem } from "@ragents/ui/ui/interactive-item.tsx";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ragents/ui/ui/select.tsx";
+import { Table, TableBody, TableCell, TableRow } from "@ragents/ui/ui/table.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ragents/ui/ui/tabs.tsx";
+import { Toggle } from "@ragents/ui/ui/toggle.tsx";
+import { ToggleGroup, ToggleGroupItem } from "@ragents/ui/ui/toggle-group.tsx";
 import "../src/ui/tailwind.css";
 
 const tones: readonly BadgeTone[] = ["success", "warning", "danger", "info", "neutral", "active"];

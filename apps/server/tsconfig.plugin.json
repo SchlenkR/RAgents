@@ -10,7 +10,7 @@
         "./src/*"
       ],
       "@ragents/web/ui": [
-        "../web/src/ui/index.ts"
+        "../../packages/ui/src/ui/index.ts"
       ],
       "@ragents/web/*": [
         "../web/src/*"
@@ -40,7 +40,7 @@
         "../../packages/workspace-executor/*"
       ],
       "@ragents/workflow": [
-        "./src/plugin-support/actor-programs/workflow/index.ts"
+        "../../packages/workflow/src/index.ts"
       ],
       "typebox/*": [
         "../../node_modules/typebox/build/*/index.d.mts"

@@ -86,7 +86,9 @@ The key covers the files of the package, everything the host installed into its
 `node_modules/@ragents` (the server SDK with the capability declarations the activating actor sees,
 the workflow SDK, the client SDK), the host build (TypeScript version, the lock file or the
 `package.json` of the installed package, and the sources of the check implementation), and the
-parameters of the call (backend entry, isolation, view entry point). A different file, another
+parameters of the call (backend entry, isolation, view entry point). For a view the key
+also includes every file under `packages/ui/src` and `packages/workflow/src`, even
+when the installed host itself lives under `node_modules`. A different file, another
 capability schema, or another host build is a different key and is checked afresh. A result is
 stored only if the check found no error, read no file outside the package except libraries below
 `node_modules` and files of the host, and saw no change of the package while it was built; the host

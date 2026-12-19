@@ -4,7 +4,7 @@ import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/
 import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection } from "../src/overview-model";
 import { workstationSecretKey } from "../src/settings";
 import type { ConnectionSnapshot, SessionStatus } from "../src/sessions";
-import { defaultAppearance } from "../../web/src/appearance-options";
+import { defaultAppearance } from "@ragents/ui/appearance-options.ts";
 import { session } from "./fixtures";
 
 const entries = [

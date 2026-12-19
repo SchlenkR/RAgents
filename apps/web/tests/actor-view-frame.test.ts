@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import { build } from "esbuild";
 import { chromium, type Page } from "playwright-core";
-import { frameContentSecurityPolicy, frameHtml as isolatedFrameHtml } from "../../../plugins/ragents.actor-programs/server/routes.ts";
+import { frameContentSecurityPolicy, frameHtml as isolatedFrameHtml } from "../../../plugins/ragents.actor-programs/server/frame.ts";
 import { tailwindPlugin } from "./tailwind-plugin";
 
 const bridgeScript = `

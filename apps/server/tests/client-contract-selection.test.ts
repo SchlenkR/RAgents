@@ -21,6 +21,7 @@ function diagnostics(files: Record<string, string>, base = root): string[] {
   const host = ts.createCompilerHost(options);
   const read = host.readFile.bind(host);
   const exists = host.fileExists.bind(host);
+  host.directoryExists = (name) => [...virtual.keys()].some((file) => file.startsWith(name + path.sep)) || ts.sys.directoryExists(name);
   host.readFile = (name) => virtual.get(name) ?? read(name);
   host.fileExists = (name) => virtual.has(name) || !name.startsWith(base) || name.includes("node_modules/") ? virtual.has(name) || exists(name) : false;
   host.getSourceFile = (name, version) => {
@@ -132,7 +133,7 @@ test("control lookup retains only the selected declaration and its type dependen
 
 test("selected UI declarations follow aliased reexports and recursive types without unrelated exports", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-selected-ui-"));
-  const folder = path.join(directory, "apps/web/src/actor-programs/client-ui");
+  const folder = path.join(directory, "packages/ui/src/actor-programs/client-ui");
   try {
     await mkdir(folder, { recursive: true });
     await Promise.all(Object.entries({

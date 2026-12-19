@@ -8,7 +8,7 @@ import { ACCESS_OPERATIONS, RUN_MARKER_ENV, hostDataDirectory, ragentsDataRoot, 
 import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract";
 import { WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client";
 import { FullAccessConfirmations } from "../../../plugins/ragents.workspace/client/full-access";
-import { ServerClient } from "../src/server-client";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 import { startStubServer } from "./fixtures";
 
 const CLIENT = "grant-workstation";

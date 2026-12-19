@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { contrastRules, paletteStylesheet, palettes, paletteTokens, type PaletteMode, type PaletteName } from "./palettes.ts";
 
-const target = new URL("../../apps/web/src/ui/palettes.css", import.meta.url);
+const target = new URL("../../packages/ui/src/ui/palettes.css", import.meta.url);
 const verbose = process.argv.includes("--report");
 const stylesheet = paletteStylesheet();
 

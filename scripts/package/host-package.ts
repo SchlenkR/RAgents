@@ -68,18 +68,19 @@ export const runHostCommand = (file: string, args: readonly string[], cwd: strin
   });
 
 export const HOST_PACKAGE_NAME = "@schlenkr/ragents";
+const packageName = (headless: boolean) => headless ? "@schlenkr/ragents-headless" : HOST_PACKAGE_NAME;
 
 /** What npm installs: the published package; RAGENTS_HOST_PACKAGE_SPEC puts a local .tgz in its place for tests. */
-export const hostPackageSpecifier = (version: string, environment: NodeJS.ProcessEnv = process.env): string =>
-  environment.RAGENTS_HOST_PACKAGE_SPEC?.trim() || `${HOST_PACKAGE_NAME}@${version}`;
+export const hostPackageSpecifier = (version: string, environment: NodeJS.ProcessEnv = process.env, headless = false): string =>
+  environment.RAGENTS_HOST_PACKAGE_SPEC?.trim() || `${packageName(headless)}@${version}`;
 
 /** One folder per version in the extension's storage; fetched versions stay. */
-export const hostPackageFolder = (storage: string, version: string): string => path.join(storage, "hosts", version);
+export const hostPackageFolder = (storage: string, version: string, headless = false): string => path.join(storage, headless ? "hosts-headless" : "hosts", version);
 
-const installedHostRoot = (folder: string): string => path.join(folder, "node_modules", ...HOST_PACKAGE_NAME.split("/"));
+const installedHostRoot = (folder: string, headless: boolean): string => path.join(folder, "node_modules", ...packageName(headless).split("/"));
 
 /** Fetches the host as an npm package into its own folder and returns its root. */
-export const installHostPackage = async (folder: string, specifier: string, environment: NodeJS.ProcessEnv, log: (line: string) => void): Promise<string> => {
+export const installHostPackage = async (folder: string, specifier: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, headless = false): Promise<string> => {
   const npm = findExecutable("npm", environment);
   if (!npm) {
     throw new Error("npm was not found in the PATH; without npm, the workstation cannot fetch the host. "
@@ -91,7 +92,7 @@ export const installHostPackage = async (folder: string, specifier: string, envi
   if (process.platform === "win32" && !node) throw new Error("node.exe was not found in the PATH; npm needs Node 22 to install the workstation host");
   const invocation = packageManagerInvocation("npm", args, { node, npmExecpath: environment.npm_execpath, locations: () => [npm] });
   await runHostCommand(process.platform === "win32" ? invocation.command : npm, invocation.args, folder, environment, log);
-  const root = installedHostRoot(folder);
+  const root = installedHostRoot(folder, headless);
   if (!isHostRoot(root)) throw new Error(`${specifier} did not leave a RAgents host in ${root}`);
   return root;
 };
@@ -99,7 +100,7 @@ export const installHostPackage = async (folder: string, specifier: string, envi
 /** The host of a version: the already fetched folder, otherwise an installation from npm. */
 export const ensureHostPackage = async (storage: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source?: HostPackageSource): Promise<string> => {
   if (!/^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(version)) throw new Error(`The server's host package version ${version} is not an exact npm version`);
-  const folder = hostPackageFolder(storage, version);
+  const folder = hostPackageFolder(storage, version, source?.download?.headless);
   const pending = fetchingHosts.get(folder);
   if (pending) return pending;
   const fetching = fetchHostPackage(folder, version, environment, log, source);
@@ -122,9 +123,10 @@ export const verifyHostIntegrity = (content: Uint8Array, integrity: string): voi
 
 /** Several clients on one machine share the folder: each installs into its own staging folder and moves it into place. */
 const fetchHostPackage = async (folder: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source?: HostPackageSource): Promise<string> => {
-  const installed = installedHostRoot(folder);
+  const headless = source?.download?.headless === true;
+  const installed = installedHostRoot(folder, headless);
   if (isHostRoot(installed)) return matchingHostVersion(installed, version);
-  const specifier = hostPackageSpecifier(version, environment);
+  const specifier = hostPackageSpecifier(version, environment, headless);
   const stagingParent = path.join(path.dirname(folder), `.staging-${process.pid}-${randomUUID()}`);
   const staging = path.join(stagingParent, path.basename(folder));
   log(`== Fetching host package ${specifier} into ${folder}`);
@@ -141,7 +143,7 @@ const fetchHostPackage = async (folder: string, version: string, environment: No
 
 const installStagedHost = async (staging: string, specifier: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source?: HostPackageSource): Promise<void> => {
   try {
-    await installHostPackage(staging, specifier, environment, log);
+    await installHostPackage(staging, specifier, environment, log, source?.download?.headless);
   } catch (npmFailure) {
     await rm(staging, { recursive: true, force: true });
     const cause = npmFailure instanceof Error ? npmFailure.message : String(npmFailure);
@@ -158,7 +160,7 @@ const installStagedHost = async (staging: string, specifier: string, version: st
       const tarball = path.join(staging, "host.tgz");
       await writeFile(tarball, content);
       try {
-        await installHostPackage(staging, tarball, environment, log);
+        await installHostPackage(staging, tarball, environment, log, download.headless);
       } finally {
         await rm(tarball, { force: true });
       }

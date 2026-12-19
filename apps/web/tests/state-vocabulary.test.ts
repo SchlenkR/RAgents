@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RunStateIcon } from "../src/ui/state-icon";
-import { connectionStateWord, runStateWord, type ConnectionStateName, type RunStateName } from "../src/ui/state-vocabulary";
-import { longTime, shortTime } from "../src/ui/relative-time";
+import { RunStateIcon } from "@ragents/ui/ui/state-icon.tsx";
+import { connectionStateWord, runStateWord, type ConnectionStateName, type RunStateName } from "@ragents/ui/ui/state-vocabulary.ts";
+import { longTime, shortTime } from "@ragents/ui/ui/relative-time.ts";
 import { connectionState, routeLabel } from "../src/panel/connection-state";
 import type { ConnectionState, ConnectionView } from "../src/panel/contract";
 

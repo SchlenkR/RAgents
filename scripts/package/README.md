@@ -13,6 +13,10 @@ so the host runs without a source checkout. Installing it gives you one command,
 npm install -g @schlenkr/ragents
 ```
 
+This package includes the web interface and is used by the VS Code extension.
+For an API-only server, install `@schlenkr/ragents-headless` instead.
+Install only one globally because both provide the `ragents` command.
+
 ## Commands
 
 - `call <method> [json-params|-] [--raw] [--profile <profile|path>]` - send one JSON-RPC request
@@ -44,10 +48,10 @@ npm install -g @schlenkr/ragents
   RAGENTS_TOKEN=<token> ragents connect https://ragents.example.com
   ```
 
-- `start <profile|path>` - start a profile shipped with the package (`core`, `developer`,
+- `start <profile|path> [--no-web]` - start a profile shipped with the package (`core`, `developer`,
   `showcase`), your own `ragents.config.<name>.ts` anywhere on disk, or a revision that `connect`
   already fetched, without asking the server. The web interface comes finished with the package,
-  the same for every profile; the web halves of the plugins load from their bundles.
+  the same for every profile. Add `--no-web` to use the HTTP API without serving the interface.
 
   ```sh
   ragents start developer
@@ -82,8 +86,8 @@ npm install -g @schlenkr/ragents
 
 - `run <folder> "<task>" [--agent <name>]` - start the host if none answers, bind a new run to the folder
   and wait until the turn is finished. Use `--agent` to choose an agent from `ragents.agents.list`,
-  or omit it for the profile default; the last line is always `run: <id>`. This host serves no web
-  interface - an agent does not need one; use `start` for that.
+  or omit it for the profile default. The last line is always `run: <id>`. A host started by
+  `run` serves the web interface by default. It also reuses a host started with `--no-web`.
 
   ```sh
   ragents run ~/projects/demo "Fix the type error in src/broken.ts"

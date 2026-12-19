@@ -13,9 +13,9 @@ Run `pnpm style-guide` at the repository root to preview its recipes offline.
   a registry; the bundles read React, contexts and building blocks from there. The stylesheet comes
   as `/ragents.css` from the server, compiled from `src/ui/tailwind.css` for the classes of the
   host and the bundles.
-- The chat building blocks come from the quassel library (npm `@schlenkr/quassel`); `src/chat/` only holds the connection to
-  the run and `QuasselHost` with the basic building blocks from `src/ui/` as slots. The design
-  tokens are in `src/ui/theme.css`, `src/ui/quassel.css` passes them on to quassel.
+- `@ragents/ui` supplies the shared controls, `QuasselHost` and the tokens under
+  `packages/ui/src/ui/`. `src/chat/` connects chats and links to a run. The page uses
+  `@ragents/rpc-client` and shares its client with plugins through `@ragents/web/rpc`.
 - `index.html` and `src/main.tsx` are the shared entry point for browser and VS Code runs.
   The build emits `run-panel.html` as an identical alias for the iframe host contract.
   `src/run-panel/` owns host integration, the inspection rail, and run composition; the
@@ -25,5 +25,5 @@ Run `pnpm style-guide` at the repository root to preview its recipes offline.
   `../vscode/dist/webview`. The extension supplies the HTML shell.
 
 It is built statically into `dist/` (`pnpm build:web`, including `host-web.json` with the sources
-of the build), and the server serves it. In a checkout the server does not start with a web that no
+of the build), and the server serves it. In a checkout a server with the interface enabled refuses a web that no
 longer matches its sources; `scripts/start.sh` then rebuilds it itself.

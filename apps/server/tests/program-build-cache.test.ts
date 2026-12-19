@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import { ProgramBuildCache, type BuildCacheLimits } from "../src/plugin-support/actor-programs/build-cache.ts";
+import { ProgramBuildCache, projectCacheKey, type BuildCacheLimits } from "../src/plugin-support/actor-programs/build-cache.ts";
 
 const limits: BuildCacheLimits = { entries: 16, bytes: 1024 * 1024 };
 
@@ -16,6 +16,23 @@ const fixture = async (t: TestContext, bounds: BuildCacheLimits = limits) => {
 const built = <T>(value: T, reusable = true) => async () => ({ value, reusable });
 
 const later = (milliseconds = 15) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+test("only client cache keys depend on shared controls, styles and workflow sources", async (t) => {
+  const { directory } = await fixture(t);
+  const key = (kind: string) => projectCacheKey(directory, { kind, files: [], sdk: [], extra: {} }, directory);
+  const backend = await key("backend");
+  const files = ["packages/ui/src/ui/button.tsx", "packages/ui/src/ui/frame.css", "packages/workflow/src/index.ts"];
+  for (const name of files) {
+    await mkdir(path.dirname(path.join(directory, name)), { recursive: true });
+    await writeFile(path.join(directory, name), "before");
+  }
+  for (const name of files) {
+    const before = await key("client");
+    await writeFile(path.join(directory, name), "after");
+    assert.notEqual(await key("client"), before, name);
+  }
+  assert.equal(await key("backend"), backend);
+});
 
 test("a reusable result is built once, stays after a restart, and is handed out as a copy", async (t) => {
   const { directory, cache } = await fixture(t);

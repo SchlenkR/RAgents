@@ -12,7 +12,7 @@ import { fauxAssistantMessage, fauxToolCall, registerFauxProvider, type Context 
 import { unrestrictedAccess, type JsonValue, type PluginRegistration } from "@ragents/engine";
 import { EXECUTOR_CONTRIBUTION_FILE, loadExecutorContribution } from "@ragents/workspace-executor";
 import { actorChatHistoryOf } from "../src/ragents/actor-chat-history.ts";
-import { RpcClient } from "../../web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { RpcDispatcher } from "../src/rpc/dispatcher.ts";
 import { RpcHttpTransport } from "../src/rpc/http-transport.ts";
 import { WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client.ts";

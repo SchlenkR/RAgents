@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readHostVersion, readPackageVersion } from "../../apps/server/src/host-version.ts";
 import { hostWebDirectory, hostWebProblem, isCheckout } from "../../apps/server/src/host-web.ts";
 import { runtimeLibraries } from "../../apps/server/src/plugin-support/actor-programs/runtime-libraries.ts";
-import { assertBundleRevision, readBundleManifest, sourceRevisionOf } from "../../apps/server/src/profile/bundle-manifest.ts";
+import { assertBundleRevision, BUNDLE_MANIFEST_FILE, bundleRevision, readBundleManifest, sourceRevisionOf } from "../../apps/server/src/profile/bundle-manifest.ts";
 import { builtInPluginFolders } from "../plugin/build-builtin-plugins.ts";
 import { WORKSPACE_TOOL_TARGETS, workspaceToolsPackageName } from "../../packages/workspace-executor/src/bundled-tools.ts";
 import { assertCleanCheckout, localPackageVersion, publishedToolDependencies } from "./local-package.ts";
@@ -16,6 +16,8 @@ import { packageManagerInvocation } from "./package-manager.ts";
 export const PACKAGE_NAME = "@schlenkr/ragents";
 /** The folder under dist/; the package name has a scope, the folder name stays plain. */
 export const PACKAGE_FOLDER = "ragents";
+export const HEADLESS_PACKAGE_NAME = "@schlenkr/ragents-headless";
+export const HEADLESS_PACKAGE_FOLDER = "ragents-headless";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -41,24 +43,32 @@ export const PACKAGE_ROOT_FILES: readonly (readonly [string, string])[] = [
   ["scripts/package/README.md", "README.md"],
 ];
 
-const ROOT_FILE_SOURCES = new Set(PACKAGE_ROOT_FILES.map(([source]) => source));
+const HEADLESS_README = "scripts/package/README-headless.md";
+const ROOT_FILE_SOURCES = new Set([HEADLESS_README, ...PACKAGE_ROOT_FILES.map(([source]) => source)]);
 const BUILD_ONLY_FILES = new Set(["scripts/package/build-package.ts", "scripts/package/publish-package.ts", "scripts/package/tools-package.ts", "scripts/package/local-package.ts"]);
 
-const skippedInPackage = (relative: string): boolean => SKIPPED_IN_PACKAGE.test(relative) || ROOT_FILE_SOURCES.has(relative) || BUILD_ONLY_FILES.has(relative);
+// These examples either contain a view or install the shared notebook with its view.
+const VIEW_EXAMPLES = /^(plugins|bundles)\/ragents\.reference\/(actors\/notebook|run-scripts\/(balcony-wizard|learning-afternoon|quick-note|run-roster|shared-actor-list|word-game))\//;
+
+const skippedInPackage = (relative: string, headless: boolean): boolean =>
+  SKIPPED_IN_PACKAGE.test(relative) || ROOT_FILE_SOURCES.has(relative) || BUILD_ONLY_FILES.has(relative)
+  || (headless && (/^(plugins|bundles)\/[^/]+\/web\//.test(relative) || VIEW_EXAMPLES.test(relative)));
 
 /** What the host loads at runtime: server, engine, the built web, the built-in bundles, plugin sources for contracts and the build tool, profiles and the scripts behind the subcommands; plus the types from declarationFolders. */
-export const packageContents = (root = repositoryRoot): readonly string[] => [
+export const packageContents = (root = repositoryRoot, headless = false): readonly string[] => [
   "apps/server/package.json",
   "apps/server/tsconfig.json",
   "apps/server/tsconfig.plugin.json",
   "apps/server/src",
-  "apps/web/package.json",
-  "apps/web/tsconfig.json",
-  "apps/web/tsconfig.plugin.json",
-  "apps/web/src",
-  "apps/web/dist",
+  ...headless ? [] : [
+    "apps/web/package.json",
+    "apps/web/tsconfig.json",
+    "apps/web/tsconfig.plugin.json",
+    "apps/web/src",
+    "apps/web/dist",
+  ],
   ...readdirSync(path.join(root, "packages"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !(headless && entry.name === "ui"))
     .flatMap((entry) => [`packages/${entry.name}/package.json`, `packages/${entry.name}/src`]),
   "bundles",
   "plugins",
@@ -84,6 +94,8 @@ export const declarationFolders = (root = repositoryRoot): readonly string[] =>
     .map((entry) => `packages/${entry.name}/dist`);
 
 /** What the host executes, bundles into a mini-app or reads when building a plugin. */
+// Only the view compiler, stylesheet builders and view templates load these libraries.
+const VIEW_DEPENDENCIES = new Set(["react", "react-dom", "@tailwindcss/node", "@tailwindcss/oxide", "eslint", "eslint-plugin-react-hooks", "typescript-eslint"]);
 const SCANNED = ["apps/server/src", "apps/web", "packages", "plugins", "scripts"];
 const PACKAGE_NAME_PATTERN = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 const SCAN_SKIPPED = new Set(["node_modules", "dist"]);
@@ -104,9 +116,9 @@ const files = async (folder: string, skippedFolders: ReadonlySet<string> = SKIPP
   return found;
 };
 
-const copyTo = async (source: string, target: string, packageRoot: string, skippedFolders?: ReadonlySet<string>): Promise<readonly string[]> => {
+const copyTo = async (source: string, target: string, packageRoot: string, headless: boolean, skippedFolders?: ReadonlySet<string>): Promise<readonly string[]> => {
   if (statSync(source).isFile()) {
-    if (skippedInPackage(packagePath(packageRoot, target))) return [];
+    if (skippedInPackage(packagePath(packageRoot, target), headless)) return [];
     await mkdir(path.dirname(target), { recursive: true });
     await copyFile(source, target);
     return [target];
@@ -114,7 +126,7 @@ const copyTo = async (source: string, target: string, packageRoot: string, skipp
   const copied: string[] = [];
   for (const file of await files(source, skippedFolders)) {
     const destination = path.join(target, path.relative(source, file));
-    if (skippedInPackage(packagePath(packageRoot, destination))) continue;
+    if (skippedInPackage(packagePath(packageRoot, destination), headless)) continue;
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(file, destination);
     copied.push(destination);
@@ -144,20 +156,21 @@ const packageNameOf = (specifier: string): string | undefined => {
 const declaredWebDependencies = (packageDirectory: string): readonly string[] => {
   const file = path.join(packageDirectory, "apps/web/package.json");
   const declared = (JSON.parse(readFileSync(file, "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {};
-  return Object.keys(declared);
+  return Object.keys(declared).filter((name) => packageNameOf(name) !== undefined);
 };
 
 /** The packages that the executed part of the package actually imports, plus the libraries linked at runtime
  * and those that the host's web offers to the web halves of third-party plugins. */
-export const requiredPackages = (packageDirectory: string): ReadonlyMap<string, string> => {
+export const requiredPackages = (packageDirectory: string, headless = false): ReadonlyMap<string, string> => {
   const sources = new Map<string, string>();
-  for (const name of runtimeLibraries) sources.set(name, "plugins/ragents.actor-programs (linked at runtime)");
-  for (const name of declaredWebDependencies(packageDirectory)) sources.set(name, "apps/web/package.json (for the web halves of the plugins)");
+  for (const name of runtimeLibraries(headless)) sources.set(name, "plugins/ragents.actor-programs (linked at runtime)");
+  for (const name of headless ? [] : declaredWebDependencies(packageDirectory)) sources.set(name, "apps/web/package.json (for the web halves of the plugins)");
   for (const folder of scanRoots(packageDirectory)) {
     for (const file of scannedFiles(folder)) {
       const content = readFileSync(file, "utf8");
       for (const match of [...content.matchAll(IMPORT_PATTERN), ...content.matchAll(HOST_PACKAGE_PATTERN)]) {
         const name = packageNameOf(match[1]!);
+        if (headless && name && VIEW_DEPENDENCIES.has(name)) continue;
         if (name && !sources.has(name)) sources.set(name, path.relative(packageDirectory, file));
       }
     }
@@ -230,7 +243,9 @@ const assertBuiltInBundles = (root: string): void => {
   for (const folder of builtInPluginFolders(path.join(root, "plugins"))) {
     const bundle = path.join(root, "bundles", path.basename(folder));
     if (!statSync(bundle, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`The bundle ${bundle} is missing; run pnpm build:plugins first`);
-    if (readBundleManifest(bundle).sourceRevision !== sourceRevisionOf(folder)) throw new Error(`The bundle ${bundle} no longer matches ${folder}; run pnpm build:plugins first`);
+    const manifest = readBundleManifest(bundle);
+    assertBundleRevision(bundle, manifest);
+    if (manifest.sourceRevision !== sourceRevisionOf(folder)) throw new Error(`The bundle ${bundle} no longer matches ${folder}; run pnpm build:plugins first`);
   }
 };
 
@@ -248,37 +263,56 @@ const copyDeclarations = async (root: string, target: string): Promise<readonly 
   return copied;
 };
 
-export const buildPackage = async (target: string, root = repositoryRoot, version = readPackageVersion(root), toolDependencies?: Readonly<Record<string, string>>): Promise<BuiltPackage> => {
+const writeServerManifests = async (root: string, target: string, id: string): Promise<void> => {
+  const bundle = path.join(target, "bundles", id);
+  const original = readBundleManifest(path.join(root, "bundles", id));
+  const manifest = {
+    ...original,
+    web: undefined,
+    hostNames: { server: original.hostNames.server, web: {} },
+    exports: { server: original.exports.server, web: {} },
+    assets: original.assets.filter((asset) => statSync(path.join(bundle, asset), { throwIfNoEntry: false })),
+    revision: bundleRevision(bundle),
+  };
+  await writeFile(path.join(bundle, BUNDLE_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+  const file = path.join(target, "plugins", id, "ragents-plugin.json");
+  const description = JSON.parse(readFileSync(file, "utf8"));
+  if (description.exports?.web) {
+    const server = { ...description, exports: { server: description.exports.server } };
+    await writeFile(file, `${JSON.stringify(server, null, 2)}\n`);
+  }
+};
+
+export const buildPackage = async (
+  target: string,
+  root = repositoryRoot,
+  version = readPackageVersion(root),
+  toolDependencies?: Readonly<Record<string, string>>,
+  headless = false,
+): Promise<BuiltPackage> => {
   assertBuiltInBundles(root);
-  assertHostWeb(root);
+  if (!headless) assertHostWeb(root);
   await rm(target, { recursive: true, force: true });
   await mkdir(target, { recursive: true });
-  let fileCount = 0;
-  let byteSize = 0;
-  for (const entry of packageContents(root)) {
-    // A bundle is fully built and goes into the package completely, including an asset folder named dist.
-    const copied = await copyTo(path.join(root, entry), path.join(target, entry), target, entry === "bundles" ? new Set() : undefined);
-    fileCount += copied.length;
-    for (const file of copied) byteSize += statSync(file).size;
+  const copied: string[] = [];
+  for (const entry of packageContents(root, headless)) {
+    // A built bundle can have an asset folder named dist.
+    copied.push(...await copyTo(path.join(root, entry), path.join(target, entry), target, headless, entry === "bundles" ? new Set() : undefined));
   }
   for (const folder of builtInPluginFolders(path.join(root, "plugins"))) {
     const bundle = path.join(target, "bundles", path.basename(folder));
+    if (headless) await writeServerManifests(root, target, path.basename(folder));
     assertBundleRevision(bundle, readBundleManifest(bundle));
   }
-  for (const file of await copyDeclarations(root, target)) {
-    fileCount += 1;
-    byteSize += statSync(file).size;
-  }
+  copied.push(...await copyDeclarations(root, target));
   for (const [source, packaged] of PACKAGE_ROOT_FILES) {
     const destination = path.join(target, packaged);
-    await mkdir(path.dirname(destination), { recursive: true });
-    await copyFile(path.join(root, source), destination);
-    fileCount += 1;
-    byteSize += statSync(destination).size;
+    await copyFile(path.join(root, headless && packaged === "README.md" ? HEADLESS_README : source), destination);
+    copied.push(destination);
   }
   const flattened: string[] = [];
   const dependencies: Record<string, string> = {};
-  const required = [...requiredPackages(target).keys()];
+  const required = [...requiredPackages(target, headless).keys()];
   const typings = required
     .map(typingsPackageOf)
     .filter((name): name is string => name !== undefined && !required.includes(name) && foundVersions(name, root).length > 0);
@@ -288,9 +322,9 @@ export const buildPackage = async (target: string, root = repositoryRoot, versio
     dependencies[name] = versions.at(-1)!;
   }
   const manifest = {
-    name: PACKAGE_NAME,
+    name: headless ? HEADLESS_PACKAGE_NAME : PACKAGE_NAME,
     version,
-    description: "RAgents host: server, engine, plugins and tools without a source checkout",
+    description: headless ? "RAgents host for JSON-RPC and the command line without the web interface" : "RAgents host: server, engine, plugins and tools without a source checkout",
     keywords: [...PACKAGE_KEYWORDS],
     homepage: "https://schlenkr.github.io/RAgents/",
     bugs: { url: `${REPOSITORY_URL}/issues` },
@@ -303,12 +337,16 @@ export const buildPackage = async (target: string, root = repositoryRoot, versio
     publishConfig: { access: "public" },
     dependencies,
     optionalDependencies: toolDependencies ?? Object.fromEntries(WORKSPACE_TOOL_TARGETS.map((target) => [workspaceToolsPackageName(target), version])),
-    ragents: { hostVersion: readHostVersion(root) },
+    ragents: {
+      hostVersion: readHostVersion(root),
+      headless,
+    },
   };
   const manifestFile = path.join(target, "package.json");
   await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
-  fileCount += 1;
-  byteSize += statSync(manifestFile).size;
+  copied.push(manifestFile);
+  const fileCount = copied.length;
+  const byteSize = copied.reduce((total, file) => total + statSync(file).size, 0);
   return { directory: target, manifest, fileCount, byteSize, flattened };
 };
 
@@ -320,19 +358,21 @@ const main = async (): Promise<void> => {
   if (local) assertCleanCheckout(repositoryRoot);
   const version = local ? localPackageVersion(readPackageVersion(), readHostVersion()) : readPackageVersion();
   const toolDependencies = local ? publishedToolDependencies(repositoryRoot) : undefined;
-  const target = path.join(repositoryRoot, "dist", PACKAGE_FOLDER);
-  const built = await buildPackage(target, repositoryRoot, version, toolDependencies);
-  console.log(`== Package ${PACKAGE_NAME}@${built.manifest.version as string} in ${built.directory}`);
-  console.log(`== Host version ${(built.manifest.ragents as { hostVersion: string }).hostVersion}`);
-  console.log(`== ${built.fileCount} files, ${(built.byteSize / 1024 / 1024).toFixed(1)} MB, ${Object.keys(built.manifest.dependencies as object).length} dependencies`);
-  for (const [name, version] of Object.entries(built.manifest.dependencies as Record<string, string>)) console.log(`   ${name}@${version}`);
-  for (const entry of built.flattened) console.log(`== Multiple versions flattened: ${entry}`);
-  for (const [name, toolVersion] of Object.entries(built.manifest.optionalDependencies as Record<string, string>)) console.log(`== Workstation tools ${name}@${toolVersion}`);
-  if (!pack) return;
-  const invocation = packageManagerInvocation("npm", ["pack", "--pack-destination", path.dirname(built.directory)]);
-  const packed = spawnSync(invocation.command, invocation.args, { cwd: built.directory, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  if (packed.status !== 0) throw new Error(`npm pack ended with code ${packed.status}`);
-  console.log(`== Archive ${path.join(path.dirname(built.directory), packed.stdout.trim().split("\n").at(-1) ?? "")}`);
+  for (const headless of [false, true]) {
+    const target = path.join(repositoryRoot, "dist", headless ? HEADLESS_PACKAGE_FOLDER : PACKAGE_FOLDER);
+    const built = await buildPackage(target, repositoryRoot, version, toolDependencies, headless);
+    console.log(`== Package ${built.manifest.name as string}@${built.manifest.version as string} in ${built.directory}`);
+    console.log(`== Host version ${(built.manifest.ragents as { hostVersion: string }).hostVersion}`);
+    console.log(`== ${built.fileCount} files, ${(built.byteSize / 1024 / 1024).toFixed(1)} MB, ${Object.keys(built.manifest.dependencies as object).length} dependencies`);
+    for (const [name, version] of Object.entries(built.manifest.dependencies as Record<string, string>)) console.log(`   ${name}@${version}`);
+    for (const entry of built.flattened) console.log(`== Multiple versions flattened: ${entry}`);
+    for (const [name, toolVersion] of Object.entries(built.manifest.optionalDependencies as Record<string, string>)) console.log(`== Workstation tools ${name}@${toolVersion}`);
+    if (!pack) continue;
+    const invocation = packageManagerInvocation("npm", ["pack", "--pack-destination", path.dirname(built.directory)]);
+    const packed = spawnSync(invocation.command, invocation.args, { cwd: built.directory, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+    if (packed.status !== 0) throw new Error(`npm pack ended with code ${packed.status}`);
+    console.log(`== Archive ${path.join(path.dirname(built.directory), packed.stdout.trim().split("\n").at(-1) ?? "")}`);
+  }
 };
 
 const moduleUrl: string | undefined = import.meta.url;

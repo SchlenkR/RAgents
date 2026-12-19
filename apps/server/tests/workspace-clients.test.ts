@@ -6,7 +6,7 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { createAccessContext, DomainError, Journal, MethodContributionRegistry, Orchestration, RPC_ERROR_CODES, RpcError, StartOptionContributionRegistry, type MethodConnection, type PluginHost } from "@ragents/engine";
 import { RUN_MARKER_ENV, WORKSPACE_EXECUTOR_VERSION } from "@ragents/workspace-executor";
-import { RpcClient } from "../../web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_CLIENT_DELETE_OPERATION, WORKSPACE_CLIENT_STOP_OPERATION, workspaceClientContracts, workspaceContracts } from "../../../plugins/ragents.workspace/contract.ts";
 import { workspaceBindingOption } from "../../../plugins/ragents.workspace/server/binding.ts";
 import { assertMayRegister, clientMethods, WorkspaceClientRegistry, type WorkstationSignIn } from "../../../plugins/ragents.workspace/server/clients.ts";

@@ -8181,93 +8181,9 @@ export declare function useAppState(): Readonly<AppState>;
 
 ## Type contract of the mini-app UI
 
-Entry point: apps/web/src/actor-programs/client-ui/contracts.d.ts. All locally referenced type files follow automatically; TypeScript generates declarations from implementation files. External standard types such as React and DOM belong to their libraries. In the app package, these building blocks are available for regular import as @ragents/client/ui; context and useAppState are imported from @ragents/client.
+Entry point: packages/ui/src/actor-programs/client-ui/contracts.d.ts. All locally referenced type files follow automatically; TypeScript generates declarations from implementation files. External standard types such as React and DOM belong to their libraries. In the app package, these building blocks are available for regular import as @ragents/client/ui; context and useAppState are imported from @ragents/client.
 
-#### apps/server/src/plugin-support/actor-programs/workflow/index.d.ts
-
-```typescript
-export type WorkflowStatus = "pending" | "active" | "done" | "blocked";
-export interface WorkflowItem {
-    label: string;
-    status?: WorkflowStatus | "skipped";
-    detail?: string;
-}
-export interface WorkflowDefinition {
-    id: string;
-    title: string;
-    roles: Readonly<Record<string, {
-        title: string;
-        prompt?: string;
-    }>>;
-    steps: readonly {
-        id: string;
-        title: string;
-        role: string;
-        goal: string;
-        prompt?: string;
-        completion: {
-            source: "agent" | "service" | "operator";
-            description: string;
-        };
-        freedom: {
-            mode: "fixed" | "extend";
-            description: string;
-            allowSkip?: boolean;
-            maxItems?: number;
-        };
-        expansion?: {
-            source: string;
-            role: string;
-            mode: "parallel";
-            maxConcurrent: number;
-        };
-    }[];
-    transitions: readonly {
-        from: string;
-        to: string;
-        condition?: string;
-        kind?: "return";
-    }[];
-}
-export interface WorkflowStepState {
-    status: WorkflowStatus;
-    detail?: string;
-    items?: readonly WorkflowItem[];
-}
-export interface WorkflowState {
-    steps: Readonly<Record<string, WorkflowStepState>>;
-    expansions?: Readonly<Record<string, readonly {
-        id: string;
-        title: string;
-        status?: WorkflowStatus;
-        detail?: string;
-        items: readonly WorkflowItem[];
-    }[]>>;
-}
-export interface WorkflowGraph {
-    nodes: {
-        id: string;
-        label: string;
-        detail?: string;
-        status: WorkflowStatus;
-        kind: "actor" | "agent" | "service";
-        items?: readonly WorkflowItem[];
-    }[];
-    edges: {
-        id: string;
-        source: string;
-        target: string;
-        label?: string;
-        kind?: "return";
-    }[];
-}
-export declare function validatePromptReference(value: unknown): void;
-export declare function defineWorkflow<const Definition extends WorkflowDefinition>(definition: Definition): Definition;
-export declare function workflowInstructions(definition: WorkflowDefinition, role: string, readPrompt: (reference: string) => Promise<string>): Promise<string>;
-export declare function workflowGraph(definition: WorkflowDefinition, state: WorkflowState): WorkflowGraph;
-```
-
-#### apps/web/src/actor-programs/client-ui/chat-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/chat-contracts.d.ts
 
 ```typescript
 export type Role = "user" | "assistant" | "thinking" | "tool" | "system" | "action";
@@ -8338,7 +8254,7 @@ export interface Message {
 }
 ```
 
-#### apps/web/src/actor-programs/client-ui/contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/contracts.d.ts
 
 ```typescript
 import type { ReactElement, ReactNode } from "react";
@@ -8430,7 +8346,7 @@ export declare function ChatInput(props: ChatInputProps): ReactElement;
 export declare function Markdown(props: { text: string }): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/file-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/file-contracts.d.ts
 
 ```typescript
 import type { ReactElement } from "react";
@@ -8454,7 +8370,7 @@ export interface FilePickerProps {
 export declare function FilePicker(props: FilePickerProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/flow-diagram-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/flow-diagram-contracts.d.ts
 
 ```typescript
 import type { ReactElement } from "react";
@@ -8486,7 +8402,7 @@ export interface FlowDiagramProps {
 export declare function FlowDiagram(props: FlowDiagramProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/form-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/form-contracts.d.ts
 
 ```typescript
 import type { ReactElement } from "react";
@@ -8529,7 +8445,7 @@ export interface FormProps {
 export declare function Form(props: FormProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/layout-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/layout-contracts.d.ts
 
 ```typescript
 import type { ReactElement, ReactNode } from "react";
@@ -8567,7 +8483,7 @@ export declare function Stack(props: StackProps): ReactElement;
 export declare function Grid(props: GridProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/message-list-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/message-list-contracts.d.ts
 
 ```typescript
 import type { ReactElement, ReactNode } from "react";
@@ -8605,7 +8521,7 @@ export interface MessageListProps {
 export declare function MessageList(props: MessageListProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/table-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/table-contracts.d.ts
 
 ```typescript
 import type { ReactElement, ReactNode } from "react";
@@ -8651,7 +8567,7 @@ export type DataTableProps<Row> = DataTableBaseProps<Row> & (
 export declare function DataTable<Row>(props: DataTableProps<Row>): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/viewer-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/viewer-contracts.d.ts
 
 ```typescript
 import type { ReactElement } from "react";
@@ -8693,11 +8609,11 @@ export declare function DocumentViewer(props: DocumentViewerProps): ReactElement
 export declare function DiffViewer(props: DiffViewerProps): ReactElement;
 ```
 
-#### apps/web/src/actor-programs/client-ui/workflow-diagram-contracts.d.ts
+#### packages/ui/src/actor-programs/client-ui/workflow-diagram-contracts.d.ts
 
 ```typescript
 import type { ReactElement } from "react";
-import type { WorkflowDefinition, WorkflowState } from "../../../../server/src/plugin-support/actor-programs/workflow/index";
+import type { WorkflowDefinition, WorkflowState } from "../../../../workflow/src/index";
 import type { FlowDiagramProps } from "./flow-diagram-contracts";
 
 export interface WorkflowDiagramProps extends Omit<FlowDiagramProps, "nodes" | "edges"> {
@@ -8708,7 +8624,7 @@ export interface WorkflowDiagramProps extends Omit<FlowDiagramProps, "nodes" | "
 export declare function WorkflowDiagram(props: WorkflowDiagramProps): ReactElement;
 ```
 
-#### apps/web/src/ui/alert.d.ts
+#### packages/ui/src/ui/alert.d.ts
 
 ```typescript
 import * as React from "react";
@@ -8723,7 +8639,7 @@ declare function AlertAction({ className, ...props }: React.ComponentProps<"div"
 export { Alert, AlertTitle, AlertDescription, AlertAction };
 ```
 
-#### apps/web/src/ui/badge.d.ts
+#### packages/ui/src/ui/badge.d.ts
 
 ```typescript
 import { type ReactNode } from "react";
@@ -8744,7 +8660,7 @@ declare function Badge({ className, variant, tone, render, ...props }: useRender
 export { Badge, BadgeDisplayProvider, badgeVariants, type BadgeTone };
 ```
 
-#### apps/web/src/ui/button.d.ts
+#### packages/ui/src/ui/button.d.ts
 
 ```typescript
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
@@ -8758,7 +8674,7 @@ declare function Button({ className, variant, size, shape, ...props }: ButtonPri
 export { Button, buttonVariants };
 ```
 
-#### apps/web/src/ui/card.d.ts
+#### packages/ui/src/ui/card.d.ts
 
 ```typescript
 import * as React from "react";
@@ -8775,7 +8691,7 @@ declare function CardFooter({ className, ...props }: React.ComponentProps<"div">
 export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent, };
 ```
 
-#### apps/web/src/ui/checkbox.d.ts
+#### packages/ui/src/ui/checkbox.d.ts
 
 ```typescript
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
@@ -8783,7 +8699,7 @@ declare function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props)
 export { Checkbox };
 ```
 
-#### apps/web/src/ui/choice-select.d.ts
+#### packages/ui/src/ui/choice-select.d.ts
 
 ```typescript
 import type { ControlSize } from "./control-size";
@@ -8804,7 +8720,7 @@ declare function ChoiceSelect<Value extends string>({ label, options, value, onV
 export { ChoiceSelect };
 ```
 
-#### apps/web/src/ui/combobox.d.ts
+#### packages/ui/src/ui/combobox.d.ts
 
 ```typescript
 import * as React from "react";
@@ -8833,7 +8749,7 @@ declare function ComboboxSeparator({ className, ...props }: ComboboxPrimitive.Se
 export { Combobox, ComboboxContent, ComboboxGroup, ComboboxItem, ComboboxLabel, ComboboxSeparator, ComboboxTrigger, ComboboxValue };
 ```
 
-#### apps/web/src/ui/control-size.d.ts
+#### packages/ui/src/ui/control-size.d.ts
 
 ```typescript
 export type ControlSize = "xs" | "sm" | "default" | "lg";
@@ -8857,7 +8773,7 @@ export declare const controlSizes: {
 };
 ```
 
-#### apps/web/src/ui/data-grid-model.d.ts
+#### packages/ui/src/ui/data-grid-model.d.ts
 
 ```typescript
 import type { ColumnDef } from "@tanstack/react-table";
@@ -8871,7 +8787,7 @@ export declare function gridColumnSizes<T>(columns: readonly DataGridColumn<T>[]
 };
 ```
 
-#### apps/web/src/ui/data-grid.d.ts
+#### packages/ui/src/ui/data-grid.d.ts
 
 ```typescript
 import * as React from "react";
@@ -8920,7 +8836,7 @@ export interface DataGridProps<T> {
 export declare function DataGrid<T>(props: DataGridProps<T>): React.JSX.Element;
 ```
 
-#### apps/web/src/ui/detail-row.d.ts
+#### packages/ui/src/ui/detail-row.d.ts
 
 ```typescript
 import type { ReactNode } from "react";
@@ -8931,7 +8847,7 @@ export declare function DetailRow({ label, explanation, children }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/dialog.d.ts
+#### packages/ui/src/ui/dialog.d.ts
 
 ```typescript
 import * as React from "react";
@@ -8969,7 +8885,7 @@ declare function DialogDescription({ className, ...props }: DialogPrimitive.Desc
 export { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger, };
 ```
 
-#### apps/web/src/ui/dropdown-menu.d.ts
+#### packages/ui/src/ui/dropdown-menu.d.ts
 
 ```typescript
 import { type PopupHeading } from "./popup-header";
@@ -9004,7 +8920,7 @@ declare function DropdownMenuShortcut({ className, ...props }: React.ComponentPr
 export { DropdownMenu, DropdownMenuPortal, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, };
 ```
 
-#### apps/web/src/ui/empty.d.ts
+#### packages/ui/src/ui/empty.d.ts
 
 ```typescript
 import { type VariantProps } from "class-variance-authority";
@@ -9020,7 +8936,7 @@ declare function EmptyContent({ className, ...props }: React.ComponentProps<"div
 export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, };
 ```
 
-#### apps/web/src/ui/field.d.ts
+#### packages/ui/src/ui/field.d.ts
 
 ```typescript
 import { type VariantProps } from "class-variance-authority";
@@ -9049,7 +8965,7 @@ declare function FieldError({ className, children, errors, ...props }: React.Com
 export { Field, FieldLabel, FieldDescription, FieldError, FieldGroup, FieldLegend, FieldSeparator, FieldSet, FieldContent, FieldTitle, };
 ```
 
-#### apps/web/src/ui/filter-select.d.ts
+#### packages/ui/src/ui/filter-select.d.ts
 
 ```typescript
 import type { ControlSize } from "./control-size";
@@ -9074,7 +8990,7 @@ declare function FilterSelect({ label, options, value, onValueChange, size, sear
 export { FilterSelect };
 ```
 
-#### apps/web/src/ui/header-label.d.ts
+#### packages/ui/src/ui/header-label.d.ts
 
 ```typescript
 import type { ReactNode } from "react";
@@ -9092,7 +9008,7 @@ declare function HeaderLabel({ children, className, collapse, working }: {
 export { HeaderLabel, ProcessingDot };
 ```
 
-#### apps/web/src/ui/HeaderDropdown.d.ts
+#### packages/ui/src/ui/HeaderDropdown.d.ts
 
 ```typescript
 import { type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react";
@@ -9122,7 +9038,7 @@ export declare function HeaderDropdown({ open, onOpenChange, label, heading, hea
 export {};
 ```
 
-#### apps/web/src/ui/image-preview-group.d.ts
+#### packages/ui/src/ui/image-preview-group.d.ts
 
 ```typescript
 import { type ReactNode } from "react";
@@ -9131,7 +9047,7 @@ export declare function ImagePreviewGroup({ children }: {
 }): string | number | bigint | boolean | import("react").JSX.Element | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined;
 ```
 
-#### apps/web/src/ui/image-viewer.d.ts
+#### packages/ui/src/ui/image-viewer.d.ts
 
 ```typescript
 import { type ComponentProps, type RefObject } from "react";
@@ -9150,7 +9066,7 @@ export interface ImagePreviewProps extends Omit<ComponentProps<"img">, "src"> {
 export declare function ImagePreview({ fileName, className, alt, ...props }: ImagePreviewProps): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/index.d.ts
+#### packages/ui/src/ui/index.d.ts
 
 ```typescript
 export { cn } from "cn";
@@ -9204,7 +9120,7 @@ export { SvgEdge, type SvgEdgeProps } from "./SvgEdge";
 export { useFileInput } from "./useFileInput";
 ```
 
-#### apps/web/src/ui/input.d.ts
+#### packages/ui/src/ui/input.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9215,7 +9131,7 @@ declare function Input({ className, type, size, ...props }: Omit<React.Component
 export { Input };
 ```
 
-#### apps/web/src/ui/interactive-item.d.ts
+#### packages/ui/src/ui/interactive-item.d.ts
 
 ```typescript
 import { useRender } from "@base-ui/react/use-render";
@@ -9224,7 +9140,7 @@ export declare function InteractiveItem({ className, framed, render, ...props }:
 }): import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>>;
 ```
 
-#### apps/web/src/ui/label.d.ts
+#### packages/ui/src/ui/label.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9232,7 +9148,7 @@ declare function Label({ className, ...props }: React.ComponentProps<"label">): 
 export { Label };
 ```
 
-#### apps/web/src/ui/ListDetail.d.ts
+#### packages/ui/src/ui/ListDetail.d.ts
 
 ```typescript
 import { type ReactNode } from "react";
@@ -9263,7 +9179,7 @@ export interface ListDetailProps {
 export declare function ListDetail({ label, items, selectedId, onSelect, disabled, toolbar, detailHeader, children, detailFooter, emptyState, detailLabel, className }: ListDetailProps): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/overflow-tabs.d.ts
+#### packages/ui/src/ui/overflow-tabs.d.ts
 
 ```typescript
 import type { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
@@ -9302,7 +9218,7 @@ declare function OverflowTabsList({ items, iconOnly, fit, className, listClassNa
 export { OverflowTabs, OverflowTabsList };
 ```
 
-#### apps/web/src/ui/popover.d.ts
+#### packages/ui/src/ui/popover.d.ts
 
 ```typescript
 import { type PopupHeading } from "./popup-header";
@@ -9322,7 +9238,7 @@ declare function PopoverDescription({ className, ...props }: PopoverPrimitive.De
 export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger, };
 ```
 
-#### apps/web/src/ui/popup-header.d.ts
+#### packages/ui/src/ui/popup-header.d.ts
 
 ```typescript
 import type { ReactElement, ReactNode, Ref } from "react";
@@ -9338,7 +9254,7 @@ export declare function PopupHeader({ heading, headerActions, closeLabel, closeR
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/progress.d.ts
+#### packages/ui/src/ui/progress.d.ts
 
 ```typescript
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
@@ -9350,7 +9266,7 @@ declare function ProgressValue({ className, ...props }: ProgressPrimitive.Value.
 export { Progress, ProgressTrack, ProgressIndicator, ProgressLabel, ProgressValue, };
 ```
 
-#### apps/web/src/ui/radio-group.d.ts
+#### packages/ui/src/ui/radio-group.d.ts
 
 ```typescript
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
@@ -9360,7 +9276,7 @@ declare function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Pro
 export { RadioGroup, RadioGroupItem };
 ```
 
-#### apps/web/src/ui/relative-time.d.ts
+#### packages/ui/src/ui/relative-time.d.ts
 
 ```typescript
 /** The time in the list: now, 5min, 3h, 2d, from seven days on the date. Without "ago", without a special case for yesterday. */
@@ -9369,7 +9285,7 @@ export declare const shortTime: (at: number, now?: number) => string;
 export declare const longTime: (at: number, now?: number) => string;
 ```
 
-#### apps/web/src/ui/robot-head-icon.d.ts
+#### packages/ui/src/ui/robot-head-icon.d.ts
 
 ```typescript
 /** A filled robot head on the 24 px icon grid, reduced from the product logo; it takes the text color. */
@@ -9378,7 +9294,7 @@ export declare function RobotHeadIcon({ className }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/search-input.d.ts
+#### packages/ui/src/ui/search-input.d.ts
 
 ```typescript
 import { type ComponentProps, type Ref } from "react";
@@ -9396,7 +9312,7 @@ export declare function SearchInput({ className, icon, plain, inputRef, onValueC
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/SectionLabel.d.ts
+#### packages/ui/src/ui/SectionLabel.d.ts
 
 ```typescript
 import type { ComponentProps } from "react";
@@ -9409,7 +9325,7 @@ export declare function SectionHeading({ title, className }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/select.d.ts
+#### packages/ui/src/ui/select.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9432,7 +9348,7 @@ declare function SelectScrollDownButton({ className, ...props }: React.Component
 export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, };
 ```
 
-#### apps/web/src/ui/separator.d.ts
+#### packages/ui/src/ui/separator.d.ts
 
 ```typescript
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
@@ -9440,7 +9356,7 @@ declare function Separator({ className, orientation, ...props }: SeparatorPrimit
 export { Separator };
 ```
 
-#### apps/web/src/ui/setting-row.d.ts
+#### packages/ui/src/ui/setting-row.d.ts
 
 ```typescript
 import type { ReactNode } from "react";
@@ -9451,21 +9367,21 @@ export declare function SettingRow({ label, description, children }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/skeleton.d.ts
+#### packages/ui/src/ui/skeleton.d.ts
 
 ```typescript
 declare function Skeleton({ className, ...props }: React.ComponentProps<"div">): import("react").JSX.Element;
 export { Skeleton };
 ```
 
-#### apps/web/src/ui/spinner.d.ts
+#### packages/ui/src/ui/spinner.d.ts
 
 ```typescript
 declare function Spinner({ className, ...props }: React.ComponentProps<"svg">): import("react").JSX.Element;
 export { Spinner };
 ```
 
-#### apps/web/src/ui/startup-notice.d.ts
+#### packages/ui/src/ui/startup-notice.d.ts
 
 ```typescript
 import type { ReactNode } from "react";
@@ -9483,7 +9399,7 @@ export declare function StartupNotice({ children, className, state }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/state-icon.d.ts
+#### packages/ui/src/ui/state-icon.d.ts
 
 ```typescript
 import { type ConnectionStateName, type RunStateName } from "./state-vocabulary";
@@ -9502,7 +9418,7 @@ export declare function ConnectionStateIcon({ state, className }: {
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/state-vocabulary.d.ts
+#### packages/ui/src/ui/state-vocabulary.d.ts
 
 ```typescript
 /** The vocabulary of all pages: exactly one word per state, which appears in the panel only as accessible text. */
@@ -9513,7 +9429,7 @@ export declare const runStateWord: (state: RunStateName, open?: number) => strin
 export declare const connectionStateWord: (state: ConnectionStateName) => string;
 ```
 
-#### apps/web/src/ui/stop-button.d.ts
+#### packages/ui/src/ui/stop-button.d.ts
 
 ```typescript
 import { SquareIcon } from "lucide-react";
@@ -9528,7 +9444,7 @@ export declare function StopButton({ label, busy, className, title, ...props }: 
 }): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/SvgEdge.d.ts
+#### packages/ui/src/ui/SvgEdge.d.ts
 
 ```typescript
 export interface SvgEdgeProps {
@@ -9545,7 +9461,7 @@ export interface SvgEdgeProps {
 export declare function SvgEdge({ d, arrow, lineStyle, tone, active }: SvgEdgeProps): import("react").JSX.Element;
 ```
 
-#### apps/web/src/ui/switch.d.ts
+#### packages/ui/src/ui/switch.d.ts
 
 ```typescript
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
@@ -9555,7 +9471,7 @@ declare function Switch({ className, size, ...props }: SwitchPrimitive.Root.Prop
 export { Switch };
 ```
 
-#### apps/web/src/ui/table-widths.d.ts
+#### packages/ui/src/ui/table-widths.d.ts
 
 ```typescript
 export interface TableColumnDefinition {
@@ -9573,7 +9489,7 @@ export declare const tableColumnMinimum: (column: TableColumnDefinition) => numb
 export declare const tableColumnWidth: (column: TableColumnDefinition, widths: TableColumnWidths) => number;
 ```
 
-#### apps/web/src/ui/table.d.ts
+#### packages/ui/src/ui/table.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9599,7 +9515,7 @@ export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableC
 export type { TableColumnDefinition } from "./table-widths";
 ```
 
-#### apps/web/src/ui/tabs.d.ts
+#### packages/ui/src/ui/tabs.d.ts
 
 ```typescript
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
@@ -9611,7 +9527,7 @@ declare function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props)
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabsTriggerClass };
 ```
 
-#### apps/web/src/ui/textarea.d.ts
+#### packages/ui/src/ui/textarea.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9622,7 +9538,7 @@ declare function Textarea({ className, size, rows, ...props }: React.ComponentPr
 export { Textarea };
 ```
 
-#### apps/web/src/ui/toggle-group.d.ts
+#### packages/ui/src/ui/toggle-group.d.ts
 
 ```typescript
 import * as React from "react";
@@ -9637,7 +9553,7 @@ declare function ToggleGroupItem({ className, ...props }: TogglePrimitive.Props)
 export { ToggleGroup, ToggleGroupItem };
 ```
 
-#### apps/web/src/ui/toggle.d.ts
+#### packages/ui/src/ui/toggle.d.ts
 
 ```typescript
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
@@ -9650,7 +9566,7 @@ declare function Toggle({ className, variant, size, ...props }: TogglePrimitive.
 export { Toggle, toggleVariants };
 ```
 
-#### apps/web/src/ui/useFileInput.d.ts
+#### packages/ui/src/ui/useFileInput.d.ts
 
 ```typescript
 import { type ChangeEvent, type ClipboardEvent, type DragEvent } from "react";
@@ -9673,6 +9589,90 @@ export declare function useFileInput({ disabled, onFiles, onPasteText }: {
         onPaste: (event: ClipboardEvent<HTMLElement>) => void;
     };
 };
+```
+
+#### packages/workflow/src/index.d.ts
+
+```typescript
+export type WorkflowStatus = "pending" | "active" | "done" | "blocked";
+export interface WorkflowItem {
+    label: string;
+    status?: WorkflowStatus | "skipped";
+    detail?: string;
+}
+export interface WorkflowDefinition {
+    id: string;
+    title: string;
+    roles: Readonly<Record<string, {
+        title: string;
+        prompt?: string;
+    }>>;
+    steps: readonly {
+        id: string;
+        title: string;
+        role: string;
+        goal: string;
+        prompt?: string;
+        completion: {
+            source: "agent" | "service" | "operator";
+            description: string;
+        };
+        freedom: {
+            mode: "fixed" | "extend";
+            description: string;
+            allowSkip?: boolean;
+            maxItems?: number;
+        };
+        expansion?: {
+            source: string;
+            role: string;
+            mode: "parallel";
+            maxConcurrent: number;
+        };
+    }[];
+    transitions: readonly {
+        from: string;
+        to: string;
+        condition?: string;
+        kind?: "return";
+    }[];
+}
+export interface WorkflowStepState {
+    status: WorkflowStatus;
+    detail?: string;
+    items?: readonly WorkflowItem[];
+}
+export interface WorkflowState {
+    steps: Readonly<Record<string, WorkflowStepState>>;
+    expansions?: Readonly<Record<string, readonly {
+        id: string;
+        title: string;
+        status?: WorkflowStatus;
+        detail?: string;
+        items: readonly WorkflowItem[];
+    }[]>>;
+}
+export interface WorkflowGraph {
+    nodes: {
+        id: string;
+        label: string;
+        detail?: string;
+        status: WorkflowStatus;
+        kind: "actor" | "agent" | "service";
+        items?: readonly WorkflowItem[];
+    }[];
+    edges: {
+        id: string;
+        source: string;
+        target: string;
+        label?: string;
+        kind?: "return";
+    }[];
+}
+export declare function validatePromptReference(value: unknown): void;
+export declare function defineWorkflow<const Definition extends WorkflowDefinition>(definition: Definition): Definition;
+export declare function workflowInstructions(definition: WorkflowDefinition, role: string, readPrompt: (reference: string) => Promise<string>): Promise<string>;
+export declare function workflowGraph(definition: WorkflowDefinition, state: WorkflowState): WorkflowGraph;
 ```
 
 ## Examples by task and concept

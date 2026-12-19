@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ComponentType, type PropsWithChildren } from "react";
 import { createAccessContext, unrestrictedAccess, type AccessContext as UserAccess, type AccessSnapshot } from "../../../packages/ragents/src/access";
-import { accessSnapshotFrom, observeAccessExpiry } from "./access-session";
+import { accessSnapshotFrom, observeAccessExpiry } from "@ragents/rpc-client/access-session";
 import { errorFrom } from "./lib/http";
 import { ToolbarCopy, ToolbarItem, ToolbarLabel, ToolbarText } from "./Toolbar";
 import { Button, Card, cn, Input } from "./ui";

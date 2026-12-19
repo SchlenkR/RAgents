@@ -6,13 +6,13 @@ import { AccessContext } from "../src/AccessContext";
 import type { PluginActivationState } from "../src/PluginActivation";
 import { PluginRegistry, type SurfaceElementAdditionContext, type SurfaceElementDefinition, type EntryGuideContext, type PageContext, type WebPlugin } from "../src/PluginRegistry";
 import type { ListedSession } from "../src/api";
-import { Button, DetailRow, HeaderLabel } from "../src/ui";
+import { Button, DetailRow, HeaderLabel } from "@ragents/ui";
 import type { RunSharing, RunSharingResult } from "../src/run-sharing";
 import { RunPanelApp } from "../src/run-panel/RunPanelApp";
 import { RunPanelHostProvider, type RunPanelHost } from "../src/run-panel/host";
-import type { HostRunPanelMessage, RunPanelHostMessage } from "../src/run-panel/host-contract";
+import type { HostRunPanelMessage, RunPanelHostMessage } from "@ragents/ui/run-panel/host-contract.ts";
 import "../src/ui/tailwind.css";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 
 type Subscription = { id: string; runId?: string; message: (event: unknown) => void };
 const subscriptions = new Set<Subscription>();

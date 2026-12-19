@@ -11,7 +11,7 @@
 | Visit a destination independent of a run | `WebPlugin.pages` | The host supplies the header button, page address and scrolling. |
 | Keep a tool beside the current run | `WebPlugin.workspaceTabs` | The host supplies the window, label, icon and navigation. Use `Tabs` inside a view to switch subviews. |
 
-These rules bind the host and plugin web views. Use the controls in `apps/web/src/ui`.
+These rules bind the host and plugin web views. Use the controls in `packages/ui/src/ui`.
 Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 [`host-api.ts`](../../apps/server/src/host-api.ts) and registration, scopes and lifecycle in
 [Web as plugin host](plugins.md#web-as-plugin-host). Mini-apps have their [own API](actor-programs.md).
