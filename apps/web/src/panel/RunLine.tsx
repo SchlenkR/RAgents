@@ -74,9 +74,11 @@ export function RunList({ label, runs, query, compact = false, selecting = false
   </ul>;
 }
 
-export function RunLine({ run, time, inline, current, selecting = false, selectable = true, selected, onOpen, onToggle, onShare, sharingOpen = false, onDelete, children }: RunRow & {
+export function RunLine({ run, time, inline, current, menu = false, selecting = false, selectable = true, selected, onOpen, onToggle, onShare, sharingOpen = false, onDelete, children }: RunRow & {
   selecting?: boolean;
   current?: boolean;
+  /** An option of a dropdown: the fill of the row alone shows the focus. */
+  menu?: boolean;
   selectable?: boolean;
   selected?: boolean;
   onOpen: () => void;
@@ -107,13 +109,14 @@ export function RunLine({ run, time, inline, current, selecting = false, selecta
     <InteractiveItem aria-pressed={toggling ? selected === true : undefined} aria-disabled={disabled}
       aria-description={description} aria-label={run.title}
       className={cn("row-start-1 grid min-h-[28px] min-w-0 grid-cols-subgrid items-center rounded-md border-0 py-0.5 text-left hover:bg-transparent",
+        menu && "focus-visible:ring-0 focus-visible:ring-offset-0",
         selecting ? "col-[2/-1]" : "col-span-full", locked && "*:opacity-50 aria-disabled:pointer-events-auto aria-disabled:opacity-100")}
       onClick={toggling ? onToggle : disabled ? undefined : onOpen}>
       {locked ? <span className="flex text-destructive" aria-label={locked}><LockIcon aria-hidden className="size-3.5" /></span>
         : <RunStateIcon notice={run.notice} open={run.pendingActions} state={run.state} />}
       <span className="flex min-w-0 items-center gap-2">
         <span className="min-w-0">
-          <span className="block truncate type-body">{run.title}</span>
+          <span className={cn("block truncate type-body", menu && current && "font-medium")}>{run.title}</span>
           {locked && <span className="block type-meta wrap-anywhere text-destructive">{locked}</span>}
         </span>
         {current && <CheckIcon aria-hidden className="size-4 flex-none text-primary" />}

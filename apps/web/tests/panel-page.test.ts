@@ -143,12 +143,12 @@ test("the Runs page lists only the current server's runs and offers search, hidi
 
 test("Server has a back to home action and Runs remains a fixed home view", () => {
   const html = render(page({ page: "connections" }));
-  assert.match(html, /aria-label="Back to home"[\s\S]*?<h1[^>]*>Server<\/h1>/);
+  assert.match(html, /aria-label="Back to home"[\s\S]*?<h1[^>]*>Servers<\/h1>/);
   assert.equal(html.match(/aria-label="Back to home"/g)?.length, 1);
   assert.doesNotMatch(render(page()), /Back to home/);
 });
 
-test("the Server page lists the rows with their actions, without Start and Stop", () => {
+test("the Servers page lists the rows with their actions, without Start and Stop", () => {
   const html = render(page({
     page: "connections",
     connections: [
@@ -156,7 +156,7 @@ test("the Server page lists the rows with their actions, without Start and Stop"
       connection({ name: "core", kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "starting", detail: "Fetching host package 0.1.8 ..." }, runs: [], entries: [], canCreate: false }),
     ],
   }));
-  assert.match(html, /<h1[^>]*>Server<\/h1>/);
+  assert.match(html, /<h1[^>]*>Servers<\/h1>/);
   assert.match(html, /aria-label="Back to home"/);
   assert.match(html, /aria-label="Open setting"[^>]*>.*settings\.json</);
   assert.match(html, /aria-label="Remove workshop"/);
@@ -180,7 +180,7 @@ test("the Server page lists the rows with their actions, without Start and Stop"
   assert.match(empty, />No server yet.</);
 });
 
-test("the Server page shows status and actions per workstation secret", () => {
+test("the Servers page shows status and actions per workstation secret", () => {
   const server = connection({ workstationSecrets: [
     { name: "EXAMPLE_TOKEN", label: "Issue tracker", set: true, url: "https://acme.example/tokens" },
     { name: "REPORT_KEY", label: "Reports", set: false },
@@ -199,7 +199,7 @@ test("the Server page shows status and actions per workstation secret", () => {
   }
 });
 
-test("the Server page offers to set missing local host secrets", () => {
+test("the Servers page offers to set missing local host secrets", () => {
   assert.doesNotMatch(render(page({ page: "connections" })), /Missing values/, "without the field the page stays unchanged");
   assert.doesNotMatch(render(page({ page: "connections", missingSecrets: [] })), /Missing values/, "with nothing open, there is no empty box");
   const one = render(page({ page: "connections", missingSecrets: ["SERVICE_TOKEN"] }));

@@ -116,7 +116,7 @@ plugin of the profile has registered exactly this template; otherwise it aborts 
 registered templates. `ragents.plugins.bootstrap` delivers it as `defaultStartEntry` only to users
 for whom the template is allowed (`publicProfile`); without that, the field is missing and the
 other templates remain. The default is the primary button or first tile in Runs in both hosts
-and the first row of the selected environment's `RAgents: New run` picker in VS Code
+and the first row of the selected server's `RAgents: New run` picker in VS Code
 ([usage.md](../usage.md), section Run panel and VS Code extension). `core`, `showcase`, and
 `developer` set no default.
 

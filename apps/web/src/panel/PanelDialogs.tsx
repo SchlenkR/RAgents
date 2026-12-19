@@ -39,7 +39,7 @@ export function ConfirmDialog({ title, confirmLabel, onConfirm, onClose, childre
   </PanelDialog>;
 }
 
-/** Signing in to a server, the same dialog from the Start page and from the Server page. */
+/** Signing in to a server, the same dialog from the Start page and from the Servers page. */
 export function LoginDialog({ connection, onClose, send }: { connection: ConnectionView; onClose: () => void; send: (action: PanelAction) => void }) {
   const demanded = connection.state.kind === "login-required" ? connection.state.mode : "password";
   const [mode, setMode] = useState<"password" | "token">(demanded);

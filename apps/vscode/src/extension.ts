@@ -276,7 +276,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     return rendering;
   };
 
-  /** Server pages stay in the selected environment; connection management is local. */
+  /** Server pages stay on the selected server; connection management is local. */
   const showPage = (next: Exclude<PanelPage, "run">, { focusPanel = true, notice }: { focusPanel?: boolean; notice?: string } = {}) => {
     closeDropdown();
     page = next;
@@ -911,7 +911,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const newRun = async (connection: string, entryId?: string) => {
     const session = requireSession(connection);
     if (session.status.kind !== "connected") await session.connect();
-    if (session.status.kind !== "connected") throw new Error(`The environment ${connection} is not connected.`);
+    if (session.status.kind !== "connected") throw new Error(`The server ${connection} is not connected.`);
     const entry = entryId === undefined ? undefined : session.store?.startEntries.find((candidate) => candidate.id === entryId);
     const workstation = preselectable(entry, WORKSPACE_BINDING_OPTION_ID) ? await registeredWorkstation(session) : undefined;
     const folders = workstation?.folders ?? [];
@@ -937,7 +937,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     const flat = groups.flatMap((group) => group.choices);
     if (flat.length === 0) {
       showPage("start");
-      void vscode.window.showInformationMessage("RAgents: The selected environment does not allow new runs.");
+      void vscode.window.showInformationMessage("RAgents: The selected server does not allow new runs.");
       return;
     }
     if (flat.length === 1) { await newRun(flat[0]!.connection, flat[0]!.entryId); return; }

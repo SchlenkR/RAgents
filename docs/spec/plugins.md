@@ -1885,7 +1885,7 @@ Instead, plugins fill typed slots for:
   coordinates overview and toolbar history. Toolbar contributions are mounted from application start,
   but activate their own connections only on use and keep them afterwards across run switches.
   In both browser and VS Code, only the selected server supplies these contributions, including
-  on the home before a run is opened. Contributions from different environments are never merged.
+  on the home before a run is opened. Contributions from different servers are never merged.
 - pages (`pages`): a whole view in the main area instead of a dialog. A `PageContribution` declares
   `id`, `order`, `title`, `Icon`, optional `readRight`, optional `home`, and `Page`, which renders the
   content and receives `PageContext` with `onOpenRun(runId)`. The registry sorts pages by `order` and
@@ -1978,7 +1978,7 @@ Instead, plugins fill typed slots for:
 
 The shared `main.tsx` bootstrap renders `RunPanelApp` for either host. The browser and VS Code
 iframe use the same `PanelPage` and `RunsPage` with one current-server adapter. In the browser the
-address selects that server; in VS Code the selected environment does. Runs combines permitted
+address selects that server; in VS Code the server selected in the extension does. Runs combines permitted
 new-run templates with the complete run list, search, selection, deletion with confirmation, and
 "Shared by me". It contains no server chips and never combines servers. Plugins add separate views
 through `pages`; the logo opens the resolved home described above.
@@ -3023,7 +3023,7 @@ As a result, the start dialog does not hang even with slow responses. Already cl
 start dialogs ignore late send responses, so that these cannot close a newly opened draft.
 
 The shared header always contains the brand and view entries, plus the active title for an open run. In VS Code,
-muted text shows the selected server's name on every page, with the accessible name `Environment <name>`. The global
+muted text shows the selected server's name on every page, with the accessible name `Server <name>`. The global
 coordinator stays mounted beside it across navigation. Run layout actions share the run header
 and wrap when needed; run details and plugin header contributions without bar placement open
 from the title. Status and the menu
@@ -3136,8 +3136,8 @@ relative page links resolve correctly.
 of the overview buttons. On display and after every user change, the contribution queries
 the run ID of the user's own coordinator with `ragents.overseer.coordinator` and only then binds chat,
 level of detail, and attachments to it; until then the space stays empty, and an error appears as an exclamation mark.
-In VS Code the selected environment supplies its own global coordinator, also on the home. It
-oversees only this server's runs; switching environments selects a separate conversation.
+In VS Code the selected server supplies its own global coordinator, also on the home. It
+oversees only this server's runs; switching servers selects a separate conversation.
 Coordinator runs do not appear in the ordinary run list. In the header the contribution is a plain button (`PopoverTrigger`) with the
 accessible name "Global coordinator" and a `pages` label. Button and status share one row.
 The button opens the history directly below itself, left-aligned, in the shared
@@ -3281,8 +3281,8 @@ Vite emits an identical `run-panel.html` alias for the iframe host contract; bot
 same assets and initialize host modules, access, theme, and host navigation once. The server
 rejects a build whose entry pages differ. `?run=<id>` chooses a run, `?page=runs` opens Runs, and
 `?page=<id>` opens a plugin page (web contributions, `pages`). Without either selection, both hosts
-open this server's resolved home. The logo returns to that home. VS Code selects the environment
-and embeds its server interface for the home, Runs, plugin pages, and the run;
+open this server's resolved home. The logo returns to that home. VS Code selects the server
+and embeds its interface for the home, Runs, plugin pages, and the run;
 connection management and unavailable-server states remain in the extension's local shell.
 `?layout=app&run=<id>&element=<id>` renders one app through the same catalog and renderer.
 `PluginChat` has only `panel` and `{ element }`; the single `surface.RunPanel` contribution
@@ -3357,16 +3357,16 @@ closed until available. The browser instead uses the docking state described abo
 tab through the existing navigation and user-location contract.
 The panel header (`RunHeader` in `RunPanelPage`) keeps fixed controls in a leading group (logo,
 page buttons, global coordinator, and run title) and a trailing group (bar contributions,
-Share, Run script, environment, run state, Appearance, Settings, Help, browser, and sign-out).
+Share, Run script, server name, run state, Appearance, Settings, Help, browser, and sign-out).
 The same row serves the overview and the run, with a minimum height of 32px, padding of
 2px vertically and 8px horizontally and 2px gaps. Borderless buttons are 24px high or taller
 for a larger line height, at least 24px wide, with 16px icons. The title is semibold. All
-text, including the environment and status labels, uses the host base size.
+text, including the server and status labels, uses the host base size.
 `HeaderLabel` renders actions as icons with screen reader labels at every width.
 This includes window extras, bar actions, Share and Run script. The run title shrinks to
 6rem of text or its natural width if shorter. If necessary, `run-panel/header-collapse.ts`
 then collapses page labels from left to right, including the global coordinator, followed by
-the environment and finally the title's status labels (connection, attention and sharing).
+the server name and finally the title's status labels (connection, attention and sharing).
 The header collapses the fewest labels that make the
 row fit, marking each with `data-collapsed`; `HeaderLabel` (`ui/header-label.tsx`, in the host
 API) then keeps its text only for screen readers, so the item keeps its icon and accessible name,
@@ -3605,34 +3605,35 @@ root. Browser pages retain their own Zoom control under Settings, Appearance
 
 The VS Code extension under `apps/vscode` is such a host, and for several servers
 at once: every configured **server** (a RAgents server by address or a local profile) has
-its own session with connection, runs, templates, and workstation. An **environment** selects
-one such server for the visible interface; the code types remain `Connection*`. The selection
+its own session with connection, runs, templates, and workstation. The **selected server**
+supplies the visible interface; the code types remain `Connection*`. The selection
 is stored per VS Code workspace. Reopening restores it when still configured, otherwise the
-first configured environment is selected. Switching environments changes the interface without
+first configured server is selected. Switching servers changes the interface without
 disconnecting other sessions, stopping their hosts, or ending runs.
 The secondary sidebar embeds the selected server's interface for the home, Runs, plugin pages, and the run,
 including its installed web plugins before a run is opened. A mini-app adds an editor tab with
 `layout=app`. The local shell, composed from `apps/web/src/panel/` with `PanelState` and
 `PanelAction`, retains connection management and the status, sign-in, and retry controls when
-the selected environment is not connected. That fallback Server page shows only the selected
-environment; the gear opens management of all configured connections.
-The first action in the view's `view/title` menu is "Runs" (`ragents.switchRun`, history icon).
+the selected server is not connected. That fallback Servers page shows only the selected
+server; "Manage servers" in "Switch server" opens management of all configured connections.
+The view's `view/title` menu repeats nothing from the server header. It holds only actions that reach
+beyond the selected server, plus New run and Refresh in its overflow menu.
+Its first action is "Run history" (`ragents.switchRun`, history icon).
 It opens the run history at the top right of the view, below the title bar's buttons, with one tab per entry of `ragents.connections`, read from
 the existing `RunStore` of each session, and opens a choice through `selectRun`, also on another
 server. The local page `panel.js` draws it, over a server's iframe as well; there it loads when the
 dropdown first opens. Its `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
 "environments"), names the runs of all servers and is never
 forwarded to the iframe, and the frame drops `ragents.panel` actions that come from the iframe.
-Switch environment, Home, All runs (`ragents.showRuns`), Server, New run and Refresh remain available.
-The shared server header additionally exposes the logo and view entries.
-`panel/PanelHeader.tsx` gives local Server management a back arrow and title; Runs needs no back
-arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` also
-work while the server's iframe is shown. The server-environment
-button opens "Switch environment" as the second kind of that dropdown, with the configured remote
+The second action is "Switch server"; it stays visible without a configured server, so the first one can be added from there. The shared server header exposes the logo, the view entries and Settings.
+`panel/PanelHeader.tsx` gives local connection management a back arrow and title; Runs needs no back
+arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` are in
+the Command Palette and also work while the server's iframe is shown. The server
+button opens "Switch server" as the second kind of that dropdown, with the configured remote
 servers and local profiles (`ragents.selectEnvironment`); a choice sends `selectEnvironment`. The view title is "RAgents: <name>".
-Home and Runs navigate within the selected server; Refresh refreshes that environment. The gear
+Home and Runs navigate within the selected server; Refresh refreshes that server. "Manage servers"
 opens local connection and profile management. The new-run picker and view badge are scoped to
-the selected environment.
+the selected server.
 The server interface reports its page changes to the extension, which restores that page when
 the frame is recreated without sending a navigation echo.
 In the host `vscode`, the run panel itself executes paste, copy, and cut
@@ -3672,7 +3673,7 @@ text appears and, after an empty paste, waits for both with frame-local polling 
 without refocusing the editor through a locator action.
 
 There is no longer an Explorer tree next to it: the selected server supplies the home, Runs, and plugin pages,
-and the native picker selects the environment. Every session speaks the same
+and "Switch server" selects the server. Every session speaks the same
 message layer with the same client (`RpcClient` with its own `fetch` and bearer), keeps its
 own event stream, signs in itself with `POST /api/access/login`, and reads its
 templates from `ragents.plugins.bootstrap` of its server; operation and limits are in
@@ -3779,7 +3780,7 @@ State and pending actions come from `ragents.runs.list`, which
 derives them from the journal: running while an actor has a running turn or the session works,
 otherwise waiting with pending actions, ended when every non-human actor has stopped, otherwise
 idle (`run-list-state.ts`). The extension loads no run view for the list; its
-badge sums `pendingActions` of the selected environment. A locked run shows a lock and the reason
+badge sums `pendingActions` of the selected server. A locked run shows a lock and the reason
 below the title. The row dims while its focus ring stays visible.
 The sharing comes from the same list (`connectionRunOf` in `run-overview.ts`): next to the title a
 run with `ConnectionRun.shared` shows `UsersIcon` with the accessible name "Shared", one with
@@ -3843,8 +3844,8 @@ registering, it waits for the registration (`ConnectionSession.registeredWorkspa
 its current preparation step in a progress notification. The run panel applies only start options the
 template does not fix (`withoutFixedStartOptions`). Direct templates use `startLaunch`, guided
 ones open only their guide over Runs, as in the browser. Closing the guide leaves this server's
-Runs view as it was. A cancelled folder choice or failed start releases the start controls; an environment
-switch or newer navigation prevents a late start result from reopening the old environment.
+Runs view as it was. A cancelled folder choice or failed start releases the start controls; a server
+switch or newer navigation prevents a late start result from reopening the old server.
 An already created run remains on its server. Until its first message, a new run exists only in the
 frame; the extension keeps its start options with the selection and sends them again with
 `selectRun` when the frame reloads, for example after a server restart, so that the run never falls
@@ -3852,7 +3853,7 @@ back to a new folder on the server. Every new run in the panel goes through the 
 sample started from the help.
 The default template comes from `defaultStartEntry` in `ragents.plugins.bootstrap`; `RunStore`
 rejects one absent from the delivered templates. The `ragents.newRun` Quick Pick puts the selected
-environment's default first, or "New chat" when none is configured, followed by its other templates.
+server's default first, or "New chat" when none is configured, followed by its other templates.
 The extension sends `newRun` to the selected server iframe, waiting for `ready` when it is new.
 The pending start keeps its template title or "New run" and shows preparation progress in the
 chat area until content appears. A refusal remains visible with "Back to home".

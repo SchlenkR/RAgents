@@ -240,7 +240,7 @@ test("a new run gets the workspace only once it is registered and otherwise the 
     options: { prepareHost: (report) => { report("Fetching host ..."); return preparation.promise; } },
   }).services);
   try {
-    await assert.rejects(empty.registeredWorkspaceClient(wait), /The environment A is not connected/);
+    await assert.rejects(empty.registeredWorkspaceClient(wait), /The server A is not connected/);
     await Promise.all([empty.connect(), network.connect(), failing.connect()]);
     await waitFor(() => failing.workspaceClient?.status.kind === "failed");
     await assert.rejects(empty.registeredWorkspaceClient(wait), /^Error: Open a folder in VS Code first; a new run works in a folder of this window\.$/);

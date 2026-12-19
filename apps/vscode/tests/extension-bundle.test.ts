@@ -527,8 +527,8 @@ const check = async () => {
     return items.find((item) => item.choice?.entryId === "ragents.reference.board");
   });
   await vscode.commands.executeCommand("ragents.newRun");
-  assert.ok(vscode.notifications.includes("RAgents: The environment first is not connected."), "a disconnect during the native template picker reports a controlled error");
-  assert.equal(managementState().notice, "The environment first is not connected.");
+  assert.ok(vscode.notifications.includes("RAgents: The server first is not connected."), "a disconnect during the native template picker reports a controlled error");
+  assert.equal(managementState().notice, "The server first is not connected.");
   unavailableSession.connect = reconnect;
   await reconnect();
   await waitFor(() => unavailableSession.workspaceClient?.status.kind === "registered");
@@ -546,7 +546,7 @@ const check = async () => {
   const picks = vscode.quickPicks.calls.length;
   posted.length = 0;
   await vscode.commands.executeCommand("ragents.newRun");
-  await waitFor(() => vscode.notifications.includes("RAgents: The selected environment does not allow new runs."));
+  await waitFor(() => vscode.notifications.includes("RAgents: The selected server does not allow new runs."));
   assert.equal(vscode.quickPicks.calls.length, picks, "new-run choices never fall back to another environment");
   assert.equal(posted.some((message) => message.type === "newRun"), false);
 
@@ -679,7 +679,7 @@ test("the built bundle loads, activates without node_modules next to it, and run
   }
 });
 
-test("the extension asks once per missing workstation secret and sets it from the notification or Server page", async () => {
+test("the extension asks once per missing workstation secret and sets it from the notification or Servers page", async () => {
   const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker token", description: "Read issues." };
   const page = { name: "REPORT_KEY", label: "Report key", description: "Read reports.", url: "https://acme.example/tokens" };
   const legacy = { name: "LEGACY_TOKEN", label: "Legacy token", description: "Read issues." };
@@ -823,6 +823,8 @@ test("the title bar selects one server for Start, Runs, plugin sources, and new-
   assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.selectEnvironment" && entry.icon));
   assert.ok(manifest.contributes.menus["view/title"].some((entry: { command: string; when: string; group: string }) =>
     entry.command === "ragents.selectEnvironment" && entry.when === "view == ragents.runPanel" && entry.group.startsWith("navigation@")), "environment selection is a visible button in the view title bar");
+  assert.deepEqual(manifest.contributes.menus["view/title"].map((entry: { command: string }) => entry.command),
+    ["ragents.switchRun", "ragents.selectEnvironment", "ragents.newRun", "ragents.refresh"], "the view title bar repeats nothing from the server header");
   const first = await startStubServer({ version, profile: stubProfile({
     product: { id: "first", title: "First workshop" },
     plugins: [{ id: "ragents.example-first", web: { entry: "/plugins/ragents.example-first/web/index.js" } }],

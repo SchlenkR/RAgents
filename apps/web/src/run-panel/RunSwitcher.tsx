@@ -1,9 +1,12 @@
+import { cn } from "cn";
 import { ListIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import type { ConnectionRun } from "../panel/contract";
 import { matchesRun, RunLine, RunList } from "../panel/RunLine";
 import { newestRuns } from "../run-overview";
 import { Button, HeaderDropdown, HeaderLabel } from "../ui";
+import { dropdownItemStyle } from "@ragents/ui/ui/dropdown-panel.ts";
+import { menuItemStyle } from "@ragents/ui/ui/interaction.ts";
 import { SearchInput } from "@ragents/ui/ui/search-input.tsx";
 
 interface RunSwitcherProps {
@@ -64,9 +67,11 @@ export function RunSwitcherContent({ current, inputRef, leading, runs, unavailab
     {unavailable ?? <><div className="min-h-0 overflow-y-auto overscroll-contain">
       {shown.length === 0 ? <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
         : <RunList compact label="Runs" query={needle} runs={shown}>
-          {(row) => <RunLine {...row} current={row.run.id === current} onOpen={() => choose(row.run)} />}
+          {(row) => <RunLine {...row} menu current={row.run.id === current} onOpen={() => choose(row.run)} />}
         </RunList>}
     </div>
-    <Button className="justify-start" data-all-runs onClick={() => { onClose(); onAll(); }} variant="ghost"><ListIcon />All runs</Button></>}
+    <button className={cn(menuItemStyle, dropdownItemStyle, "flex cursor-pointer items-center border-0 text-left")} data-all-runs onClick={() => { onClose(); onAll(); }} type="button">
+      <ListIcon aria-hidden className="size-3.5 text-muted-foreground" />All runs
+    </button></>}
   </div>;
 }

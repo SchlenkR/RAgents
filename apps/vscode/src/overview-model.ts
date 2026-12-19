@@ -100,7 +100,7 @@ export const panelState = (input: PanelInput): PanelState => ({
 export const connectedCount = (snapshots: readonly ConnectionSnapshot[]): number =>
   snapshots.filter((snapshot) => snapshot.status.kind === "connected").length;
 
-/** Waiting inputs of the supplied environments. */
+/** Waiting inputs of the supplied servers. */
 export const pendingActions = (snapshots: readonly ConnectionSnapshot[]): number =>
   snapshots.reduce((sum, snapshot) => sum + snapshot.runs.reduce((count, run) => count + run.pendingActions, 0), 0);
 

@@ -60,7 +60,7 @@ export function HeaderDropdown({ open, onOpenChange, label, heading, headerActio
       backdropClassName={header ? belowHeader : undefined} collisionPadding={8} container={header} data-slot="header-dropdown" dim
       finalFocus={trigger ? undefined : () => element() ?? true}
       id={id} initialFocus={initialFocus} keepMounted={keepMounted} ref={ref} role={role} side="bottom">
-      <div className={`flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto [overflow-wrap:anywhere] ${variant === "chat" ? "flex-1" : ""}`}>
+      <div className={`-mx-2 -my-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto px-2 py-1 [overflow-wrap:anywhere] ${variant === "chat" ? "flex-1" : ""}`}>
         {children}
       </div>
     </PopoverContent>

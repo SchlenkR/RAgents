@@ -58,7 +58,8 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   up in any row. `xs` is 24 px, `lg` 32 px. Leave the height to the component.
 - Opening a popup lightly fills its trigger. Expanding a disclosure does not select it.
   Options and menu items mark the choice with a check and heavier text so keyboard highlight
-  stays distinct.
+  stays distinct. The highlight of a menu row is its fill, never a focus ring, also for rows
+  inside a `HeaderDropdown`: the scroll area would cut the ring off.
 - An open **window in the header** has bright text and an accent icon only. Never mark it
   with a fill or a line. Never run a bottom border around rounded corners.
 - Pair status with words or a named icon. Use `Badge` tones `success` for completion,

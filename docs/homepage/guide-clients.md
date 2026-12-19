@@ -254,7 +254,7 @@ as the controls and appears in semibold. Actions such as "Share", "Run script" a
 always use icons.
 
 When space gets short, a long title shortens to a few words. Page labels then give way from
-left to right, including "Global coordinator", followed by the environment and finally the
+left to right, including "Global coordinator", followed by the server name and finally the
 status texts beside the title. Their icons stay visible. Click the title for the full name and
 status in Run details. Window buttons keep their titles and continue on further rows when needed.
 In very narrow panels even the fixed controls wrap, pushing the workspace down. All actions
@@ -402,12 +402,12 @@ continues to pan the graph.
 
 
 The extension lives under `apps/vscode`. All configured **servers** can remain connected at the
-same time, while one selected **environment** supplies the visible home, Runs, templates,
-and plugin interface. A server in the `ragents.connections` setting is
-either a server (`name` and `url`; it connects automatically when activated and the panel asks
+same time, while the one **selected server** supplies the visible home, Runs, templates,
+and plugin interface. An entry in the `ragents.connections` setting is
+either a remote server (`name` and `url`; it connects automatically when activated and the panel asks
 for sign-in when needed) or a local profile (`name` and `profileFile`, the path to a
 `ragents.config.<profile>.ts`). When activated, the extension starts a local profile silently in
-the background with `--port 0`. The environment shows "starting" and then "ready", so its interface and
+the background with `--port 0`. The server shows "starting" and then "ready", so its interface and
 templates are immediately available; a stopped local profile can be started again from Server. The
 host runs until the VS Code session ends and terminates with it, even if the window reloads, VS
 Code crashes, or it is forcibly closed. Each workspace has its own local runs. Reopen the same
@@ -463,31 +463,33 @@ needs no checkout; it fetches the host from `@schlenkr/ragents` when first requi
 or local profile.
 
 The extension shows the selected server's home, Runs, plugin views, and run panel, plus its own
-"Server" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
-The first title bar button, "Runs" (history icon), opens the runs directly below the button, with one tab per
+"Servers" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
+The view title bar holds only what reaches beyond the selected server: "Run history", "Switch server",
+and "New run" and "Refresh" behind "...". Home, Runs, plugin views, and Settings are in the header below it.
+
+"Run history" (history icon) opens the runs directly below the button, with one tab per
 configured server or local profile. It starts on the tab of the selected one.
 Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.
 Where a server is not connected, its tab offers Sign in, Connect, Start, or Retry instead of runs.
 Press Enter to open the first match; Escape or the same button closes the list.
-"All runs" (list icon) opens the complete Runs page.
+"All runs" at the end of the list opens the complete Runs page.
 
-The view title bar also offers "Switch environment" (server-environment icon), Home, Server
-(gear), "New run", and "Refresh". Home and the logo open the resolved home.
-Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
-badge counts pending inputs in the selected environment, and Refresh refreshes that environment.
+The logo in the header opens the resolved home. The Servers page keeps a back action to the
+home. There is no Explorer tree in the activity bar. The view
+badge counts pending inputs on the selected server, and Refresh refreshes that server.
 
-"Switch environment" opens a small menu below the button with the configured servers and local
-profiles and their state; a check marks the current one. "Manage environments" opens the Server page.
-The title `RAgents: <name>` and the environment name in the header identify the selection.
-The accessible name reads `Environment <name>`.
+"Switch server" (server icon) opens a small menu below the button with the configured servers and local
+profiles and their state; a check marks the current one. "Manage servers" opens the Servers page, where
+you add, edit and remove connections. The button is always there, also before the first server is set up.
+The title `RAgents: <name>` and the server name in the header identify the selection.
+The accessible name reads `Server <name>`.
 The choice is remembered per workspace; reopening selects it again when still configured,
-otherwise the first configured environment. Switching changes the interface without stopping
+otherwise the first configured server. Switching changes the interface without stopping
 runs or disconnecting other servers or workstations. The selected server supplies its plugin
-header already on the home, including its global coordinator when installed. If that environment
+header already on the home, including its global coordinator when installed. If that server
 needs sign-in, is starting, or cannot be reached, the local shell shows its status and the
-appropriate sign-in, connect, or retry action on a Server page showing only this environment.
-The gear opens connection and profile management for all configured environments.
+appropriate sign-in, connect, or retry action on a Servers page showing only this server.
 
 Runs in both hosts and Server in VS Code share a centered content area up to 1280 pixels wide.
 Plugin pages use the available width, with equal top and side insets. All panel pages leave 12
@@ -576,7 +578,7 @@ server's executor carries, or carries it in another version, it is an error that
 server's cause: the notice continues with "The workspace is therefore not registered: ...", and
 with equal numbers it reads "RAgents revision does not match the server, the workspace is not
 registered: ...". The notification appears once per server and message; "Show extension" opens
-the extension page for the update, and "Show servers" opens the Server page.
+the extension page for the update, and "Show servers" opens the Servers page.
 
 Every status uses a colored icon and an accessible name with the same vocabulary everywhere. A run is
 "running", "stopped", "waiting for input" (with the number of open inputs),
@@ -609,7 +611,7 @@ primary actor again, and the run chat continues.
 
 Click a mini-app in the run panel to open or focus its editor tab. Move and close that tab with
 VS Code; opening it again reuses its current group or creates one editor after it was closed. Text artifacts and the journal open as read-only documents, while other artifacts
-open in the browser. `RAgents: New run` uses a Quick Pick for the selected environment's templates.
+open in the browser. `RAgents: New run` uses a Quick Pick for the selected server's templates.
 The first entry is its default, marked "Default", or the free task without
 a template. The commands `RAgents: Disconnect`, `RAgents: Connect`, and
 `RAgents: Sign out` apply to the selected run's server or ask when several match.
@@ -643,7 +645,7 @@ the value in a masked input. If a host secret has the same name, VS Code offers
 "Copy host value" once for that connection and name. Choosing it makes a separate copy
 for that connection and leaves the host value in place.
 
-On "Server", each connection and its "Edit" dialog list the secrets requested by its
+On "Servers", each connection and its "Edit" dialog list the secrets requested by its
 plugins and any you added. Each row shows "set" or "missing". Use "Set" to enter or
 replace a value and "Remove" to delete it. If the plugin supplies a link, "Open page"
 opens the token creation page from the row or notification.
@@ -666,7 +668,7 @@ VS Code's chat font settings (13 pixels by default); monospace text follows the 
 family. Changing these settings updates open panels and mini-apps without reloading. The
 selected RAgents palette stays in place, and spacing keeps its own scale.
 
-If a server profile requires users, both the selected environment's sign-in action and the Server row open the
+If a server profile requires users, both the selected server's sign-in action and the Server row open the
 same sign-in dialog. For a profile with `ACCESS_TOKEN`, the dialog requests that token. User name
 and password are stored per server address in VS Code SecretStorage and reused silently next
 session. The session token is stored there as well and sent as a bearer token; iframes receive it

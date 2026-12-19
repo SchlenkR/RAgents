@@ -16,7 +16,7 @@ const core={name:"core",kind:"profile",address:"/Users/example/repos/RAgents/rag
 const patch=(page:Page,values:Record<string,unknown>)=>page.evaluate((next)=>(window as any).fixture.setState((current:any)=>({...current,...next})),values);
 const sent=(page:Page)=>page.evaluate(()=>(window as any).fixture.sent.at(-1));
 
-test("the Server page creates in the dialog, keeps input on an error, edits, signs in and removes after a confirmation in the dialog",{skip:process.env.RAGENTS_BROWSER_TESTS!=="1",timeout:120_000},async(context)=>{
+test("the Servers page creates in the dialog, keeps input on an error, edits, signs in and removes after a confirmation in the dialog",{skip:process.env.RAGENTS_BROWSER_TESTS!=="1",timeout:120_000},async(context)=>{
   const scratch="/private/tmp/ragents-connections-page";await mkdir(scratch,{recursive:true});const directory=await mkdtemp(`${scratch}/page-`);const root=fileURLToPath(new URL("../../../",import.meta.url));
   await build({stdin:{contents:`import React,{useState}from'react';import{createRoot}from'react-dom/client';import{PanelPage}from'${root}apps/web/src/panel/PanelPage.tsx';import'${root}apps/web/src/ui/tailwind.css';
 function App(){const[state,setState]=useState(window.fixture.initial);window.fixture={...window.fixture,setState};window.fixture.sent??=[];return <PanelPage state={state} send={action=>window.fixture.sent.push(action)}/>};createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:`${root}apps/web`,loader:"tsx"},jsx:"automatic",bundle:true,platform:"browser",format:"iife",outfile:`${directory}/app.js`,plugins:[tailwindPlugin([])],logLevel:"silent"});
@@ -27,7 +27,7 @@ function App(){const[state,setState]=useState(window.fixture.initial);window.fix
     const browserContext=await browser.newContext({viewport:{width:420,height:1000}});const page=await browserContext.newPage();await page.goto(`file://${directory}/index.html`);
     const dialog=page.getByRole('dialog');
     const closed=()=>page.waitForSelector('[role=dialog]',{state:'detached'});
-    await page.getByRole('heading',{name:'Server'}).waitFor();
+    await page.getByRole('heading',{name:'Servers'}).waitFor();
     assert.equal(await page.getByText('No server yet.').count(),1);
     assert.equal(await page.getByRole('button',{name:'Back to home'}).count(),1);
 

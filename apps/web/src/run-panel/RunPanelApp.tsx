@@ -395,7 +395,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           : <div aria-label="Run title bar" className="flex min-w-0 flex-1 items-stretch" ref={setHeaderContainer} role="region" />}
       </div>}
     </>} trailing={<div className={`${headerGroupClass} ml-auto justify-end`}>
-        {connection && <span className={connectionClass} aria-label={`Environment ${connection}`} role="img"><ServerIcon aria-hidden /><HeaderLabel collapse="environment">{connection}</HeaderLabel></span>}
+        {connection && <span className={connectionClass} aria-label={`Server ${connection}`} role="img"><ServerIcon aria-hidden /><HeaderLabel collapse="environment">{connection}</HeaderLabel></span>}
         {readRuns && runId && !viewingPage && <>
           <RunStateIcon className="self-center px-1" state={session?.state === "stopped" ? "stopped" : session?.running ? "running" : "idle"} />
           {session?.sharedAccess !== "read" && <StopButton className="self-center" disabled={!writeRuns} label="Stop run" onClick={stop} size="icon-lg" aria-description="Stop the run with all agents and flows" />}

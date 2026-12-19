@@ -309,7 +309,7 @@ export class ConnectionSession {
   /** The workspace once the server has registered it; a registration in progress runs inside waiting, every other state is an error with its cause. */
   async registeredWorkspaceClient(waiting: (registration: Promise<void>, workspaceClient: WorkspaceClient) => Promise<void>): Promise<WorkspaceClient> {
     const parts = this.#parts;
-    if (!parts || parts.store.status.kind !== "connected") throw new Error(`The environment ${this.name} is not connected.`);
+    if (!parts || parts.store.status.kind !== "connected") throw new Error(`The server ${this.name} is not connected.`);
     const workspaceClient = parts.workspaceClient;
     if (workspaceClient.folders.length === 0) throw new Error("Open a folder in VS Code first; a new run works in a folder of this window.");
     const refusal = workspaceRegistrationRefusal(parts.store.access, parts.url);
@@ -317,12 +317,12 @@ export class ConnectionSession {
     if (parts.host?.joined) {
       const clients = await parts.client.rpc.call(workspaceContracts.clients.list, {});
       if (clients.some(({ id }) => id === workspaceClient.id)) return workspaceClient;
-      throw new Error("The owning VS Code window has not registered this workstation yet. Check its Server page and retry.");
+      throw new Error("The owning VS Code window has not registered this workstation yet. Check its Servers page and retry.");
     }
     const unsettled = workspaceClient.status.kind === "idle" || workspaceClient.status.kind === "preparing";
     const registration = this.#registering ?? (unsettled ? this.registerWorkspaceClient() : undefined);
     if (registration !== undefined) await waiting(registration, workspaceClient);
-    if (this.#parts !== parts) throw new Error(`The environment ${this.name} is not connected.`);
+    if (this.#parts !== parts) throw new Error(`The server ${this.name} is not connected.`);
     const status = workspaceClient.status;
     if (status.kind === "registered") return workspaceClient;
     throw new Error(`Workstation not registered: ${status.kind === "failed" ? status.message : "the registration did not complete."}`);

@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-19: One place per action in the VS Code panel
+
+Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.
+
+The view title bar repeated Home, Runs and a second gear right above the server header that
+already has them. It now holds only what reaches beyond the selected server, Run history and
+Switch server, with New run and Refresh in the overflow menu. The removed buttons remain
+commands in the Command Palette. Switch server stays visible without a configured server,
+because its Manage servers entry is the way to add the first one.
+
+The interface said environment, server and connection for the same thing. It now says server
+everywhere: in the menu, on the Servers page it opens, and in messages. Command IDs stay.
+
+The entries of both title bar dropdowns use the shared menu style, so the highlight is a fill.
+They had taken the focus ring of list rows, which the scroll area cut off at the top.
+
 ## 2026-12-19: Ship a second host without the web interface
 
 Chapters `spec/overview.md`, `spec/plugins.md`, `spec/profiles.md`, `spec/actor-programs.md`,

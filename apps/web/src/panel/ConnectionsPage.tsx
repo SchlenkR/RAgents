@@ -108,7 +108,7 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
   const missingSecrets = (state.missingSecrets ?? []).filter((name) => !reported.has(name));
   return <div className="grid grid-cols-1 gap-8">
     <div className="grid grid-cols-1 gap-3">
-      <PanelHeader send={send} title="Server">
+      <PanelHeader send={send} title="Servers">
         <Button aria-label="Open setting" onClick={() => send({ action: "settingsFile" })} size="sm" aria-description="Open setting (settings.json)" variant="ghost">
           <SettingsIcon data-icon="inline-start" /><span className="hidden @[360px]/panel:inline">settings.json</span>
         </Button>

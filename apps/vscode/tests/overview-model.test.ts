@@ -47,7 +47,7 @@ test("Start and New run omit unlisted templates, including an unlisted default",
   assert.equal(source.entries.find((entry) => entry.id === entries[1]!.id)?.listed, false);
 });
 
-test("the Server page shows each declaration with its own connection's state before custom names", () => {
+test("the Servers page shows each declaration with its own connection's state before custom names", () => {
   const token = { name: "EXAMPLE_TOKEN", label: "Issue tracker", description: "Read issues.", url: "https://acme.example/tokens" };
   const server = snapshot({ workstationSecrets: [token] });
   const profile = local({ workstationSecrets: [token] });

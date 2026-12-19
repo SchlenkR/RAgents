@@ -16,7 +16,7 @@ export interface WebviewBridge {
   zoom(): number;
   /** Address, appearance, and token of a server; only a connected session provides them. */
   frame(connection: string): FrameSettings | undefined;
-  /** The selected environment and optional run; undefined shows local connection management. */
+  /** The selected server and optional run; undefined shows local connection management. */
   selection(): { connection: string; runId: string | undefined } | undefined;
   panel(): PanelState;
   handle(connection: string, message: RunPanelHostMessage, source: "panel" | "app"): void;
@@ -115,7 +115,7 @@ export class PanelView implements vscode.WebviewViewProvider {
     return { scriptUri: asset("panel.js"), styleUri: asset("panel.css"), cspSource: webview.cspSource };
   }
 
-  /** Draws the runs or environments over the view or closes them; it stays with the local page and never reaches a server's interface. */
+  /** Draws the runs or servers over the view or closes them; it stays with the local page and never reaches a server's interface. */
   dropdown(dropdown: PanelDropdown | undefined): void {
     void this.#view?.webview.postMessage({ type: "ragents.dropdown", ...(dropdown ? { dropdown } : {}) });
   }

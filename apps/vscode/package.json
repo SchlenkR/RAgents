@@ -61,9 +61,9 @@
     "commands": [
       {
         "command": "ragents.selectEnvironment",
-        "title": "Switch environment",
+        "title": "Switch server",
         "category": "RAgents",
-        "icon": "$(server-environment)"
+        "icon": "$(server)"
       },
       {
         "command": "ragents.showStart",
@@ -73,7 +73,7 @@
       },
       {
         "command": "ragents.switchRun",
-        "title": "Runs",
+        "title": "Run history",
         "category": "RAgents",
         "icon": "$(history)"
       },
@@ -85,7 +85,7 @@
       },
       {
         "command": "ragents.showConnections",
-        "title": "Server",
+        "title": "Manage servers",
         "category": "RAgents",
         "icon": "$(settings-gear)"
       },
@@ -180,21 +180,6 @@
           "group": "navigation@1"
         },
         {
-          "command": "ragents.showStart",
-          "when": "view == ragents.runPanel",
-          "group": "navigation@2"
-        },
-        {
-          "command": "ragents.showRuns",
-          "when": "view == ragents.runPanel",
-          "group": "navigation@3"
-        },
-        {
-          "command": "ragents.showConnections",
-          "when": "view == ragents.runPanel",
-          "group": "navigation@4"
-        },
-        {
           "command": "ragents.newRun",
           "when": "view == ragents.runPanel && ragents.canCreate",
           "group": "panel@1"
@@ -203,11 +188,6 @@
           "command": "ragents.refresh",
           "when": "view == ragents.runPanel && ragents.hasConnections",
           "group": "panel@2"
-        },
-        {
-          "command": "ragents.openConnectionsSetting",
-          "when": "view == ragents.runPanel",
-          "group": "panel@3"
         }
       ],
       "commandPalette": [
