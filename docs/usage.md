@@ -661,7 +661,7 @@ or apps. They are stored in the browser for the same server address and synchron
 other open tabs. Changing them requires settings write permissions. Every palette keeps body text
 at 7:1 or more and secondary text at 4.5:1 or more against its surfaces, in light and dark.
 Your own fixed actor view colors stay in place. Colors, fonts, radii, shadows, and
-animations are maintained centrally for development in `apps/web/src/ui/theme.css`; the palettes are
+animations are maintained centrally for development in `packages/ui/src/ui/theme.css`; the palettes are
 generated from a few seed colors (`pnpm generate:palettes`).
 Actor views use the same shadcn/ui controls as the host, with the colors from the tokens.
 They follow the same palette and light/dark choice; there is no separate selection for them.
@@ -1870,9 +1870,10 @@ The address comes from the profile's `host.json`, then `RAGENTS_URL`, then `host
 `host.BIND_ADDRESS` in the profile file. When authentication is required, `RAGENTS_TOKEN` is sent as
 a bearer token. The data directory is the server's `DATA_DIR`, then `host.DATA_DIR`, then
 `~/.local/share/ragents/<profile>`; only `journal` without `RAGENTS_URL` reads from it directly
-(`<data-directory>/runs/<runId>/journal.jsonl`). A host started this way also serves the web interface, which comes finished with the host;
-`ragents start developer` (or `scripts/start.sh developer` in a checkout) starts it in the
-foreground instead. `ragents start` writes the same `host.json` and removes it on shutdown,
+(`<data-directory>/runs/<runId>/journal.jsonl`). When `ragents run` starts a host, you can
+open it later in a browser or VS Code. For command line use without the web interface,
+start `ragents start developer --no-web` first. `ragents run` reuses that host.
+`ragents start` runs in the foreground, writes the same `host.json` and removes it on shutdown,
 so `stop --host --profile <profile|path>` handles either startup path. Only `--port 0` cannot be
 remembered because it chooses its own port. The short guide for agents is in
 `skills-for-agents/ragents/SKILL.md`.
@@ -1942,10 +1943,21 @@ a run before its first message; `ragents.runs.sharing` reads it together with th
 shared with. Rules, errors, and what each access permits are in `docs/spec/profiles.md`, Sharing in
 detail.
 
-Without HTTP, use stdio: `pnpm start -- --stdio` exchanges one JSON message per line through
-stdin and stdout and opens no port. The startup modes are:
+If your application supplies its own interface, run `npm install -g @schlenkr/ragents-headless`
+and run `ragents start core`. With the full package use `ragents start core --no-web`.
+Install only one package globally. Both provide the same `ragents` command.
+The headless package supports server plugins and actor backends. React views, plugin
+web builds, `ragents connect` and the VS Code interface require `@schlenkr/ragents`.
+JSON-RPC, events, sign-in, files, uploads and plugin routes work as usual. Pages, Help,
+the stylesheet and plugin web bundles return 404 after the usual access checks.
+To use a browser or VS Code, start the full host without `--no-web`.
 
-- `--stdio` without `--port`: stdio only, no HTTP server.
+For stdio in a checkout, run `PRODUCT_PROFILE=core node --import tsx src/main.ts --stdio`
+from `apps/server`. Send one JSON message per line and close stdin to stop the host.
+The server accepts these options.
+
+- `--stdio` without `--port` runs without HTTP or a web build.
+- `--no-web` disables the interface over HTTP, including with `--stdio --port 0`.
 - `--port 0`: a private port; the server reports it on stdout as
   `{"ragents":{"url":"...","token":"...","pid":1234}}`.
 - `--port N`: fixed port N instead of `host.PORT` from the profile file.

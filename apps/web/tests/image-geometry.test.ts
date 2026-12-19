@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { constrainImage, fitImageScale, zoomImage } from "../src/ui/image-geometry";
+import { constrainImage, fitImageScale, zoomImage } from "@ragents/ui/ui/image-geometry.ts";
 
 test("fit preserves aspect ratio and keeps small images at their natural size", () => {
   assert.equal(fitImageScale({ width: 2000, height: 1000 }, { width: 1000, height: 800 }), 0.5);

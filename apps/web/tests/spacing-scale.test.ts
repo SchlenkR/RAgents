@@ -12,7 +12,7 @@ const pending = /(FlowDiagramRenderer|RunHeader|RunPanelApp)\.tsx$/;
 
 test("buttons keep equal padding at both ends even with an inline icon", () => {
   for (const control of ["button", "toggle", "tabs"]) {
-    const source = readFileSync(join(root, "apps/web/src/ui", control + ".tsx"), "utf8");
+    const source = readFileSync(join(root, "packages/ui/src/ui", control + ".tsx"), "utf8");
     assert.doesNotMatch(source, /\bp[lrse]-/, control);
   }
 });
@@ -38,7 +38,7 @@ const offScale = (path: string) => {
 };
 
 test("layout spacing uses only the scale: hair 0.5, tight 1, related 2, group 3, gutter 4, section 6, block 8, page 12", () => {
-  const files = [...sources(join(root, "apps/web/src")), ...readdirSync(join(root, "plugins")).flatMap((plugin) => {
+  const files = [...sources(join(root, "apps/web/src")), ...sources(join(root, "packages/ui/src")), ...readdirSync(join(root, "plugins")).flatMap((plugin) => {
     const web = join(root, "plugins", plugin, "web");
     try { return statSync(web).isDirectory() ? sources(web) : []; } catch { return []; }
   })].filter((path) => !controls.test(path) && !pending.test(path));

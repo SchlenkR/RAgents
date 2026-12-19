@@ -7,7 +7,7 @@ import { webPlugin as askWebPlugin } from "../../../plugins/ragents.ask/web/inde
 import { ActorRunPanelChat } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { AccessContext } from "../src/AccessContext";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { ChatStepsProvider, defaultChatDisplayPolicy, PluginRegistry, PluginSessionProviders, useActionRenderer, type ChatDisplayOptions, type SessionContext } from "../src/PluginRegistry";
 import { createBrowserHost, RunPanelHostProvider } from "../src/run-panel/host";
 import type { RunAction, RunView } from "../src/run-view";

@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { WordGameView } from "../../plugins/ragents.reference/run-scripts/word-game/src/view";
 import { documentFrom, participants, targetCount, type WordGameState } from "../../plugins/ragents.reference/run-scripts/word-game/src/state";
 import { PreviewControls, useSamplePreview } from "./sample-preview";
-import "../../apps/web/src/actor-programs/client-ui/flow-diagram.css";
+import "../../packages/ui/src/actor-programs/client-ui/flow-diagram.css";
 
 const exampleWords = ["warmth", "summer", "ice", "water", "sea", "wave", "wind", "sail", "boat", "harbor", "journey", "discovery"];
 

@@ -4,10 +4,10 @@ import { PluginRegistry } from "../src/PluginRegistry";
 import { PluginPage } from "../src/run-panel/PluginPages";
 import { FileTextIcon } from "lucide-react";
 import type { ConnectionView, PanelState } from "../src/panel/contract";
-import { DataGrid, type DataGridColumn } from "../src/ui/data-grid";
-import { Button } from "../src/ui/button";
+import { DataGrid, type DataGridColumn } from "@ragents/ui/ui/data-grid.tsx";
+import { Button } from "@ragents/ui/ui/button.tsx";
 import { initializeAppearance } from "../src/appearance";
-import { appearanceChoices } from "../src/appearance-options";
+import { appearanceChoices } from "@ragents/ui/appearance-options.ts";
 import { initializeTheme } from "../src/theme";
 import "../src/ui/tailwind.css";
 

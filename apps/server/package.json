@@ -16,6 +16,7 @@
     "@ragents/agent": "workspace:*",
     "@ragents/ai": "workspace:*",
     "@ragents/engine": "workspace:*",
+    "@ragents/workflow": "workspace:*",
     "@ragents/workspace-executor": "workspace:*",
     "@schlenkr/quassel": "0.16.0",
     "handlebars": "^4.7.9",

@@ -1,7 +1,6 @@
 import { Children, isValidElement, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
 import { appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceValues } from "../appearance-options";
-import type { RunUrlResolver } from "../PluginRegistry";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
 
 /** Quassel 0.16 supplies a header and a scroll area together in the step popover slot. */
@@ -71,10 +70,4 @@ const allowRunLinks = (url: string): boolean => /^flow:(actor|input|turn|subscri
 /** Every chat building block below renders with the host's UI primitives and keeps the links into a run. */
 export function QuasselHost({ children }: { children: ReactNode }) {
   return <QuasselProvider allowUrl={allowRunLinks} components={components}><ImagePreviewGroup>{children}</ImagePreviewGroup></QuasselProvider>;
-}
-
-/** Inside a run, Markdown addresses go through the profile's resolver for that run; without one they stay as written. */
-export function RunUrls({ children, resolve, runId }: { children: ReactNode; resolve: RunUrlResolver | undefined; runId: string }) {
-  const resolveUrl = useMemo(() => resolve && ((url: string) => resolve(runId, url)), [resolve, runId]);
-  return <QuasselProvider resolveUrl={resolveUrl}>{children}</QuasselProvider>;
 }

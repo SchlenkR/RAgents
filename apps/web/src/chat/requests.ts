@@ -5,7 +5,7 @@ import type { ScriptParameters } from "../../../server/src/plugin-support/actor-
 import type { StartEntry } from "../../../server/src/plugin-support/start-entries-contract";
 import { preparedRunInput } from "../../../server/src/run-preparation-input";
 import { rpc } from "../rpc";
-import type { RpcClient } from "../rpc/client";
+import type { RpcClient } from "@ragents/rpc-client";
 import { sendingRunMessage } from "./suggestions";
 
 export async function sendChatMessage(

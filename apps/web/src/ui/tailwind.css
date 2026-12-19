@@ -1,8 +1,9 @@
 /* Host entry: full Tailwind including preflight; the server compiles it for the host web and its bundles, the extension panel builds it with Vite. */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "./theme.css";
-@import "./quassel.css";
+@import "../../../../packages/ui/src/ui/theme.css";
+@import "../../../../packages/ui/src/ui/quassel.css";
+@source "../../../../packages/ui/src";
 
 @layer base {
     html, body, #root {

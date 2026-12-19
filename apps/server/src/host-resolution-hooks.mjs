@@ -3,14 +3,7 @@ import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-
-const hostEntries = ["apps/server/src/main.ts", "apps/web/src/main.tsx"]
-  .map((entry) => pathToFileURL(path.join(repositoryRoot, entry)).href);
-
-const serverEntry = hostEntries[0];
-
-const workflowEntry = pathToFileURL(path.join(repositoryRoot, "apps/server/src/plugin-support/actor-programs/workflow/index.ts")).href;
+const serverEntry = new URL("./main.ts", import.meta.url).href;
 
 const bundles = new Map();
 let serverModules = new Set();
@@ -49,7 +42,6 @@ const resolveFromBundle = async (bundle, specifier, context, next) => {
     return { url, shortCircuit: true };
   }
   const listed = specifier.replace(/\.(js|ts|tsx)$/, "");
-  if (listed === "@ragents/workflow") return { url: workflowEntry, shortCircuit: true };
   if (!serverModules.has(listed)) throw new Error(`The bundle ${bundle} imports ${specifier}, which the host does not provide; rebuild the bundle against this host`);
   return next(specifier, { ...context, parentURL: serverEntry });
 };
@@ -66,15 +58,7 @@ export const resolve = async (specifier, context, next) => {
   try {
     return await next(specifier, context);
   } catch (error) {
-    if (!isBareSpecifier(specifier) || !isResolutionFailure(error) || hostEntries.includes(context.parentURL ?? "")) throw error;
-    if (specifier === "@ragents/workflow") return { url: workflowEntry, shortCircuit: true };
-    for (const [index, parentURL] of hostEntries.entries()) {
-      try {
-        return await next(specifier, { ...context, parentURL });
-      } catch (retryError) {
-        if (index === hostEntries.length - 1 || !isResolutionFailure(retryError)) throw retryError;
-      }
-    }
-    throw error;
+    if (!isBareSpecifier(specifier) || !isResolutionFailure(error) || context.parentURL === serverEntry) throw error;
+    return next(specifier, { ...context, parentURL: serverEntry });
   }
 };

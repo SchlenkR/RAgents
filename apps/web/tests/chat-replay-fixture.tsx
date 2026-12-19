@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatMessages, type ChatEvent } from "@schlenkr/quassel";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { useChat } from "../src/chat/useChat";
 import "../src/ui/tailwind.css";
 

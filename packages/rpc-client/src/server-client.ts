@@ -1,6 +1,6 @@
-import type { AccessSnapshot } from "../../../packages/ragents/src/access";
-import { accessSnapshotFrom } from "./access-session";
-import { RpcClient } from "./rpc/client";
+import type { AccessSnapshot } from "@ragents/engine/src/access";
+import { accessSnapshotFrom } from "./access-session.ts";
+import { RpcClient } from "./client.ts";
 
 export class ServerError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {

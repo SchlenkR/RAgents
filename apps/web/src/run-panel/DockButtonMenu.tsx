@@ -1,7 +1,7 @@
 import { useRef, type ReactElement } from "react";
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { DropdownMenuItem } from "../ui";
-import { dropdownPanelStyle } from "../ui/dropdown-panel";
+import { dropdownPanelStyle } from "@ragents/ui/ui/dropdown-panel.ts";
 
 export function DockButtonMenu({ children, destination, onMove }: {
   children: ReactElement;

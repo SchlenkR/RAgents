@@ -8,8 +8,8 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
-import { FlowDiagram } from "../../../apps/web/src/actor-programs/client-ui/index";
-import { starLayout, type CardNode, type Link } from "../../../apps/web/src/actor-programs/client-ui/FlowDiagram";
+import { FlowDiagram } from "../../../packages/ui/src/actor-programs/client-ui/index";
+import { starLayout, type CardNode, type Link } from "../../../packages/ui/src/actor-programs/client-ui/FlowDiagram";
 
 const card = (id: string, height = 160): CardNode => ({ id, type: "card", position: { x: 0, y: 0 }, width: 320, height,
   data: { id, label: id, labelLines: id, itemLines: [], direction: "right", detailLevel: "summary" } });
@@ -77,9 +77,9 @@ test("FlowDiagram renders offline, routes edges and preserves layout and viewpor
     stdin: { resolveDir: root, loader: "tsx", contents: `
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { FlowDiagram } from "./apps/web/src/actor-programs/client-ui/index";
-import "./apps/web/src/ui/frame.css";
-import "./apps/web/src/actor-programs/client-ui/flow-diagram.css";
+import { FlowDiagram } from "./packages/ui/src/actor-programs/client-ui/index";
+import "./packages/ui/src/ui/frame.css";
+import "./packages/ui/src/actor-programs/client-ui/flow-diagram.css";
 function App() {
   const [nodes, setNodes] = useState([{id:'a',label:'Selection',status:'pending'}, {id:'b',label:'Review',detail:'Check changes',status:'active'}]);
   const [visible, setVisible] = useState(true);

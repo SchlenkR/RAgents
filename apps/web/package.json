@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
+    "@ragents/rpc-client": "workspace:*",
+    "@ragents/ui": "workspace:*",
     "@schlenkr/quassel": "0.16.0",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.13",

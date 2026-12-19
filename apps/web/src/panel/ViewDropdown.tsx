@@ -2,7 +2,7 @@ import { CheckIcon, FolderIcon, ServerIcon, SettingsIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { RunSwitcherContent } from "../run-panel/RunSwitcher";
 import { Button, ConnectionStateIcon, HeaderDropdown, InteractiveItem, OverflowTabs, OverflowTabsList } from "../ui";
-import { connectionStateWord } from "../ui/state-vocabulary";
+import { connectionStateWord } from "@ragents/ui/ui/state-vocabulary.ts";
 import { RowActions } from "./ConnectionsPage";
 import { busyState, connectionState, routeLabel, stateDetail } from "./connection-state";
 import type { ConnectionView, PanelAction, PanelDropdown } from "./contract";

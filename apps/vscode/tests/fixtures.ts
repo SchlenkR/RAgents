@@ -135,6 +135,7 @@ export const startStubServer = async (options: {
   version?: string | null;
   /** The extension interface in the bootstrap; null omits it like a server that is older than this field. */
   extensionApi?: number | null;
+  headless?: boolean;
   /** This is how the server rejects every registration of a workspace, e.g. with a different executor revision. */
   refuseRegistration?: { code: string; message: string };
   sharing?: {
@@ -174,6 +175,7 @@ export const startStubServer = async (options: {
     implement(coreContracts.plugins.bootstrap, () => {
       if (options.version === null) return profile as HostBootstrap;
       const reported = { ...profile, version: options.version ?? STUB_VERSION, hostPackage: null };
+      if (options.headless) return { ...reported, headless: true, extensionApi: 0 };
       return options.extensionApi === null ? reported as HostBootstrap : { ...reported, extensionApi: options.extensionApi ?? EXTENSION_API_VERSION };
     }),
     implement(runContracts.view, ({ runId }) => {

@@ -726,14 +726,13 @@
     </nav>
     <button class="nav-menu" type="button" aria-expanded="false" aria-controls="main-navigation"><span data-menu-label>Menu</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   </header><main class="shell" id="main"><div class="guide-layout"><aside class="guide-sidebar"><nav class="guide-chapters" aria-label="Guide navigation"><a href="guide.html">Overview</a><div class="guide-nav-group"><p>Understand</p><a href="guide-ideas.html">Core ideas</a><a href="guide-runtime.html">Actors and messages</a></div><div class="guide-nav-group"><p>Use</p><a href="guide-getting-started.html">Get started</a><a href="guide-clients.html">Web and editors</a><a href="guide-global-apps.html">Global mini-apps</a><a href="guide-distributed.html" aria-current="page">Distributed work</a></div><div class="guide-nav-group"><p>Build</p><a href="guide-functions.html">Work with TypeScript</a><a href="guide-programs.html">Build mini-apps</a><a href="guide-plugins.html">Plugins and skills</a></div><div class="guide-nav-group"><p>Access</p><a href="guide-access.html">Assign permissions</a></div></nav></aside><details class="guide-mobile-nav"><summary>Guide: Distributed work</summary><nav class="guide-chapters" aria-label="Guide navigation"><a href="guide.html">Overview</a><div class="guide-nav-group"><p>Understand</p><a href="guide-ideas.html">Core ideas</a><a href="guide-runtime.html">Actors and messages</a></div><div class="guide-nav-group"><p>Use</p><a href="guide-getting-started.html">Get started</a><a href="guide-clients.html">Web and editors</a><a href="guide-global-apps.html">Global mini-apps</a><a href="guide-distributed.html" aria-current="page">Distributed work</a></div><div class="guide-nav-group"><p>Build</p><a href="guide-functions.html">Work with TypeScript</a><a href="guide-programs.html">Build mini-apps</a><a href="guide-plugins.html">Plugins and skills</a></div><div class="guide-nav-group"><p>Access</p><a href="guide-access.html">Assign permissions</a></div></nav></details><article class="guide-body"><header class="guide-title"><p class="eyebrow"><a href="guide.html">Guide</a></p><h1>Distributed work</h1><p>Run the host locally or remotely, keep tools beside the project, and move runs between servers.</p></header><details class="guide-page-nav"><summary>On this page</summary><nav aria-label="On this page"><a href="#work-without-a-checkout">Work without a checkout</a><a href="#deploy-from-a-local-build">Deploy from a local build</a><a href="#connect-to-a-server">Connect to a server</a><a href="#run-a-cli-workstation">Run a CLI workstation</a><a href="#transfer-a-run">Transfer a run</a><a href="#work-on-windows">Work on Windows</a><a href="#server-process-sandbox">Server process sandbox</a></nav></details><h2 id="work-without-a-checkout">Work without a checkout</h2>
-<p>Using RAgents does not require a repository. <code>pnpm build:package</code> creates the npm package
-<code>@schlenkr/ragents</code> from this checkout in <code>dist/ragents</code>; with <code>--pack</code>, it also creates
-<code>dist/schlenkr-ragents-&lt;version&gt;.tgz</code>. The package contains the server, engine, executor, all
-plugins, and the scripts behind its subcommands. From the documentation it includes only
-<code>LICENSE</code> and a separate English <code>README.md</code> for the npm listing, sourced from
-<code>scripts/package/README.md</code>. It carries the finished web interface and every built-in plugin as a
-bundle, so nothing is built on the user&#39;s machine. Its <code>package.json</code> records the source commit as
-<code>ragents.hostVersion</code>. Install it like any other npm package:</p>
+<p><code>pnpm build:package</code> creates <code>dist/ragents</code> and <code>dist/ragents-headless</code> from the same
+source and at the same version. Both include the engine, executor, server plugins,
+command line tools, license and a package-specific README. Their manifests record the
+source commit in <code>ragents.hostVersion</code> and the package variant in <code>ragents.headless</code>.
+Only <code>@schlenkr/ragents</code> includes the web interface, help, shared controls and plugin web
+halves. The headless package runs backend actor programs and omits the showcase scripts
+that need a view. Use the full package for a local client.</p>
 <pre><code class="language-sh">npm install -g @schlenkr/ragents
 RAGENTS_TOKEN=&lt;token&gt; ragents connect https://ragents.example.com
 </code></pre>
@@ -746,7 +745,7 @@ RAGENTS_TOKEN=&lt;token&gt; ragents connect https://ragents.example.com
 <li><code>ragents connect &lt;server-url&gt;</code> fetches a client profile with its plugin bundles, provisions
 tools, and starts a server. It supports <code>--port &lt;n&gt;</code>, <code>--bind-address &lt;address&gt;</code>, <code>--clean</code>, and
 <code>--no-start</code>, like <code>pnpm connect</code>.</li>
-<li><code>ragents start &lt;profile|path&gt;</code> starts an included profile (<code>core</code>, <code>developer</code>, or <code>showcase</code>),
+<li><code>ragents start &lt;profile|path&gt; [--no-web]</code> starts an included profile (<code>core</code>, <code>developer</code>, or <code>showcase</code>),
 a custom <code>ragents.config.&lt;profile&gt;.ts</code> anywhere on disk, or a previously fetched version.</li>
 <li><code>ragents provision [&lt;profile&gt;|--workspace]</code> installs only the required tools.</li>
 <li><code>ragents workspace-client &lt;server-url&gt; [folders ...]</code> registers this machine as a workspace.</li>
@@ -760,15 +759,15 @@ methods. Host selection and authentication match the agent commands; see <a href
 at runtime through <code>tsx</code>. On first use, the command creates the <code>node_modules/@ragents/*</code>
 links that pnpm supplies in a checkout. This is idempotent and requires no elevated privileges.</p>
 <h3 id="custom-profiles-and-plugins">Custom profiles and plugins</h3>
-<p>A developer will usually keep a custom profile and plugins somewhere on disk. <code>ragents start &lt;path&gt;</code> starts it from the package, while <code>ragents run --profile &lt;path&gt;</code> runs it without an
-interface for an agent. Both resolve the path in the same way:</p>
+<p>A developer will usually keep a custom profile and plugins somewhere on disk. <code>ragents start &lt;path&gt;</code> starts it in the foreground. <code>ragents run --profile &lt;path&gt;</code> reuses the host or starts
+one in the background with the interface enabled. Both resolve the same profile path.</p>
 <pre><code class="language-sh">ragents start ~/projects/mine/ragents.config.mine.ts
 ragents run ~/projects/mine &quot;Build this&quot; --profile ~/projects/mine/ragents.config.mine.ts
 </code></pre>
 <p>The file must be named <code>ragents.config.&lt;profile&gt;.ts</code>; that name becomes the profile name. Startup
 provisions the plugin tools and then starts the server. Nothing is built: the package carries the
-finished web interface, which is the same for every profile, and the server loads the web halves
-of the profile&#39;s plugins from their bundles at runtime.</p>
+finished web interface, which is the same for every profile. When enabled, the interface
+loads the web halves of the profile&#39;s plugins from their bundles at runtime.</p>
 <p>In a profile that hosts an assistant, set the model tool list and system prompt files in
 <code>ragents.product</code>, then restart the host. See <a href="../spec/profiles.md#model-tools-and-system-prompt">Model tools and system prompt</a>.</p>
 <p>The server loads plugins only as bundles. The package carries its built-in plugins as bundles
@@ -778,8 +777,8 @@ build needs, including the type checks against the host API. The profile names t
 path relative to the profile file, such as <code>&quot;./dist/plugins/&lt;custom-plugin-id&gt;&quot;</code>; a source folder
 in the profile stops the start and names the build command. A bundle imports from the host only
 the modules of the host API list, resolved by <code>apps/server/src/host-resolution-hooks.mjs</code>, and
-must be rebuilt when the host API changes. Its <code>web/</code> half is served under <code>/plugins/&lt;id&gt;/web/</code>
-and loaded by the browser; its Tailwind classes join the one stylesheet the server compiles at
+must be rebuilt when the host API changes. With the interface enabled, the browser loads
+the <code>web/</code> half from <code>/plugins/&lt;id&gt;/web/</code>. Its Tailwind classes join the stylesheet the server compiles at
 startup. The build tool bundles libraries such as <code>lucide-react</code> from the host, so the package
 also includes the dependencies declared by <code>apps/web/package.json</code>. The host does not check
 whether such a bundle still matches its sources; rebuild it before starting.</p>
@@ -800,9 +799,14 @@ Run panel and VS Code extension in <a href="../usage.md">usage.md</a>.</p>
 <pre><code class="language-sh">pnpm install --frozen-lockfile
 pnpm build:package --local --pack
 </code></pre>
-<p>The build includes the agent runtime, built-in plugins, and web interface. It writes
-<code>dist/schlenkr-ragents-&lt;version&gt;.tgz</code>, with a version such as
-<code>0.1.40-local.&lt;full-40-character-commit&gt;</code>, without changing tracked manifests. Tracked changes
+<p>Choose one archive for the target machine.</p>
+<ul>
+<li>Use <code>dist/schlenkr-ragents-&lt;version&gt;.tgz</code> for the full host, including browser
+and VS Code access, plugin web builds and mini-app views.</li>
+<li>Use <code>dist/schlenkr-ragents-headless-&lt;version&gt;.tgz</code> for an API server, CI or a
+command line installation with backend actor programs.</li>
+</ul>
+<p>Both use a version such as <code>0.1.40-local.&lt;full-40-character-commit&gt;</code> without changing tracked manifests. Tracked changes
 and untracked files are rejected. Each of the six platform tool dependencies is pinned to its
 newest published stable npm version, so the package remains installable on Windows, macOS, and Linux,
 x64 and ARM64. Registry access is required for building and installing dependencies; keep
@@ -821,7 +825,7 @@ required environment variables in the shell or service environment. External plu
 point to deployed bundles. The server runs from the installed copy; the checkout can be removed.</p>
 <p><code>RAGENTS_HOST_TARBALL</code> explicitly enables the workstation download. At startup, before listening,
 the server checks that the archive contains exactly its installed package&#39;s published files,
-package name, version, and source commit. A missing file, a different archive, or extra content
+package name, version, and source commit. A missing archive file, a different archive, or extra content
 is a hard error. Keep the original archive beside the installation and configure the same path
 on every restart. Custom profiles, credentials, data, and installed dependencies are not in
 this archive.
@@ -833,10 +837,13 @@ register a network workstation: bootstrap offers no archive and the download ret
 Loopback clients can use a profile without users, still with <code>runs.write</code>. These are the same
 access rules as workstation registration.</p>
 <p>The extension and CLI workstation first try npm for the server&#39;s exact version.
+A headless archive has a separate workstation cache. The extension requires the full host.
 If that fails, they download the retained archive from the server, verify its SHA-512 integrity,
 and install it into their per-version cache with npm. No manual host installation is required on the
 workstation.</p>
 <h2 id="connect-to-a-server">Connect to a server</h2>
+<p><code>ragents connect</code> and the VS Code extension check the remote interface before fetching a
+profile. If the server runs without it, start <code>@schlenkr/ragents</code> without <code>--no-web</code> on the server.</p>
 <p>A developer can run RAgents locally with the profile and models of a central server. This
 requires a local host with the same host API as that server: either the <code>@schlenkr/ragents</code>
 package, which needs only Node, or this checkout with Git, Node, pnpm, <code>pnpm install</code>,

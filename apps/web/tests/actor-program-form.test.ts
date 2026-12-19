@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Form, validateForm } from "../../../apps/web/src/actor-programs/client-ui/Form.tsx";
-import type { FormField, FormValues } from "../../../apps/web/src/actor-programs/client-ui/form-contracts.d.ts";
+import { Form, validateForm } from "../../../packages/ui/src/actor-programs/client-ui/Form.tsx";
+import type { FormField, FormValues } from "../../../packages/ui/src/actor-programs/client-ui/form-contracts.d.ts";
 
 const fields: readonly FormField[] = [
   { id: "name", type: "text", label: "Name", required: true, hint: "A readable name" },

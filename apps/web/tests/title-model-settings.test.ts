@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RpcClient } from "../src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import type { TitleModelSelection, TitleModelSettings } from "../../server/src/title-settings-contract.ts";
 import { requestTitleModelSettings, titleModelOptions, titleModelSettingsFrom, titleSelectionFromKey, titleSelectionKey } from "../src/title-model-settings.ts";
 

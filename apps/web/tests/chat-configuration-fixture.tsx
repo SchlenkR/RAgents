@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { ChatInputToolbar, ChatMessages, ChatPanel, type Message } from "@schlenkr/quassel";
 import "../src/ui/tailwind.css";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 
 const root = createRoot(document.getElementById("app")!);
 const fixture = {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chatUserLocation, runUserLocation } from "../src/chat/user-location.ts";
 import { sendChatMessage } from "../src/chat/requests.ts";
-import { RpcClient } from "../src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import type { ChatAttachmentInput } from "@schlenkr/quassel/events";
 
 const tabs = [{ id: "orchestration", label: "Actors" }, { id: "files", label: "Files" }];

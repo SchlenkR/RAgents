@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { contrastRules, paletteStylesheet, palettes, paletteTokens, type PaletteMode, type PaletteName } from "../../../scripts/maintenance/palettes.ts";
 import { applyAppearance, createChoiceStore, initializeAppearance, parseAppearanceValue } from "../src/appearance";
-import { appearanceChoiceIds, appearanceChoices, defaultAppearance, defaultPalette, paletteOptions, type AppearanceChoiceId } from "../src/appearance-options";
+import { appearanceChoiceIds, appearanceChoices, defaultAppearance, defaultPalette, paletteOptions, type AppearanceChoiceId } from "@ragents/ui/appearance-options.ts";
 
 function browserFixture(id: AppearanceChoiceId = "palette", stored: string | null = null) {
   const key = appearanceChoices[id].storageKey;
@@ -132,7 +132,7 @@ test("a host applies several choices at once and an unknown value is a hard erro
 });
 
 test("every palette defines the same tokens in a light and a dark block", () => {
-  const css = readFileSync(new URL("../src/ui/palettes.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../../packages/ui/src/ui/palettes.css", import.meta.url), "utf8");
   const blocks = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => ({ selector: match[1]!.replace(/\/\*.*?\*\//gs, "").trim(), body: match[2]! }));
   const tokensOf = (body: string) => [...body.matchAll(/--([a-z0-9-]+):/g)].map((token) => token[1]!).sort();
   const reference = tokensOf(blocks[0]!.body);
@@ -151,7 +151,7 @@ test("the palette options are the generated palettes, and palettes.css is the ge
   assert.deepEqual(paletteOptions.map((option) => option.value), Object.keys(palettes));
   assert.deepEqual(paletteOptions.map((option) => option.label), Object.values(palettes).map((palette) => palette.label));
   assert.equal(defaultPalette, "midnight");
-  assert.equal(readFileSync(new URL("../src/ui/palettes.css", import.meta.url), "utf8"), paletteStylesheet(), "run pnpm generate:palettes");
+  assert.equal(readFileSync(new URL("../../../packages/ui/src/ui/palettes.css", import.meta.url), "utf8"), paletteStylesheet(), "run pnpm generate:palettes");
 });
 
 test("every palette keeps text, boundaries and surface steps readable in light and dark", () => {

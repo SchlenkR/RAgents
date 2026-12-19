@@ -6,7 +6,7 @@ import { RunAccessScope } from "../src/AccessContext";
 import { interruptActorTurn, stopRun } from "../src/api";
 import { stoppedRunText, runStopped } from "../src/chat/chat-target";
 import { StoppedRunNotice } from "../src/chat/StoppedRunNotice";
-import { RpcClient } from "../src/rpc/client";
+import { RpcClient } from "@ragents/rpc-client";
 import { runViewFrom, type RunActor, type RunActorInput, type RunView } from "../src/run-view";
 import { ActorChatControls } from "../../../plugins/ragents.orchestration/web/ActorChatControls";
 

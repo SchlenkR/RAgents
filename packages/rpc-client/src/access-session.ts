@@ -1,4 +1,4 @@
-import type { AccessSnapshot } from "../../../packages/ragents/src/access";
+import type { AccessSnapshot } from "@ragents/engine/src/access";
 
 export function accessSnapshotFrom(value: unknown): AccessSnapshot {
   if (!value || typeof value !== "object") throw new Error("Invalid user configuration");

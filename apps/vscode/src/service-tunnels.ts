@@ -3,9 +3,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Type, type TUnsafe } from "typebox";
 import { openTunnelLeg, pipeTunnel, tunnelAddress, type TunnelStream } from "@ragents/workspace-executor/src/processes/tunnel";
 import { defineOperation, type OperationContract } from "../../../packages/ragents/src/rpc/contract";
-import { RPC_ERROR_CODES, RpcError } from "../../../packages/ragents/src/rpc/protocol";
-import type { RpcClient } from "../../web/src/rpc/client";
-import type { RunService, ServiceTunnelInput, ServiceTunnelResult } from "../../web/src/run-panel/host-contract";
+import { RPC_ERROR_CODES } from "../../../packages/ragents/src/rpc/protocol";
+import { RpcError, type RpcClient } from "@ragents/rpc-client";
+import type { RunService, ServiceTunnelInput, ServiceTunnelResult } from "@ragents/ui/run-panel/host-contract.ts";
 
 /** How often an open tunnel asks whether a process of its run still listens on the port. */
 const CHECK_INTERVAL_MS = 5_000;

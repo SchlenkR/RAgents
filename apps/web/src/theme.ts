@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { subscribeStorageChanges } from "./lib/local-storage-setting";
 
 export { useLooks, usePalette } from "./appearance";
-export type { PaletteId } from "./appearance-options";
+export type { PaletteId } from "@ragents/ui/appearance-options.ts";
 
 export const THEME_STORAGE_KEY = "ragents.theme";
 export type ThemePreference = "light" | "dark" | "system";

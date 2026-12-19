@@ -5,7 +5,7 @@ import { buildTailwind } from "../../apps/server/src/plugin-support/actor-progra
 
 const listSource = "plugins/ragents.reference/run-scripts/shared-actor-list/actors/shared-list/src";
 const runtimeSource = "docs/homepage/mini-app-runtime.ts";
-const uiSource = "apps/web/src/actor-programs/client-ui/index.tsx";
+const uiSource = "packages/ui/src/actor-programs/client-ui/index.tsx";
 const bridgeNamespace = "homepage-mini-app";
 
 const html = `<!doctype html>
@@ -33,21 +33,17 @@ body { margin:0; padding:16px; display:flow-root; }
 `;
 
 export async function buildHomepageMiniApp(repoRoot: string): Promise<Map<string, string>> {
-  const webRequire = createRequire(path.join(repoRoot, "apps/web/package.json"));
+  const uiRequire = createRequire(path.join(repoRoot, "packages/ui/package.json"));
   const relativeSource = (input: string) => path.relative(repoRoot, path.resolve(repoRoot, input)).replaceAll(path.sep, "/");
   const assertPublicSource = (input: string) => {
     if (input.startsWith(`${bridgeNamespace}:`)) return;
     const relative = relativeSource(input);
     const allowed = relative === runtimeSource || relative === "docs/homepage/preview-size.ts"
       || ["client.tsx", "server.ts", "contract.ts"].some((name) => relative === `${listSource}/${name}`)
-      || relative.startsWith("apps/web/src/actor-programs/client-ui/")
-      || relative === "apps/server/src/plugin-support/actor-programs/workflow/index.ts"
-      || relative === "apps/web/src/appearance-options.ts"
-      || relative.startsWith("apps/web/src/chat/")
-      || relative.startsWith("apps/web/src/ui/")
-      || relative === "apps/web/src/lib/local-storage-setting.ts"
-      || ["apps/web/src/SourceCode.tsx", "apps/web/src/DiffCode.tsx", "apps/web/src/highlighting.ts", "apps/web/src/highlighting.css", "apps/web/src/diff-view.css", "apps/web/src/Toolbar.tsx"].includes(relative)
-      || relative.startsWith("node_modules/") || relative.startsWith("apps/web/node_modules/");
+      || relative === "packages/workflow/src/index.ts"
+      || relative.startsWith("packages/ui/src/")
+      || relative.startsWith("packages/ui/node_modules/")
+      || relative.startsWith("node_modules/");
     if (!allowed) throw new Error(`The public mini-app demo imports a source that is not approved: ${relative}`);
   };
   const result = await build({
@@ -67,7 +63,7 @@ export async function buildHomepageMiniApp(repoRoot: string): Promise<Map<string
     minify: true,
     legalComments: "eof",
     define: { "process.env.NODE_ENV": '"production"' },
-    alias: { "react-dom/client": webRequire.resolve("react-dom/client"), "react-dom": webRequire.resolve("react-dom") },
+    alias: { "react-dom/client": uiRequire.resolve("react-dom/client"), "react-dom": uiRequire.resolve("react-dom") },
     plugins: [{
       name: "public-homepage-mini-app",
       setup(builder) {
@@ -78,7 +74,7 @@ export async function buildHomepageMiniApp(repoRoot: string): Promise<Map<string
         builder.onLoad({ filter: /.*/, namespace: bridgeNamespace }, ({ path: name }) => ({
           contents: name === "entry" ? `
 import "./docs/homepage/preview-size.ts";
-import "./apps/web/src/actor-programs/client-ui/flow-diagram.css";
+import "./packages/ui/src/actor-programs/client-ui/flow-diagram.css";
 import "./${listSource}/client.tsx";`
             : name === "client" ? `
 import { createHomepageMiniAppRuntime } from "./${runtimeSource}";
@@ -97,7 +93,7 @@ export const { context, useAppState } = createHomepageMiniAppRuntime(actor.funct
   });
   const inputs = Object.keys(result.metafile.inputs);
   for (const input of inputs) assertPublicSource(input);
-  for (const source of [runtimeSource, uiSource, "apps/web/src/ui/button.tsx", ...["client.tsx", "server.ts", "contract.ts"].map((name) => `${listSource}/${name}`)]) {
+  for (const source of [runtimeSource, uiSource, "packages/ui/src/ui/button.tsx", ...["client.tsx", "server.ts", "contract.ts"].map((name) => `${listSource}/${name}`)]) {
     if (!inputs.includes(source)) throw new Error(`The mini-app demo does not use the original source: ${source}`);
   }
   const javascript = result.outputFiles.find((file) => file.path.endsWith(".js"))?.text;

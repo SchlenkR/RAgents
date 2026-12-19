@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { frameHtml } from "../../../plugins/ragents.actor-programs/server/routes";
+import { frameHtml } from "../../../plugins/ragents.actor-programs/server/frame";
 
 export async function nestedInputFixture(serverUrl: string, chat = false): Promise<Record<string, string>> {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -11,7 +11,7 @@ export async function nestedInputFixture(serverUrl: string, chat = false): Promi
   const top = await bundle(`
     import { createRoot } from "react-dom/client";
     import { ActorViewFrame } from "./plugins/ragents.actor-programs/web/ActorViewFrame";
-    import { installRunPanelInputBridge } from "./apps/web/src/run-panel/input-bridge";
+    import { installRunPanelInputBridge } from "./packages/ui/src/run-panel/input-bridge";
     import { initializeAppearance } from "./apps/web/src/appearance";
     import { initializeTheme } from "./apps/web/src/theme";
     initializeTheme(window);
@@ -25,7 +25,7 @@ export async function nestedInputFixture(serverUrl: string, chat = false): Promi
     import { createRoot } from "react-dom/client";
     import { useState } from "react";
     import { ChatInputToolbar } from "@schlenkr/quassel";
-    import { hostInputEnabled, relayFrameInput } from "./apps/web/src/run-panel/input-bridge";
+    import { hostInputEnabled, relayFrameInput } from "./packages/ui/src/run-panel/input-bridge";
     window.inputEvents=[];
     document.addEventListener("input",event=>window.inputEvents.push({value:event.target.value,inputType:event.inputType}));
     function Editor(){const [value,setValue]=useState("");const [sent,setSent]=useState("");return <><textarea id="editor" aria-label="Editor" value={value} onChange={e=>setValue(e.target.value)}/><output id="value">{value}</output><input id="input"/><div contentEditable id="editable">Editable text</div>{${chat} && <section aria-label="Clipboard chat"><ChatInputToolbar attachmentCapabilities={{model:"vision",input:["text","image"]}} onSend={async(text,attachments)=>setSent(JSON.stringify({text,attachments}))}/><output id="sent">{sent}</output></section>}</>}

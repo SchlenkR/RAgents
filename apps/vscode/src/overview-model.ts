@@ -1,5 +1,5 @@
 import type { ConnectionEntry, ConnectionRoute, ConnectionState, ConnectionView, PanelPage, PanelSharing, PanelState } from "../../web/src/panel/contract";
-import type { RunPanelLooks, RunPanelTheme } from "../../web/src/run-panel/host-contract";
+import type { RunPanelLooks, RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
 import { connectionRunOf } from "../../web/src/run-overview";
 import { connectionAddress, profileNameOf, serverHost } from "./connections";
 import type { ConnectionSnapshot, SessionStatus } from "./sessions";

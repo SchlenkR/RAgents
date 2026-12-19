@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import vm from "node:vm";
-import { frameHtml } from "../../../plugins/ragents.actor-programs/server/routes.ts";
+import { frameHtml } from "../../../plugins/ragents.actor-programs/server/frame.ts";
 import type { ChatAttachmentInput } from "@schlenkr/quassel/events";
 
 for (const platformVersion of [2] as const) {

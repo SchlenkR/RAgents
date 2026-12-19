@@ -9,10 +9,9 @@ import { processAlive as alive } from "../../packages/ragents/src/runtime/owner-
 import { discoverHosts } from "../../apps/server/src/host-registry.ts";
 import { hostPidAt, hostRecordFile, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
 import { callerDirectory, type ProfileTarget } from "../../apps/server/src/profile-target.ts";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import { RpcError, type RpcClient } from "@ragents/rpc-client";
 import type { Action, RunShareAccess, RunSharing, RunView, Turn, TurnToolCall } from "../../packages/ragents/src/domain/model.ts";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
-import { RpcError } from "../../packages/ragents/src/rpc/protocol.ts";
 import { askPayloadOf, ASK_PLUGIN_ID } from "../../plugins/ragents.ask/ask-payload.ts";
 import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, WORKSPACE_CLIENT_ID_PATTERN, type WorkspaceBindingPresentation } from "../../plugins/ragents.workspace/contract.ts";
 import { interruptPrimaryTurn, stopWholeRun } from "./turn-control.ts";

@@ -4,7 +4,7 @@ import { Type } from "typebox";
 
 import { createClientProject, compileClientSource } from "./client-project-fixture.ts";
 import type { ClientContracts } from "../../../apps/server/src/plugin-support/actor-programs/client-compiler.ts";
-import { frameHtml } from "../../../plugins/ragents.actor-programs/server/routes.ts";
+import { frameHtml } from "../../../plugins/ragents.actor-programs/server/frame.ts";
 
 const contract: ClientContracts = {
   stateSchema: Type.Object({

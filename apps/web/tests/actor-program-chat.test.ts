@@ -10,8 +10,8 @@ import { ActorChatControls } from "../../../plugins/ragents.orchestration/web/Ac
 import { webPlugin as askWebPlugin } from "../../../plugins/ragents.ask/web/index";
 import { AccessContext } from "../src/AccessContext";
 import { createAccessContext } from "../../../packages/ragents/src/access";
-import { Chat as AppChat, ChatMessages as AppChatMessages } from "../../../apps/web/src/actor-programs/client-ui/index";
-import type { ChatConnection } from "../../../apps/web/src/actor-programs/client-ui/contracts";
+import { Chat as AppChat, ChatMessages as AppChatMessages } from "../../../packages/ui/src/actor-programs/client-ui/index";
+import type { ChatConnection } from "../../../packages/ui/src/actor-programs/client-ui/contracts";
 import { ChatMessages, type Message, type PendingAction } from "@schlenkr/quassel";
 import { chatSnapshotOf, resolveChatActor } from "../../../plugins/ragents.actor-programs/web/chat-state";
 import { RUN_APP_CHAT_SEND, RUN_APP_CHAT_WATCH, validateRunAppBridgeRequest } from "../../../plugins/ragents.actor-programs/web/bridge";

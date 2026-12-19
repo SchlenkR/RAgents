@@ -169,6 +169,12 @@ The first start is the same as for a standalone release, see [First start](#firs
 Then open `http://localhost:4710`. Other subcommands work the same way, for example
 `npx --yes @schlenkr/ragents connect <server-url>`.
 
+For a server used over JSON-RPC or from the command line, run
+`npm install -g @schlenkr/ragents-headless` and then `ragents start core`.
+Install only one package globally. Both provide `ragents` and use the same profiles
+and platform tools. Choose `@schlenkr/ragents` for the browser, VS Code, `ragents connect`,
+React views or building a plugin with a web half.
+
 ## Install from the repository
 
 The application is built from the repository with Node.js and pnpm. Run these commands from
@@ -283,6 +289,11 @@ in `~/.local/share/ragents/showcase`; both can run side by side. Without a user 
 disabled. [Users and permissions](homepage/guide-access.html) explains how to configure access.
 Additional language servers must be installed separately for their diagnostic functions; the
 first chat message does not start them.
+
+For a server used through JSON-RPC, run `ragents start core --no-web`. In a checkout,
+run `pnpm build:agent` and `pnpm build:plugins`, then `PRODUCT_PROFILE=core pnpm start --no-web`.
+This needs no web build. Sign-in, permissions and network settings still apply.
+The headless package always starts this way. For the browser or VS Code, start the full host without `--no-web`.
 
 The fixed server port is configured as `host.PORT` in the profile file. If it is occupied,
 startup fails. The address stays fixed and a running instance is not terminated. An explicitly
@@ -445,9 +456,12 @@ interface only when it is missing or no longer matches its sources, so restartin
 changes. `pnpm build:web` builds it directly. Started any other way from a checkout (`pnpm start`,
 `ragents run`, `ragents start`, the VS Code extension), the server refuses outdated built-in
 bundles or an outdated interface and names `pnpm build:plugins` or `pnpm build:web`.
+The interface check includes shared controls and client files used by the web build.
+Stdio without a port and `--no-web` skip the interface check and the host stylesheet build.
+Mini-apps use their own frame styles. Reactivate them after changing shared controls.
 `pnpm check` runs the project checks, including tests, type checking, and the web build.
-`pnpm build:package` creates the host as an npm package for machines without a checkout, and
-`pnpm release` publishes it together with the extension and standalone archives (see `development.md`). The question mark next to
+`pnpm build:package` creates both npm hosts for machines without a checkout, and
+`pnpm release` publishes them together with the extension and standalone archives (see `development.md`). The question mark next to
 Settings opens the included help. For separate static hosting, `pnpm generate:homepage` creates
 the same website under `docs/homepage/dist`.
 <!-- /guide:getting-started -->
@@ -547,14 +561,13 @@ result are in [plugins.md](spec/plugins.md) under "Web search".
 <!-- guide:distributed -->
 ## Work without a checkout
 
-Using RAgents does not require a repository. `pnpm build:package` creates the npm package
-`@schlenkr/ragents` from this checkout in `dist/ragents`; with `--pack`, it also creates
-`dist/schlenkr-ragents-<version>.tgz`. The package contains the server, engine, executor, all
-plugins, and the scripts behind its subcommands. From the documentation it includes only
-`LICENSE` and a separate English `README.md` for the npm listing, sourced from
-`scripts/package/README.md`. It carries the finished web interface and every built-in plugin as a
-bundle, so nothing is built on the user's machine. Its `package.json` records the source commit as
-`ragents.hostVersion`. Install it like any other npm package:
+`pnpm build:package` creates `dist/ragents` and `dist/ragents-headless` from the same
+source and at the same version. Both include the engine, executor, server plugins,
+command line tools, license and a package-specific README. Their manifests record the
+source commit in `ragents.hostVersion` and the package variant in `ragents.headless`.
+Only `@schlenkr/ragents` includes the web interface, help, shared controls and plugin web
+halves. The headless package runs backend actor programs and omits the showcase scripts
+that need a view. Use the full package for a local client.
 
 ```sh
 npm install -g @schlenkr/ragents
@@ -571,7 +584,7 @@ Node.js 22.19 or newer is required, without Git, pnpm, or a source build. The su
 - `ragents connect <server-url>` fetches a client profile with its plugin bundles, provisions
   tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`, and
   `--no-start`, like `pnpm connect`.
-- `ragents start <profile|path>` starts an included profile (`core`, `developer`, or `showcase`),
+- `ragents start <profile|path> [--no-web]` starts an included profile (`core`, `developer`, or `showcase`),
   a custom `ragents.config.<profile>.ts` anywhere on disk, or a previously fetched version.
 - `ragents provision [<profile>|--workspace]` installs only the required tools.
 - `ragents workspace-client <server-url> [folders ...]` registers this machine as a workspace.
@@ -588,8 +601,8 @@ links that pnpm supplies in a checkout. This is idempotent and requires no eleva
 ### Custom profiles and plugins
 
 A developer will usually keep a custom profile and plugins somewhere on disk. `ragents start
-<path>` starts it from the package, while `ragents run --profile <path>` runs it without an
-interface for an agent. Both resolve the path in the same way:
+<path>` starts it in the foreground. `ragents run --profile <path>` reuses the host or starts
+one in the background with the interface enabled. Both resolve the same profile path.
 
 ```sh
 ragents start ~/projects/mine/ragents.config.mine.ts
@@ -598,8 +611,8 @@ ragents run ~/projects/mine "Build this" --profile ~/projects/mine/ragents.confi
 
 The file must be named `ragents.config.<profile>.ts`; that name becomes the profile name. Startup
 provisions the plugin tools and then starts the server. Nothing is built: the package carries the
-finished web interface, which is the same for every profile, and the server loads the web halves
-of the profile's plugins from their bundles at runtime.
+finished web interface, which is the same for every profile. When enabled, the interface
+loads the web halves of the profile's plugins from their bundles at runtime.
 
 In a profile that hosts an assistant, set the model tool list and system prompt files in
 `ragents.product`, then restart the host. See [Model tools and system prompt](spec/profiles.md#model-tools-and-system-prompt).
@@ -611,8 +624,8 @@ build needs, including the type checks against the host API. The profile names t
 path relative to the profile file, such as `"./dist/plugins/<custom-plugin-id>"`; a source folder
 in the profile stops the start and names the build command. A bundle imports from the host only
 the modules of the host API list, resolved by `apps/server/src/host-resolution-hooks.mjs`, and
-must be rebuilt when the host API changes. Its `web/` half is served under `/plugins/<id>/web/`
-and loaded by the browser; its Tailwind classes join the one stylesheet the server compiles at
+must be rebuilt when the host API changes. With the interface enabled, the browser loads
+the `web/` half from `/plugins/<id>/web/`. Its Tailwind classes join the stylesheet the server compiles at
 startup. The build tool bundles libraries such as `lucide-react` from the host, so the package
 also includes the dependencies declared by `apps/web/package.json`. The host does not check
 whether such a bundle still matches its sources; rebuild it before starting.
@@ -643,9 +656,14 @@ pnpm install --frozen-lockfile
 pnpm build:package --local --pack
 ```
 
-The build includes the agent runtime, built-in plugins, and web interface. It writes
-`dist/schlenkr-ragents-<version>.tgz`, with a version such as
-`0.1.40-local.<full-40-character-commit>`, without changing tracked manifests. Tracked changes
+Choose one archive for the target machine.
+
+- Use `dist/schlenkr-ragents-<version>.tgz` for the full host, including browser
+  and VS Code access, plugin web builds and mini-app views.
+- Use `dist/schlenkr-ragents-headless-<version>.tgz` for an API server, CI or a
+  command line installation with backend actor programs.
+
+Both use a version such as `0.1.40-local.<full-40-character-commit>` without changing tracked manifests. Tracked changes
 and untracked files are rejected. Each of the six platform tool dependencies is pinned to its
 newest published stable npm version, so the package remains installable on Windows, macOS, and Linux,
 x64 and ARM64. Registry access is required for building and installing dependencies; keep
@@ -669,7 +687,7 @@ point to deployed bundles. The server runs from the installed copy; the checkout
 
 `RAGENTS_HOST_TARBALL` explicitly enables the workstation download. At startup, before listening,
 the server checks that the archive contains exactly its installed package's published files,
-package name, version, and source commit. A missing file, a different archive, or extra content
+package name, version, and source commit. A missing archive file, a different archive, or extra content
 is a hard error. Keep the original archive beside the installation and configure the same path
 on every restart. Custom profiles, credentials, data, and installed dependencies are not in
 this archive.
@@ -683,11 +701,15 @@ Loopback clients can use a profile without users, still with `runs.write`. These
 access rules as workstation registration.
 
 The extension and CLI workstation first try npm for the server's exact version.
+A headless archive has a separate workstation cache. The extension requires the full host.
 If that fails, they download the retained archive from the server, verify its SHA-512 integrity,
 and install it into their per-version cache with npm. No manual host installation is required on the
 workstation.
 
 ## Connect to a server
+
+`ragents connect` and the VS Code extension check the remote interface before fetching a
+profile. If the server runs without it, start `@schlenkr/ragents` without `--no-web` on the server.
 
 A developer can run RAgents locally with the profile and models of a central server. This
 requires a local host with the same host API as that server: either the `@schlenkr/ragents`

@@ -385,7 +385,7 @@ Profile, for example core
   |     +-- ProductRuntime: agent definitions, default agent, and role contract
   |     +-- WorkspaceRuntime: static or run-bound workspace
   |
-  +-- web plugin host
+  +-- optional web plugin host
   |     +-- generic shell of chat and tab bar
   |     +-- slots for tabs, presenters, run metadata, providers, and surface
   |
@@ -410,7 +410,14 @@ The responsibilities are clearly separated:
 - RAgents owns the multi-agent state, ActorInputs, event delivery, orchestration, long-lived
   TypeScript actors, external actor dispatch, and the shared journal.
 - Plugins own domain logic and integrations. The core knows no domain.
-- The chat building blocks deliver UI. They do not decide which plugins are installed.
+- The browser, extension and command line tools use `@ragents/rpc-client` over the
+  engine's RPC contracts. The web and mini-app views share `@ragents/ui`. Their
+  workflow definitions come from `@ragents/workflow`, which also runs on the server
+  without React.
+- Clients can drive the same host over JSON-RPC without the built web interface.
+  Stdio alone needs no web build. Over HTTP the full package serves the interface
+  unless started with `--no-web`. The same release provides `@schlenkr/ragents-headless`
+  for installations without a web interface (see [profiles](profiles.md)).
 
 The journal is the canonical shared history of the run and the conversation of every built-in
 LLM actor: it holds losslessly what that model has seen, and its context is a projection of it

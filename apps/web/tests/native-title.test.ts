@@ -52,7 +52,7 @@ test("Cancel stays quiet and only the library draws popup and card frames", asyn
   for (const path of ["apps/web/src/example.tsx", "plugins/example/web/index.tsx"]) {
     assert.deepEqual((await messages(view, path)).map((error) => error.messageId), ["cancel", "cancel", "edge", "frame", "frame", "frame", "frame"]);
   }
-  assert.deepEqual((await messages(view, "apps/web/src/ui/example.tsx")).map((error) => error.messageId), ["cancel", "cancel", "edge"]);
+  assert.deepEqual((await messages(view, "packages/ui/src/ui/example.tsx")).map((error) => error.messageId), ["cancel", "cancel", "edge"]);
 });
 
 test("a full-size dialog names its width limit", async () => {
@@ -64,7 +64,7 @@ test("a full-size dialog names its width limit", async () => {
 });
 
 test("host and plugin views use shared controls without native titles or tooltips", async () => {
-  const files = globSync(["apps/web/src/**/*.tsx", "plugins/*/{web,client}/**/*.tsx"], { cwd: root });
+  const files = globSync(["apps/web/src/**/*.tsx", "packages/ui/src/**/*.tsx", "plugins/*/{web,client}/**/*.tsx"], { cwd: root });
   assert.ok(files.length > 100 && files.some((path) => path.startsWith("plugins")));
   for (const path of files) {
     const source = readFileSync(join(root, path), "utf8");

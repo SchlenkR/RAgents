@@ -5,15 +5,16 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RpcClient } from "@ragents/rpc-client";
 import { extract as extractTar } from "tar";
+import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { parseBindAddress } from "../../apps/server/src/bind-address.ts";
 import { withLock } from "../../apps/server/src/folder-install.ts";
 import { ragentsDataRoot } from "../../apps/server/src/data-directory.ts";
 import { filesBelow } from "../../apps/server/src/folder-install.ts";
-import { hostRoot, readHostApiVersion, readHostPackage } from "../../apps/server/src/host-version.ts";
+import { hostRoot, isHeadlessPackage, readHostApiVersion, readHostPackage } from "../../apps/server/src/host-version.ts";
 import { BUNDLE_MANIFEST_FILE, bundleRevision } from "../../apps/server/src/profile/bundle-manifest.ts";
 import { readProfileTarget } from "../../apps/server/src/profile-target.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
 import { profileDistributionContracts, type ClientProfileDescription } from "../../plugins/ragents.profile-distribution/contract.ts";
 
 const usage = (): string => `Usage: RAGENTS_TOKEN=<token> ragents connect <server-url> [--port <n>] [--bind-address <address>] [--clean] [--no-start]
@@ -98,9 +99,12 @@ const describeProfile = async (options: ConnectOptions): Promise<ClientProfileDe
     baseUrl,
     fetch: (input, init) => fetchImpl(input, { ...init, headers: { ...init?.headers as Record<string, string> | undefined, authorization: `Bearer ${options.token}` } }),
   });
-  const description = await rpc.call(profileDistributionContracts.describe, {}).catch((error: unknown) => {
+  const unavailable = (error: unknown): never => {
     throw new Error(`The server ${baseUrl} provides no client profile: ${error instanceof Error ? error.message : String(error)}`);
-  });
+  };
+  const server = await rpc.call(coreContracts.plugins.bootstrap, {}).catch(unavailable);
+  if (server.headless) throw new Error(`The server ${baseUrl} runs without the web interface. For ragents connect, start @schlenkr/ragents on the server without --no-web.`);
+  const description = await rpc.call(profileDistributionContracts.describe, {}).catch(unavailable);
   return checkedDescription(baseUrl, description);
 };
 
@@ -253,6 +257,7 @@ const run = (
 });
 
 const main = async (): Promise<void> => {
+  if (isHeadlessPackage()) throw new Error("ragents connect needs the local web interface. Install @schlenkr/ragents to use it.");
   const arguments_ = parseArguments(process.argv.slice(2));
   const token = process.env.RAGENTS_TOKEN;
   if (!token) throw new Error(`RAGENTS_TOKEN is missing: the personal token from the server profile.\n${usage()}`);
@@ -262,13 +267,14 @@ const main = async (): Promise<void> => {
   console.log(`== Profile file ${prepared.profileFile}`);
   console.log(`== Data ${prepared.dataDirectory}`);
   if (!arguments_.start) return;
-  process.exitCode = await startCached({
-    serverUrl: arguments_.serverUrl,
+  process.exitCode = await startProfile({
     profile: description.profile,
-    version: description.version,
     profileFile: prepared.profileFile,
     dataDirectory: prepared.dataDirectory,
-  }, arguments_.port, arguments_.bindAddress);
+    port: arguments_.port,
+    bindAddress: arguments_.bindAddress,
+    noWeb: false,
+  });
 };
 
 export interface StartedProfile {
@@ -278,6 +284,7 @@ export interface StartedProfile {
   readonly dataDirectory?: string;
   readonly port: number | undefined;
   readonly bindAddress: string | undefined;
+  readonly noWeb: boolean;
 }
 
 /** Provisions the profile's tools and starts the server with them. */
@@ -297,18 +304,10 @@ export const startProfile = async (started: StartedProfile): Promise<number> => 
   const serverArguments = [
     ...(started.port !== undefined ? ["--port", String(started.port)] : []),
     ...(started.bindAddress !== undefined ? ["--bind-address", started.bindAddress] : []),
+    ...(started.noWeb ? ["--no-web"] : []),
   ];
   return run(hostScript("apps/server/src/main.ts", serverArguments), { ...env, RAGENTS_HOST_KIND: "cli" });
 };
-
-/** Starts a version that connect has fetched; the web app comes from the host as with every profile. */
-export const startCached = (cached: CachedProfile, port: number | undefined, bindAddress: string | undefined): Promise<number> => startProfile({
-  profile: cached.profile,
-  profileFile: cached.profileFile,
-  dataDirectory: cached.dataDirectory,
-  port,
-  bindAddress,
-});
 
 // In the extension's bundle import.meta is empty; then there is no command line entry.
 const moduleUrl: string | undefined = import.meta.url;

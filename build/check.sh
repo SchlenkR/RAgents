@@ -6,6 +6,7 @@ pnpm build:agent
 pnpm --filter @ragents/ai test
 pnpm --filter @ragents/agent test
 pnpm --filter @ragents/engine check
+pnpm --filter @ragents/rpc-client test
 pnpm --filter @ragents/workspace-executor test
 pnpm --filter @ragents/host test
 pnpm --filter @ragents/web test

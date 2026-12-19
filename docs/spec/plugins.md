@@ -22,6 +22,15 @@ contract. HTTP routes, UI contributions, and host-wide services remain plugin fa
 individual agent.
 <!-- /guide:plugins -->
 
+The import check in `apps/server/tests/import-boundary.test.ts` keeps package sources
+independent of apps and plugins. Package tests may use plugin servers as fixtures.
+Only `@ragents/ui` may use UI libraries. The server and command line tools keep their
+runtime imports independent of the web app. The server may read chat events, serve
+the finished web, build plugin web halves and compile stylesheets and mini-app views.
+Only these last two builds may use `@ragents/ui` on the server. Plugin servers, contracts
+and executors may not import React or web code. Plugin web halves can use the shared
+contracts listed by `hostApiModules("web")` and cannot import other server modules.
+
 <!-- guide:plugins -->
 ## Plugin guide
 
@@ -690,15 +699,24 @@ surface; the message then also names the failed web halves. Bundle and host matc
 the host API number and the names used, not through a shared build
 (section Bundle, build tool, and host API).
 
+A server without the web interface returns `headless: true` and `extensionApi: 0` in
+`ragents.plugins.bootstrap`. Zero means no compatible extension interface. Older
+extensions see a version mismatch. Current clients check the optional flag before
+fetching a profile, registering the VS Code workstation or opening a panel. Full
+servers keep the existing version and response shape.
+
 Bootstrap also returns `hostPackage`: either `null` or
-`{ path: "/api/host-package", integrity: "sha512-..." }`. The descriptor is present only when
+`{ path: "/api/host-package", integrity: "sha512-..." }`. For the headless npm archive
+the descriptor also includes `headless: true` so the CLI workstation installs and caches
+the matching package. A full host started with `--no-web` still offers its full archive.
+The descriptor is present only when
 the server has a retained package archive and the caller is eligible to register a workstation.
 Loopback access can register without profile users; network access requires enabled sign-in and
 a signed-in user. Both require `runs.write`. Token-only network access to a profile without
 users receives `hostPackage: null` and a 403 on download.
 `RAGENTS_HOST_TARBALL` explicitly names that archive. Before
 listening, startup checks its package name, version, source commit, complete published file set,
-and file bytes against the installed host, excluding installed `node_modules`. A missing,
+and file bytes against the installed host, excluding installed `node_modules`. This comparison includes all installed web files even with `--no-web`. A missing,
 damaged, or mismatching archive aborts startup. Without the variable, bootstrap advertises none;
 the server does not recreate a package from its installation or serve a source checkout.
 `GET /api/host-package` applies the same ownership and permission rules as registration and
@@ -1207,23 +1225,25 @@ to the loader thread before the first import. For code in a bundle:
 plugin list; a bare specifier only if it is in the host API's server list, and then
 resolved as if the import came from `apps/server/src/main.ts`, so that host modules keep their identity
 (a class from the host is the same one in the bundle); `@ragents/workflow` leads to
-`apps/server/src/plugin-support/actor-programs/workflow/index.ts`; everything else is a startup error
+`packages/workflow/src/index.ts`; everything else is a startup error
 ("imports <x>, which the host does not provide"). The hook always loads bundle files as ESM,
 even without a `package.json` next to them. For code outside a bundle (profile files, tests over
 plugin sources, scripts), the open fallback remains: if the normal resolution of a
-bare specifier fails, it is treated as coming from `apps/server/src/main.ts`, then from
-`apps/web/src/main.tsx`. The server entry point `main.ts` and `plugin-discovery.ts` register the
+bare specifier fails, it is resolved from `apps/server/src/main.ts`. The server entry point `main.ts` and `plugin-discovery.ts` register the
 hook themselves; scripts and tests that load external files import `host-resolution.ts` through
 `--import`.
 
-Exception: `apps/web/src/actor-programs/client-ui` still imports host code relatively, because the
-actor programs' client SDK copies these files including their import paths into actor projects.
+The web host API keeps its `@ragents/web/*` names, including `@ragents/web/ui` and
+`@ragents/web/rpc`. Plugins receive the same controls and page client as the shell.
+The mini-app compiler reads the control declarations from `packages/ui` and preserves
+their public file names in the generated SDK.
 
 **Web.** The host builds its web once, independent of the profile (`pnpm build:web` into
 `apps/web/dist/`; Vite writes next to it, then every changed file is moved into
 its place individually by renaming, pages and `host-web.json` last, leftovers go afterwards, so a running server
 never loses the folder and never serves a half-written file). `apps/web/dist/host-web.json` names every source file the build
-read, with its hash, plus `vite.config.ts` and `pnpm-lock.yaml`. The server serves the
+read, including shared controls and RPC modules, with its hash, plus `vite.config.ts` and
+`pnpm-lock.yaml`. The server serves the
 web, under `/plugins/<id>/web/...` the `web/` folder of every bundle of its profile (only that,
 never server code or assets; with ETag and `Cache-Control: no-cache`, because entry point and exports
 keep their name across every build), and under `/ragents.css` the one stylesheet (section on
@@ -1232,8 +1252,8 @@ never reachable. With an access token, exactly these files without source maps, 
 `/assets/` are free, so that an iframe without a cookie loads them, such as the run panel in the VS Code webview;
 a source map carries the plugin's source text and, like every data route, requires the token, or with a
 sign-in the signed-in user, and everything else under `/plugins/` stays behind access control.
-Without a built web (`index.html`, `run-panel.html`) the server does not start; in a checkout
-also not if a file from `host-web.json` has changed (together with `pnpm build:web`).
+With the interface enabled, missing pages (`index.html`, `run-panel.html`) stop startup.
+In a checkout, a changed input from `host-web.json` also stops startup and calls for `pnpm build:web`.
 `scripts/start.sh` builds the web only then. Parallel web builds wait for each other through `apps/web/.dist.lock`.
 The web always lies under the host's `apps/web/dist/`,
 also for a profile that `ragents connect` fetched from a server; there is no key for another
@@ -1241,10 +1261,23 @@ location. In dev mode
 (`RAGENTS_DEV=1` from `scripts/start.sh --dev`), the checks of web and bundles are skipped: the web
 comes from the Vite dev server over the host's sources, `pnpm build:plugins --watch` keeps the bundles
 current (at startup it builds only what is missing or outdated), and a changed plugin interface
-takes effect after reloading the page. The server compiles the stylesheet at startup and again as soon as
+takes effect after reloading the page. With the interface enabled the server compiles the stylesheet at startup and again as soon as
 a bundle's class list changes, also outside dev mode; in dev mode per request including the
 classes of the host code. If that fails, only this request answers with 500. A plugin that declares `web`
 itself is rejected like one with `requires` in the manifest.
+
+The headless package ships the server halves of the built-in plugins. Packaging checks
+the original revisions, removes the web entries, web exports and web host names,
+then records a revision over the shipped files. The same bundle checks apply to both
+packages. A foreign bundle that declares a web entry must still contain it.
+`ragents plugin build` in the headless package builds and type checks server plugins.
+A web entry or web exports require `@schlenkr/ragents`.
+
+The headless package, stdio alone and `--no-web` skip the web check for serving pages and the host
+stylesheet build. Over HTTP the usual access gates still run first, including the source map
+check. Pages, assets, `/ragents.css`, `/help` and plugin web bundles return 404 with plain
+text explaining that the server runs without the web interface. Bundle addresses stay
+reserved. JSON-RPC, `/health`, files, uploads and plugin routes keep their normal dispatch.
 
 **Host API.** `apps/server/src/host-api.ts` names per half every module that the host provides and
 that must never go into a bundle, explicitly and without wildcards, because the web registry imports each one
@@ -1630,8 +1663,9 @@ OpenRPC includes channels in `x-channels` and metadata in `x-owner`, `x-rights`,
 pretty by default or compact with `--raw`; `call --list` lists server methods from OpenRPC.
 The agent CLI sets its exit code and lets pending stdout and stderr writes finish before it exits,
 including when results or journals larger than the pipe buffer are piped into another process.
-The web client (`apps/web/src/rpc/client.ts`) also runs
-under Node; the VS Code extension and `pnpm driver` use it with their own `fetch`.
+The web, VS Code extension, CLI, ACP, run transfer and workstation client use
+`@ragents/rpc-client`. It depends only on the engine. Each caller supplies its transport
+and authentication.
 
 ### Suggested replies
 
@@ -1740,7 +1774,7 @@ controls for corners (`ragents.corners`: `round` or `tight`, the radius token 4 
 the interface starts dark with the defaults above. Each choice is an attribute on the root element next to
 `data-theme` (`data-palette`, `data-corners`, `data-code-style`, `data-density`); the selectors in `palettes.css` work
 on any element, so the previews in the settings carry their own palette. The options, storage keys, and attribute
-names are defined once, import-free, in `apps/web/src/appearance-options.ts`; `appearance.ts` holds one store per
+names are defined once, import-free, in `packages/ui/src/appearance-options.ts`; `appearance.ts` holds one store per
 choice (`createChoiceStore`), stored and synchronized like the color scheme. The choices apply immediately to
 all runs and open tabs of the same server address in this browser; they are not a profile value
 and are not stored on the server. Changing them requires settings write rights.
@@ -1895,7 +1929,7 @@ Instead, plugins fill typed slots for:
 - Markdown addresses in a run (`resolveRunUrl`, `RunUrlResolver`): at most one active plugin maps a
   link or image address to one the page can load and returns every other address unchanged;
   `PluginChat` hands it to quassel as `resolveUrl` for everything below the run (`RunUrls` in
-  `apps/web/src/chat/QuasselHost.tsx`), and a display with a better base sets its own
+  `apps/web/src/chat/RunUrls.tsx`), and a display with a better base sets its own
   `QuasselProvider`, whose resolver wins. Several active resolvers are an error. quassel resolves an
   address once, when its Markdown mounts, so whatever the resolution needs must be there before.
 - run metadata (`sessionMetadata`): a component for the Run details dropdown opened from the
@@ -2319,7 +2353,7 @@ Packages provide their bundled client and typed action contracts. The plugin own
 iframe, MessageChannel bridge, shared event transport, status display, and confirmation handling.
 
 The host provides controls through the web host API, outside the registry slots.
-`apps/web/src/ui` builds on shadcn/ui and Base UI (`components.json`, style `base-nova`).
+`packages/ui/src/ui` builds on shadcn/ui and Base UI (`components.json`, style `base-nova`).
 The [interface style guide](interface.md) covers component choice and composition.
 `control-size.ts` applies the `--spacing-control-*` heights. The minimum is one body
 line plus the two border pixels, and `Textarea` grows for additional lines.
@@ -2458,7 +2492,7 @@ and popup triggers (`data-popup-open` or `aria-haspopup` with `aria-expanded`).
 `BadgeDisplayProvider` can reduce badges to dots on a rail while retaining their
 accessible text.
 
-`apps/web/src/ui/palettes.css` holds the palette values, generated from OKLCH seeds in `scripts/maintenance/palettes.ts` with
+`packages/ui/src/ui/palettes.css` holds the palette values, generated from OKLCH seeds in `scripts/maintenance/palettes.ts` with
 `pnpm generate:palettes`; the generator fits every derived color to the surfaces it can sit on instead of to one
 reference surface: `border` (dividers, outlines) keeps 1.35:1 against every surface and 1.45:1 against `card`, `border-soft`
 1.2:1 against the content surfaces, `band` 1.2:1 (in dark 1.22:1) against `card`, `selected` 1.32:1 (in dark 1.35:1) against `card`,
@@ -2510,7 +2544,7 @@ a conflicting layout class passed through `className` needs `!` (such as `min-h-
 global coordinator).
 The web receives a single stylesheet from the server (`/ragents.css`,
 `apps/server/src/web-stylesheet.ts`): `@tailwindcss/node` compiles `tailwind.css` for the
-candidates from the sources under `apps/web/src` and from `web/classes.json` of every web bundle of the
+candidates from `apps/web/src`, `packages/ui/src` and `web/classes.json` of every web bundle of the
 profile, once at startup and minified, in dev mode anew per request. The pages `index.html` and
 `run-panel.html` link it under its content hash as `/ragents.css?v=<hash>`: the server writes the
 hash into the link on every delivery of a page and delivers the pages with `Cache-Control: no-cache`.
@@ -2522,13 +2556,13 @@ extends `no-cache` to hours. In dev mode Vite delivers the pages with the plain 
 Separate stylesheets per plugin do not work, because Tailwind fixes the order of utility and variant, and a
 stylesheet loaded later would put base utilities after the host's variants. A plugin's own
 CSS (`web/index.css`) is linked by the web after the stylesheet. Vite builds the pages of the
-VS Code extension without a server with `@tailwindcss/vite`; the mini-app compiler and the
-homepage builds use `@tailwindcss/node` (`server/tailwind.ts`) over the host sources, the
-building blocks, and the respective mini-app sources. Header cells use
+VS Code extension with `@tailwindcss/vite`, including the shared controls through
+`@source`. The mini-app compiler and homepage use `@tailwindcss/node` over
+`packages/ui/src` and the respective view sources. Header cells use
 `ToolbarItem`, `ToolbarCopy`, `ToolbarLabel` and `ToolbarText` from `apps/web/src/Toolbar.tsx`.
 Context-dependent presentation runs through `data-*` attributes on the frame and
 `in-data-[...]` variants in the component. Own CSS remains only for markup generated by others
-with fixed classes: the token colors of highlight.js (`apps/web/src/highlighting.css`), the
+with fixed classes: the token colors of highlight.js (`packages/ui/src/highlighting.css`), the
 stylesheet of react-diff-view (its sticky gutters paint `--diff-surface`, which is `--background` unless a container sets it, as the
 mini-app frame does with `--card`), and the
 edges of xyflow in the flow diagram (`client-ui/flow-diagram.css`). Tests select elements by roles, labels, text, or
@@ -2581,7 +2615,7 @@ host's page `Modal` passes it through:
 - `surface` covers only the surface; header, status bar, and sidebar stay free.
 
 The host provides the run, workspace, and surface areas through `RunModalContext`,
-`WorkspaceModalContext`, and `SurfaceModalContext` from `apps/web/src/ui/dialog.tsx`;
+`WorkspaceModalContext`, and `SurfaceModalContext` from `packages/ui/src/ui/dialog.tsx`;
 the dialog's portal lands in this area. Only the respective background area becomes
 inert; bars outside stay operable; a click there does not close the dialog
 (`disablePointerDismissal`; a backdrop click still closes). Specifically provided local
@@ -2622,8 +2656,8 @@ of the ChatEvents including `applyEvent` and the attachment check from `@schlenk
 web import alike. They know no product. What knows the run stays in RAgents:
 `useChat`, `requests`, `useAttachmentCapabilities`, `StoppedActorNotice`, `StoppedRunNotice`, `chat-target`, and
 `user-location` under `apps/web/src/chat/`, on the server `chat-handler.ts`. `QuasselHost`
-(`apps/web/src/chat/QuasselHost.tsx`) gives quassel the host's basic building blocks as slots
-(`Button`, `Toggle`, `Card`, `StopButton`, `Popover`, `PopoverContent` from `apps/web/src/ui`; the `PopoverContent` slot passes
+(`packages/ui/src/chat/QuasselHost.tsx`) gives quassel the host's basic building blocks as slots
+(`Button`, `Toggle`, `Card`, `StopButton`, `Popover`, `PopoverContent` from `packages/ui/src/ui`; the `PopoverContent` slot passes
 the `style` prop through, which carries the text size of the chat that opened a step popover) and
 lets links into a run (`flow:actor/...`, `input`, `turn`, `subscription`,
 `action`, `artifact`) through in Markdown; without it quassel discards every scheme other than http, https, mailto,
@@ -3094,7 +3128,7 @@ links to the sample description. A click opens the existing run creation with th
 a required guide appears directly; a sample without a guide is built immediately.
 Errors stay visible in the run creation. On the standalone homepage,
 preview, sources, and start instructions remain available; it creates no run.
-Under `/help/` the server delivers exclusively the static Help. Missing Help files
+With the interface enabled, `/help/` serves only the static Help. Missing Help files
 return 404, text references a readable text content. `/help` redirects to `/help/` so that
 relative page links resolve correctly.
 
@@ -3413,7 +3447,7 @@ system line. What stands there is determined by the same logic as on the surface
 (`surfaceStartupState`): connecting, the preparation with the server's message, the
 work of the actors, an open question, a stopped run, and as an error a failed or
 aborted setup or an unreachable run status, all in the same place and in
-the same presentation (`StartupNotice` in `apps/web/src/ui/startup-notice.tsx`: title, with
+the same presentation (`StartupNotice` in `packages/ui/src/ui/startup-notice.tsx`: title, with
 running work a progress bar, below it what is happening right now). The run panel passes it
 as `notice` to `renderChat` and to another actor's chat; the input stays operable,
 the notice is centered and moves up only where it would otherwise end up under the input.
@@ -3516,7 +3550,7 @@ embedded) sends `ready`, `runChanged`, `showStart`, `openInCenter`, `login`, `lo
 and processes) through `postMessage` to the surrounding window and receives from there `selectRun`, `newRun`
 (with preset start options and optionally the ID of a template, which then starts right away or
 opens its guide), `theme`, and `appearance`; the
-import-free contract is in `run-panel/host-contract.ts`. Starting or opening a run in either host
+import-free contract is in `packages/ui/src/run-panel/host-contract.ts`. Starting or opening a run in either host
 requests focus once for its visible writable chat input, including a remembered nonprimary
 addressee. This includes direct run URLs and `selectRun`. The request waits for the chat
 connection and remembered addressee; explicit user interaction or another dialog cancels it.
@@ -3602,7 +3636,7 @@ the selected environment.
 The server interface reports its page changes to the extension, which restores that page when
 the frame is recreated without sending a navigation echo.
 In the host `vscode`, the run panel itself executes paste, copy, and cut
-(`installClipboardBridge`, `apps/web/src/run-panel/clipboard.ts`): macOS delivers these commands through
+(`installClipboardBridge`, `packages/ui/src/run-panel/clipboard.ts`): macOS delivers these commands through
 the application menu, and VS Code passes them only to the document of its webview, never into
 an iframe of foreign origin. The run panel therefore fetches clipboard text and files through the shell
 (`clipboardRead` and `clipboardContent` in `host-contract.ts`), which is the only one allowed to read it; the
@@ -3655,7 +3689,7 @@ operation the extension and its workstation call or serve and every channel they
 `ragents.profile.describe`, `ragents.processes.tunnel`, which the run panel names at runtime, the
 workstation's contribution question, sign-in, and sign-out, and `ragents.workspace.client.execute`),
 and the source files of the frame protocol between server page and webview
-(`run-panel/host-contract.ts`: page address and query, panel and host messages, clipboard, and
+(`packages/ui/src/run-panel/host-contract.ts`: page address and query, panel and host messages, clipboard, and
 keyboard), of the message layer (`packages/ragents/src/rpc/protocol.ts`), and of the HTTP routes
 the extension uses directly: `/rpc` and `/rpc/stream` (`apps/server/src/rpc/http-transport.ts`),
 `/api/access` with sign-in, sign-out, and the access snapshot (`apps/server/src/access-session.ts`,
@@ -3685,7 +3719,7 @@ cause.
 
 **One vocabulary for all pages.** Per state there is exactly one word and exactly one colored icon;
 in the panel the icon is shown, with the word in its accessible name. The words are in
-`apps/web/src/ui/state-vocabulary.ts` (without React, so that the extension can read them too), the
+`packages/ui/src/ui/state-vocabulary.ts` (without React, so that the extension can read them too), the
 icons and colors in `ui/state-icon.tsx`. A run is running, stopped, waiting for input (with the number of open
 inputs next to it), idle, ended, failed, or cancelled; a server is connected,
 ready, starting, sign-in required, unreachable, or stopped, plus failed and
@@ -4886,7 +4920,7 @@ port, the run, or the access is gone (403, 404, or an unknown method), which a c
 also asks, when its server connection ends or is renewed, and when the extension deactivates
 (`apps/vscode/src/service-tunnels.ts`). The extension names no plugin: the method comes with the
 message, and its input and result are the host contract's (`ServiceTunnelInput`,
-`ServiceTunnelResult` in `run-panel/host-contract.ts`).
+`ServiceTunnelResult` in `packages/ui/src/run-panel/host-contract.ts`).
 
 `ragents.processes.tunnel` takes `runId`, `port`, and `connect`, and requires `runs.read`,
 `runs.inspect`, and `ragents.processes.read` plus workspace access, because it reaches into the
@@ -6436,7 +6470,7 @@ last activity. A null list means unavailable. The result omits credentials and R
 - Whether a change of the extension interface breaks an older extension or server is a decision,
   not a check: the record turns every change of a listed contract or file red, compatible ones
   included, and covers only what the list names; the client half of the message layer
-  (`apps/web/src/rpc/client.ts`) and behavior behind an unchanged contract are not part of it.
+  (`packages/rpc-client/src/client.ts`) and behavior behind an unchanged contract are not part of it.
 - Agent-limited skills separate what an agent reaches through `@skills`, not what its processes can
   read: without the process sandbox a `bash` on the server reads every folder the server account
   can read, the skills of other agents included. TypeScript snippets, actor programs, and

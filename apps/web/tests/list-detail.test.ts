@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ListDetail, type ListDetailItem } from "../src/ui/ListDetail";
-import { ListDetail as PublicListDetail } from "../../../apps/web/src/actor-programs/client-ui/index";
-import type { ListDetailProps as PublicListDetailProps } from "../../../apps/web/src/actor-programs/client-ui/contracts";
+import { ListDetail, type ListDetailItem } from "@ragents/ui/ui/ListDetail.tsx";
+import { ListDetail as PublicListDetail } from "../../../packages/ui/src/actor-programs/client-ui/index";
+import type { ListDetailProps as PublicListDetailProps } from "../../../packages/ui/src/actor-programs/client-ui/contracts";
 
 const items: readonly ListDetailItem[] = Object.freeze([
   Object.freeze({ id: "first", title: "First draft", group: "Texts", description: "A short text", tone: "accent" as const }),

@@ -1,4 +1,4 @@
-import { cardFrame } from "./ui/card";
+import { cardFrame } from "@ragents/ui/ui/card.tsx";
 import { ComposerToolbar } from "./chat/ComposerNotice";
 import { appendPluginEvent } from "./lib/append-plugin-event";
 import { runAppAdditions, runApps, selectedRunApp, RunAppView } from "./run-apps";
@@ -20,7 +20,8 @@ import { createPortal } from "react-dom";
 import { ChatMessages, ChatPanel, type ChatAttachmentInput, type ChatEvent, type ToolInfo } from "@schlenkr/quassel";
 import { primaryChatState, primaryIsProgram, programChatNotice } from "./chat/chat-target";
 import { StoppedRunNotice } from "./chat/StoppedRunNotice";
-import { RunUrls, chatCodeBlocks } from "./chat/QuasselHost";
+import { RunUrls } from "./chat/RunUrls";
+import { chatCodeBlocks } from "@ragents/ui/chat/QuasselHost.tsx";
 import { StoppedActorNotice } from "./chat/StoppedActorNotice";
 import { ChatViewSwitches, useChatViewSettings } from "./chat-view-settings";
 import { useChat } from "./chat/useChat";

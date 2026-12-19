@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DataTable, tableRows } from "../../../apps/web/src/actor-programs/client-ui/DataTable.tsx";
-import type { TableColumn } from "../../../apps/web/src/actor-programs/client-ui/table-contracts.d.ts";
+import { DataTable, tableRows } from "../../../packages/ui/src/actor-programs/client-ui/DataTable.tsx";
+import type { TableColumn } from "../../../packages/ui/src/actor-programs/client-ui/table-contracts.d.ts";
 
 interface Row { id: string; name: string; count: number | null; active: boolean }
 const rows: readonly Row[] = Object.freeze([

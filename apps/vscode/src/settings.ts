@@ -1,7 +1,7 @@
 import type { Connection } from "./connections";
 import { isEnvironmentName } from "../../../packages/ragents/src/workstation-secrets";
-import { allowedAppearanceValues, appearanceChoiceIds, appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceChoiceId, type AppearanceValue, type AppearanceValues } from "../../web/src/appearance-options";
-import type { RunPanelTheme } from "../../web/src/run-panel/host-contract";
+import { allowedAppearanceValues, appearanceChoiceIds, appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceChoiceId, type AppearanceValue, type AppearanceValues } from "@ragents/ui/appearance-options.ts";
+import type { RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
 
 export type ThemeSetting = "auto" | "light" | "dark";
 

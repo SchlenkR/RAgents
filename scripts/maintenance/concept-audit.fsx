@@ -195,7 +195,7 @@ let loadSources repo duplicates =
     let isEligible (file: string) =
         let isGuide = file.StartsWith("docs/homepage/guide") && file.EndsWith(".md")
         let isCode =
-            [ "packages/ragents/"; "packages/agent/"; "packages/agent-core/"; "packages/ai/"; "apps/server/src/"; "apps/server/tests/"; "apps/web/src/"; "apps/web/tests/"; "plugins/ragents." ]
+            [ "packages/ragents/"; "packages/agent/"; "packages/agent-core/"; "packages/ai/"; "packages/rpc-client/"; "packages/ui/"; "packages/workflow/"; "apps/server/src/"; "apps/server/tests/"; "apps/web/src/"; "apps/web/tests/"; "plugins/ragents." ]
             |> List.exists file.StartsWith
 
         let isText = [ ".ts"; ".tsx"; ".hbs"; ".md" ] |> List.exists file.EndsWith
@@ -512,7 +512,7 @@ let run options = task {
         let reviewCommon = if options.duplicates then duplicateCommon else common
         let firstRole, firstSources, firstInstructions, firstPrompt =
             if options.duplicates then
-                "ui-reader", code, duplicateCommon + " Examine the host UI, plugin web parts and CSS.", duplicatePrompt + "\nStart with apps/web/src/ui, chat composers, dialogs, pop-outs and plugins/*/web. The actor pop-outs already use ActorPopout; look for other duplicates."
+                "ui-reader", code, duplicateCommon + " Examine the host UI, plugin web parts and CSS.", duplicatePrompt + "\nStart with packages/ui/src/ui, chat composers, dialogs, pop-outs and plugins/*/web. The actor pop-outs already use ActorPopout; look for other duplicates."
             else
                 "guide-reader", guide, common + " You are a new user and know only the guide.", readerPrompt
         let secondRole, secondInstructions, secondPrompt =

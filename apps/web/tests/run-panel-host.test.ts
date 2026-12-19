@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBrowserHost, createVsCodeHost } from "../src/run-panel/host.ts";
-import { isHostRunPanelMessage, isRunPanelHostMessage, type HostRunPanelMessage } from "../src/run-panel/host-contract.ts";
+import { isHostRunPanelMessage, isRunPanelHostMessage, type HostRunPanelMessage } from "@ragents/ui/run-panel/host-contract.ts";
 
 const fakeWindow = () => {
   const listeners: Array<(event: { source: unknown; data: unknown }) => void> = [];

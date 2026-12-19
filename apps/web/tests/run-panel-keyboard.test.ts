@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installKeyboardBridge } from "../src/run-panel/keyboard";
-import { isRunPanelKeyboardMessage, type RunPanelKeyboardMessage } from "../src/run-panel/host-contract";
+import { installKeyboardBridge } from "@ragents/ui/run-panel/keyboard.ts";
+import { isRunPanelKeyboardMessage, type RunPanelKeyboardMessage } from "@ragents/ui/run-panel/host-contract.ts";
 
 const createBrowser = () => {
   const listeners = new Map<string, Set<(event: KeyboardEvent) => void>>();

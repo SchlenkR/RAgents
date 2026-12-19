@@ -17,15 +17,10 @@ export interface HomepageUiComponent {
   description?: string;
 }
 
-const contractEntry = "apps/web/src/actor-programs/client-ui/contracts.d.ts";
-const runtimeEntry = "apps/web/src/actor-programs/client-ui/index.tsx";
+const contractEntry = "packages/ui/src/actor-programs/client-ui/contracts.d.ts";
+const runtimeEntry = "packages/ui/src/actor-programs/client-ui/index.tsx";
 const demoEntry = "docs/homepage/reference-ui.tsx";
-const sharedLibrary = /\/apps\/web\/src\/ui\/(?!ListDetail\.tsx$|SvgEdge\.tsx$)/;
-const hostPackagePaths = {
-  "@ragents/host/*": ["apps/server/src/*"],
-  "@ragents/web/*": ["apps/web/src/*"],
-  "@ragents/plugins/*": ["plugins/*"],
-};
+const sharedLibrary = /\/packages\/ui\/src\/ui\/(?!ListDetail\.tsx$|SvgEdge\.tsx$)/;
 
 function demoExports(repoRoot: string): Set<string> {
   const source = ts.createSourceFile(demoEntry, readFileSync(path.join(repoRoot, demoEntry), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -47,7 +42,6 @@ export function readHomepageUiContracts(repoRoot: string): { components: Homepag
     moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX,
     strict: true, skipLibCheck: true, esModuleInterop: true,
     declaration: true, emitDeclarationOnly: true,
-    baseUrl: repoRoot, paths: hostPackagePaths,
   };
   const program = ts.createProgram([contractEntry, runtimeEntry].map((file) => path.join(repoRoot, file)), options);
   const source = program.getSourceFile(path.join(repoRoot, contractEntry));

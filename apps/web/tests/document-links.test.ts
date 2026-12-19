@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Markdown } from "@schlenkr/quassel";
 
-import { RunUrls } from "../src/chat/QuasselHost";
+import { RunUrls } from "../src/chat/RunUrls";
 import { DocumentPanel, type DocumentSection } from "../../../plugins/ragents.documents/web/DocumentViewer";
 import { baseAddressOf, documentBaseOf, htmlWithBase, resolveDocumentUrl } from "../../../plugins/ragents.documents/web/links";
 import { webPlugin } from "../../../plugins/ragents.documents/web/index";

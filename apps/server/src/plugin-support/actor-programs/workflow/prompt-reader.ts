@@ -1,6 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
-import { validatePromptReference } from "./index.js";
+import { validatePromptReference } from "@ragents/workflow";
 
 export function createPromptReader(directory: string): (reference: string) => Promise<string> {
   return async (reference) => {

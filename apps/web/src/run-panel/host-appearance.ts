@@ -1,8 +1,8 @@
 import { applyAppearance, getChoiceStore } from "../appearance";
-import { appearanceChoiceIds, type AppearanceChoiceId } from "../appearance-options";
+import { appearanceChoiceIds, type AppearanceChoiceId } from "@ragents/ui/appearance-options.ts";
 import type { ThemePreference, ResolvedTheme } from "../theme";
 import type { RunPanelHost } from "./host";
-import type { RunPanelScheme } from "./host-contract";
+import type { RunPanelScheme } from "@ragents/ui/run-panel/host-contract.ts";
 import type { RunPanelLocation } from "./run-panel-location";
 
 export const preferenceOfScheme = (scheme: RunPanelScheme): ThemePreference => scheme === "auto" ? "system" : scheme;

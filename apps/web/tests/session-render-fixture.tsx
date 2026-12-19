@@ -4,7 +4,7 @@ import { PluginRegistry, type SessionContext, type SessionProviderProps, type Wo
 import type { ListedSession } from "../src/api";
 import { RunPanelApp } from "../src/run-panel/RunPanelApp";
 import { RunPanelHostProvider, createBrowserHost } from "../src/run-panel/host";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import "../src/ui/tailwind.css";
 
 type Subscription = { id: string; message: (event: unknown) => void };

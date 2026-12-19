@@ -8,10 +8,10 @@ import { SourceCode } from "./SourceCode";
 import { formatBytes } from "./lib/format";
 import { settingsPageClass, settingsPageTitleClass } from "./settings-page";
 import { ThemeSettings } from "./ThemeSettings";
-import { focusRing } from "./ui/interaction";
-import { SettingRow } from "./ui/setting-row";
+import { focusRing } from "@ragents/ui/ui/interaction.ts";
+import { SettingRow } from "@ragents/ui/ui/setting-row.tsx";
 import { modelFieldsClass } from "./product/ModelPickers";
-import { SearchInput } from "./ui/search-input";
+import { SearchInput } from "@ragents/ui/ui/search-input.tsx";
 import { TitleModelSettings } from "./TitleModelSettings";
 import { modelDefaultsChangedEvent } from "./model-settings-events";
 import {

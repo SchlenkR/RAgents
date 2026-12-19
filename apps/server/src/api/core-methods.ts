@@ -37,6 +37,7 @@ export interface CoreMethodSources {
   /** The RAgents version of this server; a UI with a different version shows the difference. */
   version: string;
   authentication?: ApiAuthentication;
+  headless?: boolean;
   hostPackage?: HostPackageDownload;
   global: GlobalRunPolicy | undefined;
   /** The user of a run: null without an owner, undefined for an id without a run. */
@@ -213,7 +214,10 @@ export const coreMethods = (sources: CoreMethodSources): MethodContribution[] =>
     implement(coreContracts.settings.titlesRead, (_input, { local }) => { assertSettingsReachable(local); return sessions.titleModelSettings(); }),
     implement(coreContracts.settings.titlesSave, ({ value }, { local }) => { assertSettingsReachable(local); return sessions.saveTitleModelSettings(value); }),
     implement(coreContracts.plugins.bootstrap, (_input, { access, local }) => ({
-      ...sources.plugins.publicProfile(access), version: sources.version, extensionApi: EXTENSION_API_VERSION,
+      ...sources.plugins.publicProfile(access),
+      version: sources.version,
+      extensionApi: sources.headless ? 0 : EXTENSION_API_VERSION,
+      ...(sources.headless ? { headless: true } : {}),
       hostPackage: access.can("runs.write") && hasWorkstationOwner(access, local) ? sources.hostPackage ?? null : null,
     })),
     implement(coreContracts.external.set, async ({ state }) => {

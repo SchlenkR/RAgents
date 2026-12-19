@@ -2,7 +2,7 @@ import type { RunAppNavigation } from "../run-apps";
 import { createContext, createElement, useContext, type PropsWithChildren } from "react";
 import { OfferedMachinesProvider, type OfferedMachines } from "../offered-machines";
 import type { RunPanelHostKind } from "./run-panel-location";
-import { isHostRunPanelMessage, type RunPanelHostMessage, type RunPanelTheme, type HostRunPanelMessage, type RunService } from "./host-contract";
+import { isHostRunPanelMessage, type RunPanelHostMessage, type RunPanelTheme, type HostRunPanelMessage, type RunService } from "@ragents/ui/run-panel/host-contract.ts";
 
 export interface RunPanelHost extends RunAppNavigation {
   readonly kind: RunPanelHostKind;

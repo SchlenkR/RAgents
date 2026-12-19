@@ -31,8 +31,8 @@ const fakeHost = (body: string): { file: string; args: string[]; cwd: string } =
 const announcing = `
 process.stderr.write("Configuration loaded\\n");
 console.log("Profile " + process.env.PRODUCT_PROFILE + " from " + process.env.PRODUCT_PROFILE_FILE + " with data " + process.env.DATA_DIR);
-console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43210", token: "t0ken", pid: process.pid } }));
 process.on("SIGTERM", () => { console.log("ended"); process.exit(0); });
+console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43210", token: "t0ken", pid: process.pid } }));
 setInterval(() => {}, 1000);
 `;
 
@@ -65,8 +65,8 @@ const announcingParent = `
 console.log("Parent process " + process.env.RAGENTS_PARENT_PID);
 console.log("Bash " + process.env.RAGENTS_BASH);
 console.log("rg " + process.env.RAGENTS_RG);
-console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43211", token: null, pid: process.pid } }));
 process.on("SIGTERM", () => process.exit(0));
+console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43211", token: null, pid: process.pid } }));
 setInterval(() => {}, 1000);
 `;
 

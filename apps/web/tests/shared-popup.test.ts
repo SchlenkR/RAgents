@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PopupHeader } from "../src/ui/popup-header";
-import { SettingRow } from "../src/ui/setting-row";
+import { PopupHeader } from "@ragents/ui/ui/popup-header.tsx";
+import { SettingRow } from "@ragents/ui/ui/setting-row.tsx";
 
 test("the popup header keeps an action and a named close control beside the title", () => {
   const html = renderToStaticMarkup(createElement(PopupHeader, {

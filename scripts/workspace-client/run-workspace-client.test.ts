@@ -26,7 +26,7 @@ import { RunWorkspaceRuntime } from "../../plugins/ragents.workspace/server/runt
 import { workspaceClientTransport } from "../../plugins/ragents.workspace/client/transport.ts";
 import { TunnelStreams } from "../../plugins/ragents.processes/server/tunnel-streams.ts";
 import { WorkspaceClient } from "../../plugins/ragents.workspace/client/workspace-client.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
 import { startRpcServer } from "../../apps/server/tests/rpc-fixture.ts";
 import { allGrants, catalog, postTo, setupRun } from "../../packages/ragents/tests/support.ts";

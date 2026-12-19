@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { ChatMessages, Markdown } from "@schlenkr/quassel";
 import { DocumentPanel } from "../../../plugins/ragents.documents/web/DocumentViewer";
-import { QuasselHost } from "../src/chat/QuasselHost";
-import { ImagePreview } from "../src/ui";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
+import { ImagePreview } from "@ragents/ui";
 import "../src/ui/tailwind.css";
 
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";

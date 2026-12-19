@@ -5,7 +5,7 @@ import { missingEnvironmentOf, type MissingEnvironment } from "../../server/src/
 import type { ListedSession } from "../../web/src/api";
 import { connectionSecretKey, credentialsSecretKey, type Connection } from "./connections";
 import type { RunningHost } from "./host-process";
-import { ServerClient } from "./server-client";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 import { RunStore, type ConnectionStatus, type Release, type ServerRelease, type StartEntrySummary } from "./store";
 import { workspaceRegistrationRefusal } from "./workspace-identity";
 

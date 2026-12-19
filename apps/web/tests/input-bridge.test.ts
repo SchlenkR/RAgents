@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostInputEnabled, installFrameInputBridge, installRunPanelInputBridge, relayFrameInput } from "../src/run-panel/input-bridge";
+import { hostInputEnabled, installFrameInputBridge, installRunPanelInputBridge, relayFrameInput } from "@ragents/ui/run-panel/input-bridge.ts";
 
 const fakeBrowser = () => {
   const events = new EventTarget();

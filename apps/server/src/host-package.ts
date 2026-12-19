@@ -28,7 +28,7 @@ export const loadServedHostPackage = async (file: string | undefined, root = hos
   if (!file) return undefined;
   try {
     const host = readHostPackage(root);
-    if (host?.name !== "@schlenkr/ragents") throw new Error("RAGENTS_HOST_TARBALL requires an installed @schlenkr/ragents host");
+    if (host?.name !== "@schlenkr/ragents" && host?.name !== "@schlenkr/ragents-headless") throw new Error("RAGENTS_HOST_TARBALL requires an installed @schlenkr/ragents or @schlenkr/ragents-headless host");
     const content = await readFile(file);
     const files = new Map<string, Promise<void>>();
     const problems: string[] = [];
@@ -66,7 +66,12 @@ export const loadServedHostPackage = async (file: string | undefined, root = hos
     await Promise.all(files.values());
     const installed = (await installedFiles(root)).sort();
     if (installed.join("\n") !== [...files.keys()].sort().join("\n")) throw new Error("The host tarball file set does not match the installed host");
-    return { content, download: { path: "/api/host-package", integrity: `sha512-${createHash("sha512").update(content).digest("base64")}` } };
+    const download = {
+      path: "/api/host-package",
+      integrity: `sha512-${createHash("sha512").update(content).digest("base64")}`,
+      ...(host.headless ? { headless: true } : {}),
+    } as const;
+    return { content, download };
   } catch (cause) {
     throw new Error(`RAGENTS_HOST_TARBALL ${file}: ${cause instanceof Error ? cause.message : String(cause)}`);
   }

@@ -1,7 +1,5 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { compile, optimize } from "@tailwindcss/node";
-import { Scanner } from "@tailwindcss/oxide";
 import { rebuildHint } from "./profile/bundle-manifest.js";
 import type { ResolvedPlugin } from "./profile/plugin-discovery.js";
 import { contentHash, etagOf } from "./web-bundles.js";
@@ -42,8 +40,14 @@ export const stylesheetResponse = (stylesheet: Stylesheet, version: string | nul
 const stylesheetEntry = (root: string): string => path.join(root, "apps/web/src/ui/tailwind.css");
 
 /** The Tailwind candidates of the host web, found in its sources. */
-export const hostWebClasses = (root: string): readonly string[] =>
-  new Scanner({ sources: [{ base: path.join(root, "apps/web/src"), pattern: "**/*", negated: false }] }).scan();
+export const hostWebClasses = async (root: string): Promise<readonly string[]> => {
+  const { Scanner } = await import("@tailwindcss/oxide");
+  return new Scanner({ sources: ["apps/web/src", "packages/ui/src"].map((folder) => ({
+    base: path.join(root, folder),
+    pattern: "**/*",
+    negated: false,
+  })) }).scan();
+};
 
 const classListFile = (plugin: ResolvedPlugin): string | undefined =>
   plugin.manifest.web === undefined ? undefined : path.join(plugin.folder, plugin.manifest.web.classes);
@@ -63,6 +67,7 @@ const parsedClasses = (plugin: ResolvedPlugin, file: string, text: string): read
 
 /** Compiles the host's Tailwind entry for the given candidates; the order of the utilities stays Tailwind's. */
 export const compileStylesheet = async (root: string, candidates: readonly string[], minify: boolean): Promise<Stylesheet> => {
+  const { compile, optimize } = await import("@tailwindcss/node");
   const entry = stylesheetEntry(root);
   const compiler = await compile(await readFile(entry, "utf8"), { base: path.dirname(entry), onDependency: () => {} });
   const built = compiler.build([...new Set(candidates)]);
@@ -95,9 +100,9 @@ const readClassLists = async (bundles: readonly ResolvedPlugin[]): Promise<Class
 
 /** Compiles the stylesheet at start and again whenever a bundle's class list changed, so that a rebuilt web half needs only a reload; dev mode also rescans the host sources. */
 export const createStylesheet = async (source: StylesheetSource): Promise<() => Promise<Stylesheet>> => {
-  const hostClasses = hostWebClasses(source.root);
-  const compileFrom = (lists: ClassLists): Promise<Stylesheet> =>
-    compileStylesheet(source.root, [...(source.dev ? hostWebClasses(source.root) : hostClasses), ...lists.candidates], !source.dev);
+  const hostClasses = await hostWebClasses(source.root);
+  const compileFrom = async (lists: ClassLists): Promise<Stylesheet> =>
+    compileStylesheet(source.root, [...(source.dev ? await hostWebClasses(source.root) : hostClasses), ...lists.candidates], !source.dev);
   const initial = await readClassLists(source.bundles);
   let current = { texts: initial.texts, stylesheet: await compileFrom(initial) };
   return async () => {

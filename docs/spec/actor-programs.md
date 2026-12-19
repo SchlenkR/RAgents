@@ -308,7 +308,15 @@ Views belong to their program actor through `actorId`; their persisted definitio
 carry no host placement metadata. Journals with the removed placement field or layout capabilities
 lock only the affected run before replay, without changing its files.
 
-The shared app host renders the selected mini-app through `RunAppView`.
+The shared app host renders the selected mini-app through `RunAppView`. The plugin loads
+`server/frame.ts` and the host's `client-runtime` only when building or serving a view.
+This keeps the frame's CSS and input bridge builds out of server startup. The frame is
+a plugin route and remains available over HTTP on the full host with `--no-web`.
+
+`@schlenkr/ragents-headless` supports backend creation, type checking, tests, activation
+and function calls. Its workspaces link only backend libraries. A package declaring
+views fails before compilation with a request to remove `ragents.views` or install
+`@schlenkr/ragents`. The bundled examples that need views are omitted.
 
 `ragents.actor-programs.apps` can limit its view listing to one `actorId`. Entries on the Apps page
 use this ordinary listing and the shared frame, state, calls, and execution-log paths for their
@@ -394,10 +402,10 @@ are not affected.
 ## Reusable UI building blocks
 
 The host exports reusable controls under `@ragents/client/ui` (sources under
-`apps/web/src/actor-programs/client-ui/`). Standard actions use these controls; text fields and
+`packages/ui/src/actor-programs/client-ui/`). Standard actions use these controls; text fields and
 textareas are `Input` and `Textarea` of the same library. The author guide requires not rebuilding
 control colors, borders, type, and states in app CSS. A program's utility classes are compiled once
-per program at activation across the host sources, the building blocks, and all view sources and
+per program at activation across the shared UI and all view sources and
 stored as `frame.css` in the program's build folder (`stylesFile` of the program definition); the
 stylesheets for externally generated markup (code highlighting, diff, flow diagram) are loaded by
 the host on every frame call. A central change to tokens or building blocks reaches installed
@@ -407,6 +415,13 @@ building block collection with implementation, styling, and type contracts. The 
 controls it needs from this package; the regular build bundles them with the app. The props are
 type-checked during the TypeScript check of the mini-app. The building blocks work in the browser and
 in the VS Code editor.
+
+The client build cache includes the contents of `packages/ui/src` and `packages/workflow/src`
+alongside the project, compiler and installed SDK. Changing a shared file invalidates the
+compiled view on the next build. Backend builds do not read the UI sources for their keys.
+The generated declarations and control reference use the source paths under `packages/ui`
+and `packages/workflow`. Programs import `@ragents/client/ui`. Existing active views run
+from their compiled files. The next build installs the current declarations.
 
 The frame restores compact defaults for plain semantic HTML after preflight: `h1` and `h2`
 use `type-title`, lower headings use `type-item` with semibold weight. Following paragraphs,
@@ -466,7 +481,7 @@ comes with it.
 `@ragents/workflow` provides a shared TypeScript contract for descriptive workflows. A
 `WorkflowDefinition` contains roles, steps, goals, completion sources, degrees of freedom,
 prompt references, and transitions. `defineWorkflow` validates it. The canonical contract lives
-in `apps/server/src/plugin-support/actor-programs/workflow/index.ts`, from which the installed SDK receives its
+in `packages/workflow/src/index.ts`, from which the installed SDK receives its
 type declarations. The module needs neither React nor a server.
 
 Long instructions live in separate Markdown files inside the actor package. A step references
@@ -616,13 +631,13 @@ pixels, the list fills the area alone; a selection opens the details as a separa
 round back button, focus management, and without the search and filter bar. What counts is the
 building block's own width, not that of the browser window; the same threshold controls display
 and switching. When the area becomes wide again, list and details sit side by side. Mini-apps use
-the same implementation from `apps/web/src/ui` as the host; the generated control catalog and its
+the same implementation from `packages/ui/src/ui` as the host; the generated control catalog and its
 demo contain the same type contract.
 
 Mini-apps use the shared controls and Tailwind. For the host and plugin views that
 surround them, see the [interface style guide](interface.md). The
-mini-app compiler compiles `apps/web/src/ui/frame.css` per view with `@tailwindcss/node` across
-the host sources, the mini-app building blocks, and the sources of the mini-app and delivers the
+mini-app compiler compiles `packages/ui/src/ui/frame.css` with `@tailwindcss/node` across
+the shared building blocks and the sources of the mini-app and delivers the
 result in the frame; the styling lives as utility classes in the app code, and the bundled
 mini-apps no longer have a stylesheet of their own. The runtime sets
 `data-ui-surface="mini-app"` on the root element of the frame for type and base dimensions; the

@@ -3946,7 +3946,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.plugins.bootstrap
 
-Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension. Optional workstationSecrets lists the name, label, description and optional HTTPS url of each secret requested by plugins. Values stay out of the response.
+Product, active plugins with web configuration, released templates, the server's RAgents version for the UI and the number of its interface to the VS Code extension. Without a web interface headless is true and extensionApi is zero. Optional workstationSecrets lists the name, label, description and optional HTTPS url of each secret requested by plugins. Values stay out of the response.
 
 Owner: host. Rights: no fixed rights. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import type { SessionContext, SessionNavigation, WorkspaceTabContribution } from "../PluginRegistry";
-import { dropdownPanelStyle } from "../ui/dropdown-panel";
-import { PopupHeader } from "../ui/popup-header";
+import { dropdownPanelStyle } from "@ragents/ui/ui/dropdown-panel.ts";
+import { PopupHeader } from "@ragents/ui/ui/popup-header.tsx";
 import { RUN_PANEL_WORKSPACE_ID } from "./workspace-state";
 import { PanelActivity } from "./PanelActivity";
 import { WorkspaceTabPanel } from "./WorkspaceTabPanel";

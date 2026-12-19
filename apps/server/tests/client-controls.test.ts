@@ -255,7 +255,7 @@ test("normal control modules render with the shared React and preserve native ch
     ] }), subscribe: () => () => {}, send: async () => {} },
   };
   const bundle = buildSync({
-    stdin: { contents: `import * as UI from ${JSON.stringify(fileURLToPath(new URL("../../../apps/web/src/actor-programs/client-ui/index.tsx", import.meta.url)))}; export { UI };`, resolveDir: process.cwd(), loader: "tsx" },
+    stdin: { contents: `import * as UI from ${JSON.stringify(fileURLToPath(new URL("../../../packages/ui/src/actor-programs/client-ui/index.tsx", import.meta.url)))}; export { UI };`, resolveDir: process.cwd(), loader: "tsx" },
     bundle: true, write: false, platform: "node", format: "cjs", target: "es2022", jsx: "automatic",
     tsconfigRaw: { compilerOptions: { jsx: "react-jsx" } }, external: ["react", "react-dom"],
     define: { "process.env.NODE_ENV": '"production"' },

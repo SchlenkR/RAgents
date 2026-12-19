@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { folderOf } from "../run-overview";
 import { sharedWithYouLabel } from "../run-sharing";
 import { Button, Checkbox, InteractiveItem, RunStateIcon, shortTime } from "../ui";
-import { runStateLabel } from "../ui/state-icon";
+import { runStateLabel } from "@ragents/ui/ui/state-icon.tsx";
 import type { ConnectionRun, ConnectionView } from "./contract";
 import { ConfirmDialog } from "./PanelDialogs";
 

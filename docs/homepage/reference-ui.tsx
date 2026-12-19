@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AppLayout, Stack, Grid, Chat, ChatInput, ChatMessages, MessageList, Markdown, Form, DataTable, FilePicker, TaskProgress, DocumentViewer, DiffViewer, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, ToggleGroup, ToggleGroupItem, ListDetail, SvgEdge, FlowDiagram, WorkflowDiagram } from "../../apps/web/src/actor-programs/client-ui/index";
+import { AppLayout, Stack, Grid, Chat, ChatInput, ChatMessages, MessageList, Markdown, Form, DataTable, FilePicker, TaskProgress, DocumentViewer, DiffViewer, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, ToggleGroup, ToggleGroupItem, ListDetail, SvgEdge, FlowDiagram, WorkflowDiagram } from "../../packages/ui/src/actor-programs/client-ui/index";
 import { learningWorkflow } from "../../plugins/ragents.reference/run-scripts/learning-afternoon/src/workflow";
-import { DataGrid, type DataGridColumn } from "../../apps/web/src/ui";
+import { DataGrid, type DataGridColumn } from "../../packages/ui/src/ui";
 import { ArrowLeftIcon, CheckIcon, SparklesIcon, Trash2Icon, WrenchIcon, XIcon } from "lucide-react";
-import type { ChatAttachmentInput, Message, FormValues, ListDetailItem } from "../../apps/web/src/actor-programs/client-ui/contracts";
-import "../../apps/web/src/actor-programs/client-ui/flow-diagram.css";
+import type { ChatAttachmentInput, Message, FormValues, ListDetailItem } from "../../packages/ui/src/actor-programs/client-ui/contracts";
+import "../../packages/ui/src/actor-programs/client-ui/flow-diagram.css";
 
 const initialMessages: Message[] = [
   { key: "intro", role: "assistant", text: "This is the existing chat component. Your input stays inside this local demo.", closed: true },

@@ -20,7 +20,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChatStepsProvider,defaultChatDisplayPolicy,useChatSteps,primaryChatActor} from './apps/web/src/PluginRegistry';
 import {ChatInputToolbar, ChatMessages, DetailModeSwitch} from '@schlenkr/quassel';
-import {QuasselHost} from './apps/web/src/chat/QuasselHost';
+import {QuasselHost} from './packages/ui/src/chat/QuasselHost';
 import {ActorChat} from './plugins/ragents.orchestration/web/ActorChat';
 import {ActorChatControls} from './plugins/ragents.orchestration/web/ActorChatControls';
 import './apps/web/src/ui/tailwind.css';

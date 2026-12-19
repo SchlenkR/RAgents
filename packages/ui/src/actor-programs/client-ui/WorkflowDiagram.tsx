@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { workflowGraph } from "../../../../server/src/plugin-support/actor-programs/workflow/index";
+import { workflowGraph } from "@ragents/workflow";
 import { FlowDiagram } from "./FlowDiagram";
 import type { WorkflowDiagramProps } from "./workflow-diagram-contracts";
 

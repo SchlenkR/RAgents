@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { ChatMessages, QuasselProvider, type DetailMode, type Message } from "@schlenkr/quassel";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import "../src/ui/tailwind.css";
 
 const options = new URLSearchParams(location.search);

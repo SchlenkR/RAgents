@@ -1,7 +1,7 @@
 import type { RunShareAccess, RunSharing } from "@ragents/engine/src/domain/model";
 import type { RunListDetail, WorkstationSecret } from "@ragents/engine/src/plugin-types";
 import type { RunShareTarget, RunSharingResult } from "@ragents/host/api/contracts";
-import type { RunPanelLooks, RunPanelTheme } from "../run-panel/host-contract";
+import type { RunPanelLooks, RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
 
 /** A server of the extension: a RAgents server by address or a local profile that the extension starts itself. */
 export type ConnectionKind = "server" | "profile";

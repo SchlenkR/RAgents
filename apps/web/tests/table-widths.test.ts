@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Table } from "../src/ui/table";
-import { parseTableColumnWidths, tableColumnWidth, tableWidthsKey, validateTableColumns } from "../src/ui/table-widths";
+import { Table } from "@ragents/ui/ui/table.tsx";
+import { parseTableColumnWidths, tableColumnWidth, tableWidthsKey, validateTableColumns } from "@ragents/ui/ui/table-widths.ts";
 
 test("saved table widths reject corrupt or non-positive values and isolate table identities", () => {
   assert.deepEqual(parseTableColumnWidths(null), {});

@@ -2859,7 +2859,7 @@ export interface SurfaceElementDefinition {
 
 ### ChoiceSelectProps
 
-Source in the repository: apps/web/src/ui/choice-select.tsx
+Source in the repository: packages/ui/src/ui/choice-select.tsx
 
 ```typescript
 export interface ChoiceSelectProps<Value extends string = string> {
@@ -2879,7 +2879,7 @@ export interface ChoiceSelectProps<Value extends string = string> {
 
 ### OverflowTabItem
 
-Source in the repository: apps/web/src/ui/overflow-tabs.tsx
+Source in the repository: packages/ui/src/ui/overflow-tabs.tsx
 
 ```typescript
 export interface OverflowTabItem {
@@ -2897,7 +2897,7 @@ export interface OverflowTabItem {
 
 ### FilterSelectProps
 
-Source in the repository: apps/web/src/ui/filter-select.tsx
+Source in the repository: packages/ui/src/ui/filter-select.tsx
 
 ```typescript
 export interface FilterSelectProps {
@@ -2914,7 +2914,7 @@ export interface FilterSelectProps {
 
 ### FilterSelectOption
 
-Source in the repository: apps/web/src/ui/filter-select.tsx
+Source in the repository: packages/ui/src/ui/filter-select.tsx
 
 ```typescript
 export interface FilterSelectOption {
@@ -2928,7 +2928,7 @@ export interface FilterSelectOption {
 
 ### TableColumnDefinition
 
-Source in the repository: apps/web/src/ui/table-widths.ts
+Source in the repository: packages/ui/src/ui/table-widths.ts
 
 ```typescript
 export interface TableColumnDefinition {
@@ -2942,7 +2942,7 @@ export interface TableColumnDefinition {
 
 ### DataGridProps
 
-Source in the repository: apps/web/src/ui/data-grid.tsx
+Source in the repository: packages/ui/src/ui/data-grid.tsx
 
 ```typescript
 export interface DataGridProps<T> {
@@ -2973,7 +2973,7 @@ export interface DataGridProps<T> {
 
 ### DataGridColumn
 
-Source in the repository: apps/web/src/ui/data-grid.tsx
+Source in the repository: packages/ui/src/ui/data-grid.tsx
 
 ```typescript
 export interface DataGridColumn<T> {
@@ -2992,7 +2992,7 @@ export interface DataGridColumn<T> {
 
 ### DataGridSort
 
-Source in the repository: apps/web/src/ui/data-grid.tsx
+Source in the repository: packages/ui/src/ui/data-grid.tsx
 
 ```typescript
 export interface DataGridSort {
@@ -3065,7 +3065,7 @@ interface AppCapabilities<Actions> {
 
 ### ChatConnection
 
-Source in the repository: apps/web/src/actor-programs/client-ui/contracts.d.ts
+Source in the repository: packages/ui/src/actor-programs/client-ui/contracts.d.ts
 
 ```typescript
 export interface ChatConnection {

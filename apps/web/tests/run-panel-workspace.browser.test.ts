@@ -25,7 +25,7 @@ import { createRoot } from 'react-dom/client';
 import { PluginChat } from './apps/web/src/PluginChat';
 import { RunPanelHostProvider, createBrowserHost } from './apps/web/src/run-panel/host';
 import { PluginRegistry } from './apps/web/src/PluginRegistry';
-import { Badge } from './apps/web/src/ui';
+import { Badge } from './packages/ui/src/ui';
 import './apps/web/src/ui/tailwind.css';
 const icon = (text) => () => <svg data-icon={text} viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>;
 function FilesPanel({ active, navigation }) {

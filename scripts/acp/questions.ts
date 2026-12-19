@@ -1,5 +1,5 @@
 import { RequestError, type AgentSideConnection, type ElicitationPropertySchema } from "@agentclientprotocol/sdk";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import { askContracts } from "../../plugins/ragents.ask/contract.ts";
 import { askPayloadOf } from "../../plugins/ragents.ask/ask-payload.ts";
 

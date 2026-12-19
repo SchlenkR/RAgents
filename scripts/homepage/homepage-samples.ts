@@ -9,7 +9,7 @@ export const homepageSamples = [
 ] as const;
 
 export async function buildHomepageSamples(repoRoot: string): Promise<Map<string, string>> {
-  const webRequire = createRequire(path.join(repoRoot, "apps/web/package.json"));
+  const uiRequire = createRequire(path.join(repoRoot, "packages/ui/package.json"));
   const outputs = new Map<string, string>();
   for (const { id, title } of homepageSamples) {
     const sampleSource = `plugins/ragents.reference/run-scripts/${id}/src`;
@@ -18,13 +18,10 @@ export async function buildHomepageSamples(repoRoot: string): Promise<Map<string
       const relative = path.relative(repoRoot, path.resolve(repoRoot, input)).replaceAll(path.sep, "/");
       const allowed = [entrySource, "docs/homepage/sample-preview.tsx", "docs/homepage/preview-size.ts"].includes(relative)
         || ["view.tsx", "state.ts", "workflow.ts"].some(name => relative === `${sampleSource}/${name}`)
-        || relative.startsWith("apps/web/src/actor-programs/client-ui/")
-        || relative === "apps/server/src/plugin-support/actor-programs/workflow/index.ts"
-        || relative === "apps/web/src/appearance-options.ts"
-        || relative.startsWith("apps/web/src/chat/") || relative.startsWith("apps/web/src/ui/")
-        || relative === "apps/web/src/lib/local-storage-setting.ts"
-        || ["apps/web/src/SourceCode.tsx", "apps/web/src/DiffCode.tsx", "apps/web/src/highlighting.ts", "apps/web/src/highlighting.css", "apps/web/src/diff-view.css", "apps/web/src/Toolbar.tsx"].includes(relative)
-        || relative.startsWith("node_modules/") || relative.startsWith("apps/web/node_modules/");
+        || relative === "packages/workflow/src/index.ts"
+        || relative.startsWith("packages/ui/src/")
+        || relative.startsWith("packages/ui/node_modules/")
+        || relative.startsWith("node_modules/");
       if (!allowed) throw new Error(`The sample preview imports a source that is not approved: ${relative}`);
     };
     const result = await build({
@@ -45,9 +42,9 @@ export async function buildHomepageSamples(repoRoot: string): Promise<Map<string
       legalComments: "eof",
       define: { "process.env.NODE_ENV": '"production"' },
       alias: {
-        "react-dom/client": webRequire.resolve("react-dom/client"),
-        "react-dom": webRequire.resolve("react-dom"),
-        "@ragents/client/ui": path.join(repoRoot, "apps/web/src/actor-programs/client-ui/index.tsx"),
+        "react-dom/client": uiRequire.resolve("react-dom/client"),
+        "react-dom": uiRequire.resolve("react-dom"),
+        "@ragents/client/ui": path.join(repoRoot, "packages/ui/src/actor-programs/client-ui/index.tsx"),
       },
       plugins: [{ name: "public-homepage-sample", setup(builder) {
         builder.onLoad({ filter: /.*/, namespace: "file" }, input => { assertSource(input.path); return undefined; });

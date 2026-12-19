@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTable, getCoreRowModel, getSortedRowModel } from "@tanstack/react-table";
-import { gridColumnDefinitions, gridColumnSizes } from "../src/ui/data-grid-model";
-import { gridWidthSetting, gridWidthsKey } from "../src/ui/data-grid-storage";
-import type { DataGridColumn, DataGridSort } from "../src/ui/data-grid";
+import { gridColumnDefinitions, gridColumnSizes } from "@ragents/ui/ui/data-grid-model.ts";
+import { gridWidthSetting, gridWidthsKey } from "@ragents/ui/ui/data-grid-storage.ts";
+import type { DataGridColumn, DataGridSort } from "@ragents/ui/ui/data-grid.tsx";
 
 interface Entry { id: string; title: string; count: number | null; active: boolean }
 const rows = Object.freeze([

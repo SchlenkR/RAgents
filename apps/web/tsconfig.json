@@ -15,9 +15,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
       "@ragents/host/*": [
         "../../apps/server/src/*"
       ],
@@ -28,12 +25,13 @@
         "../../plugins/*"
       ],
       "@ragents/workflow": [
-        "../../apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+        "../../packages/workflow/src/index.ts"
       ]
     }
   },
   "include": [
     "src",
+    "../../packages/ui/src",
     "../../plugins/*/web",
     "../../plugins/*/contract.ts"
   ]

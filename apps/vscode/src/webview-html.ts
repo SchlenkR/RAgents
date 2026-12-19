@@ -1,4 +1,4 @@
-import { isRunPanelKeyboardMessage, runPanelPageUrl, type RunPanelPageQuery } from "../../web/src/run-panel/host-contract";
+import { isRunPanelKeyboardMessage, runPanelPageUrl, type RunPanelPageQuery } from "@ragents/ui/run-panel/host-contract.ts";
 import { parseZoomSetting, ZOOM_MAX, ZOOM_MIN } from "./settings";
 import type { PanelState } from "../../web/src/panel/contract";
 

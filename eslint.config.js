@@ -17,7 +17,7 @@ const uiControls = {
     const controls = new Set();
     const buttons = new Set(["Button"]);
     const namespaces = new Set();
-    const library = /\/apps\/web\/src\/(ui|actor-programs\/client-ui)\//.test(context.filename.replaceAll("\\", "/"));
+    const library = /\/packages\/ui\/src\/(ui|actor-programs\/client-ui)\//.test(context.filename.replaceAll("\\", "/"));
     const checkClasses = (node, text) => {
       if (typeof text !== "string" || !text.includes("rounded")) return;
       const classes = text.split(/\s+/);
@@ -79,7 +79,7 @@ const uiControls = {
 export default tseslint.config(
   tseslint.configs.recommended,
   {
-    files: ["apps/web/src/**/*.{ts,tsx}", "plugins/*/web/**/*.{ts,tsx}"],
+    files: ["apps/web/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}", "plugins/*/web/**/*.{ts,tsx}"],
     plugins: {
       "react-hooks": reactHooks,
     },
@@ -90,7 +90,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/web/src/**/*.{ts,tsx}", "plugins/*/{web,client}/**/*.{ts,tsx}"],
+    files: ["apps/web/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}", "plugins/*/{web,client}/**/*.{ts,tsx}"],
     plugins: { "ragents-ui": { rules: { controls: uiControls } } },
     rules: { "ragents-ui/controls": "error" },
   },

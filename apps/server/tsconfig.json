@@ -25,7 +25,7 @@
         "../../plugins/*"
       ],
       "@ragents/workflow": [
-        "../../apps/server/src/plugin-support/actor-programs/workflow/index.ts"
+        "../../packages/workflow/src/index.ts"
       ]
     }
   },

@@ -1,7 +1,7 @@
 import { RequestError, type AgentSideConnection, type StopReason } from "@agentclientprotocol/sdk";
 import type { ChatEvent } from "@schlenkr/quassel/events";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
 import { ASK_PLUGIN_ID } from "../../plugins/ragents.ask/ask-payload.ts";
 import { chatUpdates } from "./updates.ts";

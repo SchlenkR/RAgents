@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Markdown, ChatMessages, applyEvent } from "@schlenkr/quassel";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 
 const renderMarkdown = (text: string, streaming = false) =>
   renderToStaticMarkup(createElement(QuasselHost, null, createElement(Markdown, { text, streaming })));

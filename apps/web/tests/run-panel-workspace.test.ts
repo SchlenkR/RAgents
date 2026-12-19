@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Badge } from "../src/ui/badge.tsx";
+import { Badge } from "@ragents/ui/ui/badge.tsx";
 import type { SessionContext, SessionNavigation, WorkspaceTabContribution } from "../src/PluginRegistry.tsx";
 import { RunPanelHostProvider, createBrowserHost } from "../src/run-panel/host.ts";
 import { RunPanelRail } from "../src/run-panel/RunPanelRail.tsx";

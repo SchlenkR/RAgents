@@ -1,14 +1,31 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { localPublishCredentials, needsNpmPublish } from "./release-artifacts.ts";
-import { chooseVersion, completeRelease, main, parseArguments } from "./publish-release.ts";
+import { HEADLESS_PACKAGE_NAME, PACKAGE_NAME } from "../package/build-package.ts";
+import { localPublishCredentials, needsNpmPublish, pendingNpmPackages } from "./release-artifacts.ts";
+import { chooseVersion, completeRelease, main, npmReleaseVersions, parseArguments } from "./publish-release.ts";
 
 test("one release version is above every published channel, while retries keep their explicit version", () => {
   assert.equal(chooseVersion(["0.1.20", "0.1.20"], ["0.1.21", "0.1.24", "0.1.22"]), "0.1.25");
   assert.equal(chooseVersion(["0.2.0", "0.1.20"], ["0.1.24"]), "0.2.0");
   assert.equal(chooseVersion(["0.1.20"], ["0.1.25"], "0.1.25"), "0.1.25");
   assert.throws(() => chooseVersion(["1.0.0-beta"], []), /stable X.Y.Z/);
+});
+
+test("the release version covers both hosts even when the headless package is new on npm", () => {
+  for (const published of [false, true]) {
+    const calls: string[] = [];
+    const versions = npmReleaseVersions(([command, name, field]) => {
+      assert.equal(command, "view");
+      assert.equal(field, "versions");
+      calls.push(name!);
+      if (name === HEADLESS_PACKAGE_NAME && !published) return { status: 1, stdout: "", stderr: "npm error E404" };
+      return { status: 0, stdout: name === HEADLESS_PACKAGE_NAME ? '"1.2.5"' : '"1.2.3"', stderr: "" };
+    });
+    assert.equal(new Set(calls).size, 8);
+    assert.ok(calls.includes(HEADLESS_PACKAGE_NAME) && calls.includes(PACKAGE_NAME));
+    assert.equal(chooseVersion(["1.2.3"], versions), published ? "1.2.6" : "1.2.4");
+  }
 });
 
 test("release options reject partial channels, malformed versions, and duplicate arguments", () => {
@@ -19,10 +36,13 @@ test("release options reject partial channels, malformed versions, and duplicate
   }
 });
 
-test("a dry run with an explicit version leaves both manifests unchanged and never dispatches a workflow", async () => {
+test("a dry run lists both hosts, leaves both manifests unchanged and never dispatches a workflow", async (t) => {
   const files = [new URL("../../package.json", import.meta.url), new URL("../../apps/vscode/package.json", import.meta.url)];
   const before = files.map((file) => readFileSync(file, "utf8"));
+  const lines: string[] = [];
+  t.mock.method(console, "log", (line: string) => lines.push(line));
   await main(["--dry-run", "--version", "9.9.9"]);
+  assert.ok(lines.some((line) => line.includes(`${HEADLESS_PACKAGE_NAME}, ${PACKAGE_NAME}`)));
   assert.deepEqual(files.map((file) => readFileSync(file, "utf8")), before);
 });
 
@@ -33,6 +53,24 @@ test("npm retries skip only exactly matching bytes, publish missing packages, an
   assert.throws(() => needsNpmPublish(artifact, () => ({ status: 0, stdout: '"sha512-other"', stderr: "" })), /different bytes/);
   assert.throws(() => needsNpmPublish(artifact, () => ({ status: 1, stdout: "", stderr: "ECONNRESET" })), /ECONNRESET/);
   assert.throws(() => needsNpmPublish(artifact, () => ({ status: 0, stdout: "", stderr: "" })), /no integrity/);
+});
+
+test("publication orders pending tools before the headless and full hosts on fresh and resumed releases", () => {
+  const tool = "@schlenkr/ragents-tools-linux-x64";
+  const artifacts = [PACKAGE_NAME, HEADLESS_PACKAGE_NAME, tool].map((name) => ({
+    name,
+    version: "1.2.3",
+    filename: "package.tgz",
+    integrity: "sha512-YWJj",
+  }));
+  const order = [tool, HEADLESS_PACKAGE_NAME, PACKAGE_NAME];
+  for (const count of [0, 1, 2, 3]) {
+    const pending = pendingNpmPackages(artifacts, ([, specifier]) =>
+      order.slice(0, count).some((name) => specifier === `${name}@1.2.3`)
+        ? { status: 0, stdout: '"sha512-YWJj"', stderr: "" }
+        : { status: 1, stdout: "", stderr: "E404" });
+    assert.deepEqual(pending.map((artifact) => artifact.name), order.slice(count));
+  }
 });
 
 test("publishing keeps the existing local credentials and does not require a GH_TOKEN variable", () => {

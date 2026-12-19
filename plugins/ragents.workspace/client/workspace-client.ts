@@ -32,10 +32,10 @@ import {
   type PreparedExecutorContribution,
   type WorkspaceProcessContext,
 } from "@ragents/workspace-executor";
-import type { RpcClient } from "../../../apps/web/src/rpc/client";
+import { RpcError, type RpcClient } from "@ragents/rpc-client";
 import type { OperationInput } from "../../../packages/ragents/src/rpc/contract";
 import type { RpcHandlerContext } from "../../../packages/ragents/src/rpc/peer";
-import { RPC_ERROR_CODES, RpcError } from "../../../packages/ragents/src/rpc/protocol";
+import { RPC_ERROR_CODES } from "../../../packages/ragents/src/rpc/protocol";
 import { DomainError } from "../../../packages/ragents/src/runtime/domain-error";
 import { FullAccessConfirmations, type FullAccessOptions } from "./full-access";
 import { coreContracts } from "../../../apps/server/src/api/contracts";

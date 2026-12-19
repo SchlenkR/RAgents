@@ -36,7 +36,7 @@ async function main() {
     const catalog = JSON.parse(stdout) as HomepageCatalog;
     const motion = await buildHomepageMotion(repoRoot);
     const miniApp = await buildHomepageMiniApp(repoRoot);
-    const tokens = await buildTailwind([], path.join(repoRoot, "apps/web/src/ui/theme.css"));
+    const tokens = await buildTailwind([], path.join(repoRoot, "packages/ui/src/ui/theme.css"));
     const { buildHomepageExtensions } = await import("./homepage-extensions.js");
     const extensions = await buildHomepageExtensions(repoRoot);
     const guide = await buildHomepageGuide(repoRoot);

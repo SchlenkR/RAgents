@@ -7,7 +7,7 @@ import test, { type TestContext } from "node:test";
 import { coreContracts, type HostBootstrap, type HostPackageDownload } from "../../apps/server/src/api/contracts.ts";
 import { EXTENSION_API_VERSION } from "../../apps/server/src/extension-api.ts";
 import { readPackageVersion } from "../../apps/server/src/host-version.ts";
-import { ServerClient } from "../../apps/web/src/server-client.ts";
+import { ServerClient } from "@ragents/rpc-client/server-client";
 import { hostPackageFolder } from "../package/host-package.ts";
 import { selectWorkspaceHost } from "./run-workspace-client.ts";
 
@@ -59,19 +59,20 @@ const path = require("node:path");
 appendFileSync(process.env.RAGENTS_FAKE_NPM_CALLS, JSON.stringify(process.argv.slice(2)) + "\\n");
 const prefix = process.argv[process.argv.indexOf("--prefix") + 1];
 const specifier = process.argv.at(-1);
-if (process.env.RAGENTS_FAKE_UNPUBLISHED === "1" && specifier.startsWith("@schlenkr/ragents@")) {
+if (process.env.RAGENTS_FAKE_UNPUBLISHED === "1" && specifier.startsWith("@schlenkr/ragents")) {
   writeFileSync(path.join(prefix, "partial-install"), "incomplete");
   console.error("npm ERR! E404 unpublished host version");
   process.exit(1);
 }
-if (!specifier.startsWith("@schlenkr/ragents@")) {
+if (!specifier.startsWith("@schlenkr/ragents")) {
   if (existsSync(path.join(prefix, "partial-install"))) throw new Error("the partial npm installation was retained");
   const integrity = "sha512-" + createHash("sha512").update(readFileSync(specifier)).digest("base64");
   if (integrity !== process.env.RAGENTS_FAKE_ARCHIVE_INTEGRITY) throw new Error("npm received different archive bytes");
 }
-const root = path.join(prefix, "node_modules", "@schlenkr", "ragents");
+const name = process.env.RAGENTS_FAKE_HEADLESS ? "ragents-headless" : "ragents";
+const root = path.join(prefix, "node_modules", "@schlenkr", name);
 mkdirSync(path.join(root, "apps", "server", "src"), { recursive: true });
-writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "@schlenkr/ragents", version: path.basename(prefix) }));
+writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "@schlenkr/" + name, version: path.basename(prefix) }));
 writeFileSync(path.join(root, "apps", "server", "src", "main.ts"), "");
 `;
 
@@ -133,6 +134,20 @@ test("a CLI workstation prefers npm and caches each server version independently
   assert.equal(npm.calls().length, 2);
   assert.deepEqual(first.requests, ["/rpc", "/rpc"]);
   assert.deepEqual(second.requests, ["/rpc"]);
+});
+
+test("a CLI workstation keeps a headless server archive separate from a full host at the same version", async (t) => {
+  const directory = temporary(t);
+  const root = host(directory, "0.1.39");
+  const storage = path.join(directory, "cache");
+  const npm = fakeNpm(directory, true);
+  const version = "0.1.40-local.abcdef";
+  const { transport } = server(t, version, { ...download, headless: true }, () => new Response(archive));
+  const environment = { ...npm.environment, RAGENTS_FAKE_HEADLESS: "1" };
+  const selected = await selectWorkspaceHost(transport, root, environment, () => undefined, storage);
+  assert.equal(selected, path.join(hostPackageFolder(storage, version, true), "node_modules", "@schlenkr", "ragents-headless"));
+  assert.equal(npm.calls()[0].at(-1), `@schlenkr/ragents-headless@${version}`);
+  assert.equal(existsSync(hostPackageFolder(storage, version)), false);
 });
 
 test("a CLI workstation installs an unpublished server host from its authenticated verified archive", async (t) => {

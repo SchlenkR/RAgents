@@ -348,6 +348,20 @@ test("if applying a distributed profile fails on an environment variable, the fi
   }
 });
 
+test("a server without the web interface refuses the connection before profile adoption or workstation setup", async () => {
+  const server = await startStubServer({ headless: true });
+  const { services } = harness({ A: server.url });
+  const session = new ConnectionSession(serverConnection("A", server.url), { ...services, probe: () => assert.fail("unexpected profile request") });
+  try {
+    await session.connect();
+    assert.equal(session.status.kind, "forbidden");
+    assert.match(session.status.message, /without the web interface.*@schlenkr\/ragents/);
+    assert.equal(session.workspaceClient?.status.kind, "idle");
+  } finally {
+    await closeAll([session], [server]);
+  }
+});
+
 test("same extension interface and accepted workspace: no notice", async () => {
   const server = await startStubServer();
   const { services } = harness({ A: server.url });

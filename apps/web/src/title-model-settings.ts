@@ -2,7 +2,7 @@ import { coreContracts } from "@ragents/host/api/contracts";
 import type { TitleModelSelection, TitleModelSettings } from "../../server/src/title-settings-contract";
 import { isRecord } from "./lib/guards";
 import { rpc } from "./rpc";
-import type { RpcClient } from "./rpc/client";
+import type { RpcClient } from "@ragents/rpc-client";
 
 export const titleModelSettingsChangedEvent = "ragents-title-model-settings-changed";
 export const titleSelectionKey = (selection: TitleModelSelection | null): string =>

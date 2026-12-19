@@ -6,19 +6,21 @@ import { fileURLToPath } from "node:url";
 import { parseBindAddress } from "../../apps/server/src/bind-address.ts";
 import { ragentsDataRoot } from "../../apps/server/src/data-directory.ts";
 import { localProfile } from "../../apps/server/src/profile-target.ts";
-import { startCached, startProfile, type CachedProfile } from "./connect.ts";
+import { startProfile, type CachedProfile } from "./connect.ts";
 
-const usage = (): string => `Usage: ragents start <profile|path> [--port <n>] [--bind-address <address>]
+const usage = (): string => `Usage: ragents start <profile|path> [--port <n>] [--bind-address <address>] [--no-web]
 Starts a profile of this host (core, developer, showcase), your own ragents.config.<profile>.ts at
 any location or a version that ragents connect has already fetched, without asking the server.
-The web app comes ready-made with the host, the same for every profile.`;
+Use --no-web to serve the API without the web interface.`;
 
-export const parseArguments = (argv: readonly string[]): { selection: string; port: number | undefined; bindAddress: string | undefined } => {
+export const parseArguments = (argv: readonly string[]) => {
   let profile: string | undefined;
+  let noWeb = false;
   let port: number | undefined;
   let bindAddress: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
+    if (argument === "--no-web") { noWeb = true; continue; }
     if (argument === "--port") {
       const value = Number(argv[index + 1]);
       if (!Number.isInteger(value) || value < 0 || value > 65535) throw new Error(`--port needs an integer from 0 to 65535, not ${argv[index + 1]}`);
@@ -35,7 +37,7 @@ export const parseArguments = (argv: readonly string[]): { selection: string; po
     profile = argument;
   }
   if (!profile) throw new Error(`The profile name is missing.\n${usage()}`);
-  return { selection: profile, port, bindAddress };
+  return { selection: profile, port, bindAddress, noWeb };
 };
 
 const directories = async (folder: string): Promise<readonly string[]> =>
@@ -68,19 +70,19 @@ export const selectCachedProfile = (cached: readonly CachedProfile[], profile: s
 };
 
 const main = async (): Promise<void> => {
-  const arguments_ = parseArguments(process.argv.slice(2));
-  const own = localProfile(arguments_.selection);
+  const { selection, ...options } = parseArguments(process.argv.slice(2));
+  const own = localProfile(selection);
   if (own) {
     console.log(`== Profile ${own.profile}`);
     console.log(`== Profile file ${own.profileFile}`);
-    process.exitCode = await startProfile({ profile: own.profile, profileFile: own.profileFile, port: arguments_.port, bindAddress: arguments_.bindAddress });
+    process.exitCode = await startProfile({ ...own, ...options });
     return;
   }
-  const cached = selectCachedProfile(await cachedProfiles(ragentsDataRoot()), arguments_.selection);
+  const cached = selectCachedProfile(await cachedProfiles(ragentsDataRoot()), selection);
   console.log(`== Profile ${cached.profile} from server ${cached.serverUrl}, version ${cached.version.slice(0, 12)} (from cache)`);
   console.log(`== Profile file ${cached.profileFile}`);
   console.log(`== Data ${cached.dataDirectory}`);
-  process.exitCode = await startCached(cached, arguments_.port, arguments_.bindAddress);
+  process.exitCode = await startProfile({ ...cached, ...options });
 };
 
 const moduleUrl: string | undefined = import.meta.url;

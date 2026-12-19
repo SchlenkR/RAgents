@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MessageList } from "../../../apps/web/src/actor-programs/client-ui/MessageList";
-import type { MessageListItem } from "../../../apps/web/src/actor-programs/client-ui/message-list-contracts";
+import { MessageList } from "../../../packages/ui/src/actor-programs/client-ui/MessageList";
+import type { MessageListItem } from "../../../packages/ui/src/actor-programs/client-ui/message-list-contracts";
 
 test("MessageList shows named senders, Markdown and attachments without input", () => {
   const html = renderToStaticMarkup(createElement(MessageList, { showTimestamps: true, messages: [

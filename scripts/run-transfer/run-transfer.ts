@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 
 const usage = (): string => `Usage: RAGENTS_TOKEN=<token> pnpm run-transfer <source-url> <target-url> <runId> [--workspace <path>]
 Fetches the stopped run from the source as an archive and creates it on the target: journal,

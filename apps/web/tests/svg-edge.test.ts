@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SvgEdge, type SvgEdgeProps } from "../src/ui/SvgEdge";
-import { SvgEdge as PublicSvgEdge } from "../../../apps/web/src/actor-programs/client-ui/index";
+import { SvgEdge, type SvgEdgeProps } from "@ragents/ui/ui/SvgEdge.tsx";
+import { SvgEdge as PublicSvgEdge } from "../../../packages/ui/src/actor-programs/client-ui/index";
 
 const render = (props: SvgEdgeProps) => renderToStaticMarkup(createElement("svg", null, createElement(SvgEdge, props)));
 

@@ -2,12 +2,12 @@ import { useSyncExternalStore } from "react";
 import { useAccess } from "./AccessContext";
 import { ChoiceToggle, PaletteChoices, SchemeToggle } from "./AppearanceControls";
 import { useChoice } from "./appearance";
-import { appearanceChoices } from "./appearance-options";
+import { appearanceChoices } from "@ragents/ui/appearance-options.ts";
 import { useRunPanelHost } from "./run-panel/host";
 import { settingsPageClass, settingsPageTitleClass } from "./settings-page";
 import { getThemeStore } from "./theme";
 import { ToggleGroup, ToggleGroupItem } from "./ui";
-import { SettingRow } from "./ui/setting-row";
+import { SettingRow } from "@ragents/ui/ui/setting-row.tsx";
 import { getZoomStore, parseZoom, zoomSteps } from "./zoom";
 
 const choiceRows = [

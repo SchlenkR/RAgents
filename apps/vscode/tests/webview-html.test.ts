@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { runPanelPageUrl, isClipboardRunPanelMessage, isRunPanelClipboardMessage, isRunPanelHostMessage, isHostRunPanelMessage } from "../../web/src/run-panel/host-contract";
+import { runPanelPageUrl, isClipboardRunPanelMessage, isRunPanelClipboardMessage, isRunPanelHostMessage, isHostRunPanelMessage } from "@ragents/ui/run-panel/host-contract.ts";
 import { errorHtml, frameHtml, panelHtml } from "../src/webview-html";
 import { parseLooks, parseLookSetting, parseServerUrl, parseThemeSetting, resolveTheme } from "../src/settings";
-import { appearanceChoiceIds, appearanceChoices, defaultAppearance } from "../../web/src/appearance-options";
+import { appearanceChoiceIds, appearanceChoices, defaultAppearance } from "@ragents/ui/appearance-options.ts";
 
 test("the webview hull frames run-panel.html of the server with a strict CSP and relays messages by origin", () => {
   const html = frameHtml({ serverUrl: "http://localhost:4710", query: { run: "run-a", host: "vscode", theme: "dark", access: "t/ok" }, nonce: "n0nce", title: "RAgents" });

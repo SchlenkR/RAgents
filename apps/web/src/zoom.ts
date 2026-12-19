@@ -1,5 +1,5 @@
 import { subscribeStorageChanges } from "./lib/local-storage-setting";
-import { isHostRunPanelMessage } from "./run-panel/host-contract";
+import { isHostRunPanelMessage } from "@ragents/ui/run-panel/host-contract.ts";
 
 export function bindHostTypography(browser: Window) {
   const receive = (event: MessageEvent) => {

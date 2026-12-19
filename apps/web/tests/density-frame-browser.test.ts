@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import { build } from "esbuild";
 import { chromium, type Frame } from "playwright-core";
-import { frameHtml, frameContentSecurityPolicy } from "../../../plugins/ragents.actor-programs/server/routes";
+import { frameHtml, frameContentSecurityPolicy } from "../../../plugins/ragents.actor-programs/server/frame";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./density-frame-fixture";
 

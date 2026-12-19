@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { highlightSource } from "../src/highlighting";
+import { highlightSource } from "@ragents/ui/highlighting.ts";
 import { Scanner } from "@tailwindcss/oxide";
 import { build } from "esbuild";
 import React, { type ComponentType } from "react";
@@ -57,8 +57,8 @@ export function recipes(chapter = readFileSync(chapterFile, "utf8")) {
 
 export async function styleGuide() {
   const classes = new Scanner({ sources: [{ base: fixtures, pattern: "*.tsx", negated: false }] }).scan();
-  const [views, sheet] = await Promise.all([components(), compileStylesheet(root, [...hostWebClasses(root), ...classes], true)]);
-  const css = [sheet.css, readFileSync(join(root, "apps/web/src/highlighting.css"), "utf8"),
+  const [views, sheet] = await Promise.all([components(), compileStylesheet(root, [...await hostWebClasses(root), ...classes], true)]);
+  const css = [sheet.css, readFileSync(join(root, "packages/ui/src/highlighting.css"), "utf8"),
     readFileSync(join(fixtures, "guide.css"), "utf8")].join("\n");
   const examples = recipes();
   return "<!doctype html>" + renderToStaticMarkup(<html lang="en" data-theme="light">

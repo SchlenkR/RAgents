@@ -9,14 +9,15 @@ const startupFailure = (error: unknown): never => {
   process.exit(1);
 };
 
-/** Start modes: --stdio (JSON-RPC over stdin and stdout, no HTTP without --port), --port 0 (private port announced on stdout), --port N; --bind-address names the interface. */
-const parseArguments = (argv: readonly string[]): { stdio: boolean; port: number | undefined; bindAddress: string | undefined } => {
+const parseArguments = (argv: readonly string[]) => {
   let stdio = false;
+  let noWeb = false;
   let port: number | undefined;
   let bindAddress: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--stdio") { stdio = true; continue; }
+    if (argument === "--no-web") { noWeb = true; continue; }
     if (argument === "--port") {
       const value = Number(argv[index + 1]);
       if (!Number.isInteger(value) || value < 0 || value > 65535) throw new Error(`--port needs an integer from 0 to 65535, not ${argv[index + 1]}`);
@@ -30,9 +31,9 @@ const parseArguments = (argv: readonly string[]): { stdio: boolean; port: number
       index += 1;
       continue;
     }
-    throw new Error(`Unknown argument: ${argument} (allowed: --stdio, --port <n>, --bind-address <address>)`);
+    throw new Error(`Unknown argument: ${argument} (allowed: --stdio, --no-web, --port <n>, --bind-address <address>)`);
   }
-  return { stdio, port, bindAddress };
+  return { stdio, noWeb, port, bindAddress };
 };
 
 try {
@@ -47,9 +48,17 @@ try {
   if (arguments_.bindAddress !== undefined) process.env.BIND_ADDRESS = arguments_.bindAddress;
   if (arguments_.stdio) process.env.RAGENTS_STDIO = "1";
   if (arguments_.stdio && arguments_.port === undefined) process.env.RAGENTS_NO_HTTP = "1";
+  if (arguments_.noWeb) process.env.RAGENTS_NO_WEB = "1";
+  // The profile itself can request a private port, so reserve stdout until its port is known.
+  const { log, info } = console;
+  console.log = console.info = console.error.bind(console);
   await loadConfigFile();
   const { assertServerPortAvailable, assertDataDirectoryIsolated } = await import("./startup.js");
   const { config } = await import("./config.js");
+  if (config.port !== 0 && process.env.RAGENTS_ANNOUNCE !== "1" && process.env.RAGENTS_STDIO !== "1") {
+    console.log = log;
+    console.info = info;
+  }
   if (config.port === 0) {
     process.env.RAGENTS_ANNOUNCE = "1";
     if (!process.env.ACCESS_TOKEN && !configuredUsers() && !configuredAnonymousUser()) process.env.ACCESS_TOKEN = globalThis.crypto.randomUUID().replaceAll("-", "");

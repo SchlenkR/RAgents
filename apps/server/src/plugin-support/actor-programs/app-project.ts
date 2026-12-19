@@ -9,19 +9,22 @@ import ts from "typescript";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import { canonicalHash, runTypeScriptWorkerJob, schemaComplaints, typeScriptTypesFromSchema, type NativeTypeScriptExecutor, type RunCapabilityDescriptor, scriptStdDeclarations } from "@ragents/engine";
-import { runtimeLibraries, webRuntimeLibraries } from "./runtime-libraries.js";
+import { isHeadlessPackage } from "../../host-version.js";
+import { runtimeLibraries, uiRuntimeLibraries } from "./runtime-libraries.js";
 import { appPermissionsSchema, appTriggersSchema } from "./contract.js";
 import { outsideReads, projectCacheKey, type ProgramBuildCache } from "./build-cache.js";
 import { typecheckServerProject, type ServerTypecheck } from "./server-typecheck.js";
 import { runManagedProcess, safeProcessEnvironment, type ProcessSandbox } from "@ragents/workspace-executor";
 import { withoutPrivateEnvironment } from "@ragents/workspace-executor/src/safe-environment.ts";
 
-const webRequire = createRequire(new URL("../../../../web/package.json", import.meta.url));
+const headless = isHeadlessPackage();
+const libraries = runtimeLibraries(headless);
+const uiRequire = createRequire(new URL("../../../../../packages/ui/package.json", import.meta.url));
 const rootRequire = createRequire(new URL("../../../../../package.json", import.meta.url));
 const serverRequire = createRequire(new URL("../../../package.json", import.meta.url));
 const serverTypeRoot = path.dirname(path.dirname(serverRequire.resolve("@types/node/package.json")));
 const libraryDirectory = (name: string): string => {
-  const resolver = (webRuntimeLibraries as readonly string[]).includes(name) ? webRequire
+  const resolver = (uiRuntimeLibraries as readonly string[]).includes(name) ? uiRequire
     : name === "@types/node" || name === "tsx" ? serverRequire : rootRequire;
   try { return path.dirname(resolver.resolve(`${name}/package.json`)); }
   catch (error) {
@@ -50,7 +53,7 @@ const link = async (source: string, target: string): Promise<void> => {
 };
 export const prepareAppDependencies = async (directory: string): Promise<void> => {
   await mkdir(directory, { recursive: true });
-  for (const name of runtimeLibraries) await link(libraryDirectory(name), path.join(directory, "node_modules", name));
+  for (const name of libraries) await link(libraryDirectory(name), path.join(directory, "node_modules", name));
   for (const [name, library, executable] of [["tsc", "typescript", "bin/tsc"], ["tsx", "tsx", "dist/cli.mjs"], ["esbuild", "esbuild", "bin/esbuild"]])
     await link(path.join(libraryDirectory(library!), executable!), path.join(directory, "node_modules/.bin", name!));
 };
@@ -62,7 +65,7 @@ const writeWhenChanged = async (file: string, content: string): Promise<void> =>
 
 export const prepareAppWorkspace = async (directory: string): Promise<string> => {
   await prepareAppDependencies(directory);
-  const dependencies = Object.fromEntries(runtimeLibraries.map((name) => [name, `link:${libraryDirectory(name)}`]));
+  const dependencies = Object.fromEntries(libraries.map((name) => [name, `link:${libraryDirectory(name)}`]));
   await writeWhenChanged(path.join(directory, "package.json"), json({ name: "run-actor-workspace", private: true, type: "module", dependencies }));
   await writeWhenChanged(path.join(directory, "pnpm-workspace.yaml"), "packages:\n  - actors/*\n");
   await mkdir(path.join(directory, "actors"), { recursive: true });
@@ -269,7 +272,7 @@ export declare function defineProgram<const C extends ProgramContract>(contract:
 };
 
 let workflowSdk: Promise<{ javaScript: string; declarations: string; promptReader: string; promptDeclarations: string }> | undefined;
-const workflowSource = fileURLToPath(new URL("./workflow/index.ts", import.meta.url));
+const workflowSource = fileURLToPath(new URL("../../../../../packages/workflow/src/index.ts", import.meta.url));
 const workflowSdkFiles = () => workflowSdk ??= (async () => {
   let declarations = "";
   let promptDeclarations = "";
@@ -330,12 +333,17 @@ export declare function createProgramTest(program: StateAwareProgram<any>, optio
 
 /** The tsconfig files the host writes into a package that brings none of its own. */
 const generatedConfigs = (pkg: Pick<AppPackage, "backend" | "views">): Readonly<Record<string, string>> => ({
-  "tsconfig.client.json": json({ extends: "./node_modules/@ragents/client/tsconfig.json", include: (pkg.views ?? []).map(view => view.client) }),
+  ...headless ? {} : {
+    "tsconfig.client.json": json({ extends: "./node_modules/@ragents/client/tsconfig.json", include: (pkg.views ?? []).map(view => view.client) }),
+  },
   "tsconfig.server.json": json({ compilerOptions: {
     target: "ES2022", module: "ESNext", moduleResolution: "Bundler", strict: true, noEmit: true,
     skipLibCheck: true, types: ["node"], lib: ["ES2022"], allowImportingTsExtensions: true,
   }, include: [...(pkg.backend ? [pkg.backend] : []), "tests/**/*.ts"] }),
-  "tsconfig.json": json({ files: [], references: [{ path: "./tsconfig.client.json" }, { path: "./tsconfig.server.json" }] }),
+  "tsconfig.json": json({
+    files: [],
+    references: [...headless ? [] : [{ path: "./tsconfig.client.json" }], { path: "./tsconfig.server.json" }],
+  }),
 });
 
 export const prepareAppProject = async (directory: string): Promise<void> => {
@@ -371,6 +379,7 @@ export const readAppPackage = async (directory: string): Promise<AppPackage> => 
   if (!Value.Check(appPackageSchema, pkg.ragents)) throw new Error(`package.json.ragents is invalid: ${schemaComplaints(appPackageSchema, pkg.ragents, "ragents")}`);
   if (!pkg.ragents.backend && !pkg.ragents.views?.length) throw new Error("An actor package needs a backend or at least one view.");
   const views = pkg.ragents.views ?? [];
+  if (headless && views.length) throw new Error("This headless host cannot build React views. Remove ragents.views and use a backend only, or install @schlenkr/ragents.");
   if (new Set(views.map((view) => view.id)).size !== views.length) throw new Error("View names must be unique.");
   return pkg.ragents;
 };

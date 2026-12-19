@@ -1,8 +1,9 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { coreContracts } from "@ragents/host/api/contracts";
+import { Type } from "typebox";
+import { defineChannel, defineOperation } from "@ragents/engine/src/rpc/contract";
 import { accessSnapshotFrom, observeAccessExpiry } from "../src/access-session";
-import { RpcClient } from "../src/rpc/client";
+import { RpcClient } from "../src/client";
 
 test("access snapshot accepts optional login and rejects incomplete user rights", () => {
   assert.deepEqual(accessSnapshotFrom({ enabled: false, user: null }), { enabled: false, user: null });
@@ -54,10 +55,12 @@ test("an expired login is noticed on the message layer, for a call as for the ev
   const client = new RpcClient({ fetch: observeAccessExpiry(async () => Response.json({ error: "Please sign in.", code: "login-required" }, { status: 401 }),
     "https://ragents.test", () => { expired++; }) });
   try {
-    await assert.rejects(client.call(coreContracts.runs.list, {}), /Please sign in/);
+    const list = defineOperation({ id: "test.list", description: "Lists", input: Type.Object({}), result: Type.Array(Type.String()) });
+    await assert.rejects(client.call(list, {}), /Please sign in/);
     assert.equal(expired, 1);
     const unauthorized = new Promise<void>((resolve) => client.onStatus((status) => { if (status.kind === "unauthorized") resolve(); }));
-    client.subscribe(coreContracts.channels.runs, {}, () => undefined);
+    const changes = defineChannel({ id: "test.changes", description: "Changes", params: Type.Object({}), message: Type.String() });
+    client.subscribe(changes, {}, () => undefined);
     await unauthorized;
     assert.equal(expired, 2);
   } finally {

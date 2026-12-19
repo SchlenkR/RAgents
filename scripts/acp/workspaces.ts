@@ -4,7 +4,7 @@ import { hostname, networkInterfaces } from "node:os";
 import path from "node:path";
 import { isCheckout } from "../../apps/server/src/host-web.ts";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
-import type { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import { resolveBundledTools } from "../../packages/workspace-executor/src/bundled-tools.ts";
 import { WorkspaceClient } from "../../plugins/ragents.workspace/client/workspace-client.ts";
 import type { WorkspaceBinding } from "../../plugins/ragents.workspace/contract.ts";

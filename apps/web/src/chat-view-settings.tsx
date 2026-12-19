@@ -1,7 +1,7 @@
 import { useChatSteps, type ChatStepScope } from "./PluginRegistry";
 import { DetailModeSwitch, TimestampSwitch, TranscriptModeSwitch, type DetailMode, type TranscriptMode } from "@schlenkr/quassel";
 import { renderSystemIcon } from "./chat/system-lines";
-import { useChatTimestampOptions } from "./chat/QuasselHost";
+import { useChatTimestampOptions } from "@ragents/ui/chat/QuasselHost.tsx";
 import { createLocalStorageSetting } from "./lib/local-storage-setting";
 
 const timestampSetting = createLocalStorageSetting({

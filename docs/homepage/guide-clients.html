@@ -1591,9 +1591,10 @@ the turn may continue on the server.</p>
 <code>host.BIND_ADDRESS</code> in the profile file. When authentication is required, <code>RAGENTS_TOKEN</code> is sent as
 a bearer token. The data directory is the server&#39;s <code>DATA_DIR</code>, then <code>host.DATA_DIR</code>, then
 <code>~/.local/share/ragents/&lt;profile&gt;</code>; only <code>journal</code> without <code>RAGENTS_URL</code> reads from it directly
-(<code>&lt;data-directory&gt;/runs/&lt;runId&gt;/journal.jsonl</code>). A host started this way also serves the web interface, which comes finished with the host;
-<code>ragents start developer</code> (or <code>scripts/start.sh developer</code> in a checkout) starts it in the
-foreground instead. <code>ragents start</code> writes the same <code>host.json</code> and removes it on shutdown,
+(<code>&lt;data-directory&gt;/runs/&lt;runId&gt;/journal.jsonl</code>). When <code>ragents run</code> starts a host, you can
+open it later in a browser or VS Code. For command line use without the web interface,
+start <code>ragents start developer --no-web</code> first. <code>ragents run</code> reuses that host.
+<code>ragents start</code> runs in the foreground, writes the same <code>host.json</code> and removes it on shutdown,
 so <code>stop --host --profile &lt;profile|path&gt;</code> handles either startup path. Only <code>--port 0</code> cannot be
 remembered because it chooses its own port. The short guide for agents is in
 <code>skills-for-agents/ragents/SKILL.md</code>.</p>
@@ -1647,10 +1648,20 @@ primary actor stays; every start opens a room of its own, so a repeated start ge
 a run before its first message; <code>ragents.runs.sharing</code> reads it together with the users it can be
 shared with. Rules, errors, and what each access permits are in <code>docs/spec/profiles.md</code>, Sharing in
 detail.</p>
-<p>Without HTTP, use stdio: <code>pnpm start -- --stdio</code> exchanges one JSON message per line through
-stdin and stdout and opens no port. The startup modes are:</p>
+<p>If your application supplies its own interface, run <code>npm install -g @schlenkr/ragents-headless</code>
+and run <code>ragents start core</code>. With the full package use <code>ragents start core --no-web</code>.
+Install only one package globally. Both provide the same <code>ragents</code> command.
+The headless package supports server plugins and actor backends. React views, plugin
+web builds, <code>ragents connect</code> and the VS Code interface require <code>@schlenkr/ragents</code>.
+JSON-RPC, events, sign-in, files, uploads and plugin routes work as usual. Pages, Help,
+the stylesheet and plugin web bundles return 404 after the usual access checks.
+To use a browser or VS Code, start the full host without <code>--no-web</code>.</p>
+<p>For stdio in a checkout, run <code>PRODUCT_PROFILE=core node --import tsx src/main.ts --stdio</code>
+from <code>apps/server</code>. Send one JSON message per line and close stdin to stop the host.
+The server accepts these options.</p>
 <ul>
-<li><code>--stdio</code> without <code>--port</code>: stdio only, no HTTP server.</li>
+<li><code>--stdio</code> without <code>--port</code> runs without HTTP or a web build.</li>
+<li><code>--no-web</code> disables the interface over HTTP, including with <code>--stdio --port 0</code>.</li>
 <li><code>--port 0</code>: a private port; the server reports it on stdout as
 <code>{&quot;ragents&quot;:{&quot;url&quot;:&quot;...&quot;,&quot;token&quot;:&quot;...&quot;,&quot;pid&quot;:1234}}</code>.</li>
 <li><code>--port N</code>: fixed port N instead of <code>host.PORT</code> from the profile file.</li>

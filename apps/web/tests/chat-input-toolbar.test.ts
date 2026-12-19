@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatInputToolbar } from "@schlenkr/quassel";
 import { ComposerToolbar } from "../src/chat/ComposerNotice";
-import { QuasselHost } from "../src/chat/QuasselHost";
+import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
 import { ModelControl } from "../src/product/ModelControl";
 
 test("model and reasoning warnings include visible text", () => {

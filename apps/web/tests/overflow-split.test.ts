@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { splitOverflow, type OverflowMeasure } from "../src/ui/overflow-split";
+import { splitOverflow, type OverflowMeasure } from "@ragents/ui/ui/overflow-split.ts";
 
 const strip = (available: number, items = [60, 80, 70, 90, 50]): OverflowMeasure => ({ items, gap: 4, inset: 6, more: 32, available });
 

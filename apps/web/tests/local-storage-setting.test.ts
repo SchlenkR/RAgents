@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { subscribeStorageChanges } from "../src/lib/local-storage-setting";
+import { subscribeStorageChanges } from "@ragents/ui/lib/local-storage-setting.ts";
 
 test("storage subscriptions accept their keys and clear events and remove their listener", () => {
   const browser = new EventTarget() as unknown as Window;

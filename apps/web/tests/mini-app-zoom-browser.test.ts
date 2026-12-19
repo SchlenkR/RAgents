@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
 import { chromium, webkit, type Locator } from "playwright-core";
-import { frameHtml, frameContentSecurityPolicy } from "../../../plugins/ragents.actor-programs/server/routes";
-import { FRAME_BODY_CLASS, FRAME_DOCUMENT_CLASS, FRAME_ROOT_CLASS } from "../src/actor-programs/client-ui/frame-layout";
+import { frameHtml, frameContentSecurityPolicy } from "../../../plugins/ragents.actor-programs/server/frame";
+import { FRAME_BODY_CLASS, FRAME_DOCUMENT_CLASS, FRAME_ROOT_CLASS } from "@ragents/ui/actor-programs/client-ui/frame-layout.ts";
 import { buildTailwind } from "../../server/src/plugin-support/actor-programs/tailwind";
 import { frameStylesheet, tailwindPlugin } from "./tailwind-plugin";
 
@@ -52,7 +52,7 @@ test("installed mini-apps inherit live host typography and keep their connected 
     plugins: [tailwindPlugin([`${root}apps/web/src`, `${root}plugins/ragents.actor-programs/web`])], logLevel: "silent" });
   const script = await readFile(join(directory, "fixture.js"));
   const styles = await readFile(join(directory, "fixture.css"));
-  const frameStyles = await buildTailwind([`${root}apps/web/src/actor-programs/client-ui`], frameStylesheet);
+  const frameStyles = await buildTailwind([`${root}packages/ui/src/actor-programs/client-ui`], frameStylesheet);
   const nonce = "zoom-fixture";
   const html = frameHtml({
     html: `<!doctype html><html class="${FRAME_DOCUMENT_CLASS}"><head><meta charset="utf-8"></head><body class="${FRAME_BODY_CLASS}"><div id="root" class="${FRAME_ROOT_CLASS}"></div></body></html>`,

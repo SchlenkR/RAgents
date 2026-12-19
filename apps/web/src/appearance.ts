@@ -6,7 +6,7 @@ import {
   isAppearanceValue,
   type AppearanceChoiceId,
   type AppearanceValue,
-} from "./appearance-options";
+} from "@ragents/ui/appearance-options.ts";
 import { subscribeStorageChanges } from "./lib/local-storage-setting";
 
 export interface ChoiceSnapshot<Id extends AppearanceChoiceId> {

@@ -7,7 +7,7 @@ import { useRunGrantsSettled } from "../../../plugins/ragents.documents/web/gran
 import { webPlugin } from "../../../plugins/ragents.documents/web/index";
 import { documentBaseOf } from "../../../plugins/ragents.documents/web/links";
 import { installAccessToken } from "../src/access-token";
-import { RunUrls } from "../src/chat/QuasselHost";
+import { RunUrls } from "../src/chat/RunUrls";
 import "../src/ui/tailwind.css";
 
 const token = new URLSearchParams(location.search).get("access");

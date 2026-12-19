@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { DataTable } from "../src/actor-programs/client-ui/DataTable";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableColumnDefinition } from "../src/ui/table";
+import { DataTable } from "@ragents/ui/actor-programs/client-ui/DataTable.tsx";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableColumnDefinition } from "@ragents/ui/ui/table.tsx";
 import "../src/ui/tailwind.css";
 
 const columns: readonly TableColumnDefinition[] = [

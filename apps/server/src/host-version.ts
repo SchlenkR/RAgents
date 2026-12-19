@@ -49,21 +49,28 @@ export interface HostPackage {
   readonly name: string;
   readonly version: string;
   readonly hostVersion: string;
+  readonly headless: boolean;
 }
 
-/** The npm package @schlenkr/ragents carries the commit it was built from; a checkout does not have this file. */
+/** Installed hosts carry the source commit and their variant in package.json. */
 export const readHostPackage = (root: string = hostRoot()): HostPackage | undefined => {
   const file = path.join(root, "package.json");
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return undefined;
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as { name?: unknown; version?: unknown; ragents?: { hostVersion?: unknown } };
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as { name?: unknown; version?: unknown; ragents?: { hostVersion?: unknown; headless?: unknown } };
   const hostVersion = parsed.ragents?.hostVersion;
   if (hostVersion === undefined) return undefined;
   if (typeof hostVersion !== "string" || !/^[0-9a-f]{40}$/.test(hostVersion)) {
     throw new Error(`${file}: ragents.hostVersion must be a full Git commit, not ${JSON.stringify(hostVersion)}`);
   }
   if (typeof parsed.name !== "string" || typeof parsed.version !== "string") throw new Error(`${file}: name and version are missing`);
-  return { name: parsed.name, version: parsed.version, hostVersion };
+  const { headless = false } = parsed.ragents ?? {};
+  if (typeof headless !== "boolean" || headless !== (parsed.name === "@schlenkr/ragents-headless")) {
+    throw new Error(`${file}: ragents.headless does not match ${parsed.name}. Reinstall the host package.`);
+  }
+  return { name: parsed.name, version: parsed.version, hostVersion, headless };
 };
+
+export const isHeadlessPackage = (root = hostRoot()): boolean => readHostPackage(root)?.headless === true;
 
 /** The version of the npm package: in the package its own, in the checkout that of the root; one source for both. */
 export const readPackageVersion = (root: string = hostRoot()): string => {
@@ -96,7 +103,7 @@ const refFrom = (gitDirectory: string, ref: string): string | undefined => {
   return line?.split(" ")[0];
 };
 
-/** The commit of the running host: from the package @schlenkr/ragents, otherwise from the Git checkout with worktrees and packed refs. */
+/** The commit of the running host comes from the installed package or the Git checkout. */
 export const readHostVersion = (root: string = hostRoot()): string => {
   const packaged = readHostPackage(root);
   if (packaged) return packaged.hostVersion;

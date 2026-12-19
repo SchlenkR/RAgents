@@ -851,6 +851,11 @@ ragents start core
 <code>OPENROUTER_API_KEY</code> must be set, and the C# and F# diagnostics of <code>core</code> need the .NET 10 SDK.
 Then open <code>http://localhost:4710</code>. Other subcommands work the same way, for example
 <code>npx --yes @schlenkr/ragents connect &lt;server-url&gt;</code>.</p>
+<p>For a server used over JSON-RPC or from the command line, run
+<code>npm install -g @schlenkr/ragents-headless</code> and then <code>ragents start core</code>.
+Install only one package globally. Both provide <code>ragents</code> and use the same profiles
+and platform tools. Choose <code>@schlenkr/ragents</code> for the browser, VS Code, <code>ragents connect</code>,
+React views or building a plugin with a web half.</p>
 <h2 id="install-from-the-repository">Install from the repository</h2>
 <p>The application is built from the repository with Node.js and pnpm. Run these commands from
 the repository root:</p>
@@ -947,6 +952,10 @@ in <code>~/.local/share/ragents/showcase</code>; both can run side by side. With
 disabled. <a href="guide-access.html">Users and permissions</a> explains how to configure access.
 Additional language servers must be installed separately for their diagnostic functions; the
 first chat message does not start them.</p>
+<p>For a server used through JSON-RPC, run <code>ragents start core --no-web</code>. In a checkout,
+run <code>pnpm build:agent</code> and <code>pnpm build:plugins</code>, then <code>PRODUCT_PROFILE=core pnpm start --no-web</code>.
+This needs no web build. Sign-in, permissions and network settings still apply.
+The headless package always starts this way. For the browser or VS Code, start the full host without <code>--no-web</code>.</p>
 <p>The fixed server port is configured as <code>host.PORT</code> in the profile file. If it is occupied,
 startup fails. The address stays fixed and a running instance is not terminated. An explicitly
 set <code>PORT</code> must be between 1 and 65535; 0 is invalid. The final server message displays the URL.
@@ -1103,9 +1112,12 @@ interface only when it is missing or no longer matches its sources, so restartin
 changes. <code>pnpm build:web</code> builds it directly. Started any other way from a checkout (<code>pnpm start</code>,
 <code>ragents run</code>, <code>ragents start</code>, the VS Code extension), the server refuses outdated built-in
 bundles or an outdated interface and names <code>pnpm build:plugins</code> or <code>pnpm build:web</code>.
+The interface check includes shared controls and client files used by the web build.
+Stdio without a port and <code>--no-web</code> skip the interface check and the host stylesheet build.
+Mini-apps use their own frame styles. Reactivate them after changing shared controls.
 <code>pnpm check</code> runs the project checks, including tests, type checking, and the web build.
-<code>pnpm build:package</code> creates the host as an npm package for machines without a checkout, and
-<code>pnpm release</code> publishes it together with the extension and standalone archives (see <code>development.md</code>). The question mark next to
+<code>pnpm build:package</code> creates both npm hosts for machines without a checkout, and
+<code>pnpm release</code> publishes them together with the extension and standalone archives (see <code>development.md</code>). The question mark next to
 Settings opens the included help. For separate static hosting, <code>pnpm generate:homepage</code> creates
 the same website under <code>docs/homepage/dist</code>.</p>
 <h2 id="create-your-first-run">Create your first run</h2>

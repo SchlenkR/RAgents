@@ -27,7 +27,7 @@ export const extensionApi = {
   ],
   /** The frame protocol between server page and webview, the message layer, and the HTTP routes the extension uses directly. */
   files: [
-    "apps/web/src/run-panel/host-contract.ts",
+    "packages/ui/src/run-panel/host-contract.ts",
     "packages/ragents/src/rpc/protocol.ts",
     "apps/server/src/rpc/http-transport.ts",
     "apps/server/src/access-session.ts",

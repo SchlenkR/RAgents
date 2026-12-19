@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { Type } from "typebox";
-import { defineChannel } from "../../../packages/ragents/src/rpc/contract";
-import { RpcClient } from "../src/rpc/client";
-import { fetchEventStream } from "../src/rpc/event-source";
+import { defineChannel } from "@ragents/engine/src/rpc/contract";
+import { RpcClient } from "../src/client";
+import { fetchEventStream } from "../src/event-source";
 
 const fixture = (t: TestContext) => {
   let source: Source;

@@ -9,7 +9,7 @@ import { ChannelContributionRegistry, MethodContributionRegistry, RpcError, Scri
 import { catalog, postTo } from "../../../packages/ragents/tests/support.ts";
 import { actorProgramContracts } from "../../../apps/server/src/plugin-support/actor-programs/contract.ts";
 import { createActorProgramMethods } from "../../../plugins/ragents.actor-programs/server/methods.ts";
-import { RpcClient } from "../../web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { RpcDispatcher } from "../src/rpc/dispatcher.ts";
 import { RpcHttpTransport } from "../src/rpc/http-transport.ts";
 import { actorProgramFixture, counterFiles, invokeActorFunction } from "./actor-programs-fixture.ts";

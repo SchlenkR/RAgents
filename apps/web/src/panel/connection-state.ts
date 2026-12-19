@@ -1,4 +1,4 @@
-import type { ConnectionStateName } from "../ui/state-vocabulary";
+import type { ConnectionStateName } from "@ragents/ui/ui/state-vocabulary.ts";
 import type { ConnectionView, MissingEnvironment } from "./contract";
 
 /** The state of a server in the vocabulary of the pages; a connected local profile is not "connected" but ready. */

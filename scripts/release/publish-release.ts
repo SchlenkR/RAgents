@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WORKSPACE_TOOL_TARGETS, workspaceToolsPackageName } from "../../packages/workspace-executor/src/bundled-tools.ts";
-import { PACKAGE_NAME } from "../package/build-package.ts";
-import { publishedVersions as npmVersions, runNpm } from "../package/publish-package.ts";
+import { HEADLESS_PACKAGE_NAME, PACKAGE_NAME } from "../package/build-package.ts";
+import { type NpmRunner, publishedVersions as npmVersions, runNpm } from "../package/publish-package.ts";
 import { readVersion, releaseVersion, writeHostPackageVersion, writeVersion } from "../publish-version.ts";
 import { EXTENSION_ID, publishedVersions as marketplaceVersions, runVsce } from "../vscode/publish-extension.ts";
 
@@ -48,8 +48,11 @@ export const chooseVersion = (current: readonly string[], published: readonly st
   return version;
 };
 
+export const npmReleaseOrder: readonly string[] = [...WORKSPACE_TOOL_TARGETS.map(workspaceToolsPackageName), HEADLESS_PACKAGE_NAME, PACKAGE_NAME];
+export const npmReleaseVersions = (npm: NpmRunner): readonly string[] => npmReleaseOrder.flatMap((name) => npmVersions(name, npm));
+
 const nextRelease = (): string => {
-  const npm = [PACKAGE_NAME, ...WORKSPACE_TOOL_TARGETS.map(workspaceToolsPackageName)].flatMap((name) => npmVersions(name, runNpm));
+  const npm = npmReleaseVersions(runNpm);
   const tags = run("gh", ["api", "--paginate", "repos/{owner}/{repo}/tags", "--jq", ".[].name"])
     .split("\n").filter((tag) => tag.startsWith("v")).map((tag) => tag.slice(1));
   const reserved = run("gh", ["api", "--paginate", "repos/{owner}/{repo}/releases", "--jq", ".[].tag_name"])
@@ -100,7 +103,7 @@ export const main = async (args = process.argv.slice(2)): Promise<void> => {
   const dirty = Boolean(run("git", ["status", "--porcelain"]));
   const version = options.version ?? nextRelease();
   console.log(`== Release ${version} from ${source}`);
-  console.log("== Channels: npm host + six tools packages; Marketplace universal + six VSIX targets; six GitHub standalone archives + install scripts");
+  console.log(`== Channels: six npm tools packages, ${HEADLESS_PACKAGE_NAME}, ${PACKAGE_NAME}, Marketplace universal + six VSIX targets, six GitHub standalone archives + install scripts`);
   if (options.dryRun) {
     console.log(`== Dry run: nothing changed or published${dirty ? "; uncommitted changes are not part of this commit" : ""}`);
     return;

@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { profileFilePath, resolveProfileUsers } from "../../apps/server/src/config-file.ts";
 import { readProfileTarget } from "../../apps/server/src/profile-target.ts";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
-import { RpcClient } from "../../apps/web/src/rpc/client.ts";
+import { RpcClient } from "@ragents/rpc-client";
 import { journalLines, readJournal, usageByActor } from "../agent/journal.ts";
 import { interruptPrimaryTurn, stopWholeRun } from "../agent/turn-control.ts";
 

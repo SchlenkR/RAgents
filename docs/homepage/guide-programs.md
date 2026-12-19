@@ -156,7 +156,7 @@ The host manages hashes and technical bindings.
 `@ragents/workflow` provides a shared TypeScript contract for descriptive workflows. A
 `WorkflowDefinition` contains roles, steps, goals, completion sources, degrees of freedom,
 prompt references, and transitions. `defineWorkflow` validates it. The canonical contract lives
-in `apps/server/src/plugin-support/actor-programs/workflow/index.ts`, from which the installed SDK receives its
+in `packages/workflow/src/index.ts`, from which the installed SDK receives its
 type declarations. The module needs neither React nor a server.
 
 Long instructions live in separate Markdown files inside the actor package. A step references

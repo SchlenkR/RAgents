@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { RequestError, type AgentSideConnection } from "@agentclientprotocol/sdk";
-import type { RpcClient } from "../../web/src/rpc/client.ts";
+import type { RpcClient } from "@ragents/rpc-client";
 import { acpArguments } from "../../../scripts/acp/acp-cli.ts";
 import { ChatStream } from "../../../scripts/acp/chat-stream.ts";
 import { boundedText, DISPLAY_TEXT_LIMIT, promptMessage, sessionMcpServers } from "../../../scripts/acp/content.ts";
