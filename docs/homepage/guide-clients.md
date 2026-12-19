@@ -97,8 +97,8 @@ turn continues. Its original results and reasoning remain in the journal.
 
 ## Selection controls and tables
 
-Short option groups form one segmented control, with dividers between choices and a
-tinted fill on selected segments. A group chooses one value, or several independently when
+Short option groups form one segmented control: a lightly filled track in which the selected
+segments are raised. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
 Settings theme and zoom, sharing access levels, and view and grouping choices use these controls.
@@ -464,7 +464,7 @@ or local profile.
 
 The extension shows the selected server's home, Runs, plugin views, and run panel, plus its own
 "Server" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
-The first title bar button, "Runs" (history icon), opens the runs over the view, with one tab per
+The first title bar button, "Runs" (history icon), opens the runs directly below the button, with one tab per
 configured server or local profile. It starts on the tab of the selected one.
 Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.
@@ -477,7 +477,8 @@ The view title bar also offers "Switch environment" (server-environment icon), H
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.
 
-"Switch environment" opens VS Code's native Quick Pick for configured servers and local profiles.
+"Switch environment" opens a small menu below the button with the configured servers and local
+profiles and their state; a check marks the current one. "Manage environments" opens the Server page.
 The title `RAgents: <name>` and the environment name in the header identify the selection.
 The accessible name reads `Environment <name>`.
 The choice is remembered per workspace; reopening selects it again when still configured,

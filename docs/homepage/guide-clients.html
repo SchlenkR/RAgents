@@ -815,8 +815,8 @@ including reasoning, before requesting it.
 This also works within a long tool loop: completed work can move into the summary while the same
 turn continues. Its original results and reasoning remain in the journal.</p>
 <h2 id="selection-controls-and-tables">Selection controls and tables</h2>
-<p>Short option groups form one segmented control, with dividers between choices and a
-tinted fill on selected segments. A group chooses one value, or several independently when
+<p>Short option groups form one segmented control: a lightly filled track in which the selected
+segments are raised. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
 Settings theme and zoom, sharing access levels, and view and grouping choices use these controls.
@@ -1167,7 +1167,7 @@ needs no checkout; it fetches the host from <code>@schlenkr/ragents</code> when 
 or local profile.</p>
 <p>The extension shows the selected server&#39;s home, Runs, plugin views, and run panel, plus its own
 &quot;Server&quot; configuration page. All appear in the RAgents panel of VS Code&#39;s secondary sidebar.
-The first title bar button, &quot;Runs&quot; (history icon), opens the runs over the view, with one tab per
+The first title bar button, &quot;Runs&quot; (history icon), opens the runs directly below the button, with one tab per
 configured server or local profile. It starts on the tab of the selected one.
 Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.
@@ -1178,7 +1178,8 @@ Press Enter to open the first match; Escape or the same button closes the list.
 (gear), &quot;New run&quot;, and &quot;Refresh&quot;. Home and the logo open the resolved home.
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.</p>
-<p>&quot;Switch environment&quot; opens VS Code&#39;s native Quick Pick for configured servers and local profiles.
+<p>&quot;Switch environment&quot; opens a small menu below the button with the configured servers and local
+profiles and their state; a check marks the current one. &quot;Manage environments&quot; opens the Server page.
 The title <code>RAgents: &lt;name&gt;</code> and the environment name in the header identify the selection.
 The accessible name reads <code>Environment &lt;name&gt;</code>.
 The choice is remembered per workspace; reopening selects it again when still configured,
