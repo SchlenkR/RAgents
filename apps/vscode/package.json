@@ -296,18 +296,18 @@
         "ragents.palette": {
           "type": "string",
           "enum": [
+            "midnight",
             "schichtwerk",
             "graphite",
-            "midnight",
             "black"
           ],
           "enumDescriptions": [
+            "Deep blue-black with a sky accent.",
             "Violet-tinted layers with drawn outlines.",
             "Neutral grey with one violet accent.",
-            "Deep blue-black with a sky accent.",
             "True black with a cyan accent."
           ],
-          "default": "schichtwerk",
+          "default": "midnight",
           "description": "Color palette of the RAgents panel and its mini-apps. Switching it in the panel saves it here."
         },
         "ragents.codeStyle": {

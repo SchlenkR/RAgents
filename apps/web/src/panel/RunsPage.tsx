@@ -81,7 +81,7 @@ export function RunsPage({ state, send }: PanelPageProps) {
     <div className="grid min-w-0 grid-cols-1 items-start gap-y-3">
       <section aria-label="Run list" className="min-w-0">
         <OverflowTabs className="gap-0" value={tab} onValueChange={(next) => { setTab(next); leaveSelection(); }}>
-          <div className="flex min-w-0 items-center gap-2 border-b border-border pb-1">
+          <div className="flex min-w-0 items-center gap-2 border-b border-border">
             <OverflowTabsList aria-label="Run views" className="flex-1" items={[{ value: "all", label: "All runs" }, { value: "shared", label: "Shared by me", count: shared.length }]} />
             {connection.canCreate && <StartMenu {...starts} />}
           </div>

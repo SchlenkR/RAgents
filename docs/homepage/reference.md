@@ -8810,7 +8810,7 @@ export { ChoiceSelect };
 import * as React from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { type ControlSize } from "./control-size";
-export declare const dropdownTriggerStyle = "flex w-fit max-w-full shrink-0 items-center justify-between gap-1.5 border py-0 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border-strong bg-background dark:bg-input/30";
+export declare const dropdownTriggerStyle = "flex w-fit max-w-full shrink-0 items-center justify-between gap-1.5 border py-0 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-transparent bg-fill hover:bg-fill-hover open:bg-fill-hover";
 export declare function optionText(node: React.ReactNode): string;
 export declare function matchesOption(label: string, query: string): boolean;
 declare function Combobox<Value, Multiple extends boolean | undefined = false>({ onInputValueChange, onOpenChange, inputValue, defaultInputValue, ...props }: ComboboxPrimitive.Root.Props<Value, Multiple>): React.JSX.Element;
@@ -9101,7 +9101,7 @@ type DropdownAnchor = HTMLElement | {
     contextElement: HTMLElement;
     getBoundingClientRect: () => DOMRect;
 };
-export declare function HeaderDropdown({ open, onOpenChange, label, heading, headerActions, trigger, anchor, children, id, initialFocus, keepMounted, role, variant, ref }: {
+export declare function HeaderDropdown({ open, onOpenChange, label, heading, headerActions, trigger, anchor, children, id, initialFocus, keepMounted, role, variant, align, ref }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     label: string;
@@ -9114,7 +9114,9 @@ export declare function HeaderDropdown({ open, onOpenChange, label, heading, hea
     initialFocus?: ComponentProps<typeof PopoverContent>["initialFocus"];
     keepMounted?: boolean;
     role?: "dialog" | "region";
-    variant?: "default" | "chat" | "search";
+    variant?: "default" | "chat" | "search" | "menu";
+    /** The anchor edge the panel lines up with; by default the trigger's side of the header. */
+    align?: "start" | "end";
     ref?: Ref<HTMLDivElement>;
 }): import("react").JSX.Element;
 export {};
@@ -9186,7 +9188,7 @@ export { Skeleton } from "./skeleton";
 export { Spinner } from "./spinner";
 export { Switch } from "./switch";
 export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow, type TableColumnDefinition, type TableProps } from "./table";
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "./tabs";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 export { Textarea } from "./textarea";
 export { Toggle, toggleVariants } from "./toggle";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group";
@@ -9287,6 +9289,8 @@ export interface OverflowTabsListProps {
     "aria-label": string;
     /** Every tab shows only its icon; the label stays its accessible name. */
     iconOnly?: boolean;
+    /** The strip takes only the width of its tabs, so something can follow directly after them. */
+    fit?: boolean;
     className?: string;
     listClassName?: string;
     triggerClassName?: string;
@@ -9294,7 +9298,7 @@ export interface OverflowTabsListProps {
 /** Tabs with an OverflowTabsList; the panels are TabsContent or the caller's own elements. */
 declare function OverflowTabs({ value, onValueChange, ...props }: OverflowTabsProps): import("react").JSX.Element;
 /** A tab list that keeps the active tab visible and moves the tabs that do not fit into a trailing "..." menu instead of clipping or wrapping them. */
-declare function OverflowTabsList({ items, iconOnly, className, listClassName, triggerClassName, "aria-label": label }: OverflowTabsListProps): import("react").JSX.Element;
+declare function OverflowTabsList({ items, iconOnly, fit, className, listClassName, triggerClassName, "aria-label": label }: OverflowTabsListProps): import("react").JSX.Element;
 export { OverflowTabs, OverflowTabsList };
 ```
 
@@ -9380,10 +9384,12 @@ export declare function RobotHeadIcon({ className }: {
 import { type ComponentProps, type Ref } from "react";
 import { Input } from "./input";
 /** A search field with the product's own clear button in place of the browser's. */
-export declare function SearchInput({ className, icon, inputRef, onValueChange, value, ...props }: Omit<ComponentProps<typeof Input>, "className" | "onChange" | "ref" | "type" | "value"> & {
+export declare function SearchInput({ className, icon, plain, inputRef, onValueChange, value, ...props }: Omit<ComponentProps<typeof Input>, "className" | "onChange" | "ref" | "type" | "value"> & {
     className?: string;
     /** A magnifier at the start of the field. */
     icon?: boolean;
+    /** Without a surface, for a field that fills a toolbar row of its own. */
+    plain?: boolean;
     inputRef?: Ref<HTMLInputElement>;
     onValueChange: (value: string) => void;
     value: string;
@@ -9577,7 +9583,7 @@ export type TableProps = React.ComponentProps<"table"> & {
 };
 export declare const tableRowMin = "[--grid-row-min:calc(var(--spacing)_*_5.5_+_var(--grid-cell-y)_*_2_+_1px)]";
 export declare const tableHeadStyle = "px-(--grid-cell-x) py-(--grid-cell-y) text-sm font-semibold text-muted-foreground aria-[sort=ascending]:text-foreground aria-[sort=descending]:text-foreground";
-export declare const tableRowStyle = "border-b border-border outline-none hover:bg-hover/50 hover:text-hover-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset selected:bg-selected selected:text-selected-foreground selected:shadow-[inset_0_0_0_1px_var(--selected-border)] selected:hover:bg-selected-hover selected:hover:text-selected-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50";
+export declare const tableRowStyle = "border-b border-border outline-none hover:bg-hover/50 hover:text-hover-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset selected:bg-selected selected:text-selected-foreground selected:hover:bg-selected-hover selected:hover:text-selected-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50";
 export declare const tableResizeStyle = "absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-[28%] after:right-0 after:w-px after:bg-border group-last/column:not-hover:not-focus-visible:after:bg-transparent hover:after:inset-y-1 hover:after:w-0.5 hover:after:bg-ring focus-visible:after:inset-y-1 focus-visible:after:w-0.5 focus-visible:after:bg-ring";
 declare function Table({ columns, ...props }: TableProps): React.JSX.Element;
 declare function TableHeader({ className, ...props }: React.ComponentProps<"thead">): React.JSX.Element;
@@ -9597,16 +9603,12 @@ export type { TableColumnDefinition } from "./table-widths";
 
 ```typescript
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import { type VariantProps } from "class-variance-authority";
 declare function Tabs({ className, orientation, ...props }: TabsPrimitive.Root.Props): import("react").JSX.Element;
-declare const tabsListVariants: (props?: ({
-    variant?: "default" | "line" | null | undefined;
-} & import("class-variance-authority/types").ClassProp) | undefined) => string;
-declare function TabsList({ className, variant, ...props }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>): import("react").JSX.Element;
+declare function TabsList({ className, children, ...props }: TabsPrimitive.List.Props): import("react").JSX.Element;
 declare const tabsTriggerClass: string;
 declare function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props): import("react").JSX.Element;
 declare function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props): import("react").JSX.Element;
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants, tabsTriggerClass };
+export { Tabs, TabsList, TabsTrigger, TabsContent, tabsTriggerClass };
 ```
 
 #### apps/web/src/ui/textarea.d.ts

@@ -107,8 +107,8 @@ test("the run history stays with the local page: the server's interface neither 
   for (const script of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
     runInNewContext(script[1], { window: browser, document, acquireVsCodeApi: () => ({ postMessage(message: unknown) { incoming.push(message); } }) });
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(incoming)), [{ type: "ragents.panel", action: "historyReady" }]);
-  const history = { type: "ragents.history", history: { state: { connections: [] } } };
+  assert.deepEqual(JSON.parse(JSON.stringify(incoming)), [{ type: "ragents.panel", action: "dropdownReady" }]);
+  const history = { type: "ragents.dropdown", dropdown: { kind: "runs", state: { connections: [] } } };
   const forged = { type: "ragents.panel", action: "remove", name: "second" };
   for (const listener of listeners) listener({ source: frame.contentWindow, origin: "https://first.example", data: history });
   assert.deepEqual(loaded, [], "the server's interface cannot open it");
@@ -197,7 +197,7 @@ test("looks settings are parsed strictly, default when unset, and match the cont
   assert.deepEqual(parseLooks((setting) => settings[setting as keyof typeof settings]), settings);
   assert.deepEqual(parseLooks((_, fallback) => fallback), defaultAppearance);
   assert.throws(() => parseLooks((setting) => setting === "corners" ? "square" : defaultAppearance[setting as keyof typeof defaultAppearance]), /ragents\.corners must be round, or tight, not "square"/);
-  assert.throws(() => parseLookSetting("palette", undefined), /ragents\.palette must be schichtwerk, graphite, midnight, or black, not undefined/);
+  assert.throws(() => parseLookSetting("palette", undefined), /ragents\.palette must be midnight, schichtwerk, graphite, or black, not undefined/);
   const properties = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes.configuration.properties;
   for (const [id, invalid] of [["timestampAlign", "bottom"], ["timestampGap", 4], ["timestampIndent", "2"]] as const)
     assert.throws(() => parseLooks((setting, fallback) => setting === id ? invalid : fallback), new RegExp(id));

@@ -7,9 +7,9 @@ export interface ChoiceOption<Value extends string = string> {
 }
 
 export const paletteOptions = [
+  { value: "midnight", label: "Midnight", description: "Deep blue-black with a sky accent." },
   { value: "schichtwerk", label: "Schichtwerk", description: "Violet-tinted layers with drawn outlines." },
   { value: "graphite", label: "Graphite", description: "Neutral grey with one violet accent." },
-  { value: "midnight", label: "Midnight", description: "Deep blue-black with a sky accent." },
   { value: "black", label: "Black", description: "True black with a cyan accent." },
 ] as const;
 
@@ -31,7 +31,7 @@ export const densityOptions = [
 
 /** Per choice: the browser storage key, the attribute on the document element, and the VS Code setting. */
 export const appearanceChoices = {
-  palette: { storageKey: "ragents.palette", attribute: "palette", setting: "palette", label: "Palette", options: paletteOptions, fallback: "schichtwerk" },
+  palette: { storageKey: "ragents.palette", attribute: "palette", setting: "palette", label: "Palette", options: paletteOptions, fallback: "midnight" },
   codeStyle: { storageKey: "ragents.codeStyle", attribute: "code-style", setting: "codeStyle", label: "Inline code", options: codeStyleOptions, fallback: "tint" },
   corners: { storageKey: "ragents.corners", attribute: "corners", setting: "corners", label: "Corners", options: cornerOptions, fallback: "round" },
   density: { storageKey: "ragents.density", attribute: "density", setting: "density", label: "Table spacing", options: densityOptions, fallback: "comfortable" },

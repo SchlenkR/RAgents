@@ -409,23 +409,24 @@ const check = async () => {
   assert.match(frame, /panel\\.js/, "the local page draws the history over the server's interface");
   const toggle = () => vscode.commands.executeCommand("ragents.switchRun");
   await toggle();
-  const history = posted.at(-1).history;
-  assert.equal(posted.at(-1).type, "ragents.history");
+  const history = posted.at(-1).dropdown;
+  assert.equal(posted.at(-1).type, "ragents.dropdown");
+  assert.equal(history.kind, "runs");
   assert.deepEqual(history.state.connections.map((entry) => entry.name), ["first", "second"], "every configured server is a tab");
   assert.ok(history.state.connections.every((entry) => entry.runs.length > 0));
   assert.deepEqual(history.current, { connection: "first", runId: "run-a" });
   assert.equal(posted.length, 1, "opening history leaves the run in place");
-  receive({ type: "ragents.panel", action: "historyReady" });
-  assert.deepEqual(posted.at(-1), { type: "ragents.history", history }, "a page loaded later gets the open history");
+  receive({ type: "ragents.panel", action: "dropdownReady" });
+  assert.deepEqual(posted.at(-1), { type: "ragents.dropdown", dropdown: history }, "a page loaded later gets the open history");
   await toggle();
-  assert.deepEqual(posted.at(-1), { type: "ragents.history" }, "the same button closes it");
+  assert.deepEqual(posted.at(-1), { type: "ragents.dropdown" }, "the same button closes it");
   await toggle();
   posted.length = 0;
   receive({ type: "ragents.panel", action: "openRun", name: "first", runId: "run-b" });
-  assert.deepEqual(posted, [{ type: "ragents.history" }, { type: "selectRun", runId: "run-b" }]);
+  assert.deepEqual(posted, [{ type: "ragents.dropdown" }, { type: "selectRun", runId: "run-b" }]);
   assert.equal(view.webview.html, frame);
   posted.length = 0;
-  receive({ type: "ragents.panel", action: "historyReady" });
+  receive({ type: "ragents.panel", action: "dropdownReady" });
   assert.deepEqual(posted, [], "a closed history stays closed");
   await toggle();
   receive({ type: "ragents.panel", action: "openRun", name: "second", runId: "run-a" });
@@ -532,12 +533,12 @@ const check = async () => {
   await reconnect();
   await waitFor(() => unavailableSession.workspaceClient?.status.kind === "registered");
 
-  vscode.quickPicks.answers.push((items) => {
-    assert.deepEqual(items.filter((item) => item.connection).map((item) => item.connection), ["first", "second"]);
-    assert.ok(items.some((item) => item.label === "Manage environments ..." && item.connection === undefined));
-    return items.find((item) => item.connection === "second");
-  });
+  posted.length = 0;
   await vscode.commands.executeCommand("ragents.selectEnvironment");
+  assert.equal(posted.at(-1).dropdown.kind, "environments", "the environments open in the view instead of a native picker");
+  assert.deepEqual(posted.at(-1).dropdown.state.connections.map((entry) => entry.name), ["first", "second"]);
+  receive({ type: "ragents.panel", action: "selectEnvironment", name: "second" });
+  await waitFor(() => api.activeEnvironment() === "second");
   assert.equal(assertEnvironment(api, "second").searchParams.has("run"), false);
   assert.deepEqual(ready(), [{ type: "showPage", page: "start" }]);
   assert.equal(view.badge.value, 5, "the badge does not include waiting inputs from the other connected server");
@@ -574,7 +575,7 @@ const check = async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(posted, [], "values that match the settings are neither written nor echoed");
   receive({ type: "appearanceChanged", palette: "sepia" });
-  await waitFor(() => vscode.notifications.some((text) => text.includes("ragents.palette must be schichtwerk, graphite, midnight, or black")));
+  await waitFor(() => vscode.notifications.some((text) => text.includes("ragents.palette must be midnight, schichtwerk, graphite, or black")));
   assert.equal(configured("palette"), "midnight");
   receive({ type: "appearanceChanged", scheme: "auto", palette: "schichtwerk", corners: "round" });
   await waitFor(() => configured("palette") === "schichtwerk" && configured("corners") === "round" && configured("theme") === "auto");
@@ -598,8 +599,8 @@ const check = async () => {
   assert.equal(refreshes.first, 0);
   assert.equal(posted.some((message) => message.type === "showPage"), false, "Refresh preserves the current server page");
 
-  vscode.quickPicks.answers.push((items) => items.find((item) => item.label === "Manage environments ..."));
   await vscode.commands.executeCommand("ragents.selectEnvironment");
+  receive({ type: "ragents.panel", action: "page", page: "connections" });
   assert.equal(api.activeEnvironment(), "second");
   assert.doesNotMatch(view.webview.html, /<iframe/);
   assert.deepEqual(managementState().connections.map((entry) => entry.name), ["first", "second"]);

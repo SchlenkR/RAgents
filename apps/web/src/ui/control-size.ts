@@ -9,7 +9,7 @@ export const controlMetrics = {
 
 export const controlRadius = {
   xs: "[--control-radius:min(var(--radius-md),10px)] rounded-(--control-radius)",
-  sm: "[--control-radius:min(var(--radius-md),12px)] rounded-(--control-radius)",
+  sm: "[--control-radius:var(--radius-lg)] rounded-(--control-radius)",
   default: "[--control-radius:var(--radius-lg)] rounded-(--control-radius)",
   lg: "[--control-radius:var(--radius-lg)] rounded-(--control-radius)",
 } satisfies Record<ControlSize, string>;

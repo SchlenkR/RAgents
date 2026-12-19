@@ -7,7 +7,7 @@ export interface PickerOption {
 }
 
 const compactTrigger = "min-w-0 max-w-full border-transparent bg-transparent px-2 font-medium text-muted-foreground dark:bg-transparent";
-export const modelFieldsClass = "grid w-full min-w-0 items-center gap-1 @[480px]/setting:grid-cols-[minmax(0,1fr)_min(40%,180px)] @[480px]/setting:gap-3";
+export const modelFieldsClass = "grid w-full min-w-0 items-center gap-1 @[480px]/setting:justify-end @[480px]/setting:grid-cols-[minmax(0,220px)_120px] @[480px]/setting:gap-3";
 const formTrigger = "w-full min-w-0 max-w-full";
 
 /** The model and reasoning pickers of every place that chooses a model: ghost pickers in a composer, fields in a form. */

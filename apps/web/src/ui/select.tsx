@@ -6,7 +6,7 @@ import { Combobox, ComboboxContent, ComboboxGroup, ComboboxItem, ComboboxLabel, 
 import { controlRadius, controlSizes, type ControlSize } from "./control-size"
 import { dropdownAnchorWidth, dropdownCheckStyle, dropdownChevronStyle, dropdownItemStyle, dropdownLabelStyle, dropdownPanelStyle, dropdownSeparatorStyle } from "./dropdown-panel"
 import { cn } from "cn"
-import { interactionStyle, menuItemStyle } from "./interaction"
+import { controlStyle, menuItemStyle } from "./interaction"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 interface Option {
@@ -108,7 +108,7 @@ function SelectTrigger({
       data-size={size}
       render={render}
       className={cn(
-        interactionStyle,
+        controlStyle,
         dropdownTriggerStyle,
         controlSizes[size],
         controlRadius[size],

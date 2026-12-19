@@ -576,8 +576,8 @@ start option is in [typescript-platform.md](spec/typescript-platform.md) under
 <!-- guide:clients -->
 ## Selection controls and tables
 
-Short option groups form one segmented control, with dividers between choices and a
-tinted fill on selected segments. A group chooses one value, or several independently when
+Short option groups form one segmented control: a lightly filled track in which the selected
+segments are raised. A group chooses one value, or several independently when
 multiple selection is available. Tab enters the group; arrow keys move between enabled
 segments, Home and End move to the first and last, and Space or Enter selects or deselects.
 Settings theme and zoom, sharing access levels, and view and grouping choices use these controls.
@@ -634,7 +634,7 @@ floating panels are clearly separated steps.
 Lavender marks the main actor, clay color other AI actors, mustard yellow
 TypeScript actors, and blue-gray the mini-apps. The fronts stay straight and even.
 The X closes a dialog. A back arrow returns to the previous view.
-Selected cards, rows and tabs use a tinted surface. Hover stays subtler. A check marks a
+Selected cards and rows use a tinted surface. Hover stays subtler. A check marks a
 chosen option in a menu. An open dropdown lightly highlights its button. An expanded group row is not painted as selected.
 Maximize actions show selection through their icon and a subtle background, without a border
 or ring. Keyboard focus shows a two-pixel ring. Status labels are colored text on a tinted fill: muted green
@@ -645,11 +645,11 @@ height, so they align in a toolbar. Buttons have equal space on both sides. Dial
 popovers share a thin border and a heading with a close button. Short menus show just the
 commands. Longer entries have a divider between them. The title
 stays close to its description, even when the description spans several lines.
-Option groups are segmented controls with one rounded outline and thin dividers; the selected
-segment is filled.
+Controls have a quiet fill instead of a frame. Option groups are a filled track with the selected
+segment raised. Tabs are plain text with a line under the open one.
 
-Under "Appearance" you choose a palette - Schichtwerk, Graphite, Midnight, or Black - and a color
-scheme: Light, Dark, or System. The default is Schichtwerk in Dark; System follows the operating
+Under "Appearance" you choose a palette - Midnight, Schichtwerk, Graphite, or Black - and a color
+scheme: Light, Dark, or System. The default is Midnight in Dark; System follows the operating
 system's color scheme setting, also on later changes. "Shape and spacing" adds three looks: the
 corners of controls and panels (Round or Tight), how code inside a sentence is drawn (Tint or
 Outlined), and "Table spacing", the padding of rows in tables and data grids, including mini-apps
@@ -1347,7 +1347,7 @@ or local profile.
 
 The extension shows the selected server's home, Runs, plugin views, and run panel, plus its own
 "Server" configuration page. All appear in the RAgents panel of VS Code's secondary sidebar.
-The first title bar button, "Runs" (history icon), opens the runs over the view, with one tab per
+The first title bar button, "Runs" (history icon), opens the runs directly below the button, with one tab per
 configured server or local profile. It starts on the tab of the selected one.
 Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.
@@ -1360,7 +1360,8 @@ The view title bar also offers "Switch environment" (server-environment icon), H
 Server keeps a back action to the home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs in the selected environment, and Refresh refreshes that environment.
 
-"Switch environment" opens VS Code's native Quick Pick for configured servers and local profiles.
+"Switch environment" opens a small menu below the button with the configured servers and local
+profiles and their state; a check marks the current one. "Manage environments" opens the Server page.
 The title `RAgents: <name>` and the environment name in the header identify the selection.
 The accessible name reads `Environment <name>`.
 The choice is remembered per workspace; reopening selects it again when still configured,
@@ -1596,7 +1597,7 @@ available to you."
 
 ## Settings and behavior of the VS Code extension
 
-- `ragents.theme` (`auto`, `light`, `dark`), `ragents.palette` (`schichtwerk`, `graphite`, `midnight`,
+- `ragents.theme` (`auto`, `light`, `dark`), `ragents.palette` (`midnight`, `schichtwerk`, `graphite`,
    `black`), `ragents.corners` (`round`, `tight`), `ragents.codeStyle` (`tint`, `outlined`), and
    `ragents.density` (`compact`, `comfortable`, `spacious`, default `comfortable`) take effect immediately
    in every open panel and mini-app tab. Switching in the panel (the palette button in the header or

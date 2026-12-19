@@ -84,7 +84,7 @@ export async function styleGuide() {
                 {[640, 360].map((width) => <div key={width} className="pair">
                   {["light", "dark"].map((theme) => <figure key={theme}>
                     <figcaption>{theme} / {width} px</figcaption>
-                    <div className="sample" style={{ width }} data-theme={theme} data-palette="schichtwerk" inert>
+                    <div className="sample" style={{ width }} data-theme={theme} data-palette="midnight" inert>
                       <View />
                     </div>
                   </figure>)}

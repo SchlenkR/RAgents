@@ -1,5 +1,5 @@
 import { ListIcon } from "lucide-react";
-import { useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import type { ConnectionRun } from "../panel/contract";
 import { matchesRun, RunLine, RunList } from "../panel/RunLine";
 import { newestRuns } from "../run-overview";
@@ -25,8 +25,12 @@ export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) 
   </HeaderDropdown>;
 }
 
-export function RunSwitcherContent({ current, inputRef, runs, onClose, onOpen, onAll }: RunSwitcherProps & {
+export function RunSwitcherContent({ current, inputRef, leading, runs, unavailable, onClose, onOpen, onAll }: RunSwitcherProps & {
   inputRef: Ref<HTMLInputElement>;
+  /** Stands before the search field in the same row. */
+  leading?: ReactNode;
+  /** Replaces search and list while the runs cannot be read. */
+  unavailable?: ReactNode;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -53,13 +57,16 @@ export function RunSwitcherContent({ current, inputRef, runs, onClose, onOpen, o
     }
   };
   return <div className="flex min-h-0 flex-col gap-2" onKeyDownCapture={navigate}>
-    <SearchInput aria-label="Search runs" className="flex-none" icon inputRef={inputRef} onValueChange={setQuery} placeholder="Search runs ..." size="sm" value={query} />
-    <div className="min-h-0 overflow-y-auto overscroll-contain">
+    {(leading || !unavailable) && <div className="-mx-2 -mt-2 flex min-h-9 flex-none items-center gap-2 border-b border-border px-2">
+      {leading}
+      {!unavailable && <SearchInput aria-label="Search runs" className="min-w-[8em] flex-1" icon inputRef={inputRef} onValueChange={setQuery} placeholder="Search runs ..." plain size="sm" value={query} />}
+    </div>}
+    {unavailable ?? <><div className="min-h-0 overflow-y-auto overscroll-contain">
       {shown.length === 0 ? <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
         : <RunList compact label="Runs" query={needle} runs={shown}>
           {(row) => <RunLine {...row} current={row.run.id === current} onOpen={() => choose(row.run)} />}
         </RunList>}
     </div>
-    <Button className="justify-start" data-all-runs onClick={() => { onClose(); onAll(); }} variant="ghost"><ListIcon />All runs</Button>
+    <Button className="justify-start" data-all-runs onClick={() => { onClose(); onAll(); }} variant="ghost"><ListIcon />All runs</Button></>}
   </div>;
 }
