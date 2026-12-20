@@ -243,7 +243,7 @@ In VS Code, "Agents" is a tool in the inspection rail and opens the existing too
 The small graph opened from the chat input's addressee selector or working-agent count stays there.
 
 With technical read permission, the Inspection rail tab shows details and installed program sources.
-The right-hand inspection rail also provides Documents, Files, Functions, Executions, and other
+The right-hand inspection rail also provides Documents, Files, Functions, Executions, To-do, and other
 plugin contributions when available. Clicking a rail button opens its panel; the same button,
 Escape, X, or the backdrop closes it. Visited persistent panels keep their state.
 
@@ -284,8 +284,10 @@ wheel or trackpad pinch to zoom around the pointer and drag to pan when enlarged
 zoom, 0 fits, and the Fit/100 % button or double click switches size. Escape, Close, or a click
 outside the image closes the viewer and returns focus to the preview.
 
-An agent's to-do list appears on its actor card with the
-completed items checked and the item in progress in its running form, such as "Running tests".
+When an agent writes a to-do list, the "To-do" button joins the end of the right rail. It opens
+the lists of all agents in the run, the main agent's first. Completed items are checked, and the
+item in progress shows its running form, such as "Running tests". The dot on the button stays until
+every item is completed. A chat window of a single agent also shows that agent's list above the chat.
 
 Activity lists each active step with its kind and elapsed time. Journal shows the newest events
 first, with the event name before the actor, time and sequence number. Search, expand an event
@@ -1199,9 +1201,9 @@ Inspection puts its actor selector in the window title row. A second, horizontal
 row holds the actor name, Stop or Restart, chat display switches, and detail-view icons with
 accessible names. The conversation has no separate bottom toolbar.
 
-The inspection rail on the right contains files, documents, functions, executions, and
-language-server diagnostics according to the run and your permissions. A small blue dot at the
-top right of a rail button means the view has content or new activity. Hover a button to
+The inspection rail on the right contains files, documents, functions, executions,
+language-server diagnostics, and to-do lists according to the run and your permissions. A small
+blue dot at the top right of a rail button means the view has content or new activity. Hover a button to
 preview its view in a flyout; move away from both flyout and rail to hide it.
 Click a rail button to open or focus its flyout. X hides it. The flyout is 630 pixels wide,
 limited by the available space. Its keyboard-accessible "Move into layout" button restores the

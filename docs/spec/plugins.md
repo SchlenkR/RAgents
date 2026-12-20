@@ -2042,6 +2042,9 @@ on the same actor are the normal case. The core web does NOT know the actor doma
 passes `actor` through untyped, and the contributing plugin parses it through the contract of the
 orchestration plugin. Currently `ragents.orchestration` (artifacts with
 `createdBy === actor.id`) and `ragents.todo` (actor scope from `RunView.pluginStates`) contribute.
+The main chat shows no card sections, so `ragents.todo` also contributes the workspace tab "To-do"
+with the lists of all actors. It needs no right beyond `runs.read` and is available once a list has
+an entry. Its order places it last, so the other rail buttons keep their position when it appears.
 Open actions are not a card contribution; they are in the chat's dock (section on
 `actionViews`). The sections stay scrollable above the actor chat and never change
 an actor's identity, capabilities, or tool selection.

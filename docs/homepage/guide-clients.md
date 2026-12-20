@@ -303,9 +303,9 @@ Inspection puts its actor selector in the window title row. A second, horizontal
 row holds the actor name, Stop or Restart, chat display switches, and detail-view icons with
 accessible names. The conversation has no separate bottom toolbar.
 
-The inspection rail on the right contains files, documents, functions, executions, and
-language-server diagnostics according to the run and your permissions. A small blue dot at the
-top right of a rail button means the view has content or new activity. Hover a button to
+The inspection rail on the right contains files, documents, functions, executions,
+language-server diagnostics, and to-do lists according to the run and your permissions. A small
+blue dot at the top right of a rail button means the view has content or new activity. Hover a button to
 preview its view in a flyout; move away from both flyout and rail to hide it.
 Click a rail button to open or focus its flyout. X hides it. The flyout is 630 pixels wide,
 limited by the available space. Its keyboard-accessible "Move into layout" button restores the

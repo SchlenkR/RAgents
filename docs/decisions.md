@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-20: To-do lists in the right rail
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+The main agent's to-do list was invisible in VS Code, because card sections only appear in the chat
+window of a single actor. "To-do" is now a workspace tab with the lists of all agents, the main
+agent's first. A strip above the message field would have been visible without a click, but it
+takes space from the chat in a narrow panel. The dot on the button already says that work is open.
+
+The button appears with the first list and stands last, so no other button moves.
+
 ## 2026-12-20: Room for thinking in the title request
 
 Chapter `spec/profiles.md`.
