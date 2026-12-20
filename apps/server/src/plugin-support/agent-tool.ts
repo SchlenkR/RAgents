@@ -13,6 +13,7 @@ export type AgentToolDefinition = ToolDefinition<any, any> & { longDescription?:
 
 export interface AgentToolMetadata {
   readonly name: string;
+  readonly label?: string;
   readonly description: string;
   readonly nativeTool?: boolean;
 }
@@ -57,6 +58,7 @@ export const toolDescriptorFrom = (
   scope: ToolDescriptor["scope"] = "per-turn",
 ): ToolDescriptor => ({
   name: definition.name,
+  ...(definition.label === undefined ? {} : { label: definition.label }),
   description: definition.description,
   scope,
   ...(definition.nativeTool === undefined ? {} : { nativeTool: definition.nativeTool }),

@@ -51,7 +51,7 @@ export function createWriteToolDefinition(
 	const resolvePath = options?.resolvePath ?? resolveToCwd;
 	return {
 		name: "write",
-		label: "write",
+		label: "Write file",
 		description:
 			"Write a file, overwriting it if one exists, and create its parent folders. Overwriting an existing file you have not read with read in this conversation fails. "
 			+ "Prefer edit for changes to an existing file; use write for new files or complete rewrites.",

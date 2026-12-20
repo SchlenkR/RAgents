@@ -65,7 +65,7 @@ export function createEditToolDefinition(
 	const resolvePath = options?.resolvePath ?? resolveToCwd;
 	return {
 		name: "edit",
-		label: "edit",
+		label: "Edit file",
 		description:
 			"Perform an exact string replacement in a file. Read the file with read in this conversation first; editing a file you have not read fails. "
 			+ "old_string must match the file exactly, including whitespace and indentation; copy it from the read output without the line number and tab before each line. "

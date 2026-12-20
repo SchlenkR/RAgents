@@ -35,8 +35,11 @@ export const accessibleRunView = (view: RunView, access: AccessContext, projecti
   };
 };
 
-export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, projections: AccessProjectionRegistry): ChatEvent | undefined => {
-  if (event.kind === "plugin") return projections.chatEvent(event.pluginId, event, access);
+const stepNameOf = (toolName: string, access: AccessContext, plugins: Pick<PluginHost, "tools">): string =>
+  access.can("runs.steps") ? plugins.tools.labelOf(toolName) ?? toolName : "";
+
+export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, plugins: Pick<PluginHost, "accessProjections" | "tools">): ChatEvent | undefined => {
+  if (event.kind === "plugin") return plugins.accessProjections.chatEvent(event.pluginId, event, access);
   if (access.can("runs.inspect")) return event;
   if (event.kind === "status" && event.startup?.status === "failed") return {
     ...event,
@@ -44,7 +47,7 @@ export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, pro
   };
   const trace = access.can("runs.trace");
   if (event.kind === "thinking") return trace ? event : { kind: "thinking", delta: "", at: event.at };
-  if (event.kind === "tool") return trace ? event : { kind: "tool", id: event.id, name: "", arguments: "", at: event.at };
+  if (event.kind === "tool") return trace ? event : { kind: "tool", id: event.id, name: stepNameOf(event.name, access, plugins), arguments: "", at: event.at };
   if (event.kind === "tool-result") return trace ? event : { kind: "tool-result", id: event.id, result: "", isError: event.isError };
   if (event.kind === "system") return { ...event, text: "Processing notice. If you have questions, contact the responsible agent." };
   return event;
@@ -60,7 +63,7 @@ const chatVisibility = (plugins: PluginHost, access: AccessContext) => {
   const trace = access.can("runs.trace");
   const names = inspect || trace ? [] : entries.flatMap(({ config }) =>
     Array.isArray(config?.hiddenToolNames) ? config.hiddenToolNames.filter((name): name is string => typeof name === "string") : []);
-  return { inspect, trace, hideThinking, hiddenTools: names.length ? new Set(names) : undefined };
+  return { inspect, trace, stepName: (toolName: string) => stepNameOf(toolName, access, plugins), hideThinking, hiddenTools: names.length ? new Set(names) : undefined };
 };
 
 export const chatEventProjection = (access: AccessContext, plugins: PluginHost) => {
@@ -76,11 +79,11 @@ export const chatEventProjection = (access: AccessContext, plugins: PluginHost) 
       }
       if (event.kind === "tool-result" && calls.delete(event.id)) return undefined;
     }
-    return accessibleChatEvent(event, access, plugins.accessProjections);
+    return accessibleChatEvent(event, access, plugins);
   };
 };
 
-const visibleMessage = (message: Message, actorId: string, { inspect, trace, hideThinking, hiddenTools }: ReturnType<typeof chatVisibility>): Message[] => {
+const visibleMessage = (message: Message, actorId: string, { inspect, trace, stepName, hideThinking, hiddenTools }: ReturnType<typeof chatVisibility>): Message[] => {
   if (hideThinking && message.role === "thinking") return [];
   if (inspect) return [message];
   if (message.tool && hiddenTools?.has(message.tool.name)) return [];
@@ -90,7 +93,7 @@ const visibleMessage = (message: Message, actorId: string, { inspect, trace, hid
   if (message.role === "tool") return [{
     key: message.key, role: "tool", sender: message.sender, text: "", closed: message.closed, at: message.at,
     ...(message.tool ? { tool: {
-      id: message.tool.id, name: "", arguments: "",
+      id: message.tool.id, name: stepName(message.tool.name), arguments: "",
       ...(message.tool.result === undefined ? {} : { result: "" }),
       ...(message.tool.isError === undefined ? {} : { isError: message.tool.isError }),
     } } : {}),

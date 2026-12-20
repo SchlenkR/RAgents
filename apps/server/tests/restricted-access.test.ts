@@ -30,7 +30,7 @@ const profileHost = (): PluginHost => {
 const plugins = profileHost();
 const projections = plugins.accessProjections;
 const accessibleRunView = (view: RunView, access: AccessContext): RunView => projectedRunView(view, access, projections);
-const accessibleChatEvent = (event: ChatEvent, access: AccessContext): ChatEvent | undefined => projectedChatEvent(event, access, projections);
+const accessibleChatEvent = (event: ChatEvent, access: AccessContext): ChatEvent | undefined => projectedChatEvent(event, access, plugins);
 
 test("startup status retains preparation but exposes failure details only with inspection rights", () => {
   const preparing: ChatEvent = { kind: "status", running: false, startup: { status: "preparing", message: "Preparing UI." } };
@@ -324,6 +324,34 @@ test("runs.trace shows thinking and tool steps with content, but still hides tec
   assert.deepEqual(visible.actors.helper, history.actors.helper.slice(0, 2));
 });
 
+test("runs.steps shows which tools ran by their label, without arguments, results and thinking text", () => {
+  const host = profileHost();
+  const availability = { availability: "always", availabilityDetail: "Always." } as const;
+  host.register({ manifest: { id: "test.tools" }, register: (registration) => registration.functions(
+    { name: "test.files", descriptors: [{ name: "read", label: "Read file", description: "Read a file.", scope: "per-turn", ...availability }], tools: () => [] },
+    { name: "test.dynamic", dynamic: true, descriptors: [], labelOf: (name) => name === "notes_search" ? "Notes: search" : undefined, tools: () => [] },
+  ) });
+  const colleague = createAccessContext({ enabled: true, user: { id: "colleague", label: "Colleague", rights: ["runs.read", "runs.write", "runs.steps"] } });
+  const events: ChatEvent[] = [
+    { kind: "thinking", delta: "hidden-reasoning", at: "now" },
+    { kind: "tool", id: "call", name: "read", arguments: "hidden-arguments", label: "hidden-source", at: "later" },
+    { kind: "tool-result", id: "call", result: "hidden-result", isError: false },
+  ];
+  assert.deepEqual(events.map((event) => projectedChatEvent(event, colleague, host)), [
+    { kind: "thinking", delta: "", at: "now" },
+    { kind: "tool", id: "call", name: "Read file", arguments: "", at: "later" },
+    { kind: "tool-result", id: "call", result: "", isError: false },
+  ]);
+  const history = { revision: 1, actors: { helper: [
+    { key: "1", role: "thinking", sender: "helper", text: "hidden-thinking", closed: true },
+    { key: "2", role: "tool", sender: "helper", text: "hidden-label", tool: { id: "done", name: "notes_search", arguments: "hidden-input", result: "hidden-result" } },
+    { key: "3", role: "tool", sender: "helper", text: "hidden-label", tool: { id: "other", name: "unlabelled", arguments: "hidden-input" } },
+  ] as Message[] } };
+  const visible = accessibleActorConversations(history, colleague, host);
+  assert.equal(JSON.stringify(visible).includes("hidden-"), false);
+  assert.deepEqual(visible.actors.helper.map((message) => message.tool?.name), [undefined, "Notes: search", "unlabelled"]);
+});
+
 const stateEntry = (pluginId: string, state: PluginState["state"], scope: PluginState["scope"] = { kind: "run" }): PluginState =>
   ({ pluginId, scope, state, updatedAt: "2026-09-29T10:00:00.000Z" });
 
@@ -362,9 +390,9 @@ test("chat events for plugin states follow the same projection: programs and sta
 });
 
 test("the server knows no projection of a plugin: without its contribution even restricted access sees the whole program state", () => {
-  const bare = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/private/tmp/ragents-access-tests" }).accessProjections;
+  const bare = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: "/private/tmp/ragents-access-tests" });
   const program = stateEntry("ragents.actor-programs", { version: 1, program: { name: "board", directory: "visible-directory" } });
-  assert.equal(bare.state(program, operator), program);
+  assert.equal(bare.accessProjections.state(program, operator), program);
   const event: ChatEvent = { kind: "plugin", pluginId: "ragents.actor-programs", type: "state-replaced", payload: { state: program.state } };
   assert.equal(projectedChatEvent(event, operator, bare), event);
 });

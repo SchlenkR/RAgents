@@ -188,7 +188,7 @@ export function createBashToolDefinition(
 	const defaultTimeoutMs = checkedTimeoutMs(options?.defaultTimeoutMs ?? BASH_DEFAULT_TIMEOUT_MS, "default timeout");
 	return {
 		name: "bash",
-		label: "bash",
+		label: "Run command",
 		description: "Execute a bash command in the working directory, or in the folder given as cwd. Every call starts there; a cd does not carry over to the next call. "
 			+ "Returns stdout and stderr; a nonzero exit code is reported at the end of the result (for example grep without a match), not as a tool error. "
 			+ `Output is truncated to the last ${DEFAULT_MAX_LINES} lines or ${BASH_MAX_BYTES / 1024}KB (whichever is hit first), and lines longer than ${BASH_MAX_LINE_CHARS} characters are shortened. If anything was cut, the full output is saved to a temp file. `

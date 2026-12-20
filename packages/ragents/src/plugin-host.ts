@@ -328,6 +328,7 @@ export class ToolContributionRegistry {
         name: `${owner}:function:${fn.name}`,
         descriptors: [{
           name: fn.name,
+          label: fn.label,
           description: fn.description,
           scope: "per-turn",
           nativeTool: isNativeTool(fn),
@@ -342,6 +343,14 @@ export class ToolContributionRegistry {
     return this.#contributors.map(({ owner, value }) => this.#conditions.has(owner)
       ? { ...value, runCondition: (runId: string) => this.#conditions.applies(owner, runId) }
       : value);
+  }
+
+  labelOf(toolName: string): string | undefined {
+    for (const { value } of this.#contributors) {
+      const label = value.descriptors.find((tool) => tool.name === toolName)?.label ?? value.labelOf?.(toolName);
+      if (label) return label;
+    }
+    return undefined;
   }
 
   describe(): readonly PublicToolDescriptor[] {

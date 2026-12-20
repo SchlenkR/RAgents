@@ -17,8 +17,8 @@ import type { RunActor, RunView } from "../src/run-view";
 const operator = createAccessContext({ enabled: true, user: {
   id: "operator", label: "Operator", rights: ["runs.read", "runs.write"], startEntries: ["example.sync"],
 } });
-const renderRestricted = (children: ReactNode) => renderToStaticMarkup(createElement(AccessContext.Provider, {
-  value: { ...operator, logout: async () => {} }, children,
+const renderRestricted = (children: ReactNode, rights: readonly string[] = []) => renderToStaticMarkup(createElement(AccessContext.Provider, {
+  value: { ...createAccessContext({ enabled: true, user: { ...operator.user!, rights: [...operator.user!.rights, ...rights] } }), logout: async () => {} }, children,
 }));
 
 test("restricted home shows only the allowed setup without free chat, composer or technical metadata", () => {
@@ -86,6 +86,23 @@ test("restricted step policy respects hidden steps and explicit off for each sco
     };
     renderRestricted(createElement(ChatStepsProvider, { policy: entry.policy }, createElement(Probe)));
   }
+});
+
+test("runs.steps lists the tool names and lets nobody open a step", () => {
+  const Conversation = () => {
+    const steps = useChatSteps();
+    assert.deepEqual([steps.mode("primary"), steps.mode("agents"), steps.selectable, steps.stepsExpandable], ["grouped", "compact", false, false]);
+    return createElement(ChatMessages, { detailMode: steps.mode("agents"), stepsExpandable: steps.stepsExpandable, messages: [
+      { key: "thinking", role: "thinking", text: "", closed: true },
+      { key: "tool", role: "tool", text: "read", closed: true, tool: { id: "tool", name: "read", arguments: "", result: "" } },
+      { key: "answer", role: "assistant", text: "Done." },
+    ] });
+  };
+  const html = renderRestricted(createElement(ChatStepsProvider, {
+    policy: { modes: { primary: "full", agents: "compact" }, selectable: true, stepsExpandable: true, stepsVisible: true },
+  }, createElement(Conversation)), ["runs.steps"]);
+  assert.match(html, />read</);
+  assert.doesNotMatch(html, /Tool running|aria-haspopup="dialog"|data-step="detail"/);
 });
 
 test("restricted actor chat shows empty redacted active phase chips without an inspect right", () => {

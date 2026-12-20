@@ -19,6 +19,8 @@ export type ToolContributor = {
     name: string;
     descriptors: readonly ToolDescriptor[];
     dynamic?: boolean;
+    /** The labels of dynamic tools, which no descriptor names. */
+    labelOf?: (toolName: string) => string | undefined;
     /** Whether the tools apply in a run; without it in every run, otherwise they are missing there entirely. */
     runCondition?: (runId: string) => boolean;
     tools: (context: PluginContext) => readonly RunFunction[] | Promise<readonly RunFunction[]>;

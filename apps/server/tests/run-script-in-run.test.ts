@@ -19,6 +19,7 @@ import {
   OperationContributionRegistry,
   ScriptDriver,
   StartOptionContributionRegistry,
+  ToolContributionRegistry,
   TurnScheduler,
   type ActorProgramFile,
   type RunFunction,
@@ -551,7 +552,7 @@ test("the chat shows runtime output of run script actors, not of other TypeScrip
   assert.equal(f.systemTexts().some((text) => text.includes("demo-own")), false);
   const entry = f.chat.find((event) => event.kind === "system" && event.text.startsWith("@demo-review.demo-review: "))!;
   const restricted = createAccessContext({ enabled: true, user: { id: "alice", label: "Alice", rights: ["runs.read"] } });
-  assert.deepEqual(accessibleChatEvent(entry, restricted, new AccessProjectionRegistry()), { ...entry, text: "Processing notice. If you have questions, contact the responsible agent." });
+  assert.deepEqual(accessibleChatEvent(entry, restricted, { accessProjections: new AccessProjectionRegistry(), tools: new ToolContributionRegistry() }), { ...entry, text: "Processing notice. If you have questions, contact the responsible agent." });
 });
 
 test("every package reactivates from the sources of the script that installed it", async (t) => {

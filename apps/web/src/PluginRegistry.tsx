@@ -672,6 +672,10 @@ const storedModes = (prefix: string): Partial<Record<ChatStepScope, DetailMode>>
   );
 
 const PUBLIC_DETAIL_MODES: readonly DetailMode[] = ["off", "current", "icons", "chips"];
+const NAMED_DETAIL_MODES: readonly DetailMode[] = [...PUBLIC_DETAIL_MODES, "grouped", "compact"];
+
+const untracedMode = (mode: DetailMode, named: boolean): DetailMode =>
+  (named ? NAMED_DETAIL_MODES : PUBLIC_DETAIL_MODES).includes(mode) ? mode : named ? "grouped" : "current";
 
 const defaultChatStepsControl: ChatStepsControl = {
   selectable: false,
@@ -688,6 +692,7 @@ export function ChatStepsProvider({ children, policy, storageKeyPrefix = "ragent
 }>) {
   const access = useAccess();
   const trace = access.can("runs.inspect") || access.can("runs.trace");
+  const named = access.can("runs.steps");
   const [chosen, setChosen] = useState<Partial<Record<string, DetailMode>>>(
     () => trace && policy.selectable ? storedModes(storageKeyPrefix) : {});
   const control = useMemo<ChatStepsControl>(() => ({
@@ -695,7 +700,7 @@ export function ChatStepsProvider({ children, policy, storageKeyPrefix = "ragent
     stepsExpandable: trace && policy.stepsExpandable,
     mode: (scope, identity) => {
       if (!policy.stepsVisible) return "off";
-      if (!trace) return PUBLIC_DETAIL_MODES.includes(policy.modes[scope]) ? policy.modes[scope] : "current";
+      if (!trace) return untracedMode(policy.modes[scope], named);
       const key = identity === undefined ? scope : `chat.${encodeURIComponent(identity)}`;
       const stored = identity !== undefined && typeof window !== "undefined" ? window.localStorage.getItem(`${storageKeyPrefix}.${key}`) : undefined;
       return chosen[key] ?? (stored && DETAIL_MODES.includes(stored as DetailMode) ? stored as DetailMode : undefined) ?? policy.modes[scope];
@@ -705,7 +710,7 @@ export function ChatStepsProvider({ children, policy, storageKeyPrefix = "ragent
       window.localStorage.setItem(`${storageKeyPrefix}.${key}`, mode);
       setChosen((current) => ({ ...current, [key]: mode }));
     },
-  }), [trace, policy, chosen, storageKeyPrefix]);
+  }), [trace, named, policy, chosen, storageKeyPrefix]);
   return <ChatStepsContext.Provider value={control}>{children}</ChatStepsContext.Provider>;
 }
 

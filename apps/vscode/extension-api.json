@@ -24,7 +24,7 @@
     "apps/server/src/rpc/http-transport.ts": "bb49490ba9e731f13ce8ce57cc3f83fde8f9cae371dda140c859129d480c8544",
     "apps/server/src/access-session.ts": "2b0eabe506d84b50929951c7ffd83a11b018707745139bbb9925bbf2c913fedf",
     "apps/server/src/request-origin.ts": "ec9d608248c07cde2cf1e656f13b4f605ee295e1638c0fb3e1b07b3910883556",
-    "packages/ragents/src/access.ts": "59fd8368e099e4318b1ed303bffefd2fe7c26d0cfc420a4ad9ac84f9bce4d3dd",
+    "packages/ragents/src/access.ts": "534da1a65d114a5a19fc6b018d8c3428893ddfeabeea4e734a576aaa6ebb972c",
     "apps/server/src/host-package.ts": "182b8d557275adc8ae0db252569873a4f8a5d2c15e77b2f0d2ba9e119f66be58",
     "packages/workspace-executor/src/processes/tunnel.ts": "b33548190f115bf6d33788b6fbf94a0ac78dd2bb87a3e693e60151506990eab1"
   }

@@ -34,6 +34,15 @@ permissions as full access, and work on the server that passes no check stays in
 
 Executor protocol 21 and extension interface 4 reject peers that only know the old level names.
 
+## 2026-12-20: Tool labels in the chat without their content
+
+Chapters `spec/profiles.md` and `spec/plugins.md`.
+
+Users who should not see what an agent reads and runs only saw that some tool was running. The new
+permission `runs.steps` gives them the labels of the tools, such as "Read file". The server still removes arguments,
+results and thinking text, so nothing more reaches the client than it shows. The permission is
+separate, because a product for end users may want to hide the names too.
+
 ## 2026-12-19: One place per action in the VS Code panel
 
 Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.

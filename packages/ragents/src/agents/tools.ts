@@ -37,6 +37,7 @@ export type ToolAvailabilitySummary = {
 
 export type ToolDescriptor = ToolAvailabilitySummary & {
     name: string;
+    label?: string;
     description: string;
     scope: "global" | "per-agent" | "per-turn";
     nativeTool?: boolean;

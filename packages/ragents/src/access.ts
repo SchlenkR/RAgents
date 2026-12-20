@@ -26,6 +26,7 @@ export const builtinPermissions = [
   { id: "runs.write", description: "Control existing runs, send messages, start released setups and execute app actions." },
   { id: "runs.create", description: "Create free runs, choose start options and prepare tasks." },
   { id: "runs.inspect", description: "View models, technical run details, journals and program sources." },
+  { id: "runs.steps", description: "See in the chat which tools an agent calls, without arguments, results and thinking text." },
   { id: "runs.trace", description: "See thinking and tool steps in the chat with their content and choose their level of detail." },
   { id: "runs.delete", description: "Delete runs and their stored data." },
   { id: "settings.read", description: "View profile, configuration and plugins." },

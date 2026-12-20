@@ -181,6 +181,7 @@ export const createTypeScriptToolContributor = (options: TypeScriptToolOptions):
         name: "ragents.typescript",
         descriptors: tools.map((entry) => ({
             name: entry.name,
+            label: entry.label,
             description: entry.description,
             scope: "per-turn",
             availability: "conditional",

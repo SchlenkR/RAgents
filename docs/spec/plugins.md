@@ -2300,7 +2300,9 @@ Thinking and tool detail popovers cap their height at 70 percent of the dynamic 
 scroll chaining is contained within the popup. The click anchor stays inside the viewport
 when resizing an open popup; quassel provides this behavior from 0.4.6 on.
 Accesses without `runs.inspect` or `runs.trace` receive, when step display is enabled, only this
-current, non-expandable status. Disabled steps stay hidden.
+current, non-expandable status. With `runs.steps` they see the tool labels in the configured level of
+detail, also not expandable. The labels come from the tool descriptors; a dynamic contributor answers
+for its tools with `labelOf(toolName)`. Disabled steps stay hidden.
 The default of all chats is `grouped`; a product can use it without expanding or switching.
 Both views use the same link navigation.
 The primary actor uses the existing chat stream. Other actors receive their own

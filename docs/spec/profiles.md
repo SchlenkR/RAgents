@@ -1019,7 +1019,8 @@ start only explicitly allowed run scripts. Importing a run archive requires admi
 (`*`); individually granted run permissions do not authorize imports. `runs.inspect` protects models,
 journals, source code, tools, and general technical views. Language-server views use their own plugin read permission.
 `runs.trace` grants access to thinking and tool details in chat. Without either `runs.trace` or
-`runs.inspect`, the server sends only empty progress markers for these steps.
+`runs.inspect`, the server sends only empty progress markers for these steps. `runs.steps` adds the
+label of each tool, such as "Read file" or "Run command", and still no arguments, results or thinking text.
 With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
 entirely, even for administrators.
 
@@ -1168,6 +1169,10 @@ of the technical insight and lets the user choose their level of detail. Without
 with start and completion information for reasoning and tool phases; the server removes names,
 arguments, source, results, and reasoning texts. This keeps the current working phase visible
 without revealing technical details. With `CHAT_THINKING_VISIBLE: false`, only tool markers remain.
+
+`runs.steps` lies between the two: the markers of tool phases carry the label of the tool, or its name
+when it has none, and everything else stays removed on the server. The chat can then list the steps (`grouped` and `compact`), but no step
+opens and the user does not choose the level of detail. A configured `full` becomes `grouped`.
 
 Settings and the global coordinator keep their own permissions. The changeable start option
 `ragents.workspace.access` stores `"strict"`, `"auto"` or `"full"`. Unless the owner or a template

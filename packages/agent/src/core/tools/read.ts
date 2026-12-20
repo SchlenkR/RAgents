@@ -98,7 +98,7 @@ export function createReadToolDefinition(
 	const resolvePath = options?.resolvePath ?? resolveReadPathAsync;
 	return {
 		name: "read",
-		label: "read",
+		label: "Read file",
 		description:
 			"Read a file. Results are returned in cat -n format: each line is its line number starting at 1, a tab, then the line as it is in the file. "
 			+ `By default it reads up to ${DEFAULT_MAX_LINES} lines from the start of the file; offset and limit read a specific part, and a note names the offset to continue with. `
