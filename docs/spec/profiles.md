@@ -845,8 +845,9 @@ conversely, its own selection changes no defaults for new runs or agents.
 
 Title generation is a host service with its own model selection under Settings, Models, Titles. It
 offers text models supporting reasoning `off` from all configured providers, including relay
-models and profile aliases. Title execution uses `off`. The selection is independent of the
-agent roles and `AGENT_MODELS`.
+models and profile aliases. Title execution uses `off`. Some models still think with `off`, so the
+call allows 2,048 output tokens and 30 seconds. The selection is independent of the agent roles and
+`AGENT_MODELS`.
 
 `host.TITLE_MODEL` sets the default by model id or alias. The name must identify exactly one
 configured model across providers. If several providers offer the same id, give the desired

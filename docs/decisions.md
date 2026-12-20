@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-20: Room for thinking in the title request
+
+Chapter `spec/profiles.md`.
+
+Automatic titles stayed empty with a model that still thinks at reasoning `off`. The limit of 48
+output tokens ended its answer before the title began. The request now allows 2,048 tokens and 30
+seconds. A model that does not think stops after the title, so it costs nothing more.
+
 ## 2026-12-20: Auto access checks each call with a small model
 
 Chapters `spec/plugins.md`, `spec/profiles.md`, `usage.md` and `operations.md`.

@@ -6,6 +6,9 @@ import type { TitleModelSelection } from "./title-settings-contract.js";
 
 const MAX_PROMPT_CHARS = 4_000;
 export const MAX_TITLE_CHARS = 80;
+/** Some models still think with reasoning off; the limit leaves them room before the title. */
+const MAX_TOKENS = 2_048;
+const TIMEOUT_MS = 30_000;
 
 const instruction =
   "Summarize the following task as a list title: three to eight words, at most 80 characters, in the language of the task, "
@@ -67,8 +70,8 @@ export const createTitleCompactor = (options: TitleCompactorOptions): TitleCompa
     const model = completionRequestModel(selected);
     const completed = await runtime.completeSimple(model, {
       messages: [{ role: "user", content: `${instruction}\n\n<task>\n${prompt.slice(0, MAX_PROMPT_CHARS)}\n</task>`, timestamp: Date.now() }],
-    }, { maxTokens: 48, temperature: 0, maxRetries: 0,
-      timeoutMs: 8_000, signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]) });
+    }, { maxTokens: Math.min(MAX_TOKENS, model.maxTokens), temperature: 0, maxRetries: 0,
+      timeoutMs: TIMEOUT_MS, signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
     if (completed.stopReason === "error" || completed.stopReason === "aborted")
       throw new Error(completed.errorMessage ?? `The compaction ended with ${completed.stopReason}.`);
     const text = completed.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");

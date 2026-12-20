@@ -140,10 +140,10 @@ test("concurrent title requests share one bounded model call and publish only th
     assert.match(content, /^Summarize the following task as a list title: three to eight words/);
     assert.ok(content.endsWith(`<task>\n${prompt.slice(0, 4_000)}\n</task>`));
     assert.equal(requestOptions?.reasoning, undefined);
-    assert.equal(requestOptions?.maxTokens, 48);
+    assert.equal(requestOptions?.maxTokens, 2_048);
     assert.equal(requestOptions?.temperature, 0);
     assert.equal(requestOptions?.maxRetries, 0);
-    assert.equal(requestOptions?.timeoutMs, 8_000);
+    assert.equal(requestOptions?.timeoutMs, 30_000);
     assert.ok(requestOptions?.signal instanceof AbortSignal);
     assert.equal(requestOptions.signal.aborted, false);
     assert.deepEqual(notifications, []);
