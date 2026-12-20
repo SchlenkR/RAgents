@@ -947,9 +947,11 @@ empty first segment), or with an alias such as `@documents/...`. Because the ref
 relative addresses inside a document follow plain URL semantics. The server reads the file with the
 executor operation `bytes.read` at the machine that holds its root, a workstation included, at most
 16 MiB; a folder, a missing file, a path outside the roots, and the limit are errors that name their
-cause. A server root needs `runs.read` and the run check, as the store always did; the run's root
-needs `runs.read`, `runs.inspect`, and access to the run's workspace (`workspaceGuardToken`), as the
-Files view does. A reference whose decoded segment holds a `/` or climbs with `..` (between `/` or
+cause. The store `@documents` needs `runs.read` and the run check. Every other server root also needs
+`runs.inspect`: `@skills`, `@attachments`, and `@actors` hold skill instructions, the full text of
+tool results, and program sources, which an access without this right does not see in the chat
+either. The run's root needs `runs.read`, `runs.inspect`, and access to the run's workspace
+(`workspaceGuardToken`), as the Files view does. A reference whose decoded segment holds a `/` or climbs with `..` (between `/` or
 `\`) names no file and counts as the run's root, so an encoded separator cannot lead from an alias
 into the run's root with `runs.read` alone. Reading a server root does not need the run's root to
 exist (section Workspace, sandbox tools, and processes). The Documents view, the shown files, and the

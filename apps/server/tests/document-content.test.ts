@@ -89,7 +89,7 @@ const contentServer = async (t: TestContext, run: Awaited<ReturnType<typeof serv
 
 const errorOf = async (response: Response) => ({ status: response.status, ...await response.json() as { error: string; code?: string } });
 
-test("the content route serves a server root with runs.read and the run's root only to whoever may inspect its workspace", async (t) => {
+test("the content route serves the document store with runs.read and every other root only with runs.inspect", async (t) => {
   const run = await serverRun(t);
   const { guards, get } = await contentServer(t, run);
 
@@ -99,7 +99,9 @@ test("the content route serves a server root with runs.read and the run's root o
   assert.equal(stored.headers.get("cache-control"), "no-store");
   assert.equal(stored.headers.get("content-security-policy"), "sandbox");
   assert.deepEqual(Buffer.from(await stored.arrayBuffer()), png);
-  assert.equal(await (await get("reader", "run-1", "@skills/notes/SKILL.md")).text(), "Skill\n");
+  assert.equal((await get("reader", "run-1", "@skills/notes/SKILL.md")).status, 403);
+  assert.equal((await get("reader", "run-1", "@attachments/tool-result-1.txt")).status, 403);
+  assert.equal(await (await get("inspector", "run-1", "@skills/notes/SKILL.md")).text(), "Skill\n");
   assert.deepEqual(guards, ["run:run-1", "run:run-1"]);
 
   assert.equal((await get("reader", "run-1", "docs/guide.md")).status, 403);
@@ -119,7 +121,7 @@ test("the content route names missing files, folders, paths outside the roots an
 
   assert.deepEqual(await error(await get("reader", "run-1", "@documents/report/missing.png")), { status: 404, error: "Not found: @documents/report/missing.png" });
   assert.deepEqual(await error(await get("reader", "run-1", "@documents/report")), { status: 400, error: "@documents/report is a folder, not a file" });
-  assert.equal((await error(await get("reader", "run-1", "@apps/list.ts"))).status, 400);
+  assert.equal((await error(await get("inspector", "run-1", "@apps/list.ts"))).status, 400);
   await writeFile(path.join(run.directory, "secret.md"), "Secret\n");
   assert.deepEqual(await error(await get("inspector", "run-1", path.join(run.directory, "secret.md"))), {
     status: 400, error: `Path outside the working directory: ${path.join(run.directory, "secret.md")}`,
@@ -171,7 +173,9 @@ test("a grant serves the files of one root of its run without a sign-in, to whoe
   assert.equal((await errorOf(await granted("run-2", store, "@documents/report/shot one.png"))).code, "document-grant-invalid", "bound to its run");
   assert.equal((await errorOf(await granted("run-1", "x".repeat(43), "@documents/report/shot one.png"))).code, "document-grant-invalid");
 
-  await assert.rejects(grant("reader", "run-1", ""), (error: unknown) => error instanceof DomainError && error.code === "access-denied" && /runs\.inspect/.test(error.message));
+  for (const root of ["", "@skills", "@attachments", "@actors"]) {
+    await assert.rejects(grant("reader", "run-1", root), (error: unknown) => error instanceof DomainError && error.code === "access-denied" && /runs\.inspect/.test(error.message));
+  }
   await assert.rejects(grant("inspector", "owner-only", ""), /Only the owner reaches this workspace/);
   const project = await grant("inspector", "run-1", "");
   assert.equal(await (await granted("run-1", project, "docs/guide.md")).text(), "# Guide\n");
@@ -201,7 +205,7 @@ test("the store stays readable when the run's own root is gone, the run's root n
   const stored = await get("reader", "run-1", "@documents/report/shot one.png");
   assert.equal(stored.status, 200);
   assert.deepEqual(Buffer.from(await stored.arrayBuffer()), png);
-  assert.equal(await (await get("reader", "run-1", "@skills/notes/SKILL.md")).text(), "Skill\n");
+  assert.equal(await (await get("inspector", "run-1", "@skills/notes/SKILL.md")).text(), "Skill\n");
   assert.deepEqual(await errorOf(await get("inspector", "run-1", "docs/guide.md")), {
     status: 409, error: `The bound folder ${run.project} no longer exists on the server.`,
   });

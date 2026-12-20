@@ -1513,7 +1513,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.documents.grant
 
-A short-lived, read-only grant for the files of one root of a run, bound to the caller; the content route accepts it in its path where the page signs in with a token instead of a cookie. Rights: runs.read, for the run's root also runs.inspect and access to its workspace.
+A short-lived, read-only grant for the files of one root of a run, bound to the caller; the content route accepts it in its path where the page signs in with a token instead of a cookie. Rights: runs.read, for every root but @documents also runs.inspect, for the run's root also access to its workspace.
 
 Owner: ragents.documents. Rights: runs.read. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.

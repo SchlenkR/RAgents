@@ -4,7 +4,7 @@ import { DomainError, implement, implementChannel, type AccessContext, type Chan
 import { BYTE_OPERATIONS, watchDirectory, type FileBytes } from "@ragents/workspace-executor";
 import { guardedJsonRoute, withAbort } from "@ragents/host/plugin-support/http.js";
 import type { SandboxServices } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
-import { documentsContracts, rootOfReference, type RunFileEntry, type RunFilesListing } from "../contract.js";
+import { DOCUMENTS_ALIAS, documentsContracts, rootOfReference, type RunFileEntry, type RunFilesListing } from "../contract.js";
 import type { DocumentGrants } from "./grants.js";
 
 /** A file by reference, after `raw/` with the request's sign-in or after `grant/<grant>/` with a grant in the path. */
@@ -121,8 +121,8 @@ const addressIn = (pathname: string): ContentAddress | undefined => {
   }
 };
 
-/** A server root needs what the store always needed, the run's root what its workspace needs. */
-const rightsOf = (root: string): readonly string[] => root === "" ? ["runs.read", "runs.inspect"] : ["runs.read"];
+/** The document store holds results for everyone who sees the run; every other root, such as the skills or the stored tool results, is a technical detail. */
+const rightsOf = (root: string): readonly string[] => root === DOCUMENTS_ALIAS ? ["runs.read"] : ["runs.read", "runs.inspect"];
 
 /** A server root is named by its alias; every other reference, also one that names no file, lies in the run's root, wherever the run works. */
 const rootOf = (reference: string | undefined): string => reference === undefined ? "" : rootOfReference(reference);

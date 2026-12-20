@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-20: Of the server roots, only the document store is open with runs.read
+
+Chapter `spec/plugins.md`.
+
+Whoever may only read runs sees tool steps without their content. The content route still served
+them `@skills/<name>/SKILL.md`, program sources under `@actors`, and the stored full text of a long
+tool result by its address. These roots now need `runs.inspect`, like the run's folder.
+`@documents` stays open to everyone who sees the run, because it holds the run's results.
+
 ## 2026-12-20: To-do lists in the right rail
 
 Chapters `spec/plugins.md` and `usage.md`.
