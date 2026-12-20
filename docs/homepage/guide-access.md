@@ -85,17 +85,18 @@ start only explicitly allowed run scripts. Importing a run archive requires admi
 (`*`); individually granted run permissions do not authorize imports. `runs.inspect` protects models,
 journals, source code, tools, and general technical views. Language-server views use their own plugin read permission.
 `runs.trace` grants access to thinking and tool details in chat. Without either `runs.trace` or
-`runs.inspect`, the server sends only empty progress markers for these steps.
+`runs.inspect`, the server sends only empty progress markers for these steps. `runs.steps` adds the
+label of each tool, such as "Read file" or "Run command", and still no arguments, results or thinking text.
 With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
 entirely, even for administrators.
 
-Server workspaces default to "Isolated" for every owner. A profile can set "Full access" as
+Server workspaces default to "Strict" for every owner. A profile can set "Auto" or "Full access" as
 the default for workstation folders. Only the owner can change the access level in the
-composer. The composer hides this control when "Isolated" is the only choice.
-For a workspace on the server, full access requires `*`
-and is forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
-the owner can choose it with any server permissions, but that machine must confirm locally.
-A run with full access is `ownerOnly`; sharing never permits changing its access.
+composer. The composer hides this control when "Strict" is the only choice.
+For a workspace on the server, auto and full access require `*`
+and are forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
+the owner can choose them with any server permissions, but that machine must confirm locally.
+A run with auto or full access is `ownerOnly`; sharing never permits changing its access.
 Only administrators can bind an existing server folder; other users work in a new folder
 per run or on their own workstation.
 

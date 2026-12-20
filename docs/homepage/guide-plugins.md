@@ -229,7 +229,7 @@ VS Code looks up each name in SecretStorage under the connection's normalized se
 URL or resolved profile file path. A rename keeps the same key. If a declared value is
 missing and a host secret has the same name, VS Code offers to copy it once for that
 connection. Only an explicit choice creates the copy. The declaration grants no access
-and the user still controls which runs get Full access.
+and the user still controls which runs get Auto or Full access.
 
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`
 causes startup to fail. `requires` belongs in the module contract, not the manifest, preserving

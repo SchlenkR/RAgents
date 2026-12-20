@@ -245,7 +245,7 @@ host.workstationSecrets({
 });
 ```
 
-Supply only public instructions. VS Code stores the value in SecretStorage and makes it available to workstation commands with Full access.
+Supply only public instructions. VS Code stores the value in SecretStorage and makes it available to workstation commands with Auto or Full access.
 
 Contract fields: host.workstationSecrets.
 
@@ -2149,12 +2149,12 @@ export const executor: WorkspaceExecutorContribution = (machine) => ({
       const launch = { command: "example-server", args: ["--stdio"] };
       const wrapped = context.sandbox ? await context.sandbox.wrap(launch) : launch;
       const environment = { ...machine.processEnvironment(runId), ...context.env };
-      const isolated = context.sandbox !== undefined || context.access?.level !== "full";
+      const restricted = context.sandbox !== undefined || (context.access?.level ?? "strict") === "strict";
       return machine.startManagedService({
         ...wrapped,
         args: [...wrapped.args],
         cwd: context.cwd,
-        env: isolated ? { ...machine.withoutProcessStartupHooks(environment), PATH: context.env.PATH } : environment,
+        env: restricted ? { ...machine.withoutProcessStartupHooks(environment), PATH: context.env.PATH } : environment,
         uid: context.uid,
         gid: context.gid,
         label: "Example server",
@@ -2190,7 +2190,7 @@ startManagedService accepts ManagedServiceOptions with stdin and output callback
 
 The contribution first wraps command and args through context.sandbox.wrap when a sandbox exists. machine.processEnvironment(runId) supplies this machine's safe environment and the run marker; context.env adds the run's environment. The helper does not apply the sandbox itself.
 
-machine.withoutProcessStartupHooks removes inherited startup and loader controls after environment additions; isolated launches retain context.env.PATH. This protects code that runs before OS sandbox entry. Full-access launches retain their selected environment.
+machine.withoutProcessStartupHooks removes inherited startup and loader controls after environment additions; strict launches retain context.env.PATH. This protects code that runs before OS sandbox entry. Auto and full-access launches retain their selected environment.
 
 The module shares startup per run, ends its own process through kill, and awaits finished in stopRun and shutdown. Managed cleanup also ends the process group. machine.stopProcessGroup(pid, label) ends and joins a separately owned child group when a contribution launches through another library. It requires a known child PID and reports failed cleanup. Do not import the host's process implementation into a self-contained executor bundle.
 
@@ -2209,6 +2209,8 @@ The list comes from the permission contracts of the host and the global chat plu
 - runs.create: Create free runs, choose start options and prepare tasks.
 
 - runs.inspect: View models, technical run details, journals and program sources.
+
+- runs.steps: See in the chat which tools an agent calls, without arguments, results and thinking text.
 
 - runs.trace: See thinking and tool steps in the chat with their content and choose their level of detail.
 

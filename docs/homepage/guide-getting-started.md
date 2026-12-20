@@ -487,15 +487,16 @@ The controls below the message stay on one line in the browser and VS Code. In n
 the agent, model, reasoning level, and access menus use icons. Warnings and errors appear
 above the input.
 
-The default is "Isolated". For workstation folders, a profile can default to "Full access".
-When "Isolated" is the only option, the chat input omits the shield. Otherwise the owner can
-change the level before or during the run. On the server, "Full access" needs administrator
-access and a server that permits it. On a workstation the owner can choose it with any server permissions, and
+The shield below the message sets what the run may reach: "Strict", "Auto" or "Full access".
+The default is "Strict". For workstation folders, a profile can set another default.
+When "Strict" is the only option, the chat input omits the shield. Otherwise the owner can
+change the level before or during the run. On the server, "Auto" and "Full access" need administrator
+access and a server that permits them. On a workstation the owner can choose them with any server permissions, and
 that machine confirms locally. A shared user cannot change the level. Only the owner can
-operate a run with full access. Run details explain the selected level on its machine and list
+operate a run with auto or full access. Run details explain the selected level on its machine and list
 approved paths under "Grants".
 
-"Isolated" applies one read and write rule to file tools and commands on the run's machine.
+"Strict" applies one read and write rule to file tools and commands on the run's machine.
 It permits reading outside blocked homes, temporary folders, and application data, plus the run's
 allowed folders and approved paths. Writing stays within the run's writable folders and write grants.
 Server commands use the server process sandbox and network policy. On macOS and Linux workstations,
@@ -503,11 +504,23 @@ commands use the workstation OS sandbox, their own home and temporary folder, an
 without secrets; network access includes loopback and the local network. On Windows the file tools
 apply the same rule and the environment filter remains, but commands have no OS sandbox. The
 warning above the input and the run details explain this limit. Inspect process and device
-resources through a command; isolated file tools refuse the host's process resources.
+resources through a command; file tools with strict access refuse the host's process resources.
+
+"Auto" works like "Full access", but a small model checks each command, each MCP call and each file
+access outside the strict rule before it runs. Reading, building, testing and changing the project
+pass. What changes or publishes something shared, deletes files, or reads credentials stops
+unless your messages ask for it. A clear request is enough: after "push the branch" the push runs
+without another question. A stopped call appears above the input with everything that changes its effect, such as the folder of
+a command or the content of a file. "Allow once" lets the agent repeat exactly this call, and "Deny"
+refuses it. A new message closes it and ends an allowance that was not used yet. If the check
+cannot answer, the call stops too and the card says "Check unavailable". The check can misjudge a
+call and does not read the scripts a command starts, so it does not replace a sandbox. "Auto" appears
+only when the server has a model for the check.
+
 "Full access" permits every path available to that machine's account and unrestricted commands.
 Workstation commands inherit the environment. VS Code also adds the workstation secrets
 saved for the run's server connection. The server keeps its safe environment
-allowlist in both levels. Returning to "Isolated" stops the run's background commands, managed
+allowlist at every level. Returning to "Strict" stops the run's background commands, managed
 services, and language servers; language servers start again when needed. The agent receives the
 new level before its next model call. Embedded and multi-user servers require server process
 protection for everyone ([operations.md](../operations.md#server-process-sandbox)).

@@ -2326,7 +2326,7 @@ Available in every turn; the question always goes to the user of the run.
 
 ### bash
 
-bash
+Run command
 
 Execute a shell command in the run's workspace, or with cwd in one of its roots, with the current access level; run_in_background keeps a service running.
 
@@ -3597,7 +3597,7 @@ Available in every model turn.
 
 ### edit
 
-edit
+Edit file
 
 Replace an exact string in a file according to the run's current access.
 
@@ -5612,7 +5612,7 @@ Available in every model turn.
 
 ### read
 
-read
+Read file
 
 Read a file with line numbers, or an image, according to the run's current access.
 
@@ -7099,7 +7099,7 @@ Available in every turn; the plugin offers the functions only with a Brave Searc
 
 ### write
 
-write
+Write file
 
 Create or overwrite a file according to the run's current access.
 

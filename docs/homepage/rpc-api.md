@@ -5813,7 +5813,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.workspace.accessRequest.answer
 
-Allow the requested path, allow its containing folder for a file, or deny access. Only the run's owner may answer; server grants require permission to choose full access.
+Answer an access request or a stopped call: allow the path or the call, allow the containing folder of a requested file, or deny. Only the run's owner may answer; on the server the answer requires permission to choose full access.
 
 Owner: ragents.workspace. Rights: runs.read, runs.write. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.
@@ -5870,7 +5870,7 @@ Default client deadline: 30000 ms; callers may override it.
 
 ## ragents.workspace.accessRequest.availability
 
-Whether the caller may answer access requests of this run, with the reason when unavailable.
+Whether the caller may answer access requests and stopped calls of this run, with the reason when unavailable.
 
 Owner: ragents.workspace. Rights: runs.read, runs.write. Access scope: unrestricted. Execution: the server.
 Default client deadline: 30000 ms; callers may override it.

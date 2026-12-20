@@ -625,18 +625,18 @@ Dictation tools that paste their result, such as HEX, use the same input path.
 Keys already handled by the chat or mini-app are not also executed as VS Code commands.
 In a regular browser, native keyboard and clipboard behavior remains in use.
 
-For "Full access" on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands and the inherited environment. The setting
+For "Auto" and "Full access" on this workstation, VS Code asks once per run and level in a modal dialog that names
+the run and explains access to files, commands and the inherited environment. Allowing full access also allows auto. The setting
 `ragents.workstation.fullAccess` is `"ask"` by default; `"allow"` permits it without a dialog,
 and `"deny"` refuses it. Confirmation is stored in the workstation's data folder and survives
-restarts; deleting the run removes it. After a refusal, switch the run back to "Isolated" or
-confirm full access in VS Code before retrying the operation.
+restarts; deleting the run removes it. After a refusal, switch the run back to "Strict" or
+confirm the level in VS Code before retrying the operation.
 
 VS Code stores workstation secrets in SecretStorage by server address or local profile
 file. Renaming a connection keeps its secrets. Changing its address or profile file selects
-the secrets for the new target. Each workstation command with "Full access" receives only
+the secrets for the new target. Each workstation command with "Auto" or "Full access" receives only
 the stored secrets for its connection. They override inherited values starting with the
-next command. VS Code skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. "Isolated" commands
+next command. VS Code skips `RAGENTS_TOKEN` and `RAGENTS_RELAY_TOKEN`. "Strict" commands
 receive no stored secrets.
 
 When you connect, VS Code asks about missing secrets that plugins request. You see one
@@ -874,8 +874,8 @@ even if it looks like a path; with two values the first is the folder. If the te
 `ragents.workspace.binding` (`fixed-start-options`) and a folder is given anyway, the command fails
 with that cause before it creates anything on the server. `--workstation` requires a folder.
 
-Use `--access isolated` or `--access full` to choose a level. Otherwise the template or profile
-supplies the default, normally "Isolated". The same ownership, server permissions, and
+Use `--access strict`, `--access auto` or `--access full` to choose a level. Otherwise the template or profile
+supplies the default, normally "Strict". The same ownership, server permissions, and
 workstation confirmation rules as in the composer apply.
 
 `--workstation <id>` binds the folder on the workstation registered at the host under that ID

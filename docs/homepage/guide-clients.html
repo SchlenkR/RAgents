@@ -1311,17 +1311,17 @@ when the clipboard is empty. You can continue typing or undo without clicking th
 Dictation tools that paste their result, such as HEX, use the same input path.
 Keys already handled by the chat or mini-app are not also executed as VS Code commands.
 In a regular browser, native keyboard and clipboard behavior remains in use.</p>
-<p>For &quot;Full access&quot; on this workstation, VS Code asks once per run in a modal dialog that names
-the run and explains access to files, commands and the inherited environment. The setting
+<p>For &quot;Auto&quot; and &quot;Full access&quot; on this workstation, VS Code asks once per run and level in a modal dialog that names
+the run and explains access to files, commands and the inherited environment. Allowing full access also allows auto. The setting
 <code>ragents.workstation.fullAccess</code> is <code>&quot;ask&quot;</code> by default; <code>&quot;allow&quot;</code> permits it without a dialog,
 and <code>&quot;deny&quot;</code> refuses it. Confirmation is stored in the workstation&#39;s data folder and survives
-restarts; deleting the run removes it. After a refusal, switch the run back to &quot;Isolated&quot; or
-confirm full access in VS Code before retrying the operation.</p>
+restarts; deleting the run removes it. After a refusal, switch the run back to &quot;Strict&quot; or
+confirm the level in VS Code before retrying the operation.</p>
 <p>VS Code stores workstation secrets in SecretStorage by server address or local profile
 file. Renaming a connection keeps its secrets. Changing its address or profile file selects
-the secrets for the new target. Each workstation command with &quot;Full access&quot; receives only
+the secrets for the new target. Each workstation command with &quot;Auto&quot; or &quot;Full access&quot; receives only
 the stored secrets for its connection. They override inherited values starting with the
-next command. VS Code skips <code>RAGENTS_TOKEN</code> and <code>RAGENTS_RELAY_TOKEN</code>. &quot;Isolated&quot; commands
+next command. VS Code skips <code>RAGENTS_TOKEN</code> and <code>RAGENTS_RELAY_TOKEN</code>. &quot;Strict&quot; commands
 receive no stored secrets.</p>
 <p>When you connect, VS Code asks about missing secrets that plugins request. You see one
 notification per connection and name until you reload the window. Choose &quot;Set&quot; to enter
@@ -1520,8 +1520,8 @@ profile&#39;s default or the template&#39;s fixed start options apply. A single 
 even if it looks like a path; with two values the first is the folder. If the template fixes
 <code>ragents.workspace.binding</code> (<code>fixed-start-options</code>) and a folder is given anyway, the command fails
 with that cause before it creates anything on the server. <code>--workstation</code> requires a folder.</p>
-<p>Use <code>--access isolated</code> or <code>--access full</code> to choose a level. Otherwise the template or profile
-supplies the default, normally &quot;Isolated&quot;. The same ownership, server permissions, and
+<p>Use <code>--access strict</code>, <code>--access auto</code> or <code>--access full</code> to choose a level. Otherwise the template or profile
+supplies the default, normally &quot;Strict&quot;. The same ownership, server permissions, and
 workstation confirmation rules as in the composer apply.</p>
 <p><code>--workstation &lt;id&gt;</code> binds the folder on the workstation registered at the host under that ID
 instead of the server (binding <code>{ machine: { client, label }, folder: { path } }</code>, the label taken

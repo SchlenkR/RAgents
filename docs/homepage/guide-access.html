@@ -795,16 +795,17 @@ start only explicitly allowed run scripts. Importing a run archive requires admi
 (<code>*</code>); individually granted run permissions do not authorize imports. <code>runs.inspect</code> protects models,
 journals, source code, tools, and general technical views. Language-server views use their own plugin read permission.
 <code>runs.trace</code> grants access to thinking and tool details in chat. Without either <code>runs.trace</code> or
-<code>runs.inspect</code>, the server sends only empty progress markers for these steps.
+<code>runs.inspect</code>, the server sends only empty progress markers for these steps. <code>runs.steps</code> adds the
+label of each tool, such as &quot;Read file&quot; or &quot;Run command&quot;, and still no arguments, results or thinking text.
 With <code>CHAT_THINKING_VISIBLE: false</code> in <code>ragents.product</code>, the server omits thinking steps
 entirely, even for administrators.</p>
-<p>Server workspaces default to &quot;Isolated&quot; for every owner. A profile can set &quot;Full access&quot; as
+<p>Server workspaces default to &quot;Strict&quot; for every owner. A profile can set &quot;Auto&quot; or &quot;Full access&quot; as
 the default for workstation folders. Only the owner can change the access level in the
-composer. The composer hides this control when &quot;Isolated&quot; is the only choice.
-For a workspace on the server, full access requires <code>*</code>
-and is forbidden by <code>ragents.workspace.PROCESS_SANDBOX: &quot;on&quot;</code>. For a workstation workspace,
-the owner can choose it with any server permissions, but that machine must confirm locally.
-A run with full access is <code>ownerOnly</code>; sharing never permits changing its access.
+composer. The composer hides this control when &quot;Strict&quot; is the only choice.
+For a workspace on the server, auto and full access require <code>*</code>
+and are forbidden by <code>ragents.workspace.PROCESS_SANDBOX: &quot;on&quot;</code>. For a workstation workspace,
+the owner can choose them with any server permissions, but that machine must confirm locally.
+A run with auto or full access is <code>ownerOnly</code>; sharing never permits changing its access.
 Only administrators can bind an existing server folder; other users work in a new folder
 per run or on their own workstation.</p>
 <h2 id="function-selection-and-actor-grants">Function selection and actor grants</h2>
