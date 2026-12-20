@@ -8,6 +8,9 @@ import { build } from "esbuild";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./actor-graph-fixture";
+import { pickView } from "./views-menu.ts";
+
+const openAgents = (page: Page, host: string) => host === "browser" ? page.getByRole("button", { name: "Agents", exact: true }).click() : pickView(page, "Agents");
 
 const activationOverride = "export const usePluginActivation = () => window.actorGraphFixture.activation;";
 const reviewGroup = "group:coordinator/agent/review";
@@ -234,7 +237,7 @@ test("the addressee pop-out and the agents tool show who created whom as a graph
   await shoot("actor-graph-picker");
   await settle();
   const compact = await box(dialog);
-  const titleBar = await box(dialog.locator("header"));
+  const titleBar = await box(dialog.locator('[data-slot="popup-header"]'));
   const fits = await canvasOf(dialog);
   assert.ok(compact.width < 1000 && compact.height - titleBar.height < 430, `a small graph fits into half the viewport height below its title bar (${compact.width} x ${compact.height})`);
   assert.deepEqual([fits.maxLeft, fits.maxTop], [0, 0], "a graph that fits does not pan");
@@ -268,7 +271,7 @@ test("the addressee pop-out and the agents tool show who created whom as a graph
   const first = await canvasOf(dialog);
   assert.deepEqual([first.left, first.top], [0, 0]);
   assert.ok(near((await box(card("test-writer"))).x, grown.x + 40), "panning stops 40 pixels left of the leftmost card");
-  const grownTitle = await box(dialog.locator("header"));
+  const grownTitle = await box(dialog.locator('[data-slot="popup-header"]'));
   assert.ok(near((await box(card("coordinator"))).y, grownTitle.y + grownTitle.height + 40), "panning stops 40 pixels above the top card, below the title bar");
   await drag(page, { x: grown.x + grown.width - 60, y: grown.y + grown.height - 60 }, -1100, -700);
   assert.equal(await dialog.count(), 1, "a drag that starts on a card pans instead of picking it");
@@ -317,7 +320,7 @@ test("the addressee pop-out and the agents tool show who created whom as a graph
   await page.keyboard.press("Escape");
   assert.equal(await dialog.count(), 0, "Escape closes the pop-out");
 
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await pickView(page, "Agents");
   const agents = page.locator("#run-panel-workspace");
   const agentsGroup = agents.locator("button[data-addressee-group=\"@review-*\"]");
   await agents.locator("button[data-actor-handle=\"review-strings\"]").waitFor();
@@ -350,7 +353,7 @@ test("the addressee pop-out and the agents tool show who created whom as a graph
   assert.equal(await dialog.count(), 0, "the x does not open the pop-out");
 
   await page.evaluate(() => { document.documentElement.style.zoom = "1.25"; });
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await pickView(page, "Agents");
   if (await agentsGroup.getAttribute("aria-expanded") !== "true") await agentsGroup.click();
   await agents.locator("button[data-actor-handle^=\"review-\"]").first().waitFor();
   await settle();
@@ -376,10 +379,9 @@ test("the VS Code stub opens Agents in the shared inspection popout at wide and 
     try {
       await page.locator("[data-chat=composer]").waitFor();
       await replayChat(page);
-      const trigger = page.getByRole("navigation", { name: "Sidebar tabs" }).getByRole("button", { name: "Agents", exact: true });
       const panel = page.locator("#run-panel-workspace");
       assert.equal(await panel.isHidden(), true);
-      await trigger.click();
+      await pickView(page, "Agents");
       await panel.getByRole("heading", { name: "Agents", exact: true }).waitFor();
       await panel.locator('button[data-actor-handle="coordinator"]').waitFor();
       const graph = await panel.locator('ul[aria-label="Actors by creator"]').elementHandle();
@@ -392,7 +394,7 @@ test("the VS Code stub opens Agents in the shared inspection popout at wide and 
       assert.equal(await panel.isVisible(), true);
       await panel.getByRole("button", { name: "Close sidebar", exact: true }).click();
       await page.getByRole("textbox", { name: "Message to @implementer ...", exact: true }).waitFor();
-      await trigger.click();
+      await pickView(page, "Agents");
       await panel.locator('button[data-actor-handle="implementer"][aria-current="true"]').waitFor();
       assert.equal(await panel.locator('ul[aria-label="Actors by creator"]').evaluate((element, original) => element === original, graph), true);
       await page.keyboard.press("Escape");
@@ -424,7 +426,7 @@ test("script cards show program identity and their own frame in both graphs, hos
             document.documentElement.dataset.theme = theme;
           }, { palette, theme });
           const label = `${host}, ${palette}, ${theme}`;
-          await page.getByRole("button", { name: "Agents", exact: true }).click();
+          await openAgents(page, host);
           const graph = host === "browser" ? page.locator('[data-dock-panel="tab:ragents.orchestration.agents"]') : page.locator("#run-panel-workspace");
           const script = graph.locator('button[data-actor-handle="formatter"]');
           const agent = graph.locator('button[data-actor-handle="implementer"]');
@@ -518,7 +520,7 @@ test("graph cards fit their text and the working subagent count keeps tight spac
         });
         assert.ok(Math.abs(spacing.gap - spacing.tight) < 0.01, `${label}, the spinner and count use the tight step.`);
         assert.ok(spacing.padding >= spacing.gap, `${label}, outer spacing is at least the inner gap.`);
-        await page.getByRole("button", { name: "Agents", exact: true }).click();
+        await openAgents(page, host);
         const header = host === "browser" ? page.locator('[data-dock-panel="tab:ragents.orchestration.agents"]') : page.locator("#run-panel-workspace");
         await header.locator('button[data-actor-handle="coordinator"]').waitFor();
         await settlePopouts(page);

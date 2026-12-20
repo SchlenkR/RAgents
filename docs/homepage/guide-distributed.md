@@ -369,9 +369,9 @@ call therefore carries a marker in its environment; on timeout, stop, and after 
 helper bash lists the MSYS process groups of that call and RAgents ends them and their native trees
 with `taskkill /T /F`. A process that survives this is an error. This is forceful and has no grace
 period. There is also no process table: for
-runs using a Windows workspace, the process rail explains this limitation. Stopping a run still
+runs using a Windows workspace, the Processes view explains this limitation. Stopping a run still
 terminates Bash process trees, while a deliberately detached service continues. Workspace tools
-do not depend on the process rail.
+do not depend on the Processes view.
 
 Windows support was exercised on a physical Windows 11 machine on 29.09.2026: the bundled bash and
 `rg`, the default timeout, stop, and the cleanup of background jobs. Beyond that it is covered by

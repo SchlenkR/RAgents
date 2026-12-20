@@ -11,9 +11,8 @@ import { dropdownPanelStyle } from "@ragents/ui/ui/dropdown-panel.ts";
 import { usePointerDrag } from "../lib/pointer-drag";
 import { useDockStorage } from "./dock-storage";
 import { DockWindowActions } from "./DockWindowActions";
-import { DockButtonMenu } from "./DockButtonMenu";
 import { PanelActivity } from "./PanelActivity";
-import { RailBadge } from "./RunPanelRail";
+import { RunPanelMenu } from "./RunPanelMenu";
 import { WorkspaceTabPanel } from "./WorkspaceTabPanel";
 
 export { DockWindowActions } from "./DockWindowActions";
@@ -26,7 +25,7 @@ export interface DockPanel {
   readonly content: ReactNode;
 }
 export type DockPanelOpen = (id: string) => void;
-export const DockToolsContext = createContext<{ tabs: readonly WorkspaceTabContribution[]; pendingTabIds: readonly string[]; actionsContainer?: HTMLElement | null; panelDrag?: RefObject<DockPanelDrag | undefined>; openPanel?: RefObject<DockPanelOpen | undefined> }>({ tabs: [], pendingTabIds: [] });
+export const DockToolsContext = createContext<{ tabs: readonly WorkspaceTabContribution[]; pendingTabIds: readonly string[]; actionsContainer?: HTMLElement | null; menuContainer?: HTMLElement | null; panelDrag?: RefObject<DockPanelDrag | undefined>; openPanel?: RefObject<DockPanelOpen | undefined> }>({ tabs: [], pendingTabIds: [] });
 
 export function useDockPanelDrag(): DockPanelDrag | undefined {
   const { panelDrag } = useContext(DockToolsContext);
@@ -76,10 +75,10 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
   panels?: readonly DockPanel[];
   session: SessionContext;
 }) {
-  const { tabs, pendingTabIds, actionsContainer, panelDrag, openPanel } = useContext(DockToolsContext);
+  const { tabs, pendingTabIds, actionsContainer, menuContainer, panelDrag, openPanel } = useContext(DockToolsContext);
   const { state: stored, error, update } = useDockStorage(session.session.id);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [drag, setDrag] = useState<{ ids: readonly string[]; point: DockPoint; header?: boolean; slot?: number | null }>();
+  const [drag, setDrag] = useState<{ ids: readonly string[]; point: DockPoint; header?: boolean; slot?: number | null; menu?: boolean }>();
   const windowTabs = tabs.filter((tab) => tab.placement === "window");
   const appIds = apps.map((app) => appPanelId(app.layoutKey));
   const defaultPanels = ["chat", ...windowTabs.filter((tab) => tab.openByDefault !== false).map((tab) => tabWindowId(tab.id)), ...appIds];
@@ -89,9 +88,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
   const catalogKey = JSON.stringify([panelIds, toolIds, defaultPanels]);
   // Until the first run snapshot arrives, panels it has not delivered yet keep their areas and selection.
   const loaded = session.runView !== undefined || apps.length > 0;
-  const railWidth = catalog.some((id) => dockButtonPlacement(stored, id) === "sidebar") || (drag?.header && drag.ids[0] !== EMPTY_PANE_ENTRY) ? 36 : 0;
-  const railSpace = railWidth ? railWidth + DOCK_DIVIDER_SIZE : 0;
-  const workspace = useMemo(() => dockWorkspaceRect(size, railWidth), [size, railWidth]);
+  const workspace = useMemo(() => dockWorkspaceRect(size), [size]);
   const placement: DockPlacement = { bounds: workspace, available: catalog, loaded };
   const reconcile = useCallback((current: DockState, panels: readonly string[], tools: readonly string[], defaults: readonly string[]) => {
     if (workspace.width === 0 || workspace.height === 0) return current;
@@ -107,17 +104,16 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     if (!error && size.width > 0 && reconciled !== stored) update((current) => reconcile(current, panels, tools, defaults));
   }, [catalogKey, error, reconcile, reconciled, size.width, stored, update]);
   useLayoutEffect(() => {
-    update((current) => current.side.mode === "hover-preview" ? transitionDockSide(current, { type: "close" }) : current);
+    update((current) => transitionDockSide(current, { type: "close" }));
   }, [session.session.id, update]);
   const container = useRef<HTMLDivElement>(null);
   const windowsRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const windows = dockWindowOrder(state, catalog);
-  const sideButtons = catalog.filter((id) => dockButtonPlacement(state, id) === "sidebar");
+  const menuViews = catalog.filter((id) => dockButtonPlacement(state, id) === "sidebar");
   const [visited, setVisited] = useState<readonly string[]>(["chat"]);
   const [resizing, setResizing] = useState<string>();
   const pointer = usePointerDrag();
-  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(leaveTimer.current), []);
   useLayoutEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -131,10 +127,9 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
   const sideVisible = sideTab !== null && state.bar.includes(sideTab) && catalog.includes(sideTab);
   const gap = DOCK_DIVIDER_SIZE;
   const height = Math.max(0, size.height - gap * 2);
-  const sideWidth = Math.min(630, Math.max(180, size.width - railSpace - gap * 3 - 80));
-  const sideRect: DockRect = { left: size.width - gap - railSpace - sideWidth, top: gap, width: sideWidth, height };
-  const railRect: DockRect = { left: size.width - gap - railWidth, top: gap, width: railWidth, height };
-  const barRect: DockRect = { left: sideVisible ? sideRect.left : railRect.left, top: gap, width: railWidth + (sideVisible ? sideWidth + gap : 0), height };
+  const sideWidth = Math.min(630, Math.max(180, size.width - gap * 3 - 80));
+  const sideRect: DockRect = { left: size.width - gap - sideWidth, top: gap, width: sideWidth, height };
+  const covered = sideVisible ? sideRect : undefined;
   const geometry = dockGeometry(state.root, workspace, state.maximized);
   const visible = [...geometry.groups.flatMap(({ group }) => group.active ? [group.active] : []), ...(sideVisible && sideTab ? [sideTab] : [])];
   const visibleKey = JSON.stringify(visible);
@@ -180,10 +175,9 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     const from = windows.indexOf(id);
     return id === EMPTY_PANE_ENTRY || (from >= 0 && (slot === from || slot === from + 1)) ? null : slot;
   };
+  const overMenu = (point: DockPoint, id: string): boolean => id !== EMPTY_PANE_ENTRY && menuRef.current !== null && containsPoint(menuRef.current.getBoundingClientRect(), point);
   const startDrag = (event: PointerEvent<HTMLElement>, ids: readonly string[], click?: () => void, header = false, onStart?: () => void, captureElement = event.currentTarget) => {
     if (ids.length === 0 || event.button !== 0) return;
-    holdSide();
-    sidePressed.current = true;
     const bounds = container.current!.getBoundingClientRect();
     const zoom = pointerZoom();
     const start = { x: event.clientX, y: event.clientY };
@@ -191,7 +185,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     pointer(event, (point) => {
       if (!started && Math.hypot(point.x - start.x, point.y - start.y) < 6) return;
       if (!started) { started = true; onStart?.(); }
-      setDrag({ ids, point: localPoint(point, bounds, zoom), header, slot: header ? headerSlot(point, ids[0]) : undefined });
+      setDrag({ ids, point: localPoint(point, bounds, zoom), header, slot: header ? headerSlot(point, ids[0]) : undefined, menu: header && overMenu(point, ids[0]) });
     }, (point) => {
       setDrag(undefined);
       if (!point) return;
@@ -201,12 +195,11 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
         if (slot !== null && ids[0] !== EMPTY_PANE_ENTRY) update((current) => moveDockButton(current, ids[0], "window", windows[slot] ?? null));
         return;
       }
-      const rail = container.current?.querySelector("[data-dock-rail]");
-      if (header && ids[0] !== EMPTY_PANE_ENTRY && rail && containsPoint(rail.getBoundingClientRect(), point)) {
+      if (header && overMenu(point, ids[0])) {
         update((current) => moveDockButton(current, ids[0], "sidebar"));
         return;
       }
-      const hit = dockHitTest(localPoint(point, bounds, zoom), workspace, geometry.groups, barRect, ids.every(isToolPanel));
+      const hit = dockHitTest(localPoint(point, bounds, zoom), workspace, geometry.groups, covered);
       if (hit.target) update((current) => ids[0] === EMPTY_PANE_ENTRY ? addDockEmptyPane(current, emptyPanelId(newId()), hit.target, placement, newId)
         : panels.some((panel) => viewPanelId(panel.id) === ids[0]) ? addDockView(current, ids[0], hit.target!, placement, newId) : moveDockPanels(current, ids, hit.target!, newId));
     }, captureElement);
@@ -222,60 +215,34 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     const target = windows.indexOf(id) + offset;
     if (target >= 0 && target < windows.length) update((current) => moveDockWindow(current, id, windows[offset < 0 ? target : target + 1] ?? null));
   };
-  const railDrop = drag?.header && drag.ids[0] !== EMPTY_PANE_ENTRY && railWidth > 0 && containsPoint(railRect, drag.point);
-  const hit = drag && dockHitTest(drag.point, workspace, geometry.groups, barRect, drag.ids.every(isToolPanel));
+  const hit = drag && dockHitTest(drag.point, workspace, geometry.groups, covered);
   const moveButton = (id: string, placement: DockButtonPlacement) => {
-    holdSide();
     update((current) => moveDockButton(current, id, placement));
     requestAnimationFrame(() => {
-      const buttons = placement === "window" ? windowsRef.current : container.current?.querySelector("[data-dock-rail]");
-      [...buttons?.querySelectorAll<HTMLElement>("[data-dock-window], [data-dock-rail-button]") ?? []].find((button) => button.getAttribute(placement === "window" ? "data-dock-window" : "data-dock-rail-button") === id)?.focus();
+      const target = placement === "window" ? [...windowsRef.current?.querySelectorAll<HTMLElement>("[data-dock-window]") ?? []].find((button) => button.dataset.dockWindow === id)
+        : menuRef.current?.querySelector("button");
+      target?.focus();
     });
   };
   const close = (ids: readonly string[], area?: string) => update((current) => closeDockPanels(current, ids, area));
   const select = (id: string) => update((current) => selectDockPanel(current, id));
-  const holdSide = () => clearTimeout(leaveTimer.current);
+  const hideSide = useCallback(() => { update((current) => transitionDockSide(current, { type: "close" })); }, [update]);
   const sidePressed = useRef(false);
-  const sideOpenedAt = useRef(0);
+  // React reports a press also from the popups and dialogs of a panel, wherever they stand in the document.
+  const pressSide = () => { sidePressed.current = true; };
   useEffect(() => {
-    if (state.side.tab !== null) sideOpenedAt.current = performance.now();
-  }, [state.side.tab]);
-  useEffect(() => {
-    const release = (event: Event) => {
+    if (sideTab === null) return;
+    const press = () => {
       sidePressed.current = false;
-      const releasedAt = performance.now();
-      const point = event instanceof MouseEvent ? { x: event.clientX, y: event.clientY } : undefined;
-      clearTimeout(leaveTimer.current);
-      leaveTimer.current = setTimeout(() => {
-        const target = point && document.elementFromPoint(point.x, point.y);
-        // A flyout that the press itself opened, for example from a button in the chat, is not an outside click.
-        if (sideOpenedAt.current < releasedAt && !sidePressed.current && !modalOpen() && !target?.closest('[data-dock-sidebar], [data-dock-side-content], [data-dock-rail]')) {
-          update((current) => transitionDockSide(current, { type: "leave" }));
-        }
-      }, 300);
+      if (modalOpen()) return;
+      setTimeout(() => {
+        if (!sidePressed.current) update((current) => current.side.tab === sideTab ? transitionDockSide(current, { type: "close" }) : current);
+      });
     };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("blur", release);
-    return () => {
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("blur", release);
-    };
-  }, [update]);
-  const pressSide = () => {
-    holdSide();
-    sidePressed.current = true;
-  };
-  const leaveSide = () => {
-    holdSide();
-    if (sidePressed.current) return;
-    leaveTimer.current = setTimeout(() => {
-      if (!sidePressed.current && !modalOpen()) update((current) => transitionDockSide(current, { type: "leave" }));
-    }, 300);
-  };
-  const hideSide = () => { update((current) => transitionDockSide(current, { type: "close" })); };
-  const sideClick = (id: string) => update((current) => transitionDockSide(current, { type: "click", id }));
+    window.addEventListener("pointerdown", press, true);
+    return () => window.removeEventListener("pointerdown", press, true);
+  }, [sideTab, update]);
+  const pickView = (id: string) => update((current) => transitionDockSide(current, current.side.tab === id ? { type: "close" } : { type: "open", id }));
   const toolHeader = (id: string | null) => {
     const tab = tabFor(id);
     return tab?.Header ? <tab.Header active navigation={navigation} selection={navigation.selectionFor(tab.id)} session={session} /> : null;
@@ -290,11 +257,14 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     // Focus moving into a mini-app frame leaves only the window's blur in this document.
     const frameFocus = () => {
       const owner = document.activeElement instanceof HTMLIFrameElement ? document.activeElement.closest<HTMLElement>("[data-dock-panel]") : null;
-      if (owner?.dataset.dockPanel) focusPanel(owner.dataset.dockPanel, owner.hasAttribute("data-dock-side-content"));
+      if (!owner?.dataset.dockPanel) return;
+      const side = owner.hasAttribute("data-dock-side-content");
+      if (!side) hideSide();
+      focusPanel(owner.dataset.dockPanel, side);
     };
     window.addEventListener("blur", frameFocus);
     return () => window.removeEventListener("blur", frameFocus);
-  }, [focusPanel]);
+  }, [focusPanel, hideSide]);
   // Only the focused area tints its active tab; an unfocused area marks it calmly, and only beside other tabs.
   const areaFocused = (id: string) => state.focused === id && !state.side.focused;
   const panelPosition = (id: string) => {
@@ -307,8 +277,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
     const side = position?.side === true;
     return <section aria-labelledby={position ? `dock-${side ? "side" : "tab"}-${encodeURIComponent(id)}` : undefined} className={cn("absolute flex min-h-0 min-w-0 flex-col overflow-hidden rounded-b-lg bg-card", side ? "z-40" : "z-10")}
       data-dock-side-content={side ? "" : undefined} data-dock-panel={id} id={`dock-panel-${encodeURIComponent(id)}`} tabIndex={-1} hidden={!position} inert={!position} key={id} role="tabpanel" style={{ ...(position?.rect ?? emptyRect), ...(!position ? { display: "none" } : {}) }}
-      onPointerDownCapture={side ? pressSide : undefined} onPointerEnter={side ? holdSide : undefined} onPointerLeave={side ? leaveSide : undefined}
-      onFocusCapture={() => focusPanel(id, side)}><PanelActivity active={position !== undefined}>{content}</PanelActivity></section>;
+      onPointerDownCapture={side ? pressSide : undefined} onFocusCapture={() => focusPanel(id, side)}><PanelActivity active={position !== undefined}>{content}</PanelActivity></section>;
   };
   const selectFromKeyboard = (event: React.KeyboardEvent, group: DockGroup, id: string) => {
     const index = group.tabs.indexOf(id);
@@ -345,12 +314,19 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
       if (entry) addition.start(entry);
       else reveal(id);
     }}
-    onMoveToSidebar={(id) => moveButton(id, "sidebar")}
+    onMoveToMenu={(id) => moveButton(id, "sidebar")}
     onReset={() => update(() => reconcileDockState(initialDockState(), ["chat", ...windowTabs.map((tab) => tabWindowId(tab.id)), ...appIds], toolIds,
-      { ...placement, bounds: dockWorkspaceRect(size, toolIds.length > 0 ? 36 : 0) }, newId, defaultPanels), true)}
+      { ...placement, bounds: workspace }, newId, defaultPanels), true)}
   />;
+  const menu = (menuViews.length > 0 || (drag?.header && drag.ids[0] !== EMPTY_PANE_ENTRY)) && <RunPanelMenu container={menuContainer} dropping={drag?.menu}
+    onMoveToHeader={(id) => moveButton(id, "window")} onPick={pickView} onPointerDownCapture={pressSide} ref={menuRef}
+    views={menuViews.map((id) => {
+      const tab = tabFor(id);
+      return { id, title: title(id), icon: icon(id), open: visible.includes(id), badge: tab && marker(tab, visible.includes(id)) };
+    })} />;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-app" data-docking="workspace">
     {actionsContainer ? createPortal(actions, actionsContainer) : actions}
+    {menu}
     {addition.dialog}
     {error && <p className="p-2 text-sm text-destructive" role="alert">{error}</p>}
     <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" ref={container}>
@@ -398,7 +374,7 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
       {tabs.map((tab) => [tab, workspaceTabPanelId(tab)] as const).filter(([, id]) => visited.includes(id) || visible.includes(id)).map(([tab, id]) => panel(id, <WorkspaceTabPanel Panel={tab.Panel} active={visible.includes(id)} navigation={navigation} selection={navigation.selectionFor(tab.id)} session={session} />))}
       {sideVisible && <>
         <div aria-hidden data-dock-frame className={cn(cardClass, "z-30 shadow-pop ring-1 ring-foreground/10", state.side.focused ? "border-primary/70" : "border-border")} style={sideRect} />
-        <div aria-label="Sidebar" className={cn(areaHeaderClass, "z-40 items-center")} data-dock-sidebar="flyout" style={headerRect(sideRect)} onFocusCapture={() => { if (!state.side.focused) update((current) => ({ ...current, side: { ...current.side, focused: true } })); }} onPointerDownCapture={pressSide} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
+        <div aria-label="Sidebar" className={cn(areaHeaderClass, "z-40 items-center")} data-dock-sidebar="flyout" style={headerRect(sideRect)} onFocusCapture={() => { if (!state.side.focused) update((current) => ({ ...current, side: { ...current.side, focused: true } })); }} onPointerDownCapture={pressSide}>
           <Button aria-label="Move sidebar window" className={cn(gripClass, "touch-none cursor-grab active:cursor-grabbing")} onPointerDown={(event) => startDrag(event, [sideTab!])} size="icon-xs" variant="ghost"><DockGrip /></Button>
           <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold" id={`dock-side-${encodeURIComponent(sideTab!)}`}>{title(sideTab!)}</span>
           {toolHeader(sideTab)}
@@ -406,30 +382,13 @@ export function DockWorkspace({ additions = [], apps, chat, chatIcon = <UsersIco
           <Button aria-label="Close sidebar" onClick={hideSide} size="icon-xs" variant="ghost"><XIcon /></Button>
         </div>
       </>}
-      {railWidth > 0 && <nav data-dock-rail aria-label="Sidebar tabs" className={cn(cardFrame, "absolute z-40 flex flex-col items-center gap-1 py-1", (railDrop || hit?.target?.kind === "bar") && "bg-primary/20 ring-2 ring-inset ring-primary")} style={railRect} onPointerEnter={holdSide} onPointerLeave={leaveSide}>
-        {sideButtons.map((id) => {
-          const tab = tabFor(id);
-          const active = visible.includes(id);
-          const pending = tab && pendingTabIds.includes(tab.id);
-          return <div className="relative flex" key={id}>
-            <DockButtonMenu destination="header" onMove={() => moveButton(id, "window")}>
-              <Button id={sideVisible && sideTab === id ? `dock-tab-${encodeURIComponent(id)}` : undefined} aria-controls={`dock-panel-${encodeURIComponent(id)}`} aria-label={title(id)} aria-description={pending ? "New activity" : undefined} aria-pressed={active} className="touch-none" data-dock-rail-button={id}
-                onClick={(event) => { if (event.detail === 0) sideClick(id); }} onPointerDown={(event) => startDrag(event, [id], () => sideClick(id), true)}
-                onPointerEnter={() => { holdSide(); if (!drag && !sidePressed.current) update((current) => transitionDockSide(current, { type: "hover", id })); }} size="icon" variant="ghost">
-                {icon(id)}
-              </Button>
-            </DockButtonMenu>
-            {tab && <RailBadge>{marker(tab, active)}</RailBadge>}
-          </div>;
-        })}
-      </nav>}
       {(drag || resizing) && <div className={cn("absolute inset-0 z-[90] touch-none", resizing ? (geometry.dividers.find(({ split }) => split.id === resizing)?.split.axis === "horizontal" ? "cursor-col-resize" : "cursor-row-resize") : "cursor-grabbing")} />}
       {drag && hit && <div aria-label="Docking guides" className="pointer-events-none absolute inset-0 z-[91]">
-        {(railDrop || hit.preview) && <div className="absolute rounded-lg border-2 border-primary bg-primary/20" data-dock-preview style={railDrop ? railRect : hit.target?.kind === "bar" ? (sideVisible && containsPoint(sideRect, drag.point) ? sideRect : railRect) : hit.preview} />}
+        {hit.preview && <div className="absolute rounded-lg border-2 border-primary bg-primary/20" data-dock-preview style={hit.preview} />}
         {hit.guides.map((guide, index) => {
-          const Icon = guideIcons[guide.target.kind === "bar" ? "center" : guide.target.side];
+          const Icon = guideIcons[guide.target.side];
           const selected = JSON.stringify(guide.target) === JSON.stringify(hit.target);
-          return <div aria-label={guide.label} className={cn(dropdownPanelStyle, "absolute grid place-items-center border-border-strong p-0", selected && "border-primary bg-primary text-primary-foreground")} data-dock-guide={guide.target.kind === "bar" ? "bar" : `${guide.target.kind}-${guide.target.side}`} key={index} style={guide.rect}><Icon className="size-4" /></div>;
+          return <div aria-label={guide.label} className={cn(dropdownPanelStyle, "absolute grid place-items-center border-border-strong p-0", selected && "border-primary bg-primary text-primary-foreground")} data-dock-guide={`${guide.target.kind}-${guide.target.side}`} key={index} style={guide.rect}><Icon className="size-4" /></div>;
         })}
         {drag.slot === undefined && <span className="absolute max-w-60 truncate rounded bg-primary px-2 py-1 text-sm text-primary-foreground" style={{ left: drag.point.x + 14, top: drag.point.y + 14 }}>{drag.ids.map(title).join(", ")}</span>}
       </div>}

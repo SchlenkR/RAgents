@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./docking-fixture";
+import { menuViews, moveViewToHeader, pickView, viewsButton } from "./views-menu.ts";
 
 const shots = join(tmpdir(), "ragents-browser-shots");
 const options = { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 120_000 };
@@ -265,8 +266,6 @@ test("browser header window buttons show grips, reorder by drag and keyboard, do
 
 test("the flyout button splits the largest window as a regular tool window by pointer and keyboard", options, async (context) => {
   const { errors, page, view, tab, panel, groups, box, dockOnto, savedLayout } = await prepare(context);
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
-  const files = rail.getByRole("button", { name: "Files", exact: true });
   const sidebar = page.locator("[data-dock-sidebar]");
   const move = page.getByRole("button", { name: "Move into layout", exact: true });
   const filesArea = groups.filter({ has: tab("Files") });
@@ -300,16 +299,15 @@ test("the flyout button splits the largest window as a regular tool window by po
     }
     assert.equal(await sidebar.count(), 0);
     assert.equal(await page.getByRole("separator", { name: "Resize sidebar", exact: true }).count(), 0);
-    assert.equal(await files.count(), 1, "moving the panel leaves its button in the rail");
-    assert.equal(await files.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(await menuViews(page), [["Files", true], ["Journal", false]], "moving the panel leaves its entry in the menu");
     assert.deepEqual((await savedLayout()).side, { tab: null, mode: "hidden", focused: false });
     return rect;
   };
 
-  await files.click();
+  await pickView(page, "Files");
   await sidebar.waitFor();
   assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout");
-  assert.deepEqual((await savedLayout()).root, original.root, "a rail click opens an overlay without inserting a window");
+  assert.deepEqual((await savedLayout()).root, original.root, "the menu opens an overlay without inserting a window");
   assert.equal(await groups.count(), 2);
   assert.equal(await move.getAttribute("aria-label"), "Move into layout");
   assert.equal(await move.getAttribute("aria-pressed"), null, "placing a window is an action");
@@ -337,7 +335,6 @@ test("the flyout button splits the largest window as a regular tool window by po
   assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout");
   assert.equal(await panel("Files").getByText("Files active", { exact: true }).isVisible(), true);
   assert.equal(await draft.inputValue(), "Kept tool draft");
-  assert.equal(await files.count(), 1);
   await move.focus();
   await page.keyboard.press("Space");
   await tab("Files").waitFor();
@@ -350,17 +347,18 @@ test("the flyout button splits the largest window as a regular tool window by po
 
   await filesArea.getByRole("button", { name: "Close Files", exact: true }).click();
   assert.equal(await groups.count(), 2);
-  assert.equal(await files.count(), 1);
-  assert.equal(await files.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(await menuViews(page), [["Files", false], ["Journal", false]]);
   assert.equal(await sidebar.count(), 0, "closing the regular window leaves the flyout closed");
-  await files.focus();
+  await viewsButton(page).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-run-menu-view") === "tool:files");
   await page.keyboard.press("Enter");
   await sidebar.waitFor();
-  assert.equal(await groups.count(), 2, "keyboard rail access opens the overlay");
-  await sidebar.hover();
-  await page.mouse.move(10, 100);
+  assert.equal(await groups.count(), 2, "keyboard access to the menu opens the overlay");
+  await page.mouse.click(10, 300);
   await sidebar.waitFor({ state: "hidden" });
-  await dockOnto(files, groups.filter({ has: tab("Chat") }), "edge-right");
+  await pickView(page, "Files");
+  await dockOnto(page.getByRole("button", { name: "Move sidebar window", exact: true }), groups.filter({ has: tab("Chat") }), "edge-right");
   assert.notDeepEqual(await assertPlacement(true), placed, "an explicit drag keeps the chosen outer placement");
   await dockOnto(tab("Files"), groups.filter({ has: tab("Chat") }), "group-center");
   assert.equal(await groups.count(), 2, "the placed tool can move and merge as an ordinary tab");
@@ -372,8 +370,6 @@ test("the flyout button splits the largest window as a regular tool window by po
 
 test("an obsolete saved sidebar mode reloads with the flyout closed and preserves the workspace", options, async (context) => {
   const { errors, page, tab, groups, savedLayout } = await prepare(context);
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
-  const files = rail.getByRole("button", { name: "Files", exact: true });
   const sidebar = page.locator("[data-dock-sidebar]");
 
   await page.evaluate(() => window.dockingFixture.setApps(["notes"]));
@@ -392,7 +388,7 @@ test("an obsolete saved sidebar mode reloads with the flyout closed and preserve
   assert.equal(await page.getByRole("alert").count(), 0);
   assert.equal(await groups.count(), 2);
   assert.deepEqual((await savedLayout()).root, original.root);
-  await files.click();
+  await pickView(page, "Files");
   await sidebar.waitFor();
   assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout");
   await page.getByRole("button", { name: "Move into layout", exact: true }).click();
@@ -575,13 +571,12 @@ test("run header buttons stay direct at every width and count, wrap, and reorder
 test("a workspace tab placed as a window defaults to a header window that opens, docks and closes like an app", options, async (context) => {
   const { errors, page, actions, view, drop, box, press, moveTo, dockOnto, tab, panel, groups, savedLayout } = await prepare(context, "?window");
   const order = () => actions.locator("[data-dock-window]").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
-  const railTools = () => rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+  const menuTools = async () => (await menuViews(page)).map(([name]) => name);
   const draft = page.getByRole("textbox", { name: "Preview draft" });
 
   await page.waitForFunction(() => document.querySelectorAll("[data-dock-group]").length === 2);
   assert.deepEqual(await order(), ["Chat", "Preview", "Notes", "Board"], "the window tab follows Chat and the apps join after it");
-  assert.deepEqual(await railTools(), ["Files", "Journal"], "the rail keeps only the sidebar tools");
+  assert.deepEqual(await menuTools(), ["Files", "Journal"], "the menu keeps only the sidebar tools");
   assert.equal(await view("Preview").getAttribute("aria-pressed"), "true", "like a first app it opens beside Chat");
   assert.equal(await panel("Preview").getByText("Preview active", { exact: true }).isVisible(), true);
   assert.equal(await view("Preview").locator('[data-slot="badge"]').textContent(), "2 checks", "its badge marks its header button");
@@ -594,7 +589,7 @@ test("a workspace tab placed as a window defaults to a header window that opens,
   await page.getByRole("button", { name: "Close Preview", exact: true }).click();
   await tab("Preview").waitFor({ state: "detached" });
   assert.equal(await view("Preview").getAttribute("aria-pressed"), "false");
-  assert.deepEqual(await railTools(), ["Files", "Journal"], "closing it does not move it into the rail");
+  assert.deepEqual(await menuTools(), ["Files", "Journal"], "closing it does not move it into the menu");
   assert.deepEqual((await savedLayout()).closed, ["tab:preview"]);
   await view("Preview").click();
   await tab("Preview").waitFor();
@@ -622,12 +617,12 @@ test("a workspace tab placed as a window defaults to a header window that opens,
   assert.deepEqual((await savedLayout()).order, ["tab:preview", "chat", "app:notes", "app:board"]);
 
   await press(tab("Preview"));
-  const railBox = await box(rail);
-  await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200, { steps: 8 });
-  assert.equal(await page.locator("[data-dock-preview]").count(), 0, "the rail is no drop target for a window");
+  await moveTo(viewsButton(page), 0.5);
+  assert.equal(await page.locator("[data-dock-preview]").count(), 0);
+  assert.equal(await page.locator('[data-run-menu="drop"]').count(), 0, "the menu is no drop target for a window");
   await page.mouse.up();
   await page.getByLabel("Docking guides", { exact: true }).waitFor({ state: "hidden" });
-  assert.deepEqual(await railTools(), ["Files", "Journal"]);
+  assert.deepEqual(await menuTools(), ["Files", "Journal"]);
   assert.equal(await groups.count(), 3);
   const chatArea = groups.filter({ has: tab("Chat") });
   await dockOnto(tab("Preview"), chatArea, "group-center");
@@ -641,7 +636,7 @@ test("a workspace tab placed as a window defaults to a header window that opens,
   assert.equal(await panel("Preview").getByText("Preview active", { exact: true }).isVisible(), true, "navigation.openTab opens the window");
   assert.equal(await tab("Preview").getAttribute("aria-selected"), "true");
 
-  await rail.getByRole("button", { name: "Files", exact: true }).click();
+  await pickView(page, "Files");
   await page.locator('[data-dock-sidebar="flyout"]').waitFor();
   assert.equal(await page.getByText("Files active", { exact: true }).isVisible(), true, "a sidebar tool still opens in the sidebar");
   await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
@@ -675,10 +670,9 @@ test("a narrow run header keeps a window tab and its badge directly reachable", 
   assert.deepEqual(errors, []);
 });
 
-test("browser button drags move between header slots and the rail while preserving panels, persistence, and reset", options, async (context) => {
+test("browser button drags move between header slots and into the menu while preserving panels, persistence, and reset", options, async (context) => {
   const { errors, page, actions, view, drop, press, moveTo, box, tab, panel, savedLayout } = await prepare(context, "?header&window");
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
-  const button = (name: string) => rail.getByRole("button", { name, exact: true });
+  const menuNames = async () => (await menuViews(page)).map(([name]) => name);
   const order = () => actions.locator("[data-dock-window]").evaluateAll((buttons) => buttons.map((element) => element.getAttribute("aria-label")));
   const samePanels = async (before: Awaited<ReturnType<typeof savedLayout>>) => {
     const after = await savedLayout();
@@ -691,13 +685,12 @@ test("browser button drags move between header slots and the rail while preservi
     await page.mouse.up();
     await drop.waitFor({ state: "hidden" });
   };
-  const intoRail = async (source: Locator) => {
+  const intoMenu = async (source: Locator) => {
     await press(source);
     const bounds = await box(source);
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height + 15, { steps: 4 });
-    const target = await box(rail);
-    await page.mouse.move(target.x + target.width / 2, target.y + target.height - 30, { steps: 8 });
-    await page.locator("[data-dock-preview]").waitFor();
+    await moveTo(viewsButton(page), 0.5);
+    await page.locator('[data-run-menu="drop"]').waitFor();
     await page.mouse.up();
     await page.getByLabel("Docking guides", { exact: true }).waitFor({ state: "hidden" });
   };
@@ -705,125 +698,116 @@ test("browser button drags move between header slots and the rail while preservi
   await page.waitForFunction(() => document.querySelectorAll("[data-dock-group]").length === 2);
   await page.getByRole("separator", { name: "Resize areas", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
-  await button("Files").click();
+  await pickView(page, "Files");
   await page.getByRole("button", { name: "Move into layout", exact: true }).click();
   await tab("Files").waitFor();
   await page.getByRole("textbox", { name: "Files draft" }).fill("Kept selection");
   const placed = await savedLayout();
-  await intoHeader(button("Files"), "Chat");
+  await moveViewToHeader(page, "Files");
+  assert.deepEqual(await order(), ["Chat", "Preview", "Notes", "Board", "Files"], "a view from the menu joins at the end");
+  assert.deepEqual(await menuNames(), ["Journal"]);
+  await intoHeader(view("Files"), "Chat");
   assert.deepEqual(await order(), ["Files", "Chat", "Preview", "Notes", "Board"]);
-  assert.equal(await button("Files").count(), 0);
   assert.equal(await view("Files").getAttribute("aria-pressed"), "true");
   assert.equal(await panel("Files").isVisible(), true);
   assert.equal(await page.getByRole("textbox", { name: "Files draft" }).inputValue(), "Kept selection");
   await samePanels(placed);
-  await intoRail(view("Files"));
-  await button("Files").waitFor();
+  await intoMenu(view("Files"));
+  assert.deepEqual(await menuNames(), ["Files", "Journal"]);
   await samePanels(placed);
   await page.getByRole("button", { name: "Close Files", exact: true }).click();
 
   const preview = await savedLayout();
-  await intoRail(view("Preview"));
-  await button("Preview").waitFor();
-  assert.equal(await panel("Preview").isVisible(), true, "moving an open window button leaves its docked panel open");
-  // The rail badge sits beside its icon-only button, on the button's corner.
-  const railBadge = rail.locator("div", { has: page.getByRole("button", { name: "Preview", exact: true }) }).locator('[data-slot="badge"]');
-  assert.equal(await railBadge.textContent(), "2 checks");
-  const badgeBox = await railBadge.boundingBox();
-  const previewBox = await button("Preview").boundingBox();
-  assert.ok(badgeBox && previewBox && badgeBox.x >= previewBox.x && badgeBox.x + badgeBox.width <= previewBox.x + previewBox.width && badgeBox.y >= previewBox.y && badgeBox.y + badgeBox.height <= previewBox.y + previewBox.height,
-    "the rail badge stays on its button");
-  await samePanels(preview);
   await page.evaluate(() => { document.documentElement.style.zoom = "1.3"; });
-  await intoHeader(button("Preview"), "Notes");
+  await intoMenu(view("Preview"));
+  assert.equal(await panel("Preview").isVisible(), true, "moving an open window button leaves its docked panel open");
+  assert.deepEqual(await menuViews(page), [["Preview2 checks", true], ["Files", false], ["Journal", false]]);
+  assert.equal(await page.locator('[data-run-menu] [data-slot="badge"]').textContent(), "2 checks", "the badge shows as a dot on the menu button");
+  await samePanels(preview);
+  await moveViewToHeader(page, "Preview");
+  await intoHeader(view("Preview"), "Notes");
   assert.deepEqual(await order(), ["Chat", "Preview", "Notes", "Board"], "insertion follows the pointer under zoom");
   await samePanels(preview);
   await page.evaluate(() => { document.documentElement.style.zoom = ""; });
 
-  await button("Files").click();
+  await pickView(page, "Files");
   await page.getByRole("button", { name: "Move into layout", exact: true }).click();
   await tab("Files").waitFor();
   await page.getByRole("button", { name: "Close Board", exact: true }).click();
   const closed = await savedLayout();
-  await intoRail(view("Board"));
-  await button("Board").waitFor();
+  await intoMenu(view("Board"));
   assert.equal(await panel("Board").isVisible(), false, "moving a closed button does not open its panel");
   await samePanels(closed);
-  await button("Board").hover();
+  await pickView(page, "Board");
   await panel("Board").waitFor();
-  const previewed = await savedLayout();
-  assert.deepEqual(previewed.root, closed.root, "hovering a closed rail entry only previews its panel");
-  await intoHeader(button("Board"), "Chat");
-  await page.mouse.move(10, 100);
+  assert.deepEqual((await savedLayout()).root, closed.root, "a closed app opens from the menu as a flyout");
+  await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
   await panel("Board").waitFor({ state: "hidden" });
-  assert.equal(await panel("Board").isVisible(), false);
-  await samePanels(previewed);
 
-  await intoHeader(button("Journal"), "Chat");
-  await intoHeader(button("Files"), "Reset layout", 0.5);
-  assert.equal(await rail.count(), 0, "the empty rail disappears outside a drag");
-  await intoRail(view("Notes"));
-  await button("Notes").waitFor();
+  for (const name of ["Board", "Journal", "Files"]) await moveViewToHeader(page, name);
+  assert.equal(await viewsButton(page).count(), 0, "the empty menu disappears outside a drag");
+  await intoMenu(view("Notes"));
   assert.equal(await panel("Notes").isVisible(), false, "a background tab stays in the background");
   const placements = (await savedLayout()).placements;
   await page.reload();
   await tab("Chat").waitFor();
-  await button("Notes").waitFor();
+  assert.deepEqual(await menuNames(), ["Notes"]);
   assert.deepEqual((await savedLayout()).placements["app:notes"], placements["app:notes"]);
   assert.equal(await view("Files").isVisible(), true);
   assert.equal(await view("Journal").isVisible(), true);
   await page.evaluate(() => window.dockingFixture.setRun("second"));
-  await button("Files").waitFor();
-  assert.equal(await view("Notes").isVisible(), true, "another run uses its plugin defaults");
+  await view("Notes").waitFor();
+  assert.deepEqual(await menuNames(), ["Files", "Journal"], "another run uses its plugin defaults");
   await page.evaluate(() => window.dockingFixture.setRun("first"));
-  await button("Notes").waitFor();
-  assert.equal(await view("Files").isVisible(), true, "returning to a run restores its choice");
+  await view("Files").waitFor();
+  assert.deepEqual(await menuNames(), ["Notes"], "returning to a run restores its choice");
   await view("Reset layout").click();
   assert.deepEqual(await order(), ["Chat", "Preview", "Notes"]);
-  assert.deepEqual(await rail.getByRole("button").evaluateAll((buttons) => buttons.map((element) => element.getAttribute("aria-label"))), ["Files", "Journal"]);
+  assert.deepEqual(await menuNames(), ["Files", "Journal"]);
   assert.equal((await savedLayout()).placements, undefined);
   assert.equal((await savedLayout()).order, undefined);
   assert.deepEqual(errors, []);
 });
 
-test("browser context menus move buttons in both directions by keyboard and pointer without opening or closing panels", options, async (context) => {
+test("header buttons move into the menu and back by keyboard and pointer without opening or closing panels", options, async (context) => {
   const { errors, page, view, panel, tab, savedLayout } = await prepare(context, "?header&window");
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
-  const button = (name: string) => rail.getByRole("button", { name, exact: true });
-  const menuMove = async (source: Locator, destination: "header" | "sidebar", keyboard = true) => {
+  const toMenu = async (source: Locator, keyboard = true) => {
     if (keyboard) {
       await source.focus();
       await page.keyboard.press("Shift+F10");
-      const item = page.getByRole("menuitem", { name: `Move to ${destination}`, exact: true });
-      await item.waitFor();
+      await page.getByRole("menuitem", { name: "Move to menu", exact: true }).waitFor();
       await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "menuitem");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
     } else {
       await source.click({ button: "right" });
-      await page.getByRole("menuitem", { name: `Move to ${destination}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Move to menu", exact: true }).click();
     }
     await page.getByRole("menu").waitFor({ state: "hidden" });
   };
 
   await page.waitForFunction(() => document.querySelectorAll("[data-dock-group]").length === 2);
   const hidden = await savedLayout();
-  await menuMove(button("Files"), "header");
+  await viewsButton(page).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-run-menu-view") === "tool:files");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Move Files to header");
+  await page.keyboard.press("Enter");
   await view("Files").waitFor();
   await page.waitForFunction(() => document.activeElement?.getAttribute("data-dock-window") === "tool:files");
   assert.deepEqual((await savedLayout()).root, hidden.root);
   assert.deepEqual((await savedLayout()).side, hidden.side);
   assert.equal(await page.getByRole("tabpanel", { name: "Files", exact: true }).count(), 0, "the hidden tool stays hidden");
-  await menuMove(view("Files"), "sidebar");
-  await button("Files").waitFor();
-  await page.waitForFunction(() => document.activeElement?.getAttribute("data-dock-rail-button") === "tool:files");
+  await toMenu(view("Files"));
+  await view("Files").waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Views");
   assert.deepEqual((await savedLayout()).side, hidden.side);
 
-  await menuMove(view("Notes"), "sidebar");
-  await button("Notes").waitFor();
+  await toMenu(view("Notes"));
   assert.deepEqual((await savedLayout()).root, hidden.root);
   assert.equal(await panel("Notes").isVisible(), false, "the background app stays in its tab");
-  await menuMove(button("Notes"), "header");
+  await moveViewToHeader(page, "Notes");
   assert.deepEqual((await savedLayout()).root, hidden.root);
 
   await view("Notes").focus();
@@ -835,9 +819,9 @@ test("browser context menus move buttons in both directions by keyboard and poin
   await page.waitForFunction((element) => typeof Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity") === "number", frame);
   const identity = await frame!.evaluate((element) => Reflect.get((element as HTMLIFrameElement).contentWindow!, "identity"));
   const mounts = await page.evaluate(() => window.dockingFixture.mounts.notes);
-  await menuMove(view("Notes"), "sidebar");
+  await toMenu(view("Notes"));
   assert.equal(await notes.isVisible(), true);
-  await menuMove(button("Notes"), "header");
+  await moveViewToHeader(page, "Notes");
   assert.equal(await notes.getByRole("textbox", { name: "App draft", exact: true }).inputValue(), "App draft survives");
   assert.equal(await notes.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft", exact: true }).inputValue(), "Frame draft survives");
   assert.equal(await notes.locator('iframe[aria-label="App frame"]').evaluate((element, original) => element === original, frame), true);
@@ -846,18 +830,18 @@ test("browser context menus move buttons in both directions by keyboard and poin
 
   await tab("Preview").click();
   await page.getByRole("textbox", { name: "Preview draft" }).fill("Kept draft");
-  await menuMove(view("Preview"), "sidebar", false);
+  await toMenu(view("Preview"), false);
   assert.equal(await panel("Preview").isVisible(), true);
-  await menuMove(button("Preview"), "header", false);
+  await moveViewToHeader(page, "Preview");
   assert.equal(await page.getByRole("textbox", { name: "Preview draft" }).inputValue(), "Kept draft");
   assert.equal(await panel("Preview").isVisible(), true);
-  await menuMove(view("Chat"), "sidebar");
+  await toMenu(view("Chat"));
   assert.equal(await panel("Chat").isVisible(), true, "Chat uses the same placement path");
   await view("Reset layout").click();
   assert.equal((await savedLayout()).placements, undefined);
   assert.equal(await view("Chat").isVisible(), true);
   assert.equal(await view("Preview").isVisible(), true);
-  assert.equal(await button("Preview").count(), 0);
+  assert.deepEqual((await menuViews(page)).map(([name]) => name), ["Files", "Journal"]);
   assert.deepEqual(errors, []);
 });
 

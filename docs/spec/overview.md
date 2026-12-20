@@ -344,7 +344,7 @@ used for it. Code terms appear in names, methods, and contracts.
 | copy of a run up to a point in time (concept) | run fork | `forkRun` | run template |
 | files and executor of a run | workspace | `workspace` | working folder, workspace for panels |
 | signed-in machine or VS Code window | workstation | `WorkspaceClient` | workspace for the machine |
-| inspection rail next to the selected content | tab bar | `workspaceTabs` | right workspace, right panel |
+| menu with the views of a run at the right end of its header | views menu | `workspaceTabs` | inspection rail, tab bar, right workspace, right panel |
 | selectable remote server or local profile in VS Code | environment | `Connection` | target |
 | chat of a user across all of their runs on one server | global coordinator | plugin `ragents.overseer` | parent coordinator, overseer |
 | file `ragents.config.<name>.ts` | profile | `PRODUCT_PROFILE` | application profile, product profile |

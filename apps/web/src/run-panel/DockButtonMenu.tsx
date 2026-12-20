@@ -3,9 +3,8 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { DropdownMenuItem } from "../ui";
 import { dropdownPanelStyle } from "@ragents/ui/ui/dropdown-panel.ts";
 
-export function DockButtonMenu({ children, destination, onMove }: {
+export function DockButtonMenu({ children, onMove }: {
   children: ReactElement;
-  destination: "header" | "sidebar";
   onMove: () => void;
 }) {
   const popup = useRef<HTMLDivElement>(null);
@@ -20,7 +19,7 @@ export function DockButtonMenu({ children, destination, onMove }: {
     <ContextMenu.Portal>
       <ContextMenu.Positioner className="z-[110] outline-none">
         <ContextMenu.Popup className={`${dropdownPanelStyle} flex min-w-32 flex-col outline-none`} ref={popup}>
-          <DropdownMenuItem onClick={onMove}>Move to {destination}</DropdownMenuItem>
+          <DropdownMenuItem onClick={onMove}>Move to menu</DropdownMenuItem>
         </ContextMenu.Popup>
       </ContextMenu.Positioner>
     </ContextMenu.Portal>

@@ -8,17 +8,9 @@ import { build } from "esbuild";
 import { chromium, type Locator } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./docking-fixture";
+import { menuViews, pickView, viewsButton } from "./views-menu.ts";
 
 const defaultSideWidth = 630;
-const contrast = (first: string, second: string) => {
-  const luminance = (color: string) => {
-    const channels = color.match(/[\d.]+/g)!.slice(0, 3).map((value) => Number(value) / 255);
-    const [red, green, blue] = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-    return red * 0.2126 + green * 0.7152 + blue * 0.0722;
-  };
-  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-  return (light + 0.05) / (dark + 0.05);
-};
 const browserOnly = { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 120_000 };
 
 async function fixturePage(context: test.TestContext) {
@@ -207,9 +199,8 @@ test("a dialog opened from the sidebar flyout keeps the flyout and loads while t
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
   const sidebar = page.locator("[data-dock-sidebar]");
-  await rail.getByRole("button", { name: "Journal", exact: true }).hover();
+  await pickView(page, "Journal");
   await sidebar.waitFor();
   await page.getByRole("button", { name: "Open details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Journal details" });
@@ -218,16 +209,17 @@ test("a dialog opened from the sidebar flyout keeps the flyout and loads while t
   assert.ok(bounds);
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 4 });
   await page.waitForTimeout(1000);
-  assert.equal(await sidebar.isVisible(), true, "an open modal dialog holds the hover flyout open");
+  assert.equal(await sidebar.isVisible(), true, "an open modal dialog holds the flyout open");
   assert.equal(await dialog.getByText("Details loaded", { exact: true }).isVisible(), true, "the dialog's request completes");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  assert.equal(await sidebar.isVisible(), true, "Escape closes only the dialog");
   await page.mouse.click(10, 100);
   await sidebar.waitFor({ state: "hidden" });
   assert.deepEqual(errors, []);
 });
 
-test("browser docking preserves frames and drafts through split, merge, close, maximize, rail and catalog changes", browserOnly, async (context) => {
+test("browser docking preserves frames and drafts through split, merge, close, maximize, menu and catalog changes", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
   const shots = join(tmpdir(), "ragents-browser-shots");
   await mkdir(shots, { recursive: true });
@@ -237,7 +229,6 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   await page.goto(url);
   const tab = (name: string) => page.getByRole("tab", { name, exact: true });
   const groups = page.locator("[data-dock-group]");
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
   const sidebar = page.locator("[data-dock-sidebar]");
   const actions = page.getByRole("group", { name: "Layout actions" });
   const view = (name: string) => actions.getByRole("button", { name, exact: true });
@@ -404,45 +395,51 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   assert.equal(await page.frameLocator('iframe[aria-label="App frame"]').getByRole("textbox", { name: "Frame draft" }).inputValue(), "Inside frame");
   assert.equal(await page.evaluate(() => window.dockingFixture.mounts.notes), 1);
 
-  await rail.getByRole("button", { name: "Files", exact: true }).hover();
+  assert.deepEqual(await menuViews(page), [["Files", false], ["Journal", false]]);
+  await pickView(page, "Files");
   assert.equal(await page.getByRole("tooltip").count(), 0);
-  assert.equal(await rail.getByRole("button", { name: "Files", exact: true }).getAttribute("title"), null);
+  assert.equal(await viewsButton(page).getAttribute("title"), null);
   await sidebar.waitFor();
+  assert.deepEqual(await menuViews(page), [["Files", true], ["Journal", false]]);
+  assert.equal(await sidebar.isVisible(), true, "Escape closes only the menu");
   assert.equal(Math.round((await box(page.locator("[data-dock-frame]"))).width), defaultSideWidth);
-  const cornerRadius = await page.evaluate(() => `${parseFloat(getComputedStyle(document.documentElement).fontSize) / 2}px`);
+  const cornerRadius = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--radius").trim());
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
-    for (const card of [page.locator("[data-dock-card]").first(), rail, page.locator("[data-dock-frame]")]) {
+    for (const card of [page.locator("[data-dock-card]").first(), page.locator("[data-dock-frame]")]) {
       const style = await card.evaluate((element) => {
         const computed = getComputedStyle(element);
         return { border: computed.borderLeftWidth, radius: computed.borderTopLeftRadius };
       });
       assert.equal(style.border, "1px");
-      assert.equal(style.radius, cornerRadius, "rounded corners follow the root font size");
+      assert.equal(style.radius, cornerRadius, "rounded corners follow the corner setting");
     }
     const frameStyle = await page.locator("[data-dock-frame]").evaluate((element) => {
       const style = getComputedStyle(element);
       return { shadow: style.boxShadow, radius: style.borderTopLeftRadius, background: style.backgroundColor };
     });
-    assert.ok(visibleShadow(frameStyle.shadow), `the hover flyout casts a shadow in the ${theme} theme`);
+    assert.ok(visibleShadow(frameStyle.shadow), `the flyout casts a shadow in the ${theme} theme`);
     assert.notEqual(frameStyle.radius, "0px");
     assert.notEqual(frameStyle.background, "rgba(0, 0, 0, 0)");
   }
   await page.mouse.move(10, 100);
-  await sidebar.waitFor({ state: "hidden" });
+  await page.waitForTimeout(400);
+  assert.equal(await sidebar.isVisible(), true, "the flyout stays open while the pointer is elsewhere");
   assert.equal(await page.getByRole("separator", { name: "Resize sidebar", exact: true }).count(), 0);
+  await pickView(page, "Files");
+  await sidebar.waitFor({ state: "hidden" });
   {
-    await rail.getByRole("button", { name: "Files", exact: true }).hover();
+    await pickView(page, "Files");
     await sidebar.waitFor();
     const handle = page.getByRole("button", { name: "Move sidebar window", exact: true });
     const rect = await box(handle);
     await page.mouse.move(rect.x + rect.width / 2, rect.y + 12);
     await page.mouse.down();
     await page.waitForTimeout(400);
-    assert.equal(await sidebar.isVisible(), true, "a pressed grip holds the hover flyout open");
+    assert.equal(await sidebar.isVisible(), true, "a pressed grip keeps the flyout open");
     await page.mouse.up();
     await page.waitForTimeout(400);
-    assert.equal(await sidebar.isVisible(), true, "a plain grip press stays open while the pointer remains on it");
+    assert.equal(await sidebar.isVisible(), true, "a plain grip press keeps it open");
     assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout");
     await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
     await page.mouse.move(10, 100);
@@ -452,17 +449,10 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   await dropGuide("group-center");
   await tab("Notes").click();
   const beforeFlyout = (await box(page.locator('[data-dock-panel="app:notes"]'))).width;
-  await rail.getByRole("button", { name: "Files", exact: true }).click();
-  const filesButton = rail.getByRole("button", { name: "Files", exact: true });
-  assert.equal(await filesButton.evaluate((element) => element.matches(":focus")), true, "pointer selection retains native focus");
-  assert.equal(await filesButton.evaluate((element) => element.matches(":focus-visible")), false, "pointer selection does not show keyboard focus");
-  const pressedRail = await filesButton.evaluate((element) => ({ border: getComputedStyle(element).borderWidth, fill: getComputedStyle(element).backgroundColor,
-    rail: getComputedStyle(element.closest("[data-dock-rail]")!).backgroundColor }));
-  assert.equal(pressedRail.border, "0px", "a pressed rail button has the shared icon-only look without a border");
-  assert.ok(contrast(pressedRail.fill, pressedRail.rail) >= 1.15, `a pressed rail button's fill stands out from the rail (${pressedRail.fill} on ${pressedRail.rail})`);
-  assert.equal(visibleShadow(await filesButton.evaluate((element) => getComputedStyle(element).boxShadow)), false, "rail selection stays flat");
+  await pickView(page, "Files");
+  await sidebar.waitFor();
   assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout");
-  assert.equal(await groups.count(), 1, "a rail click keeps the panel in the overlay");
+  assert.equal(await groups.count(), 1, "the menu keeps the panel in the overlay");
   const moveIntoLayout = page.getByRole("button", { name: "Move into layout", exact: true });
   assert.equal(await moveIntoLayout.getAttribute("aria-label"), "Move into layout");
   assert.equal(await moveIntoLayout.getAttribute("aria-pressed"), null);
@@ -480,39 +470,37 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   await screenshot("moved-into-layout");
   await page.getByRole("button", { name: "Close Files", exact: true }).click();
   assert.equal(await groups.count(), 1);
-  assert.equal(await filesButton.count(), 1, "closing the window keeps its rail button");
+  assert.deepEqual(await menuViews(page), [["Files", false], ["Journal", false]], "closing the window keeps its menu entry");
   assert.equal((await box(page.locator('[data-dock-panel="app:notes"]'))).width, beforeFlyout);
-  await filesButton.hover();
+  await pickView(page, "Files");
   await sidebar.waitFor();
   assert.equal(await page.getByRole("textbox", { name: "Files draft" }).inputValue(), "File selection");
-  await rail.getByRole("button", { name: "Journal", exact: true }).click();
+  await pickView(page, "Journal");
   await page.getByText("Journal active", { exact: true }).waitFor();
   assert.equal(await groups.count(), 1);
   assert.equal(Math.round((await box(page.locator("[data-dock-frame]"))).width), defaultSideWidth);
   await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
   assert.equal((await box(page.locator('[data-dock-panel="app:notes"]'))).width, beforeFlyout);
   await sidebar.waitFor({ state: "hidden" });
-  await rail.getByRole("button", { name: "Journal", exact: true }).hover();
+  await pickView(page, "Journal");
   await sidebar.waitFor();
-  await screenshot("hover");
+  await screenshot("flyout");
   await startDrag(page.getByRole("button", { name: "Move sidebar window", exact: true }), groups.first());
   await dropGuide("group-left");
   await screenshot("split-left");
-  assert.equal(await rail.getByRole("button", { name: "Journal", exact: true }).count(), 1, "docking a panel preserves its button placement");
+  assert.deepEqual(await menuViews(page), [["Files", false], ["Journal", true]], "docking a panel preserves its menu entry");
   assert.equal(await groups.count(), 2);
   await page.getByRole("button", { name: "Return Journal to sidebar", exact: true }).click();
-  await rail.getByRole("button", { name: "Journal", exact: true }).waitFor();
   assert.equal(await groups.count(), 1);
-  assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout", "Return to sidebar opens a focused preview");
+  assert.equal(await sidebar.getAttribute("data-dock-sidebar"), "flyout", "Return to sidebar opens the flyout");
   assert.equal(await page.getByText("Journal active", { exact: true }).isVisible(), true);
-  await startDrag(rail.getByRole("button", { name: "Files", exact: true }), groups.first());
+  await pickView(page, "Files");
+  await sidebar.waitFor();
+  await startDrag(page.getByRole("button", { name: "Move sidebar window", exact: true }), groups.first());
   await dropGuide("group-center");
   assert.equal(await page.getByRole("textbox", { name: "Files draft" }).inputValue(), "File selection");
-  await startDrag(tab("Files"), groups.first());
-  const railBox = await box(rail);
-  await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
-  await page.mouse.up();
-  await rail.getByRole("button", { name: "Files", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Close Files", exact: true }).click();
+  await tab("Files").waitFor({ state: "hidden" });
   assert.equal(await page.getByRole("button", { name: "Close area", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Close Notes", exact: true }).click();
   await page.getByRole("button", { name: "Close Chat", exact: true }).click();
@@ -553,34 +541,32 @@ test("browser docking preserves frames and drafts through split, merge, close, m
   assert.equal(await groups.count(), 1);
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   assert.equal(await tab("Chat").isVisible(), true);
-  await rail.getByRole("button", { name: "Files", exact: true }).click();
+  await pickView(page, "Files");
   await page.getByRole("button", { name: "Move into layout", exact: true }).click();
   await tab("Files").waitFor();
   await page.reload();
   await tab("Files").waitFor();
   assert.equal(await groups.count(), 3, "the tool survives reload and the available Notes window opens beside it");
   assert.equal(await sidebar.count(), 0);
-  await rail.getByRole("button", { name: "Files", exact: true }).click();
-  assert.equal(await sidebar.count(), 0, "a docked tool's rail button selects its window");
+  await pickView(page, "Files");
+  assert.equal(await sidebar.count(), 0, "a docked tool's menu entry selects its window");
   await page.getByRole("button", { name: "Close Files", exact: true }).click();
-  await page.mouse.move(10, 100);
-  await rail.getByRole("button", { name: "Files", exact: true }).hover();
+  await pickView(page, "Files");
   await sidebar.waitFor();
   await page.getByRole("textbox", { name: "Files draft" }).click();
-  await page.mouse.move(10, 100);
+  await page.getByRole("textbox", { name: "Chat draft" }).click({ position: { x: 5, y: 5 } });
   await sidebar.waitFor({ state: "hidden" });
-  await rail.getByRole("button", { name: "Files", exact: true }).hover();
+  await pickView(page, "Files");
   await sidebar.waitFor();
   const savedSides = await page.evaluate(() => Object.entries(localStorage)
     .filter(([key]) => key.startsWith("ragents.docking:"))
     .map(([, value]) => JSON.parse(value).side));
   assert.ok(savedSides.length > 0);
-  assert.ok(savedSides.every((side) => side.mode === "hidden"), "hover previews are never persisted");
+  assert.ok(savedSides.every((side) => side.mode === "hidden"), "an open flyout is never persisted");
   assert.ok(savedSides.every((side) => !Object.hasOwn(side, "width")), "sidebar width is not stored");
-  await page.mouse.move(10, 100);
   await page.reload();
   await tab("Chat").waitFor();
-  assert.equal(await sidebar.count(), 0, "hover previews do not survive reload");
+  assert.equal(await sidebar.count(), 0, "the flyout does not survive reload");
   assert.deepEqual(errors, []);
 });
 

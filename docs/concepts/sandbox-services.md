@@ -10,7 +10,7 @@ Linux uses a relay per launch through Unix sockets to the server's loopback; mac
 named inbound loopback bindings. The grant lasts only until that command ends and intentionally
 allows all local callers to reach those ports. This implements explicit plugin publication,
 not automatic discovery of arbitrary `bash` background services, one shared namespace per run,
-or forwarding and rail ownership for namespace listeners. The broader proposal below remains open.
+or forwarding and process ownership for namespace listeners. The broader proposal below remains open.
 
 Explicit outbound TCP targets are also implemented for managed launches through
 `commands.tcpEndpoints` and `commands.run.forwardTcp` in `spec/plugins.md`. Their loopback
@@ -29,7 +29,7 @@ bubblewrap 0.8.0, macOS with Seatbelt. A Node service listens on `127.0.0.1:<por
   network allowlist", with an explicit `127.0.0.1:<port>` entry "Bad Gateway", because the proxy
   dials the server's loopback. When the command ends, the service ends too, also when started
   detached in its own session: the PID namespace ends (bwrap with `--unshare-net` alone keeps such
-  a child). While the command runs, the rail lists the service without a port, because the process
+  a child). While the command runs, the Processes view lists the service without a port, because the process
   table reads listeners from the executor's `/proc/net/tcp` while the socket is only in
   `/proc/<pid>/net/tcp`, and lists the sandbox's inner bwrap, its shell, and two socat relays as
   background processes (`--new-session`). Forwarding fails with `forward-port-unknown`, the browser
@@ -38,7 +38,7 @@ bubblewrap 0.8.0, macOS with Seatbelt. A Node service listens on `127.0.0.1:<por
   library's `allowLocalBinding`; `listen` fails with `EPERM`.
 - Both: `nohup cmd &` ends with the process group of its call anyway; only a detached start, and
   since 03.10.2026 `bash` with `run_in_background`, can outlive a call. With the sandbox off, such a
-  service survives on Linux and all four paths work: the rail shows `127.0.0.1:<port>`, a later
+  service survives on Linux and all four paths work: the Processes view shows `127.0.0.1:<port>`, a later
   `bash` reaches it, forwarding answers 200,
   `browser_navigate` loads it. On macOS the same holds with `allowLocalBinding: true` set by hand,
   except that a later `bash` needs `curl --noproxy '*'`.
@@ -49,7 +49,7 @@ showcase walkthrough "Open a short-lived local preview" cannot pass. Workstation
 ## Goal
 
 A service a run starts detached on the server keeps running until it ends or the run stops. The
-rail shows its port, later processes of the same run reach it on `127.0.0.1:<port>` with a plain
+Processes view shows its port, later processes of the same run reach it on `127.0.0.1:<port>` with a plain
 `curl`, and forwarding and the run's browser open it. Other runs and the server's other loopback
 ports stay unreachable, and the allowlist for everything else stays.
 
@@ -64,7 +64,7 @@ ports stay unreachable, and the allowlist for everything else stays.
   `127.0.0.1:<port>` inside. `processes.forward` dials through it; `ProcessSandbox` gets a
   `connect(port)` for that, and without a sandbox the module keeps dialing loopback.
 - The Linux process table reads listeners from `/proc/<pid>/net/tcp` and `tcp6` of each marked
-  process. Agent, bridge, and relays carry no run marker and stay out of the rail.
+  process. Agent, bridge, and relays carry no run marker and stay out of the Processes view.
 - `NO_PROXY` lists loopback, so a plain `curl` to a service stays inside; the own server gets a
   relay inside that tunnels through the proxy (socat `PROXY:`), so its calls stay filtered.
 - Browser, two options. Chrome starts through the agent inside the run's namespace with the proxy
@@ -114,7 +114,7 @@ their own folder rules) and local ports as a per-call option.
 
 `bash` with `run_in_background` starts a service in its own bwrap that lives as long as the
 service, without explicit publication; automatic discovery would expose its ports as Unix sockets
-in the run storage for forwarding, browser, and rail, and the host would start relays from
+in the run storage for forwarding, browser, and Processes view, and the host would start relays from
 `127.0.0.1:<port>` to these sockets in every later command it wraps. No library change, but every
 service is an island: a frontend reaches its API only through relays that exist before its command
 starts, and ports that appear during a command are not relayed into it.
@@ -128,6 +128,6 @@ starts, and ports that appear during a command are not relayed into it.
 ## Acceptance
 
 On Linux and macOS with the sandbox on: a service started with `run_in_background` keeps
-running, its port appears in the rail, a second `bash` call reaches it with a plain `curl`,
+running, its port appears in the Processes view, a second `bash` call reaches it with a plain `curl`,
 `processes.forward` answers 200, and `browser_navigate` loads it; another run does not reach it,
 the server's other loopback ports stay blocked, and the run's stop ends it.

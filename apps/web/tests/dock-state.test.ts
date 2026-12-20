@@ -42,7 +42,6 @@ test("a dragged view joins only on a valid drop and keeps one window across move
   const id = viewPanelId("actor:worker");
   const add = (current: DockState, target: DockTarget) => addDockView(current, id, target, placement(current), () => `node-${++serial}`);
   assert.equal(add(state, { kind: "group", group: "missing", side: "center" }), state);
-  assert.equal(add(state, { kind: "bar" }), state);
   const split = add(state, { kind: "group", group: "main", side: "right" });
   assert.deepEqual(split.known, ["chat", id]);
   assert.deepEqual(dockGroups(split.root).map((entry) => entry.tabs), [["chat"], [id]]);
@@ -285,24 +284,23 @@ test("explicitly closing an empty area returns its space to its neighbour", () =
   roundtrip(closed);
 });
 
-test("returning tools to the bar rejects mixed document drags and clears the flyout", () => {
-  const preview = transitionDockSide(initial(), { type: "hover", id: "tool:files" });
+test("docking tools clears the flyout, and closing their windows returns them to the bar", () => {
+  const preview = transitionDockSide(initial(), { type: "open", id: "tool:files" });
   const docked = move(preview, ["tool:files", "tool:journal"], { kind: "edge", side: "right" });
   assert.deepEqual(docked.bar, []);
   assert.equal(docked.side.tab, null);
   assert.equal(docked.side.mode, "hidden");
-  assert.equal(move(docked, ["chat", "tool:files"], { kind: "bar" }), docked);
-  const returned = move(docked, ["tool:files", "tool:journal"], { kind: "bar" });
+  const returned = closeDockPanels(docked, ["tool:files", "tool:journal"]);
   assert.equal(dockGroups(returned.root).length, 1);
   assert.deepEqual(returned.bar, ["tool:files", "tool:journal"]);
   roundtrip(returned);
 });
 
 test("opening another sidebar view switches the flyout without changing the tree", () => {
-  const preview = transitionDockSide(initial(), { type: "hover", id: "tool:files" });
+  const preview = transitionDockSide(initial(), { type: "open", id: "tool:files" });
   const switched = selectDockPanel(preview, "tool:journal");
   assert.equal(switched.root, preview.root);
-  assert.equal(switched.side.mode, "hover-preview");
+  assert.equal(switched.side.mode, "open");
   assert.equal(activeDockTool(switched), "journal");
   roundtrip(switched);
 });
@@ -397,7 +395,7 @@ test("a layout gives the app area away while its apps are missing and restores i
   assert.equal(missing, split);
   assert.equal(visibleDockState(missing, ["chat"], true).root.kind, "group");
   assert.deepEqual(visibleDockState(missing, ["chat", "app:notes"], true).root, split.root);
-  const preview = transitionDockSide(initial(), { type: "hover", id: "tool:files" });
+  const preview = transitionDockSide(initial(), { type: "open", id: "tool:files" });
   assert.deepEqual(visibleDockState(preview, ["chat", "tool:journal"], true).side, initial().side, "a missing tool closes its flyout only in the view");
   assert.deepEqual(visibleDockState(preview, ["chat", "tool:files"], true).side, preview.side);
 });
@@ -406,7 +404,7 @@ test("catalog changes preserve sizes, empty areas, closed apps and the flyout", 
   const split = move(initial(), ["chat", "app:notes", "app:board"], { kind: "group", group: "main", side: "left" });
   const resized = resizeDockSplit(split, split.root.id, 0.7);
   const closed = closeDockPanels(resized, ["app:notes"]);
-  const preview = transitionDockSide(closed, { type: "hover", id: "tool:files" });
+  const preview = transitionDockSide(closed, { type: "open", id: "tool:files" });
   const next = reconcileDockState(preview, ["chat", "app:notes", "app:board", "app:new"], ["tool:files", "tool:journal"]);
   assert.equal(next.root.kind === "split" && next.root.ratio, 0.7);
   assert.deepEqual(next.closed, ["app:notes"]);
@@ -419,7 +417,7 @@ test("catalog changes preserve sizes, empty areas, closed apps and the flyout", 
 test("layout storage rejects corrupt trees, duplicated panels and invalid side settings", () => {
   roundtrip(initial());
   for (const patch of [ { version: 2 }, { root: null }, { focused: "missing" }, { maximized: "missing" }, { closed: ["chat"] },
-    { side: { tab: "tool:missing", mode: "hover-preview", focused: true } },
+    { side: { tab: "tool:missing", mode: "open", focused: true } },
     { side: { tab: "tool:files", mode: "hidden", focused: false } },
     { side: { tab: null, mode: "hidden", focused: true } },
     { side: { tab: null, focused: false } },
@@ -452,24 +450,22 @@ test("geometry conserves workspace space, separates dividers, and maximizes with
   assert.equal(resized.root.kind === "split" && resized.root.ratio, 0.9);
 });
 
-test("hit testing distinguishes compass, outer guides, strip merging, bar returns and invalid drops", () => {
+test("hit testing distinguishes compass, outer guides, strip merging, the covering flyout and invalid drops", () => {
   const rect = { left: 0, top: 0, width: 900, height: 600 };
-  const bar = { left: 900, top: 0, width: 36, height: 600 };
   const groups = dockGeometry(initial().root, rect, null).groups;
   const guides = dockingGuides(rect, groups[0]);
   assert.equal(guides.length, 9);
   for (const guide of guides) {
-    const hit = dockHitTest({ x: guide.rect.left + 15, y: guide.rect.top + 15 }, rect, groups, bar, false);
+    const hit = dockHitTest({ x: guide.rect.left + 15, y: guide.rect.top + 15 }, rect, groups);
     assert.deepEqual(hit.target, guide.target);
     assert.ok(hit.preview);
   }
-  assert.deepEqual(dockHitTest({ x: 100, y: 10 }, rect, groups, bar, false).target, { kind: "group", group: "main", side: "center" });
-  assert.deepEqual(dockHitTest({ x: 910, y: 200 }, rect, groups, bar, true).target, { kind: "bar" });
-  assert.equal(dockHitTest({ x: 910, y: 200 }, rect, groups, bar, false).target, undefined);
-  assert.equal(dockHitTest({ x: 100, y: 100 }, rect, groups, bar, false).target, undefined);
-  const flyout = { left: 300, top: 0, width: 636, height: 600 };
-  for (const guide of guides) assert.deepEqual(dockHitTest({ x: guide.rect.left + 15, y: guide.rect.top + 15 }, rect, groups, flyout, true).target, guide.target);
-  assert.deepEqual(dockHitTest({ x: 700, y: 100 }, rect, groups, flyout, true).target, { kind: "bar" });
+  assert.deepEqual(dockHitTest({ x: 100, y: 10 }, rect, groups).target, { kind: "group", group: "main", side: "center" });
+  assert.equal(dockHitTest({ x: 910, y: 200 }, rect, groups).target, undefined);
+  assert.equal(dockHitTest({ x: 100, y: 100 }, rect, groups).target, undefined);
+  const flyout = { left: 300, top: 0, width: 600, height: 600 };
+  for (const guide of guides) assert.deepEqual(dockHitTest({ x: guide.rect.left + 15, y: guide.rect.top + 15 }, rect, groups, flyout).target, guide.target);
+  assert.equal(dockHitTest({ x: 700, y: 10 }, rect, groups, flyout).target, undefined, "the flyout hides the tab strip below it");
   for (const side of ["left", "right", "top", "bottom"] as const) {
     const split = move(initial(), ["app:notes"], { kind: "edge", side });
     const actual = dockGeometry(split.root, rect, null).groups.find(({ group }) => group.tabs.includes("app:notes"))!.rect;
@@ -491,44 +487,34 @@ test("arbitrary sequences of close, move, select, resize, placement and reconcil
       case 3: state = resizeDockSplit(state, state.root.id, (i % 10) / 10); break;
       case 4: state = i % 3 ? reconcileDockState(state, ["chat", "app:notes", "app:board"], ["tool:files", "tool:journal"]) : reconcileDockState(state, ["chat", "app:board"], ["tool:journal"]); break;
       case 5: state = moveDockButton(state, id, i % 2 ? "sidebar" : "window"); break;
-      case 6: state = transitionDockSide(state, { type: "click", id }); break;
+      case 6: state = transitionDockSide(state, { type: "open", id }); break;
     }
     roundtrip(state);
   }
 });
 
 
-test("sidebar transitions keep flyouts transient for hover, click and navigation", () => {
+test("a flyout opens, switches and closes without a second step", () => {
   let state = initial();
   const act = (action: Parameters<typeof transitionDockSide>[1]) => {
     state = transitionDockSide(state, action);
     roundtrip(state);
-    return state.side.mode;
+    return [state.side.mode, state.side.tab];
   };
-  assert.equal(act({ type: "hover", id: "tool:files" }), "hover-preview");
-  assert.equal(act({ type: "leave" }), "hidden");
-  assert.equal(act({ type: "hover", id: "tool:files" }), "hover-preview");
-  assert.equal(act({ type: "click", id: "tool:files" }), "hover-preview");
-  assert.equal(act({ type: "leave" }), "hidden");
-  assert.equal(act({ type: "hover", id: "tool:journal" }), "hover-preview");
-  assert.equal(state.side.tab, "tool:journal");
-  assert.equal(act({ type: "click", id: "tool:journal" }), "hover-preview");
-  assert.equal(state.side.tab, "tool:journal");
-  assert.equal(act({ type: "click", id: "tool:journal" }), "hover-preview");
-  assert.equal(act({ type: "open", id: "tool:files" }), "hover-preview");
-  assert.equal(act({ type: "leave" }), "hidden");
-  assert.equal(act({ type: "hover", id: "tool:files" }), "hover-preview");
-  assert.equal(act({ type: "close" }), "hidden");
+  assert.deepEqual(act({ type: "open", id: "tool:files" }), ["open", "tool:files"]);
+  assert.deepEqual(act({ type: "open", id: "tool:journal" }), ["open", "tool:journal"]);
+  assert.deepEqual(act({ type: "close" }), ["hidden", null]);
+  assert.equal(transitionDockSide(state, { type: "close" }), state, "closing again changes nothing");
   const docked = move(state, ["tool:files"], { kind: "edge", side: "left" });
   const returned = returnDockTool(docked, "tool:files");
-  assert.equal(returned.side.mode, "hover-preview");
+  assert.equal(returned.side.mode, "open");
   assert.equal(returned.side.tab, "tool:files");
   roundtrip(returned);
 });
 
 test("Move into layout splits the largest visible window and creates an ordinary focused tool window", () => {
   const split = move(initial(), ["app:notes"], { kind: "edge", side: "left" });
-  const preview = transitionDockSide(split, { type: "hover", id: "tool:files" });
+  const preview = transitionDockSide(split, { type: "open", id: "tool:files" });
   const notes = dockGroups(split.root).find((entry) => entry.active === "app:notes")!;
   const ids = () => { let index = 0; return () => `layout-node-${++index}`; };
   const layout = transitionDockSide(preview, { type: "layout", placement: placement(preview), newId: ids() });
@@ -547,14 +533,12 @@ test("Move into layout splits the largest visible window and creates an ordinary
 });
 
 test("persistent layouts exclude flyouts and retain windows moved into the layout", () => {
-  const hovered = transitionDockSide(initial(), { type: "hover", id: "tool:files" });
-  const saved = parseDockState(JSON.stringify(persistentDockState(hovered)));
-  assert.equal(hovered.side.mode, "hover-preview");
-  assert.deepEqual(saved.side, { ...hovered.side, tab: null, mode: "hidden", focused: false });
-  assert.deepEqual(saved.root, hovered.root);
-  const clicked = transitionDockSide(initial(), { type: "click", id: "tool:files" });
-  assert.deepEqual(persistentDockState(clicked).side, saved.side);
-  const docked = transitionDockSide(hovered, { type: "layout", placement: placement(hovered), newId: () => `node-${++serial}` });
+  const opened = transitionDockSide(initial(), { type: "open", id: "tool:files" });
+  const saved = parseDockState(JSON.stringify(persistentDockState(opened)));
+  assert.equal(opened.side.mode, "open");
+  assert.deepEqual(saved.side, { ...opened.side, tab: null, mode: "hidden", focused: false });
+  assert.deepEqual(saved.root, opened.root);
+  const docked = transitionDockSide(opened, { type: "layout", placement: placement(opened), newId: () => `node-${++serial}` });
   assert.deepEqual(parseDockState(JSON.stringify(persistentDockState(docked))), docked);
 });
 
@@ -562,9 +546,9 @@ test("obsolete saved sidebar modes reconcile to a closed flyout without changing
   const start = move(initial(), ["app:notes"], { kind: "edge", side: "left" });
   const arranged = moveDockButton(start, "tool:files", "window", "chat");
   const obsolete = { ...arranged, side: { tab: "tool:files", mode: "docked", focused: true, width: 420 } };
-  const saved = parseDockState(JSON.stringify(obsolete));
+  const saved = ["docked", "hover-preview"].map((mode) => parseDockState(JSON.stringify({ ...obsolete, side: { ...obsolete.side, mode } })));
   const reconciled = reconcileDockState(obsolete as unknown as DockState, ["chat", "app:notes", "app:board"], ["tool:files", "tool:journal"]);
-  for (const state of [saved, reconciled]) {
+  for (const state of [...saved, reconciled]) {
     assert.deepEqual(state, arranged);
     assert.deepEqual(state.side, initial().side);
     assert.ok(!("width" in state.side));
@@ -647,7 +631,7 @@ test("empty panes split visible windows, several at once, and leave for good whe
   assert.equal(addDockEmptyPane(second, "app:other", undefined, placement(second), () => "node"), second, "only empty pane IDs are added");
   const edge = add(second, "three", { kind: "edge", side: "bottom" });
   assert.equal(dockGroups(edge.root).length, 4);
-  assert.equal(add(second, "lost", { kind: "bar" }), second, "a pane that does not land is not added");
+  assert.equal(add(second, "lost", { kind: "group", group: "missing", side: "center" }), second, "a pane that does not land is not added");
   roundtrip(edge);
   const closed = closeDockPanels(edge, ["empty:one", "empty:three"]);
   assert.ok(!closed.known.includes("empty:one") && !closed.known.includes("empty:three"));
@@ -691,15 +675,14 @@ test("a window dropped on the center of a shown empty pane replaces it, a hidden
 
 test("hit testing turns the whole content of a shown empty pane into its replace target", () => {
   const rect = { left: 0, top: 0, width: 900, height: 600 };
-  const bar = { left: 900, top: 0, width: 36, height: 600 };
   const pane = addDockEmptyPane(initialDockState(["chat"]), emptyPanelId("one"), { kind: "edge", side: "right" }, placement(initialDockState()), () => `node-${++serial}`);
   const groups = dockGeometry(pane.root, rect, null).groups;
   const area = groups.find(({ group }) => group.active === "empty:one")!;
   const chat = groups.find(({ group }) => group.active === "chat")!;
-  const hit = dockHitTest({ x: area.rect.left + 20, y: area.rect.top + area.rect.height - 20 }, rect, groups, bar, false);
+  const hit = dockHitTest({ x: area.rect.left + 20, y: area.rect.top + area.rect.height - 20 }, rect, groups);
   assert.deepEqual(hit.target, { kind: "group", group: area.group.id, side: "center" });
   assert.deepEqual(hit.preview, area.rect);
-  assert.equal(dockHitTest({ x: chat.rect.left + 20, y: chat.rect.top + chat.rect.height - 20 }, rect, groups, bar, false).target, undefined);
+  assert.equal(dockHitTest({ x: chat.rect.left + 20, y: chat.rect.top + chat.rect.height - 20 }, rect, groups).target, undefined);
   assert.equal(dockingGuides(rect, area).find((guide) => guide.target.kind === "group" && guide.target.side === "center")?.label, "Replace empty pane");
   assert.equal(dockingGuides(rect, chat).find((guide) => guide.target.kind === "group" && guide.target.side === "center")?.label, "Merge as tabs");
 });
@@ -721,13 +704,12 @@ test("a workspace tab placed as a window defaults to a header window like an app
   const tools = ["tool:files"];
   const start = reconcileDockState(initialDockState(), panels, tools);
   assert.deepEqual(dockGroups(start.root).map((g) => g.tabs), [["chat"], ["tab:preview"], ["app:notes"]], "each new window uses the shared placement rule");
-  assert.deepEqual(start.bar, ["tool:files"], "it never joins the rail");
+  assert.deepEqual(start.bar, ["tool:files"], "it never joins the menu");
   assert.deepEqual(dockWindowOrder(start, panels), panels);
   roundtrip(start);
   const closed = closeDockPanels(start, ["tab:preview"]);
   assert.deepEqual(closed.closed, ["tab:preview"]);
-  assert.deepEqual(closed.bar, ["tool:files"], "closing it does not move it into the rail");
-  assert.equal(move(closed, ["tab:preview"], { kind: "bar" }), closed, "the rail takes no window");
+  assert.deepEqual(closed.bar, ["tool:files"], "closing it does not move it into the menu");
   roundtrip({ ...closed, closed: [], bar: [...closed.bar, "tab:preview"] });
   roundtrip(closed);
   const reopened = revealDockPanel(closed, "tab:preview", placement(closed), newId);
@@ -741,7 +723,7 @@ test("a workspace tab placed as a window defaults to a header window like an app
   assert.deepEqual(dockWindowOrder(arranged, panels), ["tab:preview", "chat", "app:notes"]);
   roundtrip(arranged);
   const placed = reconcileDockState(start, [...panels, "tab:files"], []);
-  assert.deepEqual(placed.bar, ["tool:files"], "the former rail ID stays known; the rail lists only available tools");
+  assert.deepEqual(placed.bar, ["tool:files"], "the former tool ID stays known; the menu lists only available tools");
   assert.ok(dockGroups(placed.root).some((g) => g.tabs.includes("tab:files")), "the tab joins the windows");
   roundtrip(placed);
 });
@@ -794,7 +776,7 @@ test("moved buttons open closed panels in their chosen place and preserve single
   const sidebar = moveDockButton(closeDockPanels(initial(), ["app:notes"]), "app:notes", "sidebar");
   const opened = selectDockPanel(sidebar, "app:notes");
   assert.equal(opened.side.tab, "app:notes");
-  assert.equal(opened.side.mode, "hover-preview");
+  assert.equal(opened.side.mode, "open");
   assert.equal(activeDockTool(opened), "");
   assert.ok(!opened.closed.includes("app:notes"));
   roundtrip(opened);
@@ -812,10 +794,9 @@ test("moved buttons open closed panels in their chosen place and preserve single
   roundtrip(narrow);
   const wide = revealDockPanel(tool, "tool:files", placement(tool), () => `node-${++serial}`);
   assert.equal(dockGroups(wide.root).length, 2);
-  const rail = moveDockButton(wide, "tool:files", "sidebar");
-  assert.equal(transitionDockSide(rail, { type: "hover", id: "tool:files" }), rail, "hovering an open dock window does not open a second panel");
-  assert.equal(transitionDockSide(rail, { type: "click", id: "tool:files" }).side.tab, null);
-  roundtrip(rail);
+  const inMenu = moveDockButton(wide, "tool:files", "sidebar");
+  assert.equal(transitionDockSide(inMenu, { type: "open", id: "tool:files" }).side.tab, null, "an open dock window does not open a second panel");
+  roundtrip(inMenu);
   const windowTab = initialDockState(["chat", "tab:preview"]);
   const movedTab = moveDockButton(closeDockPanels(windowTab, ["tab:preview"]), "tab:preview", "sidebar");
   const sidebarTab = selectDockPanel(movedTab, "tab:preview");

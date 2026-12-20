@@ -135,7 +135,7 @@ onto the docking guides to arrange areas or merge them. Chat and visited apps ke
 through switches and moves. New apps appear without taking focus. A window that is unavailable
 for a while keeps its place and returns to it; the app of a later start of the same run script
 takes over the area of the earlier one. Close windows with X. Each window keeps a button in the
-header or sidebar rail; a pressed button is visible, and clicking another one shows that window. Drag a header button by its grip to
+header or an entry in the views menu; a pressed button is visible, and clicking another one shows that window. Drag a header button by its grip to
 reorder the buttons, or onto the docking guides to place that window. "Empty space" in the
 header adds an empty pane that holds a place until you drop a window onto it. "Show app..." beside
 it shows a mini-app that lives elsewhere, one of your global apps or an app of another of your runs,
@@ -143,9 +143,10 @@ as a read-only window of this run: it always shows the app's current state, runs
 "Remove" in the window takes it away again. You can also ask the agent to show a global app by its
 name. Window buttons keep their names and continue on another row when needed.
 Header actions such as "Show app..." use icons.
-Drag a button between the sidebar rail and header to choose where it lives, or right-click it
-and choose "Move to header" or "Move to sidebar". Shift+F10 opens the same menu from the keyboard.
-Moving a button keeps its panel's open state; "Reset layout" restores the plugin defaults.
+The menu button at the right end of the header lists the views without a button of their own, such
+as Documents and To-do. The pin beside an entry gives it a button in the header. Drag a header
+button onto the menu button to put it back, or right-click it and choose "Move to menu". Shift+F10
+opens the same choice from the keyboard. Moving a button keeps its panel's open state; "Reset layout" restores the plugin defaults.
 Plugins can keep optional windows closed at first and after reset; their header buttons still
 open them. Every visible window updates live, including while another window has focus.
 "Agents" shows or focuses the live actor graph in its own window. Pick an actor to address its
@@ -167,7 +168,7 @@ also after a server restart.
 
 In VS Code, clicking an app opens or focuses its editor tab. VS Code controls where that tab
 appears. Questions and news stay in chat. The selector below the input chooses the addressee;
-the primary actor is selected by default. "Agents" in the inspection rail shows the same graph
+the primary actor is selected by default. "Agents" in the views menu shows the same graph
 in the run's tool popout.
 
 <!-- /guide:getting-started -->
@@ -239,13 +240,14 @@ Restart; TypeScript actors are operated through mini-apps or functions.
 "Agents" in the browser run header opens, reveals, or focuses its single graph window. Move,
 dock, resize, or close it like an app; the run remembers its layout. Picking an actor addresses
 the main chat, and dragging an actor onto a docking guide opens its own chat. States update live.
-In VS Code, "Agents" is a tool in the inspection rail and opens the existing tool popout.
+In VS Code, "Agents" is an entry of the views menu and opens the existing tool popout.
 The small graph opened from the chat input's addressee selector or working-agent count stays there.
 
-With technical read permission, the Inspection rail tab shows details and installed program sources.
-The right-hand inspection rail also provides Documents, Files, Functions, Executions, To-do, and other
-plugin contributions when available. Clicking a rail button opens its panel; the same button,
-Escape, X, or the backdrop closes it. Visited persistent panels keep their state.
+The menu at the right end of the run header lists the views of the run: Documents, Files,
+Functions, Executions, To-do, and other plugin contributions when available. With technical read
+permission, Inspection shows details and installed program sources. Choosing an entry opens its
+panel; the same entry, Escape, X, or a click outside closes it. Visited persistent panels keep
+their state.
 
 If a panel fails, it shows the cause with Retry and Reload; other panels remain usable.
 A failed required plugin provider identifies the plugin and blocks the part that depends on it.
@@ -284,9 +286,9 @@ wheel or trackpad pinch to zoom around the pointer and drag to pan when enlarged
 zoom, 0 fits, and the Fit/100 % button or double click switches size. Escape, Close, or a click
 outside the image closes the viewer and returns focus to the preview.
 
-When an agent writes a to-do list, the "To-do" button joins the end of the right rail. It opens
+When an agent writes a to-do list, "To-do" joins the end of the views menu. It opens
 the lists of all agents in the run, the main agent's first. Completed items are checked, and the
-item in progress shows its running form, such as "Running tests". The dot on the button stays until
+item in progress shows its running form, such as "Running tests". The dot on the menu button stays until
 every item is completed. A chat window of a single agent also shows that agent's list above the chat.
 
 Activity lists each active step with its kind and elapsed time. Journal shows the newest events
@@ -1043,7 +1045,7 @@ in the same configuration section.
 An agent starts a dev server or another service that must keep running with `bash` and
 `run_in_background: true`, as in Claude Code. The call returns at once with an ID such as
 `b3f9a1`; `task_output` reads what the service wrote since the last read and whether it still
-runs, and `task_stop` ends it. When the service exits by itself or you end it in the process rail,
+runs, and `task_stop` ends it. When the service exits by itself or you end it in the Processes view,
 the agent that started it gets a short notice with the ID and the exit code. The service runs on
 the machine of the run, on a workstation there, carries the run's marker, and ends with the run's
 stop or deletion; it has no time limit. A service on a workstation keeps running when the server
@@ -1164,13 +1166,13 @@ the drop opens or moves that window there. A press without movement still counts
 and Escape cancels the drag. Alt+Left Arrow and Alt+Right Arrow move a focused button. New
 windows join at the end.
 
-Move any entry's button between the header and right sidebar rail: drag a rail button onto a
-header insertion line, or drag a header button onto the rail. An empty rail appears as a drop
-target during a button drag. Right-click either button for "Move to header" or "Move to sidebar";
-from the keyboard, focus it, press Shift+F10, then choose the action with arrow keys and Enter.
-The menu moves a button to the end of the header. Moving a button leaves its panel open, closed,
-or in its current dock area. A rail button for an already docked window selects that window;
-it does not open a second copy.
+Every view has either a button in the header or an entry in the views menu. In the menu, the pin
+beside an entry moves it to the end of the header; drag its button from there to another place. To
+put a button back, drag it onto the menu button, or right-click it and choose "Move to menu"; from
+the keyboard, focus it, press Shift+F10, then choose the action with arrow keys and Enter. When all
+views have a button, the menu button appears only as a drop target during a button drag. Moving a
+button leaves its panel open, closed, or in its current dock area. The menu entry of an already
+docked window selects that window; it does not open a second copy.
 
 After the window buttons, "Empty space" is always directly available.
 Clicking it adds an empty pane through the same largest-window rule; dragging the button
@@ -1192,7 +1194,7 @@ stays as it is.
 
 The "Reset layout" icon after the window buttons and "Empty space"
 rebuilds the layout by opening windows in catalog order with the same placement rule, restores
-default button positions and order and the inspection rail, and removes empty panes.
+default button positions and order and the views menu, and removes empty panes.
 Maximize appears only with multiple areas, in the active tab just
 before its X; Restore or Escape returns to the split layout. Tabs support arrow
 keys, Home, and End, and focused dividers support arrow keys.
@@ -1201,27 +1203,25 @@ Inspection puts its actor selector in the window title row. A second, horizontal
 row holds the actor name, Stop or Restart, chat display switches, and detail-view icons with
 accessible names. The conversation has no separate bottom toolbar.
 
-The inspection rail on the right contains files, documents, functions, executions,
-language-server diagnostics, and to-do lists according to the run and your permissions. A small
-blue dot at the top right of a rail button means the view has content or new activity. Hover a button to
-preview its view in a flyout; move away from both flyout and rail to hide it.
-Click a rail button to open or focus its flyout. X hides it. The flyout is 630 pixels wide,
+The menu at the right end of the header contains files, documents, functions, executions,
+language-server diagnostics, and to-do lists according to the run and your permissions. A check
+marks the open views. A small blue dot on the menu button means that one of them has content or new
+activity; the entry says what it is, such as "2 open". Choosing an entry opens its view in a flyout
+at the right edge. It stays open until you choose the entry again, click outside, or press X or
+Escape. The flyout is 630 pixels wide,
 limited by the available space. Its keyboard-accessible "Move into layout" button restores the
 view's remembered group when it still exists, otherwise it splits the largest visible window
 by the same rule. Dragging onto a guide uses your chosen target.
-Pressing a flyout grip keeps the preview open through the gesture, without making it sticky;
-after release it stays only while the pointer is over the flyout or rail. The rail and flyout
-share the card frame. The flyout has a drop shadow; layout cards stay flat.
+The flyout has the card frame and a drop shadow; layout cards stay flat.
 
-Drag a rail button or the view's header grip into the workspace to make it a regular window.
-Its button stays in the rail until you move the button itself. The window uses the same tabs,
-splits, docking guides, maximize, drag, and close controls as Chat and apps. Closing it or
-dragging its tab back onto the rail or flyout returns the hidden panel to the rail.
-"Return to sidebar" opens and focuses its flyout instead, keeping the button in its chosen place.
+Drag the grip in the view's header into the workspace to make it a regular window. Its entry stays
+in the menu until you move it. The window uses the same tabs, splits, docking guides, maximize,
+drag, and close controls as Chat and apps. Closing it hides the view until you choose its entry
+again. "Return to sidebar" opens and focuses its flyout instead.
 
-A plugin can also show its view as a window instead of in the rail. Its button then sits with the
+A plugin can also show its view as a window instead of in the menu. Its button then sits with the
 window buttons in the run header by default, and the view appears, moves, splits, and closes like
-an app. You can move its button into the rail using the same drag or menu actions. A small blue
+an app. You can move it into the menu like any window button. A small blue
 dot on its directly available header button means the view has content or new activity.
 
 The browser remembers areas, sizes, active tabs, closed windows, empty panes, the header button
@@ -1241,9 +1241,9 @@ This does not pause a mini-app's own code inside its frame. Reloading the page r
 layout but not unsent input.
 
 In VS Code, click an app entry to open or focus its single editor tab; moving that tab between
-editor groups does not create a second one. The run panel stays on chat. Its inspection rail
-retains the popout: the same icon, Escape, X, or backdrop closes it, and its selected tab is
-remembered per run. Plugin views that the browser shows as windows stay in this rail. Questions
+editor groups does not create a second one. The run panel stays on chat. Its views menu
+opens the popout: the same entry, Escape, X, or backdrop closes it, and its selected view is
+remembered per run. Plugin views that the browser shows as windows stay in this menu. Questions
 and news stay in the chat, and unsent drafts stay with their addressee when you switch actors.
 Inspection views that retain their state pause background refreshes while the popout is hidden
 and resume with current run data on reopening.
@@ -1287,7 +1287,7 @@ header button opens or focuses the same window, revealing it when it is hidden b
 or maximized area. Move, dock, resize, close, and reopen it like a mini-app; its place is remembered
 with the run's layout. The graph pans within the window and follows live actor states. Picking an
 actor makes it the main chat's addressee while the graph stays open. Its button can move to the
-sidebar like any window button. In VS Code, "Agents" in the inspection rail opens the same graph
+views menu like any window button. In VS Code, "Agents" in the views menu opens the same graph
 in the existing tool popout.
 
 In the browser, drag an actor from either graph or the addressee chip

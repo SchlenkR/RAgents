@@ -20,8 +20,7 @@ export type DockNode = DockGroup | DockSplit;
 export type DockButtonPlacement = "sidebar" | "window";
 export type DockSide = "left" | "right" | "top" | "bottom";
 export type DockTarget = { readonly kind: "group"; readonly group: string; readonly side: DockSide | "center" }
-  | { readonly kind: "edge"; readonly side: DockSide }
-  | { readonly kind: "bar" };
+  | { readonly kind: "edge"; readonly side: DockSide };
 
 export interface DockState {
   readonly version: 1;
@@ -31,7 +30,7 @@ export interface DockState {
   readonly bar: readonly string[];
   readonly focused: string;
   readonly maximized: string | null;
-  readonly side: { readonly tab: string | null; readonly mode: "hidden" | "hover-preview"; readonly focused: boolean };
+  readonly side: { readonly tab: string | null; readonly mode: "hidden" | "open"; readonly focused: boolean };
   /** The arranged order of the window buttons in the run header; windows missing from it follow in catalog order. */
   readonly order?: readonly string[];
   readonly placements?: Readonly<Record<string, DockButtonPlacement>>;
@@ -54,7 +53,7 @@ export const isEmptyPanel = (id: string) => id.startsWith("empty:");
 export const tabWindowId = (id: string) => `tab:${id}`;
 export const isTabWindow = (id: string) => id.startsWith("tab:");
 export const dockButtonPlacement = (state: DockState, id: string): DockButtonPlacement => state.placements?.[id] ?? (isToolPanel(id) ? "sidebar" : "window");
-/** A workspace tab is a rail tool unless it is placed among the header windows. */
+/** A workspace tab is a tool of the menu unless it is placed among the header windows. */
 export const workspaceTabPanelId = (tab: { readonly id: string; readonly placement?: "sidebar" | "window" }) => tab.placement === "window" ? tabWindowId(tab.id) : toolPanelId(tab.id);
 const group = (id: string, tabs: readonly string[]): DockGroup => ({ kind: "group", id, tabs, active: tabs[0] ?? null });
 export const dockGroups = (node: DockNode): readonly DockGroup[] => node.kind === "group" ? [node] : [...dockGroups(node.first), ...dockGroups(node.second)];
@@ -75,7 +74,7 @@ function removeGroup(node: DockNode, id: string): DockNode {
 
 function reconcileDockSide(side: DockState["side"]): DockState["side"] {
   if (typeof side.mode !== "string") return side;
-  return side.mode === "hidden" || side.mode === "hover-preview"
+  return side.mode === "hidden" || side.mode === "open"
     ? { tab: side.tab, mode: side.mode, focused: side.focused }
     : { tab: null, mode: "hidden", focused: false };
 }
@@ -191,7 +190,6 @@ export function closeDockPanels(state: DockState, ids: readonly string[], area?:
 export function moveDockPanels(state: DockState, ids: readonly string[], target: DockTarget, newId: () => string): DockState {
   const moving = [...new Set(ids)].filter((id) => state.known.includes(id));
   if (moving.length === 0) return state;
-  if (target.kind === "bar") return moving.every(isToolPanel) ? closeDockPanels(state, moving) : state;
   if (target.kind === "group" && !dockGroups(state.root).some((g) => g.id === target.group)) return state;
   const detached = filterPanels(state.root, (id) => !moving.includes(id));
   const source = dockGroups(state.root).find((g) => g.active !== null && moving.includes(g.active));
@@ -256,7 +254,7 @@ export function activeDockTool(state: DockState): string {
 }
 
 export function persistentDockState(state: DockState): DockState {
-  return state.side.mode === "hover-preview" ? transitionDockSide(state, { type: "close" }) : state;
+  return transitionDockSide(state, { type: "close" });
 }
 
 export function parseDockState(raw: string | null): DockState {
@@ -291,31 +289,25 @@ export function parseDockState(raw: string | null): DockState {
     || !dockGroups(state.root).some((g) => g.id === state.focused)
     || !(state.maximized === null || dockGroups(state.root).some((g) => g.id === state.maximized))
     || !state.side || !(state.side.tab === null || state.bar.includes(state.side.tab))
-    || !["hidden", "hover-preview"].includes(state.side.mode)
+    || !["hidden", "open"].includes(state.side.mode)
     || (state.side.mode === "hidden") !== (state.side.tab === null) || (state.side.mode === "hidden" && state.side.focused) || typeof state.side.focused !== "boolean") throw new Error("The saved docking layout is invalid. Reset layout to recover.");
   return state;
 }
 
-export type DockSideAction = { type: "hover" | "click" | "open"; id: string }
-  | { type: "leave" | "close" }
+export type DockSideAction = { type: "open"; id: string }
+  | { type: "close" }
   | { type: "layout"; placement: DockPlacement; newId: () => string };
 
 export function transitionDockSide(state: DockState, action: DockSideAction): DockState {
-  const side = state.side;
   const show = (tab: string): DockState =>
-    ({ ...state, closed: state.closed.filter((id) => id !== tab), bar: state.bar.includes(tab) ? state.bar : [...state.bar, tab], side: { tab, mode: "hover-preview", focused: true } });
-  const hide = (): DockState => ({ ...state, side: { tab: null, mode: "hidden", focused: false } });
+    ({ ...state, closed: state.closed.filter((id) => id !== tab), bar: state.bar.includes(tab) ? state.bar : [...state.bar, tab], side: { tab, mode: "open", focused: true } });
   switch (action.type) {
-    case "hover":
-      return !state.known.includes(action.id) || isEmptyPanel(action.id) || dockGroups(state.root).some((g) => g.tabs.includes(action.id)) ? state : show(action.id);
-    case "click":
     case "open":
       if (!state.known.includes(action.id) || isEmptyPanel(action.id)) return state;
       if (dockGroups(state.root).some((g) => g.tabs.includes(action.id))) return selectDockPanel(state, action.id);
       return show(action.id);
-    case "leave": return side.mode === "hover-preview" ? hide() : state;
-    case "close": return hide();
-    case "layout": return side.tab ? placeDockPanel(state, side.tab, action.placement, action.newId) : state;
+    case "close": return state.side.mode === "hidden" ? state : { ...state, side: { tab: null, mode: "hidden", focused: false } };
+    case "layout": return state.side.tab ? placeDockPanel(state, state.side.tab, action.placement, action.newId) : state;
   }
 }
 

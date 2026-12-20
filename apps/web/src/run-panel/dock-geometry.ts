@@ -10,9 +10,9 @@ export const DOCK_DIVIDER_SIZE = 6;
 export const containsPoint = (rect: DockRect, point: DockPoint) => point.x >= rect.left && point.x <= rect.left + rect.width && point.y >= rect.top && point.y <= rect.top + rect.height;
 const showsEmptyPane = (area: GroupRect) => area.group.active !== null && isEmptyPanel(area.group.active);
 
-export function dockWorkspaceRect(size: { readonly width: number; readonly height: number }, railWidth: number): DockRect {
+export function dockWorkspaceRect(size: { readonly width: number; readonly height: number }): DockRect {
   return { left: DOCK_DIVIDER_SIZE, top: DOCK_DIVIDER_SIZE,
-    width: Math.max(0, size.width - DOCK_DIVIDER_SIZE * 2 - (railWidth ? railWidth + DOCK_DIVIDER_SIZE : 0)),
+    width: Math.max(0, size.width - DOCK_DIVIDER_SIZE * 2),
     height: Math.max(0, size.height - DOCK_DIVIDER_SIZE * 2) };
 }
 
@@ -75,14 +75,14 @@ export function dockPreview(rect: DockRect, side: DockSide | "center", fraction:
   return { ...rect, height: (rect.height - DOCK_DIVIDER_SIZE) * fraction, top: rect.top + (side === "bottom" ? rect.height - (rect.height - DOCK_DIVIDER_SIZE) * fraction : 0) };
 }
 
-export function dockHitTest(point: DockPoint, workspace: DockRect, groups: readonly GroupRect[], bar: DockRect, toolsOnly: boolean) {
+/** Only the guides take a drop on the `covered` part of the workspace, where the flyout lies over the areas. */
+export function dockHitTest(point: DockPoint, workspace: DockRect, groups: readonly GroupRect[], covered?: DockRect) {
   const area = groups.find(({ rect }) => containsPoint(rect, point));
   const guides = dockingGuides(workspace, area);
   const target: DockTarget | undefined = guides.find(({ rect }) => containsPoint(rect, point))?.target
-    ?? (toolsOnly && containsPoint(bar, point) ? { kind: "bar" }
+    ?? (covered && containsPoint(covered, point) ? undefined
       : area && (point.y <= area.rect.top + DOCK_HEADER_HEIGHT || showsEmptyPane(area)) ? { kind: "group", group: area.group.id, side: "center" } : undefined);
-  const preview = target?.kind === "bar" ? bar
-    : target?.kind === "edge" ? dockPreview(workspace, target.side, 0.35)
-      : target?.kind === "group" && area ? dockPreview(area.rect, target.side, 0.5) : undefined;
+  const preview = target?.kind === "edge" ? dockPreview(workspace, target.side, 0.35)
+    : target?.kind === "group" && area ? dockPreview(area.rect, target.side, 0.5) : undefined;
   return { guides, target, preview };
 }

@@ -141,9 +141,9 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   stacks. At 360 px of form width `form-row` gains a 120 px label column and a 12 px gap.
   A 360 px panel with insets therefore shows the label above the input.
 - Use `HeaderLabel` for collapsible labels. Browser windows dock and their buttons can wrap.
-  VS Code opens mini-apps in editors and workspace tools from the right rail. Only the
-  browser has a run status bar. Pair `sessionStatus` with a workspace tab for the right
-  rail in VS Code. Stop subscriptions while the panel is inactive.
+  VS Code opens mini-apps in editors and workspace tools from the views menu in the run header.
+  Only the browser has a run status bar. Pair `sessionStatus` with a workspace tab for the views
+  menu in VS Code. Stop subscriptions while the panel is inactive.
 
 ## Recipes
 

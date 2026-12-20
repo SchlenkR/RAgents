@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Badge } from "@ragents/ui/ui/badge.tsx";
 import type { SessionContext, SessionNavigation, WorkspaceTabContribution } from "../src/PluginRegistry.tsx";
 import { RunPanelHostProvider, createBrowserHost } from "../src/run-panel/host.ts";
-import { RunPanelRail } from "../src/run-panel/RunPanelRail.tsx";
+import { RunPanelMenu } from "../src/run-panel/RunPanelMenu.tsx";
 import { RunPanelWorkspace } from "../src/run-panel/RunPanelWorkspace.tsx";
 import {
   activeWorkspaceTab,
@@ -75,21 +75,15 @@ test("opening, selecting again and closing write the tab per run to browser stor
   assert.equal(values.has(runPanelWorkspaceStorageKey("run-b")), false);
 });
 
-test("the sidebar shows the available tabs in their order, the open one pressed, and one dot for a badge or new items", () => {
-  const ordered = [...tabs].sort((left, right) => left.order - right.order);
-  const html = renderToStaticMarkup(createElement(RunPanelRail, { navigation: navigationFor("documents"), onClose: () => {}, open: true, pendingTabIds: ["files"], session, tabs: ordered }));
-  assert.deepEqual(attribute(html, "aria-label"), ["Sidebar tabs", "Executions", "Documents", "Files"]);
-  assert.deepEqual(attribute(html, "aria-pressed"), ["false", "true", "false"]);
+test("the views menu is one button that carries the badges of its entries as dots", () => {
+  const view = (id: string, badge?: string) => ({ id, title: id, icon: createElement(Icon, { text: id }), open: false, ...(badge ? { badge: createElement(Badge, null, badge) } : {}) });
+  const html = renderToStaticMarkup(createElement(RunPanelMenu, { onPick: () => {}, views: [view("files"), view("documents", "3 new")] }));
+  assert.deepEqual(attribute(html, "aria-label"), ["Views"]);
   assert.deepEqual(attribute(html, "title"), []);
-  assert.deepEqual(attribute(html, "aria-description"), ["New activity"]);
-  assert.match(html, /data-slot="badge"[^>]*><span class="sr-only">3<\/span>/);
-  assert.match(html, /<span class="sr-only">New activity<\/span>/);
-  assert.equal((html.match(/rounded-full bg-info/g) ?? []).length, 2, "Documents with its count and Files with new activity each show one dot");
-  assert.match(html, /aria-controls="run-panel-workspace"/);
-  const closed = renderToStaticMarkup(createElement(RunPanelRail, { navigation: navigationFor("documents"), onClose: () => {}, open: false, pendingTabIds: [], session, tabs: ordered }));
-  assert.deepEqual(attribute(closed, "aria-pressed"), ["false", "false", "false"]);
-  const both = renderToStaticMarkup(createElement(RunPanelRail, { navigation: navigationFor("documents"), onClose: () => {}, open: false, pendingTabIds: ["documents"], session, tabs: ordered }));
-  assert.equal((both.match(/rounded-full bg-info/g) ?? []).length, 1, "a badge and new activity share one dot");
+  assert.deepEqual(attribute(html, "aria-haspopup"), ["menu"]);
+  assert.match(html, /data-slot="badge"[^>]*><span class="sr-only">3 new<\/span>/);
+  assert.equal((html.match(/data-slot="badge"/g) ?? []).length, 1);
+  assert.equal(renderToStaticMarkup(createElement(RunPanelMenu, { container: null, onPick: () => {}, views: [view("files")] })), "", "the menu waits for its place in the header");
 });
 
 test("the sidebar shows the open tab as a pop-out with name, close button and backdrop and stays hidden when closed", () => {
@@ -123,14 +117,12 @@ test("the run panel shows the sidebar only in the panel layout, a mini-app in an
   });
   const run = { id: "run-a", title: "Run", updatedAt: 0 };
   const panel = renderToStaticMarkup(inVsCode(createElement(PluginChat, { layout: "panel", registry, session: run })));
-  const rail = panel.match(/<nav aria-label="Sidebar tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  assert.notEqual(rail, "");
-  assert.deepEqual(attribute(rail, "aria-pressed"), ["false", "false", "false"]);
+  assert.match(panel, /aria-label="Views"/);
   assert.match(panel, /<section[^>]*aria-label="Sidebar"[^>]*hidden=""/);
   assert.equal(values.size, 0, "nothing is stored without a click");
   const element = renderToStaticMarkup(inVsCode(createElement(PluginChat, { layout: { element: "board" }, registry, session: run })));
   assert.match(element, /Board-App/);
-  assert.doesNotMatch(element, /Sidebar tabs|aria-label="Sidebar"/);
+  assert.doesNotMatch(element, /aria-label="(Views|Sidebar)"/);
 });
 
 test("tabs and header contributions that need the workspace are missing for a run whose workspace the viewer cannot reach", async (context) => {
@@ -166,28 +158,21 @@ test("tabs and header contributions that need the workspace are missing for a ru
     assert.deepEqual(ids(registry.availableTabs(contextOf(reachable))), ["files", "diagnostics"]);
     assert.deepEqual(ids(registry.headersFor(contextOf(reachable), unrestrictedAccess)), ["test.processes", "test.activity"]);
   }
-
-  const rail = (workspaceAccessible: boolean) => renderToStaticMarkup(inVsCode(createElement(PluginChat, { layout: "panel", registry, session: run(workspaceAccessible) })))
-    .match(/<nav aria-label="Sidebar tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  assert.deepEqual(attribute(rail(false), "data-icon"), ["files"]);
-  assert.deepEqual(attribute(rail(true), "data-icon"), ["files", "diagnostics"]);
 });
 
-test("browser-only tool contributions stay out of the VS Code rail", async (context) => {
+test("browser-only tool contributions stay out of the VS Code menu", async (context) => {
   fakeWindow(context);
   const { PluginChat } = await import("../src/PluginChat.tsx");
   const { PluginRegistry } = await import("../src/PluginRegistry.tsx");
   const registry = new PluginRegistry({
     brand: { title: "Test" }, product: { id: "test", title: "Test" }, startEntries: [],
-    plugins: [{ id: "test", workspaceTabs: [tab("files", "Files", 1), tab("journal", "Journal", 2, { hosts: ["browser"] })] }],
+    plugins: [{ id: "test", workspaceTabs: [tab("journal", "Journal", 2, { hosts: ["browser"] })] }],
   });
   const content = createElement(PluginChat, { registry, session: { id: "run-a", title: "Run", updatedAt: 0 } });
   const browser = renderToStaticMarkup(createElement(RunPanelHostProvider, { value: createBrowserHost({} as Window) }, content));
   const vscode = renderToStaticMarkup(inVsCode(content));
-  assert.match(browser, /aria-label="Journal"/);
-  assert.match(browser, /aria-label="Files"/);
-  assert.doesNotMatch(vscode, /aria-label="Journal"/);
-  assert.match(vscode, /aria-label="Files"/);
+  assert.match(browser, /aria-label="Views"/);
+  assert.doesNotMatch(vscode, /aria-label="Views"/, "a run without views has no menu");
 });
 
 test("status contributions appear only in the browser, and the journal has a tab in both hosts", async (context) => {
@@ -217,7 +202,7 @@ test("the Files tab offers only the file storage without a reachable workspace",
   assert.match(render(true), /Working directory[\s\S]*File storage/);
 });
 
-test("a tab placed as a window joins the browser's header windows instead of the rail and stays in the VS Code rail", async (context) => {
+test("a tab placed as a window joins the browser's header windows instead of the menu and stays in the VS Code menu", async (context) => {
   fakeWindow(context);
   const { PluginChat } = await import("../src/PluginChat.tsx");
   const { PluginRegistry } = await import("../src/PluginRegistry.tsx");
@@ -231,12 +216,12 @@ test("a tab placed as a window joins the browser's header windows instead of the
   assert.deepEqual(registry.availableTabs(session).map((entry) => [entry.id, entry.placement ?? "sidebar"]), [["files", "sidebar"], ["preview", "window"], ["report", "window"]]);
   assert.throws(() => new PluginRegistry(profile({ workspaceTabs: [tab("files", "Files", 1), tab("files", "Files", 2, { placement: "window" })] })), /registered twice: files/);
   const content = createElement(PluginChat, { registry, session: { id: "run-a", title: "Run", updatedAt: 0 } });
-  const rail = (html: string) => html.match(/<nav[^>]*aria-label="Sidebar tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
+  const menu = (html: string) => html.slice(html.indexOf("data-run-menu"));
   const browser = renderToStaticMarkup(createElement(RunPanelHostProvider, { value: createBrowserHost({} as Window) }, content));
-  assert.deepEqual(attribute(rail(browser), "aria-label"), ["Sidebar tabs", "Files"], "the browser rail keeps only the sidebar tab");
+  assert.notEqual(browser.indexOf("data-run-menu"), -1);
   assert.deepEqual(attribute(browser, "data-dock-window"), ["chat", "tab:preview", "tab:report"], "the window tabs follow Chat among the header windows");
   assert.match(browser.match(/data-dock-window="tab:preview"[\s\S]*?<\/button>/)?.[0] ?? "", /<span class="sr-only">2 checks<\/span>/, "the header button carries the badge as a dot");
-  assert.deepEqual(attribute(rail(renderToStaticMarkup(inVsCode(content))), "aria-label"), ["Sidebar tabs", "Files", "Preview", "Report"], "VS Code keeps every tab in its rail");
+  assert.match(menu(renderToStaticMarkup(inVsCode(content))), /<span class="sr-only">2 checks<\/span>/, "VS Code keeps every tab in its menu");
 });
 
 test("orchestration registers Agents as a persistent window in the browser and a run tool in VS Code", async (context) => {
@@ -256,9 +241,6 @@ test("orchestration registers Agents as a persistent window in the browser and a
   const loaded = { ...session, runView: { id: "run-a", ownerId: "owner", primaryActorId: null, actors: [], turns: [], inputs: [], subscriptions: [], pluginStates: [], actions: [], artifacts: [] } };
   assert.equal(registry.availableTabs(loaded).filter((tab) => tab.id === AGENTS_TAB_ID).length, 1);
   assert.equal(registry.sessionHeaders.some((header) => header.id === AGENTS_TAB_ID), false);
-  const html = renderToStaticMarkup(inVsCode(createElement(RunPanelRail, { navigation: navigationFor(AGENTS_TAB_ID), onClose: () => {}, open: true, pendingTabIds: [], session: loaded, tabs: [agents] })));
-  assert.match(html, /aria-label="Agents" aria-pressed="true"/);
-  assert.match(html, /aria-controls="run-panel-workspace"/);
   const popout = renderToStaticMarkup(inVsCode(createElement(RunPanelWorkspace, { navigation: navigationFor(AGENTS_TAB_ID), onClose: () => {}, open: true, session: loaded, tabs: [agents] })));
   assert.match(popout, /<h2[^>]*>Agents<\/h2>/);
   assert.doesNotMatch(popout, /data-slot="popover|data-docking=/);

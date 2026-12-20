@@ -41,10 +41,10 @@ import { DockToolsContext, DockWorkspace, type DockPanelDrag, type DockPanelOpen
 import { activeDockTool, transitionDockSide, workspaceTabPanelId } from "./run-panel/dock-state";
 import { useDockStorage } from "./run-panel/dock-storage";
 import { useRunPanelHost } from "./run-panel/host";
-import { RunPanelRail } from "./run-panel/RunPanelRail";
+import { RunPanelMenu } from "./run-panel/RunPanelMenu";
 import { RunPanelWorkspace } from "./run-panel/RunPanelWorkspace";
 import { activeWorkspaceTab, saveRunPanelWorkspaceState, useRunPanelWorkspaceState } from "./run-panel/workspace-state";
-import { cn } from "./ui";
+import { Badge, cn } from "./ui";
 import { SurfaceModalContext, RunModalContext } from "./ui/dialog";
 import {
   ChatStepsProvider,
@@ -81,6 +81,7 @@ interface PluginChatProps {
   layout?: ChatLayout;
   toolbarContainer?: HTMLElement | null;
   statusContainer?: HTMLElement | null;
+  menuContainer?: HTMLElement | null;
   headerContainer?: HTMLElement | null;
   startDialog?: StartDialog;
   initialStartOptions?: Readonly<Record<string, unknown>>;
@@ -99,6 +100,7 @@ interface ChatWorkspaceProps {
   layout: ChatLayout;
   toolbarContainer?: HTMLElement | null;
   statusContainer?: HTMLElement | null;
+  menuContainer?: HTMLElement | null;
   panelState: "expanded" | "collapsed";
   onTogglePanel: () => void;
   headerContainer?: HTMLElement | null;
@@ -114,7 +116,7 @@ interface ChatWorkspaceProps {
   tabs: readonly WorkspaceTabContribution[];
 }
 
-export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusChatSettled, layout = "panel", headerContainer, toolbarContainer, statusContainer, initialStartOptions, onStarted, onLocationChange, onViewed, viewing = false, registry, session, startDialog }: PluginChatProps) {
+export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusChatSettled, layout = "panel", headerContainer, toolbarContainer, statusContainer, menuContainer, initialStartOptions, onStarted, onLocationChange, onViewed, viewing = false, registry, session, startDialog }: PluginChatProps) {
   const access = useAccess();
   const host = useRunPanelHost();
   const startOnly = startDialog !== undefined;
@@ -258,6 +260,7 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
             onTogglePanel={togglePanel}
             headerContainer={headerContainer}
             statusContainer={statusContainer}
+            menuContainer={menuContainer}
             onModalContainer={setModalContainer}
             onSurfaceModalContainer={setSurfaceModalContainer}
             onStarted={reportStarted}
@@ -328,6 +331,7 @@ function ChatWorkspace({
   onTogglePanel,
   headerContainer,
   statusContainer = null,
+  menuContainer,
   onModalContainer,
   onSurfaceModalContainer,
   onStarted,
@@ -343,7 +347,7 @@ function ChatWorkspace({
   const [dockActionsContainer, setDockActionsContainer] = useState<HTMLDivElement | null>(null);
   const host = useRunPanelHost();
   const panelDrag = useRef<DockPanelDrag | undefined>(undefined);
-  const dockTools = useMemo(() => ({ tabs, pendingTabIds, actionsContainer: dockActionsContainer, openPanel, panelDrag: host.kind === "browser" && typeof layout !== "object" ? panelDrag : undefined }), [tabs, pendingTabIds, dockActionsContainer, openPanel, host.kind, layout]);
+  const dockTools = useMemo(() => ({ tabs, pendingTabIds, actionsContainer: dockActionsContainer, menuContainer, openPanel, panelDrag: host.kind === "browser" && typeof layout !== "object" ? panelDrag : undefined }), [tabs, pendingTabIds, dockActionsContainer, menuContainer, openPanel, host.kind, layout]);
   const headerContributions = registry.headersFor(session, access);
   const startSession = useMemo<SessionContext>(() => {
     const attempt = async (work: () => Promise<void>) => {
@@ -369,6 +373,7 @@ function ChatWorkspace({
     };
   }, [attentionActive]);
   const hasWorkspace = host.kind === "vscode" && !startDialog && tabs.length > 0;
+  const openTabId = panelState === "expanded" ? navigation.activeTabId : undefined;
   const SurfaceRunPanel = registry.surface?.RunPanel;
   const bindCompactContainers = useCallback((element: HTMLDivElement | null) => {
     onModalContainer(element);
@@ -401,6 +406,9 @@ function ChatWorkspace({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {status}
         {header}
+        {hasWorkspace && typeof layout !== "object" && <RunPanelMenu container={menuContainer} onPick={(id) => id === openTabId ? onTogglePanel() : navigation.openTab(id)}
+          views={tabs.map((tab) => ({ id: tab.id, title: tab.label, icon: <tab.Icon />, open: tab.id === openTabId, badge: pendingTabIds.includes(tab.id) ? <Badge tone="info">New activity</Badge>
+            : tab.Badge && <tab.Badge active={tab.id === openTabId} navigation={navigation} selection={navigation.selectionFor(tab.id)} session={session} /> }))} />}
         <div className="relative isolate flex min-h-0 min-w-0 flex-1" ref={bindCompactContainers}>
           {typeof layout === "object"
             ? <SurfaceElementView elementId={layout.element} navigation={navigation} registry={registry} session={session} />
@@ -424,7 +432,6 @@ function ChatWorkspace({
                     : <DefaultCenter renderChat={renderChat} />}
                 {hasWorkspace && <RunPanelWorkspace navigation={navigation} onClose={onTogglePanel} open={panelState === "expanded"} session={session} tabs={tabs} />}
               </div>
-              {hasWorkspace && <RunPanelRail navigation={navigation} onClose={onTogglePanel} open={panelState === "expanded"} pendingTabIds={pendingTabIds} session={session} tabs={tabs} />}
             </>}
         </div>
       </div>

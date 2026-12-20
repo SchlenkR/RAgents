@@ -27,7 +27,7 @@ const tabOf = (runView: RunView) => {
   return tab && { tab, panel: renderToStaticMarkup(createElement(tab.Panel, context)), badge: renderToStaticMarkup(createElement(tab.Badge!, context)) };
 };
 
-test("a reader opens every to-do list of the run from the rail as soon as one exists", () => {
+test("a reader opens every to-do list of the run from the menu as soon as one exists", () => {
   assert.equal(tabOf(viewWith({})), undefined);
   assert.equal(tabOf(viewWith({ coordinator: [] })), undefined);
 

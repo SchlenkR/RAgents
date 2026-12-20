@@ -18,7 +18,7 @@ Run `pnpm style-guide` at the repository root to preview its recipes offline.
   `@ragents/rpc-client` and shares its client with plugins through `@ragents/web/rpc`.
 - `index.html` and `src/main.tsx` are the shared entry point for browser and VS Code runs.
   The build emits `run-panel.html` as an identical alias for the iframe host contract.
-  `src/run-panel/` owns host integration, the inspection rail, and run composition; the
+  `src/run-panel/` owns host integration, the views menu, and run composition; the
   orchestration plugin provides chat and app navigation.
 - `src/panel.tsx` is a thin VS Code message adapter around the shared `panel/PanelPage`.
   It needs no server; `pnpm build:panel` emits JavaScript and CSS into

@@ -104,6 +104,7 @@ const additions: readonly RunAppAddition[] = withAddition ? [{ id: "add:example"
 function Run({ run, appIds, previewAvailable }: { run: string; appIds: readonly string[]; previewAvailable: boolean }) {
   const { state } = useDockStorage(run);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const [view, setView] = useState(graphView);
   const selected = useRunPanelState(run);
   const panelDrag = useRef<DockPanelDrag | undefined>(undefined);
@@ -120,11 +121,11 @@ function Run({ run, appIds, previewAvailable }: { run: string; appIds: readonly 
     window.dockingFixture.advanceState = () => setView((current) => ({ ...current, revision: current.revision + 1 }));
     window.dockingFixture.startWorker = () => setView((current) => ({ ...current, revision: current.revision + 1, actors: current.actors.map((actor) => actor.id === "worker" ? { ...actor, lifecycle: { kind: "running", turnId: "turn", inputId: "input", startedAt: "2026-10-12T08:00:00.000Z" } } : actor) }));
   });
-  const workspace = <DockToolsContext.Provider value={{ tabs: tools.filter((tab) => tab.id !== preview.id || previewAvailable), pendingTabIds: [], actionsContainer: withHeader ? actions : undefined, panelDrag, openPanel }}><DockWorkspace additions={additions} apps={apps}
+  const workspace = <DockToolsContext.Provider value={{ tabs: tools.filter((tab) => tab.id !== preview.id || previewAvailable), pendingTabIds: [], actionsContainer: withHeader ? actions : undefined, menuContainer: withHeader ? menu : undefined, panelDrag, openPanel }}><DockWorkspace additions={additions} apps={apps}
     panels={withAgents ? view.actors.map((actor) => ({ id: `actor:${actor.id}`, title: `@${actor.handle}`, content: <textarea aria-label={`Message to @${actor.handle}`} /> })) : []}
     chat={<><button onClick={() => navigation.openTab("files")}>Reveal Files from chat</button>{withAgents && <output aria-label="Chat addressee">@{selected.actor ?? "coordinator"}</output>}<textarea aria-label="Chat draft" className="h-full" /></>} navigation={navigation} session={session} /></DockToolsContext.Provider>;
   const content = withHeader ? <div className="flex min-w-0 flex-1 flex-col">
-    <RunHeader leading={
+    <RunHeader trailing={<div className="contents" ref={setMenu} />} leading={
       <RunPanelHeader actionsRef={setActions} attention={undefined} contributions={withAgents ? [] : headers} navigation={navigation} registry={registry} runError={undefined} session={session} working={false} />
     }>
     {workspace}

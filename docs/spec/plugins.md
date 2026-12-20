@@ -1726,7 +1726,7 @@ shared library. This section covers contracts and runtime behavior.
 Chat content uses the host's `--chat-max-width` token, the same 1280 pixels as pages (`--container-page`). quassel's inherited
 `--qsl-chat-content-max-width` constrains transcript content, composers, and action docks,
 while transcript scrollers fill their panels. Standalone actor composers use the same token.
-Hover sidebar state exists only in the current page; persisted layouts store it as hidden.
+An open flyout exists only in the current page; persisted layouts store it as hidden.
 Pending run starts retain a visible title in the accessible Run title bar region.
 
 Every page holds exactly ONE live connection to the server: the client `rpc` (`apps/web/src/rpc.ts`)
@@ -1921,11 +1921,11 @@ Instead, plugins fill typed slots for:
   "The page <id> is not available."; its address stays until the next navigation. In VS Code the
   view lives in the panel only: the extension's iframe address stays unchanged and reloading it
   opens the home.
-- workspace tabs and badges (`workspaceTabs`, `workspaceTabsFor`): the toolbar at the right edge
+- workspace tabs and badges (`workspaceTabs`, `workspaceTabsFor`): the views menu in the run header
   with the tab area as a popout over the selected content view; the same contribution, the same visibility (`readRight`, `requiresWorkspace`, `available`);
   `placement: "window"` (default `"sidebar"`) lists a tab in the browser among the run's windows in the
   header by default, like a mini-app; per-run user layout overrides can move either kind of button
-  between the header and rail (section on the docking workspace below)
+  between the header and the menu (section on the docking workspace below)
 - tool and entity presenters; the run providers bind tool presentations together to
   run and navigation. The standard chat and the actor chat consume the same renderer.
 - Markdown addresses in a run (`resolveRunUrl`, `RunUrlResolver`): at most one active plugin maps a
@@ -2010,11 +2010,11 @@ still update the context.
 Global coordinator and other toolbar contributions stay mounted across run switches and starts;
 overview contributions retain their slot. Settings and Help are header buttons.
 A guided template opens only its guide as a dialog over Runs. Browser runs use the server.
-The journal is a workspace tab in both hosts: a dockable tool in the browser and a button in the
-right toolbar in VS Code. The browser also opens it from the bottom status bar.
+The journal is a workspace tab in both hosts: a dockable tool in the browser and an entry
+of the views menu in VS Code. The browser also opens it from the bottom status bar.
 
 The shared panel defaults to the primary chat actor. The addressee selector below the input
-selects another actor and retains visited chat drafts. The Inspection rail tab shows the selected
+selects another actor and retains visited chat drafts. The Inspection view shows the selected
 actor's sources, turns, inputs, subscriptions, and artifacts.
 Inspection requires `runs.inspect`; read-only chats retain their existing restrictions.
 
@@ -2027,7 +2027,7 @@ open inputs, turn count, and, where applicable, cost. Chat and input stay mounte
 so that the draft is preserved. Arrow keys, Home, and End also choose the
 view; when space is short, the toolbar scrolls horizontally.
 
-The browser inspection rail opens a flyout, and its tools can also become
+The browser's views menu opens a flyout, and its tools can also become
 windows in the docking workspace. Visited browser panels retain their instances while hidden,
 with React effects paused as described below. In VS Code, inspection stays in the existing
 popout; only contributions with `keepMounted` retain their state there, with the same pause.
@@ -2046,7 +2046,7 @@ orchestration plugin. Currently `ragents.orchestration` (artifacts with
 `createdBy === actor.id`) and `ragents.todo` (actor scope from `RunView.pluginStates`) contribute.
 The main chat shows no card sections, so `ragents.todo` also contributes the workspace tab "To-do"
 with the lists of all actors. It needs no right beyond `runs.read` and is available once a list has
-an entry. Its order places it last, so the other rail buttons keep their position when it appears.
+an entry. Its order places it last, so the other menu entries keep their position when it appears.
 Open actions are not a card contribution; they are in the chat's dock (section on
 `actionViews`). The sections stay scrollable above the actor chat and never change
 an actor's identity, capabilities, or tool selection.
@@ -2077,7 +2077,7 @@ shares drag and opening controllers with the run header and chat. Pointer captur
 drag starts. Registered views use the same placement, retention, close/reopen, and storage as
 other windows; Reset layout removes them. `useDockActivePanel` reports the focused panel.
 
-Dock areas (including empty ones), the inspection rail, and the flyout have a 1 px token
+Dock areas (including empty ones) and the flyout have a 1 px token
 border, `rounded-lg` corners, and `bg-card` surfaces over the `bg-app` workspace. The focused
 area uses `border-primary/70`. Headers sit inside the border with a subtle bottom rule. Cards
 have 6 px gaps, also at workspace edges; docked cards have no shadow. Active tab cells
@@ -2114,12 +2114,12 @@ until the button is hovered, focused, or dragged and always visible under `point
 pointer capture: a press that moves less than 6 px stays a click and calls `revealDockPanel`; a
 longer drag inside the "Layout actions" group inserts the view at the pointer's row and horizontal
 position (a 2 px primary line marks the slot; no line and no change where the order
-would stay). A rail button dropped there joins at that slot. Dropping a header button on the
-rail moves its button there; when all buttons are in the header, a temporary empty rail appears
-during a button drag. These drops call `moveDockButton` and leave panel location, visibility,
-focus, and window placement unchanged. Right-click or Shift+F10 on either button opens the
-shared context menu with "Move to sidebar" or "Move to header"; the latter appends to the header,
-and focus follows the moved button. Elsewhere a button uses the same compass, edge guides, previews, and
+would stay). Dropping a header button on the button of the views menu moves it into the menu
+(`data-run-menu="drop"` while it is the target); when every view has a header button, the menu button
+appears only during a button drag. Right-click or Shift+F10 on a header button opens a context menu
+with "Move to menu", and the pin beside a menu entry ("Move <title> to header") appends it to the
+header. All of them call `moveDockButton` and leave panel location, visibility, focus, and window
+placement unchanged; keyboard focus follows the moved button. Elsewhere a button uses the same compass, edge guides, previews, and
 `moveDockPanels` as a tab drag, so the drop opens a closed view or moves an open one. Escape
 cancels. Alt+ArrowLeft and Alt+ArrowRight move a focused button by one place and keep its focus.
 The header slot compares client coordinates with the buttons' client rectangles, so the page zoom
@@ -2132,7 +2132,7 @@ closed view; its drag drops a new pane on a docking guide, and a drop inside the
 nothing. Empty panes are panels with the ID `empty:<uuid>`, titled "Empty space": they live only
 in the tree and in `known`, never in `closed`, `bar`, or `order`; catalog reconciliation keeps them,
 and closing one removes it. Their content is the hint "Drag an app or actor here". A center drop
-(header button, tab, tab grip, or rail tool) on an area whose active tab is an empty pane replaces
+(header button, tab, or grip) on an area whose active tab is an empty pane replaces
 that pane in place; for such an area the whole content is a center target and the compass center
 reads "Replace empty pane". A background empty pane is merged beside like any tab.
 The additions of surface contributions follow "Empty space" (`additions` of `DockWorkspace`, such
@@ -2140,14 +2140,14 @@ as "Show app..."): plain buttons with `PlusIcon` and `draggable: false`, without
 `order`, whose click opens the contribution's dialog.
 "Reset layout" uses the standard header icon button directly after the views and extra actions,
 and rebuilds the layout with the same placement rule in catalog order, restores default button
-positions and order and the inspection rail, and removes empty panes. Arrow keys, Home, and End
+positions and order and the views menu, and removes empty panes. Arrow keys, Home, and End
 select tabs; focused dividers resize with arrow keys.
 
 A workspace tab with `placement: "window"` defaults to a header button and opens like an app.
 Its optional `openByDefault` defaults to true. With false, the window remains available in the
 header but stays closed on first availability and after "Reset layout". Explicit opening and
 saved places take precedence; changing the default never opens or closes a known window.
-This option has no effect on sidebar contributions or VS Code's inspection rail.
+This option has no effect on sidebar contributions or VS Code's views menu.
 Its panel has the ID `tab:<tab id>` (`workspaceTabPanelId` in `dock-state.ts`; a default sidebar
 tab is `tool:<tab id>`). Moving a button never changes this ID or the plugin contribution.
 `dockButtonPlacement` resolves a user override before the default. Any entry, including Chat,
@@ -2160,7 +2160,7 @@ value="dot"` at the top right of its directly available header button. Its `Head
 header while it is the area's active tab, and its `Panel` receives `active` while it is visible. It
 has no panel return-to-sidebar control by default. `SessionNavigation.openTab`
 selects an existing docked panel, focuses an open sidebar panel, or opens a closed one in the
-button's chosen place (sidebar preview or layout through the shared placement rule)
+button's chosen place (flyout or layout through the shared placement rule)
 (`revealDockPanel`, which ignores IDs outside `known`), and `activeTabId` names it while it is the
 active tab of the focused area or focused sidebar. A changed plugin default is reconciled through
 the catalog; a user's button move only changes local layout state.
@@ -2178,7 +2178,7 @@ placement) are stored locally per server origin and run
 (`ragents.docking:<encoded-origin>:<encoded-run>`). Views missing from `order` follow in catalog
 order; an unavailable view keeps its slot and override and takes them again when it returns. Flyout
 visibility is transient; no flyout width is stored. Older saved sidebar modes and widths
-reconcile to a closed flyout without migration. Sidebar buttons remain available when their
+reconcile to a closed flyout without migration. Menu entries remain available when their
 panels are docked; their position is independent of `bar`.
 Older saved layouts without overrides use plugin defaults. Invalid storage or a failed
 write is reported; "Reset layout" explicitly replaces invalid state. No server function controls this layout.
@@ -2365,7 +2365,7 @@ The [interface style guide](interface.md) covers component choice and compositio
 `control-size.ts` applies the `--spacing-control-*` heights. The minimum is one body
 line plus the two border pixels, and `Textarea` grows for additional lines.
 `dropdown-panel.ts` and `PopupHeader` supply the shared popup frame and heading.
-`cardFrame` also serves dock areas, the rail and interactive cards.
+`cardFrame` also serves dock areas and interactive cards.
 The inspector and document sections use the shared interactive rows.
 
 Tab enters a `ToggleGroup` once. Arrow keys move along its orientation, Home and End move to
@@ -2496,7 +2496,7 @@ classes. `theme.css` maps Tailwind utilities to tokens, with `data-theme` and
 selected, current and checked states. The `open:` variant covers native open states
 and popup triggers (`data-popup-open` or `aria-haspopup` with `aria-expanded`).
 `InteractiveItem` accepts a `render` element like other Base UI composites.
-`BadgeDisplayProvider` can reduce badges to dots on a rail while retaining their
+`BadgeDisplayProvider` can reduce badges to dots on a button while retaining their
 accessible text.
 
 `packages/ui/src/ui/palettes.css` holds the palette values, generated from OKLCH seeds in `scripts/maintenance/palettes.ts` with
@@ -3295,17 +3295,16 @@ connection management and unavailable-server states remain in the extension's lo
 `PluginChat` has only `panel` and `{ element }`; the single `surface.RunPanel` contribution
 receives `SurfaceCenterContext`. Without it the host renders the standard chat.
 
-The sidebar tabs (`workspaceTabs`, `workspaceTabsFor`) appear as a vertical rail at the far
-right, with each contribution's icon and accessible name; in the browser a tab with
-`placement: "window"` defaults to the run's windows in the header. Browser layout overrides also
-allow apps and Chat in the rail or default sidebar tabs in the header. The rail is left out
-when no sidebar button remains, except as a drop target during a button drag. A button with pending
-activity has the accessible description "New activity".
-A rail button has exactly one marker:
-a small `bg-info` dot at its top right when the contribution's `Badge` renders or the tab has
-pending activity. The rail renders the badge inside `BadgeDisplayProvider value="dot"`, so the
-ui `Badge` draws the dot and keeps its text for screen readers only; numeric badges elsewhere
-are unchanged.
+The workspace tabs (`workspaceTabs`, `workspaceTabsFor`) are entries of the views menu
+(`RunPanelMenu`), whose button "Views" stands at the right end of the run header in both hosts. Each
+entry shows the contribution's icon and label and is checked while its view is visible. In the
+browser a tab with `placement: "window"` defaults to the run's windows in the header, and layout
+overrides also allow apps and Chat in the menu or default sidebar tabs in the header. The menu
+button is left out when no entry remains, except as a drop target during a button drag.
+An entry shows the contribution's `Badge`, or the badge "New activity" for a tab with pending
+activity, in full. The menu button renders the same badges inside `BadgeDisplayProvider
+value="dot"`, so it has exactly one small `bg-info` dot at its top right as soon as one entry has a
+badge, and keeps the texts for screen readers.
 Order and visibility come from `registry.availableTabs` (`readRight`, `requiresWorkspace`, and
 `available`), with optional `hosts` restricting a contribution to browser or VS Code. The Processes
 tab uses `hosts: ["browser"]`. Its run details contribution remains available in both hosts. `PluginChat` supplies these tools through `DockToolsContext` to the browser's
@@ -3314,30 +3313,28 @@ Without a surface contribution, the host supplies the standard chat to the same 
 Visible dock panels are named through `aria-labelledby` referencing their tab or sidebar title;
 the inner chat keeps its own Chat region label.
 
-In the browser, the sidebar has exactly two runtime modes: `hidden` and `hover-preview`.
-Hovering a rail button previews the tool over the workspace; leaving both rail and flyout
-closes it after a short delay. Clicking a rail button opens or focuses its flyout; X hides it.
-The keyboard-accessible "Move into layout" button uses the shared largest-window rule,
+In the browser, the sidebar has exactly two runtime modes: `hidden` and `open`.
+Choosing a menu entry opens its tool in a flyout over the workspace. It stays open until X, Escape,
+the same entry, or a press outside closes it; a press in a popup or dialog of the flyout's own
+panel counts as inside, and while a modal dialog is open nothing closes the flyout. Focus moving
+into a mini-app frame elsewhere closes it too. The keyboard-accessible "Move into layout" button uses the shared largest-window rule,
 returning to a remembered group first when it still exists. Explicit drags keep their chosen
 targets. `transitionDockSide` handles flyout transitions. Moving the active tool into a group
 clears sidebar visibility and focus. The flyout width is fixed at 630 pixels, limited by
-available space. Hover previews close when the workspace mounts; old saved sidebar modes and
-widths reconcile to a closed flyout without migration. Pointer presses cancel pending
-hover-close timers. Capture keeps drag grips active through release or cancellation, even
-beyond the flyout; after release, hover closing resumes based on the pointer position.
+available space. The flyout closes when the workspace mounts; old saved sidebar modes and
+widths reconcile to a closed flyout without migration. Capture keeps drag grips active through
+release or cancellation, even beyond the flyout.
 Pressing without motion never moves a panel into the layout.
 The floating frame uses the same card tokens as docked areas, with `shadow-pop` and
 ring-1 ring-foreground/10 in both themes, only theme tokens and no per-element shadow values.
 The frame sits above the areas (z-30), so the shadow falls over them; the workspace clips it only
 at the header and status bar edges.
-Dragging a rail button or the sidebar header grip into the workspace docks a tool as a normal
-window and keeps its button in its chosen place. Clicking that rail button selects the docked
-window; hovering it does not create a second panel. Closing a tool window or dropping its tab
-on the highlighted rail/sidebar leaves the panel undocked and hidden. Its "Return to sidebar"
-button instead opens and focuses its hover-preview flyout without changing button placement.
+Dragging the flyout's header grip into the workspace docks a tool as a normal window and keeps its
+menu entry. Choosing that entry selects the docked window and does not create a second panel.
+Closing a tool window leaves the panel undocked and hidden. Its "Return to sidebar"
+button instead opens and focuses its flyout without changing button placement.
 The layout window has the same tabs, split, close, maximize, and drag controls as Chat and apps.
-Compass and edge guides drawn over a hover flyout take precedence over it as drop targets.
-Mixed document/tool groups cannot be dropped on the rail. Visited tools keep their mounted
+Compass and edge guides drawn over the flyout are the only drop targets there. Visited tools keep their mounted
 instances across these moves and pause their React effects while hidden.
 `SessionNavigation.openTab` selects an already docked tool in its area, focuses an open sidebar
 panel, or opens a hidden tool in its button's chosen place.
@@ -3350,9 +3347,9 @@ without adding rows. There is no bottom toolbar in read-only inspection; actor p
 composer keep their input controls. Inspector transcripts use 8 pixels of horizontal spacing and the
 shared timestamp styling.
 
-In VS Code, `RunPanelRail` and `RunPanelWorkspace` retain the inspection popout over the chat.
+In VS Code, `RunPanelWorkspace` shows the chosen view as a popout over the chat.
 It uses `dropdownPanelStyle` and `PopupHeader`.
-A click opens it with its title and X, and the same icon, X, Escape, or backdrop closes it.
+A menu entry opens it with its title and X, and the same entry, X, Escape, or backdrop closes it.
 On opening it receives focus. Visited `keepMounted` contributions use the same hidden
 `Activity` boundary and retained parent-fed props as browser panels; revealing them restores
 the latest session and resumes effects. Other contributions unmount when hidden.
@@ -3360,7 +3357,7 @@ VS Code keeps every tab there, also one with `placement: "window"`: an editor ta
 mini-apps, and a workspace tab has no editor layout of its own.
 Its tab remains stored under `ragents.run-panel.workspace-tab:<runId>`; unavailable tabs stay
 closed until available. The browser instead uses the docking state described above. The
-`app` layout never has an inspection rail in either host. The chat reports the active inspection
+`app` layout never has a views menu in either host. The chat reports the active inspection
 tab through the existing navigation and user-location contract.
 The panel header (`RunHeader` in `RunPanelPage`) keeps fixed controls in a leading group (logo,
 page buttons, global coordinator, and run title) and a trailing group (bar contributions,
@@ -3543,7 +3540,7 @@ provides its ordinary window button: a click opens, reveals, or focuses the sing
 It uses the same initial layout, moving, docking, resizing, retention, and remembered layout as
 other window tabs. Picking an actor addresses the main chat; dragging an actor opens or moves
 its actor-bound chat, and the graph follows live run state. VS Code shows the same contribution
-in `RunPanelRail` and the existing `RunPanelWorkspace` inspection popout, reached through
+in the views menu and the existing `RunPanelWorkspace` popout, reached through
 `SessionNavigation.openTab`; it has no separate header dropdown or app editor. The recipient
 popup remains independent. The chosen actor is stored per run in browser storage
 (`ragents.orchestration.run-navigation:<runId>`); browser app selection belongs to the docking
@@ -4777,8 +4774,8 @@ call, in the same lock, folder (`cwd`), environment, account, and process sandbo
 process group of its own, and returns at once with one line: "Command running in background with
 ID: b3f9a1. task_output reads its new output, task_stop ends it." The ID is `b` and six hexadecimal
 digits, random per run and machine; nothing else, not the path of the output, reaches the model. The
-command carries the run marker like every process of the run, so the process rail shows it, and it
-survives the call: it ends when it exits, with `task_stop`, with the end button of the rail, with the
+command carries the run marker like every process of the run, so the Processes view shows it, and it
+survives the call: it ends when it exits, with `task_stop`, with the end button of that view, with the
 stop and the deletion of the run, and with the `shutdown` of the executor that started it, on the
 server as on a workstation. `timeout` does not apply to it: the standard stops a background command
 after 30 minutes by default and after two hours at most, while here it is a service that runs until
@@ -4823,7 +4820,7 @@ status at the end. The actor that called `bash` then gets an ActorInput in the o
 `presentation: "background"`:
 "Background command b3f9a1 exited with code 1. task_output reads what it wrote last." (or "ended by
 signal SIGTERM"). An end that `task_stop` caused brings no input, because the caller already knows
-it; an end through the rail does. The stop of a run first aborts the observations of the run and only
+it; an end through the Processes view does. The stop of a run first aborts the observations of the run and only
 then stops its executors, so the ends it causes reach nobody; an abort ends only the observation,
 never the command. If the connection to the workstation is lost, the server opens the observation
 again every 15 seconds until the workstation answers or the run stops; the executor keeps the status
@@ -4970,7 +4967,7 @@ SIGTERM is followed by two seconds of waiting, if needed SIGKILL and another sec
 checking. A pass is limited to eight seconds; missing rights, unreadable process tables,
 and remaining processes are explicit errors.
 
-**Opening a service.** A port in the rail opens the service that listens on it, on the machine the
+**Opening a service.** A port in the Processes view opens the service that listens on it, on the machine the
 run works on. A viewer talks only to the server, so the link depends on the host. The snapshot names
 the machine (`machine`: `"server"` or `{ client, label }` with the workstation's current label, from
 `WorkspaceRuntime.placementOf`). The browser reaches only the machine of its page: for a run on the
@@ -5004,7 +5001,7 @@ of the run listens on the port and returns `null`. With `connect: true` the plug
 (`server/tunnel-streams.ts`) opens a stream with two one-time secrets of 32 random bytes, one per
 leg, and calls the executor operation `processes.dial` with the port and the path of the machine's
 leg. The executor checks the port again against the run's processes, from the same scan as the
-rail, which answers for two seconds; any other port fails with `tunnel-port-unknown` (404) before
+Processes view, which answers for two seconds; any other port fails with `tunnel-port-unknown` (404) before
 anything connects. It connects with TCP to the listening address on its machine (a wildcard to
 `127.0.0.1`, then `::1`, an IPv4 or IPv6 listener to its own address, the next address only if the
 previous one refused the connection), opens its leg as a WebSocket to the server, and pipes; each of
@@ -6567,9 +6564,9 @@ last activity. A null list means unavailable. The result omits credentials and R
   equal starts fall into a group from four actors on. The creator sets the short description;
   without it the first task is shown there, which without `runs.inspect` only the owner's inputs carry.
 - The run panel knows exactly one surface contribution with `RunPanel`; its state is stored per
-  browser storage, in VS Code therefore per window. The rail sidebar opens one tool at a time;
+  browser storage, in VS Code therefore per window. The sidebar opens one tool at a time;
   browser tools docked in separate areas can be visible together. A workspace tab with
-  `placement: "window"` is a window only in the browser; VS Code keeps it in its rail.
+  `placement: "window"` is a window only in the browser; VS Code keeps it in its menu.
   The home, Runs, plugin pages, run, and app frames load from their server; only connection management and the
   unavailable-server shell are packaged locally.
   A local profile of the extension names its templates only once its host is running; before the
@@ -6669,7 +6666,7 @@ last activity. A null list means unavailable. The result omits credentials and R
   the process bar nor is it cleaned up by the stop. There is no second detection without the environment:
   on detaching, process group and session change, and the parent process becomes launchd. Whatever stays in the
   process group of a bash call is ended by the call itself together with it. The bash of a background
-  command is such a program: the rail shows the processes it starts, not the bash itself, and the
+  command is such a program: the Processes view shows the processes it starts, not the bash itself, and the
   stop of the run ends it through its process group.
 - Provisioning knows no uninstalling and no second version side by side: a
   tools folder carries exactly the pinned version, and a version change replaces it. Two
@@ -6706,7 +6703,7 @@ last activity. A null list means unavailable. The result omits credentials and R
   on Linux every process start has its own network and
   PID namespace, so the service ends with its command even when detached (a background command keeps
   its namespace as long as it runs), listens only on that command's loopback, shows no port
-  in the rail, and is reached by neither a later command, the browser, nor the forwarding; on macOS
+  in the Processes view, and is reached by neither a later command, the browser, nor the forwarding; on macOS
   the profile allows no local binding, and `listen` fails with `EPERM`
   (`docs/concepts/sandbox-services.md`).
 - On macOS, tools requiring numeric sysctl calls receive `EPERM` inside process protection;

@@ -96,6 +96,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
     (cause) => setNavigationError(`The run could not be marked as viewed: ${cause instanceof Error ? cause.message : String(cause)}`)), []);
   const [workspaceContainer, setWorkspaceContainer] = useState<HTMLDivElement | null>(null);
   const [statusContainer, setStatusContainer] = useState<HTMLElement | null>(null);
+  const [menuContainer, setMenuContainer] = useState<HTMLElement | null>(null);
   const [runTitle, setRunTitle] = useState<string>();
   const [focusRunId, setFocusRunId] = useState(initialRunId);
   const settleAutoFocus = useCallback(() => setFocusRunId((pending) => pending === runId ? undefined : pending), [runId]);
@@ -353,6 +354,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
                 key={runId}
                 onLocationChange={setRunLocation}
                 statusContainer={statusContainer}
+                menuContainer={menuContainer}
                 onViewed={reportViewed}
                 registry={registry}
                 session={session ?? pendingSession!}
@@ -401,6 +403,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           {session?.sharedAccess !== "read" && <StopButton className="self-center" disabled={!writeRuns} label="Stop run" onClick={stop} size="icon-lg" aria-description="Stop the run with all agents and flows" />}
         </>}
         <RunPanelActions onOpenSettings={openSettings} onOpenHelp={() => setHelpOpen(true)} />
+        {readRuns && runId && !viewingPage && <div className="contents" ref={setMenuContainer} />}
     </div>}>
     <div className="relative flex min-h-0 flex-1 flex-col" ref={setWorkspaceContainer}>{content()}</div>
     </RunHeader>

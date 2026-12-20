@@ -2,7 +2,7 @@
 
 Status: Idea
 
-A port in the process rail opens the service on the machine the run works on. A browser reaches
+A port in the Processes view opens the service on the machine the run works on. A browser reaches
 only the machine of its page: it links a port of a run on the server to the same host name and shows
 a port on a workstation without a link, and only the VS Code extension forwards such a port, as one
 byte stream per connection through the server (`spec/plugins.md`, section Workspace, sandbox tools,
@@ -24,7 +24,7 @@ they arrived. Nothing new is needed on the workstation or in the executor.
 `*.localhost` resolves to the own machine without DNS in current browsers, so a local server works
 as `5173-<run>.localhost:4710` without configuration. A remote server needs a wildcard DNS entry and
 a wildcard certificate for its host, which a Cloudflare tunnel or a reverse proxy with DNS validation
-can provide; the profile names the host pattern and turns the proxy on, and without it the rail stays
+can provide; the profile names the host pattern and turns the proxy on, and without it the view stays
 as it is.
 
 ## Sign-in on another origin

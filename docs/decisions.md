@@ -1,5 +1,20 @@
 # Decisions
 
+## 2026-12-20: The views of a run are a menu in the header, not a rail
+
+Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.
+
+The right rail took 36 pixels from every run, in a narrow VS Code panel from the chat itself, and
+its icons said nothing without hovering. The same views are now entries of one menu at the right
+end of the header, with icon, name and badge. The price is one more click; in the browser a
+frequently used view can have its own button in the header.
+
+Hovering no longer opens a view. The flyout opens with a choice and stays until the same entry, a
+press outside, X or Escape, so nothing appears or disappears by moving the pointer. The menu button
+carries a dot while one of its entries has a badge, and the entry shows the badge in full.
+
+A view's panel can no longer be dropped on the rail to put it away. Its X does the same.
+
 ## 2026-12-20: Of the server roots, only the document store is open with runs.read
 
 Chapter `spec/plugins.md`.

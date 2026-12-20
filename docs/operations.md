@@ -926,9 +926,9 @@ call therefore carries a marker in its environment; on timeout, stop, and after 
 helper bash lists the MSYS process groups of that call and RAgents ends them and their native trees
 with `taskkill /T /F`. A process that survives this is an error. This is forceful and has no grace
 period. There is also no process table: for
-runs using a Windows workspace, the process rail explains this limitation. Stopping a run still
+runs using a Windows workspace, the Processes view explains this limitation. Stopping a run still
 terminates Bash process trees, while a deliberately detached service continues. Workspace tools
-do not depend on the process rail.
+do not depend on the Processes view.
 
 Windows support was exercised on a physical Windows 11 machine on 29.09.2026: the bundled bash and
 `rg`, the default timeout, stop, and the cleanup of background jobs. Beyond that it is covered by
@@ -1232,7 +1232,7 @@ out, the model gets the output so far, the milliseconds, and the hint to narrow 
 example with `rg` instead of `grep -r`, or to pass a larger `timeout`. The server inserts the time
 limit into every call; it therefore also applies on a workstation. A background command
 (`run_in_background`) has no time limit: it runs until it exits, the agent stops it with `task_stop`,
-someone ends it in the process rail, or the run stops.
+someone ends it in the Processes view, or the run stops.
 
 `RAGENTS_BASH_TIMEOUT_SECONDS` in the `ragents.workspace` section or in the server's environment
 changes the default, in seconds:
@@ -1508,7 +1508,7 @@ in its data folder under `workspace/runs/<run-id>` (on macOS and Linux
 and then offers it only where it can provide it. An existing folder is never touched when the run
 is deleted, a new one disappears with it; if the workstation is not connected at deletion, its
 folder stays. With a workstation, everything that touches the folder runs where it is located:
-tools, language servers, the Files tab, the process rail, and the browser of the browser check.
+tools, language servers, the Files tab, the Processes view, and the browser of the browser check.
 New attachments and full oversized tool results stay in the run's storage on the server;
 they create no files in an existing project checkout. Old files under the working folder's
 `attachments/` stay where they are, and existing journal references remain valid without migration.
@@ -1551,4 +1551,4 @@ its tools, even if no contributions are requested. `HOME` stays the developer's 
 Git, SSH, and NuGet work with their credentials; language server logs end up under `os.tmpdir()`. Every tool call of the model
 appears as one line on stdout (run ID, tool, duration, `ok` or error text); the VS Code extension
 writes the same line to its `RAgents` output channel. Queries from the interface, such as the
-Files tab or the process rail every two seconds, do not appear there.
+Files tab or the Processes view every two seconds, do not appear there.

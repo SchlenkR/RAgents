@@ -134,7 +134,7 @@ function Fixture() {
           <PopoverTrigger render={<Button variant="outline" />}>Details</PopoverTrigger>
           <PopoverContent aria-label="Item details">Project details</PopoverContent>
         </Popover>
-        <DockButtonMenu destination="sidebar" onMove={() => {}}><Button variant="outline">Window actions</Button></DockButtonMenu>
+        <DockButtonMenu onMove={() => {}}><Button variant="outline">Window actions</Button></DockButtonMenu>
       </div>
       <output aria-label="Selected filters">{filters.join(",") || "All"}</output>
       <div className="flex items-center gap-3">

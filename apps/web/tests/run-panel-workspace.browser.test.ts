@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 
-test("the VS Code run panel toolbar opens and closes the sidebar as a pop-out, remembers the tab per run and is missing in the app layout", {
+test("the VS Code run panel menu opens and closes the sidebar as a pop-out, remembers the tab per run and is missing in the app layout", {
   skip: process.env.RAGENTS_BROWSER_TESTS !== "1",
   timeout: 120_000,
 }, async (context) => {
@@ -94,35 +94,47 @@ createRoot(document.getElementById('root')).render(<div style={{ width: 600, hei
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${address.port}/?run=run-a`);
-  const rail = page.getByRole("navigation", { name: "Sidebar tabs" });
+  const menu = page.getByRole("button", { name: "Views", exact: true });
   const area = page.locator("#run-panel-workspace");
-  const button = (label: string) => rail.getByRole("button", { name: label, exact: true });
+  const entries = page.getByRole("menuitemcheckbox");
+  const entry = (label: string) => entries.filter({ hasText: label });
+  const checked = async () => {
+    await menu.click();
+    await entries.first().waitFor();
+    const states = await entries.evaluateAll((items) => items.map((item) => [item.textContent, item.getAttribute("aria-checked")]));
+    await page.keyboard.press("Escape");
+    await entries.first().waitFor({ state: "hidden" });
+    return states;
+  };
+  const pick = async (label: string) => {
+    await menu.click();
+    await entry(label).click();
+    await entries.first().waitFor({ state: "hidden" });
+  };
   const stored = (runId: string) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), `ragents.run-panel.workspace-tab:${runId}`);
-  await rail.waitFor();
-  // A badge sits beside its icon-only rail button, inside the same rail entry.
-  assert.deepEqual(await rail.locator(":scope > div").allTextContents().then((texts) => texts.map((text) => text.trim())), ["3", ""], "Documents with badge first, then files");
-  assert.deepEqual(await rail.getByRole("button").evaluateAll((buttons) => buttons.map((entry) => entry.getAttribute("aria-label"))), ["Documents", "Files"]);
+  await menu.waitFor();
+  assert.equal(await page.locator('[data-run-menu] [data-slot="badge"]').count(), 1, "the badge of Documents shows as a dot on the button");
+  assert.deepEqual(await checked(), [["Documents3", "false"], ["Files", "false"]]);
   assert.equal(await area.isHidden(), true, "the sidebar is initially closed");
   assert.equal(await stored("run-a"), null);
 
-  await button("Files").click();
+  await pick("Files");
   await area.waitFor({ state: "visible" });
   assert.equal(await area.getByRole("heading").textContent(), "Files");
-  assert.equal(await button("Files").getAttribute("aria-pressed"), "true");
-  assert.equal(await button("Documents").getAttribute("aria-pressed"), "false");
   await area.getByText("Files active", { exact: true }).waitFor();
+  assert.deepEqual(await checked(), [["Documents3", "false"], ["Files", "true"]]);
+  assert.equal(await area.isVisible(), true, "Escape in the menu closes only the menu");
   assert.deepEqual(await stored("run-a"), { tab: "files" });
 
-  await button("Files").click();
+  await pick("Files");
   await area.waitFor({ state: "hidden" });
-  assert.equal(await button("Files").getAttribute("aria-pressed"), "false");
   assert.deepEqual(await stored("run-a"), { tab: null });
 
-  await button("Documents").click();
+  await pick("Documents");
   await area.getByText("Documents panel", { exact: true }).waitFor();
   await area.getByRole("button", { name: "Count", exact: true }).click();
   assert.equal(await area.locator("output").textContent(), "1");
-  await button("Files").click();
+  await pick("Files");
   await area.getByText("Files active", { exact: true }).waitFor();
   assert.equal(await area.locator("output").count(), 1, "Documents stays mounted with keepMounted");
   await area.getByRole("button", { name: "Open documents", exact: true }).click();
@@ -132,18 +144,18 @@ createRoot(document.getElementById('root')).render(<div style={{ width: 600, hei
   assert.equal(await area.getByText(/Files (active|inactive)/).count(), 0, "the hidden tab without keepMounted is unmounted");
 
   const areaBox = await area.boundingBox();
-  const railBox = await rail.boundingBox();
-  assert.ok(areaBox && railBox);
-  assert.ok(areaBox.height > 700 && areaBox.x + areaBox.width <= railBox.x, "the pop-out fills almost the full height to the left of the toolbar");
+  const menuBox = await menu.boundingBox();
+  assert.ok(areaBox && menuBox);
+  assert.ok(areaBox.height > 700 && areaBox.y >= menuBox.y + menuBox.height, "the pop-out fills almost the full height below the menu");
   await area.press("Escape");
   await area.waitFor({ state: "hidden" });
   assert.deepEqual(await stored("run-a"), { tab: null });
-  await button("Documents").click();
+  await pick("Documents");
   await area.waitFor({ state: "visible" });
-  await page.mouse.click(railBox.x - 3, railBox.y + railBox.height - 3);
+  await page.mouse.click(areaBox.x - 3, areaBox.y + areaBox.height - 3);
   await area.waitFor({ state: "hidden" });
   assert.deepEqual(await stored("run-a"), { tab: null }, "a click outside closes it");
-  await button("Documents").click();
+  await pick("Documents");
   await area.waitFor({ state: "visible" });
   assert.deepEqual(await stored("run-a"), { tab: "documents" });
 
@@ -152,7 +164,7 @@ createRoot(document.getElementById('root')).render(<div style={{ width: 600, hei
   assert.equal(await area.getByRole("heading").textContent(), "Documents", "the open tab is remembered per run");
 
   await page.goto(`http://127.0.0.1:${address.port}/?run=run-b`);
-  await rail.waitFor();
+  await menu.waitFor();
   assert.equal(await area.isHidden(), true, "another run starts with a closed surface");
 
   await page.goto(`http://127.0.0.1:${address.port}/?run=run-a`);
@@ -164,7 +176,7 @@ createRoot(document.getElementById('root')).render(<div style={{ width: 600, hei
 
   await page.goto(`http://127.0.0.1:${address.port}/?run=run-a&layout=app`);
   await page.getByText("Loading run ...", { exact: true }).waitFor();
-  assert.equal(await rail.count(), 0, "the app layout has no sidebar");
+  assert.equal(await menu.count(), 0, "the app layout has no menu");
   assert.equal(await area.count(), 0);
   assert.deepEqual(errors, []);
 });

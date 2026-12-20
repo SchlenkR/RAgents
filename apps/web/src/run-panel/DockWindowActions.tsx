@@ -12,14 +12,14 @@ export interface DockWindowItem {
   readonly icon: ReactNode;
   readonly visible?: boolean;
   readonly hint?: string;
-  /** A marker such as a workspace tab's Badge, drawn as a dot like on a rail button. */
+  /** A marker such as a workspace tab's Badge, drawn as a dot. */
   readonly badge?: ReactNode;
   /** false keeps an action such as "Show app..." a plain button among draggable windows. */
   readonly draggable?: boolean;
 }
 
 /** Direct window buttons wrap, with `extras` and reset after them outside the order; the windows keep their titles, the extras use icons. */
-export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, items, onDragStart, onMove, onOpen, onReset, onMoveToSidebar }: {
+export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, items, onDragStart, onMove, onOpen, onReset, onMoveToMenu }: {
   dragging?: string;
   dropIndex?: number;
   extras?: readonly DockWindowItem[];
@@ -29,7 +29,7 @@ export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, 
   onMove?: (id: string, offset: -1 | 1) => void;
   onOpen: (id: string) => void;
   onReset?: () => void;
-  onMoveToSidebar?: (id: string) => void;
+  onMoveToMenu?: (id: string) => void;
 }) {
   const header = useRunHeader();
   const [group, setGroup] = useState<HTMLDivElement | null>(null);
@@ -67,8 +67,8 @@ export function DockWindowActions({ dragging, dropIndex, extras = [], groupRef, 
     </Button>;
   };
   return <div aria-label="Layout actions" className={header ? "pointer-events-none relative w-full min-w-0" : "flex min-w-0 max-w-full flex-wrap items-center gap-1"} ref={bindGroup} role="group" style={header ? { height: layout?.height ?? header.bounds.height } : undefined}>
-    {items.map((item, index) => onMoveToSidebar
-      ? <DockButtonMenu destination="sidebar" key={item.id} onMove={() => onMoveToSidebar(item.id)}>{windowButton(item, index)}</DockButtonMenu>
+    {items.map((item, index) => onMoveToMenu
+      ? <DockButtonMenu key={item.id} onMove={() => onMoveToMenu(item.id)}>{windowButton(item, index)}</DockButtonMenu>
       : windowButton(item, index))}
     {extras.map((item, index) => windowButton(item, undefined, items.length + index))}
     {onReset && <Button aria-label="Reset layout" className={header ? "pointer-events-auto transition-colors" : undefined} data-header-window onClick={onReset} size="icon-lg" style={position(items.length + extras.length)} aria-description="Reset layout" variant="ghost"><RotateCcwIcon /></Button>}

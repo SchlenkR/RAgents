@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./session-render-fixture";
+import { pickView } from "./views-menu.ts";
 
 test("unchanged session polls preserve context identity and hidden panels pause renders and effects without losing drafts or frames", {
   skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 60_000,
@@ -35,8 +36,8 @@ test("unchanged session polls preserve context identity and hidden panels pause 
   for (const host of ["browser", "vscode"]) {
     await page.goto(`${pathToFileURL(join(directory, "index.html")).href}${host === "vscode" ? "?vscode" : ""}`);
     await page.waitForFunction(() => window.sessionRenderFixture?.contextRevision === 1);
-    const buttons = host === "browser" ? page.getByRole("group", { name: "Layout actions" }) : page.getByRole("navigation", { name: "Sidebar tabs" });
-    await buttons.getByRole("button", { name: "Heavy", exact: true }).click();
+    const show = (name: string) => host === "browser" ? page.getByRole("group", { name: "Layout actions" }).getByRole("button", { name, exact: true }).click() : pickView(page, name);
+    await show("Heavy");
     await page.getByText("Heavy active", { exact: true }).waitFor();
     await page.getByRole("textbox", { name: "Heavy draft", exact: true }).fill("Unsent draft");
     await page.getByRole("button", { name: "Count", exact: true }).click();
@@ -59,7 +60,7 @@ test("unchanged session polls preserve context identity and hidden panels pause 
     assert.equal((await snapshot()).renders, shown.renders, "an unrelated parent render keeps the panel tree stable");
 
     if (host === "browser") await page.getByRole("button", { name: "Close Heavy", exact: true }).click();
-    else await buttons.getByRole("button", { name: "Light", exact: true }).click();
+    else await show("Light");
     await page.getByText("Light panel", { exact: true }).waitFor();
     await page.waitForFunction(() => window.sessionRenderFixture.cleanups === 1);
     await settle();
@@ -79,7 +80,7 @@ test("unchanged session polls preserve context identity and hidden panels pause 
     assert.equal((await snapshot()).renders, hidden.renders, "session, chat, run-view and parent updates do not feed a hidden panel");
     assert.equal((await snapshot()).ticks, hidden.ticks, "hidden effects do no background work");
 
-    await buttons.getByRole("button", { name: "Heavy", exact: true }).click();
+    await show("Heavy");
     await page.getByText("Heavy active", { exact: true }).waitFor();
     await page.getByText("Revision 2", { exact: true }).waitFor();
     assert.equal(await page.getByRole("textbox", { name: "Heavy draft", exact: true }).inputValue(), "Unsent draft");

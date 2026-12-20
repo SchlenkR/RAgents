@@ -12,7 +12,7 @@ export const PROCESS_OPERATIONS = {
   dial: "processes.dial",
 } as const;
 
-/** How long a scan answers which ports belong to a run before the next dial-back scans again; the tick of the process rail. */
+/** How long a scan answers which ports belong to a run before the next dial-back scans again; the tick of the Processes view. */
 export const SERVICE_PORTS_TTL_MS = 2_000;
 
 export interface ProcessModuleOptions {
