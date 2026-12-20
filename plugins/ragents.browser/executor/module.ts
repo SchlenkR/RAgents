@@ -44,6 +44,7 @@ export const browserModule = (machine: WorkspaceExecutorMachine, options: Browse
     }
     return value;
   };
+  const optionalFlagOf = (input: unknown, key: string): boolean | undefined => fieldsOf(input)[key] === undefined ? undefined : flagOf(input, key);
   const typingOf = (input: unknown): BrowserTyping => ({ text: textOf(input, "text"), submit: flagOf(input, "submit"), slowly: flagOf(input, "slowly") });
   const valuesOf = (input: unknown): string[] => {
     const value = fieldsOf(input).values;
@@ -59,13 +60,13 @@ export const browserModule = (machine: WorkspaceExecutorMachine, options: Browse
   };
   const timeoutMs = options.timeoutMs ?? BROWSER_TIMEOUT_MS;
   const pages = new BrowserPages({
-    launch: options.launch ?? (async (runId) => {
+    launch: options.launch ?? (async (runId, visible) => {
       const context = await host.contextFor(runId);
       return launchChromium(machine, context.hostRoot, runId, timeoutMs, context.browserNetwork === undefined ? undefined : async () => {
         const policy = (await host.contextFor(runId)).browserNetwork;
         if (policy === undefined) throw new Error("The restricted browser has no network policy.");
         return policy;
-      }, context.env, context);
+      }, context.env, context, visible);
     }),
     contextOptions: async (runId) => (await host.contextFor(runId)).browserNetwork === undefined ? {} : { serviceWorkers: "block" },
     timeoutMs,
@@ -74,7 +75,7 @@ export const browserModule = (machine: WorkspaceExecutorMachine, options: Browse
   return {
     operations: {
       [BROWSER_OPERATIONS.navigate]: ({ runId, input, signal }) =>
-        pages.navigate(runId, textOf(input, "url"), viewportOf(fieldsOf(input).viewport), signal),
+        pages.navigate(runId, textOf(input, "url"), viewportOf(fieldsOf(input).viewport), signal, optionalFlagOf(input, "visible")),
       [BROWSER_OPERATIONS.snapshot]: ({ runId, signal }) => pages.snapshot(runId, signal),
       [BROWSER_OPERATIONS.resize]: ({ runId, input, signal }) => pages.resize(runId, viewportOf(input), signal),
       [BROWSER_OPERATIONS.click]: ({ runId, input, signal }) => pages.click(runId, targetOf(input), clickCountOf(input), signal),

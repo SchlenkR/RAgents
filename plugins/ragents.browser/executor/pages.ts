@@ -15,6 +15,7 @@ interface BrowserSession {
   readonly runId: string;
   readonly browser: Promise<Browser>;
   readonly viewport: BrowserViewport;
+  readonly visible: boolean;
   page?: Page;
   queue: Promise<void>;
   closed: boolean;
@@ -27,7 +28,7 @@ interface BrowserSession {
 }
 
 export interface BrowserPagesOptions {
-  launch: (runId: string) => Promise<Browser>;
+  launch: (runId: string, visible: boolean) => Promise<Browser>;
   contextOptions?: (runId: string) => Promise<BrowserContextOptions>;
   timeoutMs: number;
   checkTimeoutMs: number;
@@ -89,7 +90,8 @@ export class BrowserPages {
     this.#options = options;
   }
 
-  async navigate(runId: string, url: string, viewport: BrowserViewport, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
+  /** `visible` decides whether a starting browser shows a window; a differing value restarts an open browser, none keeps it. */
+  async navigate(runId: string, url: string, viewport: BrowserViewport, signal?: AbortSignal, visible?: boolean): Promise<BrowserStep<BrowserSnapshot>> {
     if (this.#shutDown) throw endedError();
     const parsed = new URL(url);
     if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("browser_navigate needs an HTTP or HTTPS address.");
@@ -97,8 +99,14 @@ export class BrowserPages {
     await this.#closing.get(runId);
     signal?.throwIfAborted();
     if (this.#shutDown) throw endedError();
-    if (this.#sessions.get(runId)?.closed) throw new Error("The previous browser has not been cleaned up. Call browser_close before starting another browser.");
-    if (!this.#sessions.has(runId)) this.#start(runId, viewport);
+    const open = this.#sessions.get(runId);
+    if (open?.closed) throw new Error("The previous browser has not been cleaned up. Call browser_close before starting another browser.");
+    if (open && visible !== undefined && visible !== open.visible) {
+      await this.close(runId);
+      signal?.throwIfAborted();
+      if (this.#shutDown) throw endedError();
+    }
+    if (!this.#sessions.has(runId)) this.#start(runId, viewport, visible ?? false);
     return this.#perform(runId, signal, async (session, page) => {
       this.#resetEvidence(session);
       const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded" });
@@ -245,11 +253,12 @@ export class BrowserPages {
     if (failed) throw failed.reason;
   }
 
-  #start(runId: string, viewport: BrowserViewport): void {
+  #start(runId: string, viewport: BrowserViewport, visible: boolean): void {
     const session: BrowserSession = {
       runId,
-      browser: this.#launch(runId),
+      browser: this.#launch(runId, visible),
       viewport,
+      visible,
       queue: Promise.resolve(),
       closed: false,
       checked: false,
@@ -265,8 +274,8 @@ export class BrowserPages {
     });
   }
 
-  async #launch(runId: string): Promise<Browser> {
-    return this.#options.launch(runId);
+  async #launch(runId: string, visible: boolean): Promise<Browser> {
+    return this.#options.launch(runId, visible);
   }
 
   async #waitForCount(locator: Locator, expected: number, timeout: number, observe: () => Promise<void>): Promise<number> {

@@ -5857,6 +5857,16 @@ their conversation limits remain the external runtime's responsibility.
 cookies, and no inherited sign-in. Opening, semantic reading, clicking, filling,
 selecting, keyboard input, checks, and screenshots are typed run functions.
 The binding schemas are in `plugins/ragents.browser/server/tools.ts`.
+The browser has no window by default. `visible: true` in `browser_navigate` shows it as a window on
+the screen of the machine that holds the run's workspace, so the user can watch the agent work, and
+`visible: false` hides it again; without the field the current mode stays. The mode is fixed when
+Chromium starts, so a changed value restarts the run's browser before the navigation and drops its
+cookies and sign-ins. On the server the window works at every access level. On a workstation it
+needs Auto or Full access: inside the strict run OS sandbox Chromium cannot reach the screen, and
+the call fails before the launch and names both levels. A restricted visible browser closes the
+empty start window of its profile, so only the run's page shows. On a machine without a screen the
+call fails with that cause; nothing falls back to a hidden browser. The page keeps the viewport the
+run chose, whatever the size of the window.
 Their names and input fields follow Microsoft's Playwright MCP server, the de-facto standard of
 agent harnesses: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`
 (`text`, optional `submit` and `slowly`), `browser_select_option` (`values`),

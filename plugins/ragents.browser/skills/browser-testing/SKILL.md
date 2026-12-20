@@ -21,7 +21,8 @@ applications you started.
 2. Open its HTTP address with `browser_navigate`. Every run has its own browser without an
    inherited sign-in. It runs on the machine of your workspace; you reach an application
    started there via `localhost`. Report missing services and browser prerequisites
-   explicitly.
+   explicitly. The browser has no window. Pass `visible: true` only when the user wants to
+   watch; changing it restarts the browser and drops its sign-ins.
 3. Read the snapshot and follow the actual user path. Choose targets by visible
    roles/names or field labels, for example `{ role: "button", name: "Save" }`.
    Resolution happens in the browser. Snapshot IDs are not copied.

@@ -2726,7 +2726,7 @@ Available in every model turn.
 
 Navigate browser
 
-Navigate this run's isolated headless browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes.
+Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. The browser has no window unless visible is true.
 
 Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
 
@@ -2745,6 +2745,10 @@ Available in every model turn.
       "type": "string",
       "minLength": 1,
       "description": "HTTP or HTTPS address; an error status of the response fails the call."
+    },
+    "visible": {
+      "type": "boolean",
+      "description": "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops its cookies and sign-ins."
     }
   },
   "additionalProperties": false

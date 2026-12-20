@@ -37,7 +37,7 @@ const fixture = async (t: TestContext) => {
   await writeFile(file, `import { EventEmitter } from "node:events";
 export const launches = [];
 export const profiles = [];
-export const state = { failure: undefined, policy: "disable_non_proxied_udp", overrides: [] };
+export const state = { failure: undefined, policy: "disable_non_proxied_udp", overrides: [], closedStartPages: 0 };
 const launch = async (options) => {
   launches.push(options);
   if (state.failure !== undefined) throw new Error(state.failure);
@@ -56,6 +56,7 @@ export default { chromium: {
       browser: () => browser,
       close: () => browser.close(),
       setHTTPCredentials: async (value) => { if (value !== null) throw new Error("Origin credentials must be cleared"); },
+      pages: () => [{ close: async () => { state.closedStartPages++; } }],
       newPage: async () => ({
         goto: async (url) => { if (url !== "chrome://prefs-internals") throw new Error("Unexpected navigation"); },
         locator: () => ({ innerText: async () => JSON.stringify({ webrtc: { ip_handling_policy: { value: state.policy }, ip_handling_url: { value: state.overrides } } }) }),
@@ -65,7 +66,7 @@ export default { chromium: {
   },
 } };
 `);
-  const loaded = await import(pathToFileURL(file).href) as { launches: LaunchOptions[]; profiles: string[]; state: { failure: string | undefined; policy: string; overrides: unknown[] } };
+  const loaded = await import(pathToFileURL(file).href) as { launches: LaunchOptions[]; profiles: string[]; state: { failure: string | undefined; policy: string; overrides: unknown[]; closedStartPages: number } };
   return { machine: { ...executorMachine("/unused"), hostPackageFile: () => file }, ...loaded };
 };
 const proxyRequest = (url: string): Promise<number> => new Promise((resolve, reject) => {
@@ -92,6 +93,37 @@ test("singleton socket paths count UTF-8 bytes and reserve the Unix socket termi
     assert.throws(() => assertBrowserSocketPath(socket.slice(0, -1) + "ä", platform), /Unix socket limit/);
   }
   assertBrowserSocketPath("x".repeat(300), "win32");
+});
+
+test("a browser has a window only when visible, and a visible restricted browser closes its empty start window", async (t) => {
+  const stub = await fixture(t);
+  const hidden = await launchChromium(stub.machine, "/fixture", "one", 1000);
+  const shown = await launchChromium(stub.machine, "/fixture", "two", 1000, undefined, undefined, undefined, true);
+  const restrictedHidden = await launchChromium(stub.machine, "/fixture", "three", 1000, async () => ({ allowedOrigins: [] }));
+  assert.equal(stub.state.closedStartPages, 0);
+  const restrictedShown = await launchChromium(stub.machine, "/fixture", "four", 1000, async () => ({ allowedOrigins: [] }), undefined, undefined, true);
+  t.after(() => Promise.all([hidden, shown, restrictedHidden, restrictedShown].map((browser) => browser.close())));
+  assert.deepEqual(stub.launches.map((launch) => launch.headless), [true, false, true, false]);
+  assert.equal(stub.state.closedStartPages, 1);
+});
+
+test("an isolated workstation browser refuses a window before any launch", async (t) => {
+  const stub = await fixture(t);
+  const context = workspaceProcessContext({
+    runId: "strict", root: tmpdir(), cwd: tmpdir(), home: { home: tmpdir() }, logDirectory: tmpdir(), hostRoot: "/fixture",
+    externalAgentEnvironment: {}, sandbox: { wrap: async (launch) => launch },
+  });
+  await assert.rejects(launchChromium(stub.machine, "/fixture", context.runId, 1000, undefined, context.env, context, true),
+    /^Error: The isolated workstation browser cannot show a window\. Switch the run to Auto or Full access, or call browser_navigate without visible\.$/);
+  assert.equal(stub.launches.length, 0);
+});
+
+test("a visible browser on a machine without a screen names the cause", async (t) => {
+  const stub = await fixture(t);
+  stub.state.failure = "browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\nLooks like you launched a headed browser without having a XServer running.";
+  await assert.rejects(launchChromium(stub.machine, "/fixture", "one", 1000, undefined, undefined, undefined, true),
+    /^Error: A visible browser needs a screen, and this machine has none\. Call browser_navigate without visible\.$/);
+  await assert.rejects(launchChromium(stub.machine, "/fixture", "one", 1000), (error: Error) => error.message === stub.state.failure);
 });
 
 test("each browser launch owns a short private temporary folder regardless of the run's data path", async (t) => {

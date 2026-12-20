@@ -38,12 +38,15 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   defineRunFunction({
     name: "browser_navigate",
     label: "Navigate browser",
-    description: "Navigate this run's isolated headless browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes.",
-    schema: Type.Object({ url: Type.String({ minLength: 1, description: "HTTP or HTTPS address; an error status of the response fails the call." }) }, { additionalProperties: false }),
+    description: "Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. The browser has no window unless visible is true.",
+    schema: Type.Object({
+      url: Type.String({ minLength: 1, description: "HTTP or HTTPS address; an error status of the response fails the call." }),
+      visible: Type.Optional(Type.Boolean({ description: "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops its cookies and sign-ins." })),
+    }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.navigate(caller.runId, input.url, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.navigate(caller.runId, input.url, { signal, toolCallId }, input.visible) }),
   }),
   defineRunFunction({
     name: "browser_snapshot",

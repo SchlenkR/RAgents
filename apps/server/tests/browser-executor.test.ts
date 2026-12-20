@@ -424,6 +424,24 @@ test("browser shutdown waits for an already closing browser and closes it once",
   assert.equal(calls, 1);
 });
 
+test("a changed visible restarts the run's browser, an omitted or equal one keeps it", async () => {
+  const stub = stubBrowser(site);
+  const shown: boolean[] = [];
+  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: (runId, visible) => { shown.push(visible); return stub.launch(runId); } });
+  await pages.navigate("own", "http://localhost/", viewport);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, false);
+  assert.deepEqual(shown, [false]);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, true);
+  await pages.navigate("own", "http://localhost/", viewport);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, true);
+  assert.deepEqual(shown, [false, true]);
+  assert.equal(stub.log.closes, 1);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, false);
+  assert.deepEqual(shown, [false, true, false]);
+  await pages.shutdown();
+  assert.equal(stub.log.closes, 3);
+});
+
 test("a failed browser close keeps its session for cleanup retry and blocks a replacement", async () => {
   const stub = stubBrowser(site);
   let fail = true;

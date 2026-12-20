@@ -55,7 +55,7 @@ test("browser tools carry the Playwright MCP names, declare typed results and th
     "browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_select_option", "browser_press_key",
     "browser_check", "browser_resize", "browser_take_screenshot", "browser_view_screenshot", "browser_close",
   ]);
-  assert.deepEqual(fields("browser_navigate"), ["url"]);
+  assert.deepEqual(fields("browser_navigate"), ["url", "visible"]);
   assert.deepEqual(fields("browser_type"), ["target", "text", "submit", "slowly"]);
   assert.deepEqual(fields("browser_select_option"), ["target", "values"]);
   assert.deepEqual(fields("browser_press_key"), ["key", "target"]);
@@ -123,6 +123,19 @@ test("browser_check carries selector warnings and layout measurements through th
   assert.match((warned as { warnings: string[] }).warnings[0]!, /wrong selector/);
   await invoke({ text: "Frame ready", frame: "iframe" });
   assert.ok(browser.evidence("one").checkedAt);
+});
+
+test("browser_navigate carries visible through the server to the browser start", async (t) => {
+  const stub = stubBrowser({ "/": { title: "Chart", elements: [] } });
+  const shown: boolean[] = [];
+  const { browser, executor } = localBrowser({ launch: (runId, visible) => { shown.push(visible); return stub.launch(runId); } });
+  t.after(async () => { await browser.shutdown(); await executor.shutdown(); });
+  const fn = createBrowserFunctions(browser).find((entry) => entry.name === "browser_navigate")!;
+  const scope = { caller: { runId: "one", actorId: "actor-1", turnId: "turn-1" }, signal: undefined } as unknown as ToolScope;
+  await fn.run(scope, "navigate-1", { url: "http://localhost/" } as never);
+  await fn.run(scope, "navigate-2", { url: "http://localhost/", visible: true } as never);
+  await fn.run(scope, "navigate-3", { url: "http://localhost/" } as never);
+  assert.deepEqual(shown, [false, true]);
 });
 
 test("browser_click carries its click count through the server to the page", async (t) => {

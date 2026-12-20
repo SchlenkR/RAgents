@@ -9,6 +9,23 @@ the process table rejected as unreadable, so the process view and the cleanup of
 failed there. `ps` now runs with `LC_TIME=C`. `LC_ALL=C` would have fixed the date as well, but it
 makes `ps` escape every non-ASCII character in the arguments.
 
+## 2026-12-20: The agent can show its browser as a window
+
+Chapter `spec/plugins.md`.
+
+The run's browser was always hidden, so a user could not watch what the agent did on a page, and
+the agent could not open a browser for the user from a strict run, where the sandbox blocks starting
+applications. `browser_navigate` now takes `visible`, and the model decides per call. A profile
+switch alone would have fixed the mode for every run of a server, although only the conversation
+knows whether somebody wants to watch.
+
+Chromium fixes the mode at its start, so a change restarts the browser and drops its session. The
+tool description says so; the alternative, an error that asks for `browser_close` first, costs the
+model two more calls for the same result. A machine without a screen fails with that cause instead
+of silently staying hidden. A strict workstation run refuses the window, because Chromium cannot
+reach the screen from inside the run OS sandbox; opening that sandbox to the window server is a
+separate decision.
+
 ## 2026-12-20: The views of a run are a menu in the header, not a rail
 
 Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.

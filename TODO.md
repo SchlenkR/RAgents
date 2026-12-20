@@ -4,6 +4,7 @@ Inbox for everything; the owner and the AI write here. One line per entry, newes
 
 ## Open
 
+- Visible browser in strict workstation runs (20.12.2026): `browser_navigate` with `visible: true` is refused there because Chromium cannot reach the screen from inside the run OS sandbox; decide whether the Seatbelt profile and bubblewrap may reach the window server, or whether the window stays an Auto and Full access capability.
 - Separate the React-free chat event format from `@schlenkr/quassel`. Its transitive UI dependencies still reach the headless installation. On macOS ARM64, `du -sk` measured 340 MiB for the full host and 243 MiB for headless in fresh npm prefixes including the same platform tools.
 - Adapt view prompts, templates, skills and `typescript_api` details to headless installations. View activation already explains how to use a backend only or install the full host.
 - Check live (14.12.2026): set `warmPromptCache: true` on a local model with prefix caching and compare the time to the first token of the first chat after a start with and without it, and read the cached prompt tokens the server reports for that request; the tests compare the warm-up request with the real one byte for byte, not the server's cache behavior.

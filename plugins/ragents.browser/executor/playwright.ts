@@ -14,6 +14,7 @@ import { startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from 
 type Playwright = typeof import("playwright-core");
 
 /** What Chromium or Playwright log when this machine cannot set up Chromium's sandbox, such as a hardened container. */
+const NO_DISPLAY = /without having a XServer running|Missing X server or \$DISPLAY/;
 const SANDBOX_FAILURE = /Chromium sandboxing failed|No usable sandbox|sys_chroot|SUID sandbox|Failed to move to new namespace/;
 
 const socketPathError = (socket: string, platform: NodeJS.Platform, cause?: unknown): Error => new Error(
@@ -26,9 +27,13 @@ export const assertBrowserSocketPath = (socket: string, platform: NodeJS.Platfor
   if (Buffer.byteLength(socket, "utf8") >= (platform === "darwin" ? 104 : 108)) throw socketPathError(socket, platform);
 };
 
-const browserFailure = (error: unknown, sandboxed: boolean): unknown => {
-  const socket = /Socket path too long:\s*([^\r\n]+)/.exec(error instanceof Error ? error.message : String(error))?.[1];
+const browserFailure = (error: unknown, sandboxed: boolean, visible: boolean): unknown => {
+  const message = error instanceof Error ? error.message : String(error);
+  const socket = /Socket path too long:\s*([^\r\n]+)/.exec(message)?.[1];
   if (socket !== undefined) return socketPathError(socket.trim(), process.platform, error);
+  if (visible && NO_DISPLAY.test(message)) {
+    return new Error("A visible browser needs a screen, and this machine has none. Call browser_navigate without visible.", { cause: error });
+  }
   return sandboxed ? sandboxFailure(error) : error;
 };
 
@@ -106,7 +111,7 @@ const browserMachServices = async (executable: string, context: WorkspaceProcess
   return ["org.chromium.crashpad.child_port_handshake.*", `${identifier}.MachPortRendezvousServer.*`];
 };
 
-/** Starts Chrome headless with this machine's environment and the run's marker so the process view can attribute it. */
+/** Starts Chrome with this machine's environment and the run's marker so the process view can attribute it; headless unless `visible`. */
 export const launchChromium = async (
   machine: WorkspaceExecutorMachine,
   hostRoot: string | undefined,
@@ -115,10 +120,12 @@ export const launchChromium = async (
   networkPolicy?: () => Promise<BrowserNetworkPolicy>,
   environment: NodeJS.ProcessEnv = machine.processEnvironment(runId),
   processContext?: WorkspaceProcessContext,
+  visible = false,
 ): Promise<Browser> => {
   const playwright = await hostPlaywright(machine, hostRoot);
   const executablePath = await browserExecutable(playwright);
   const isolated = processContext?.externalAgentEnvironment !== undefined && processContext.sandbox !== undefined;
+  if (visible && isolated) throw new Error("The isolated workstation browser cannot show a window. Switch the run to Auto or Full access, or call browser_navigate without visible.");
   const sandboxed = chromiumSandbox() && !isolated;
   const proxy = networkPolicy === undefined ? undefined : await startBrowserProxy({ policy: networkPolicy, timeoutMs });
   let temporary: string | undefined;
@@ -202,7 +209,7 @@ child.on("exit", code => process.exit(code ?? 1));
     ];
     const options = {
       executablePath: executable,
-      headless: true,
+      headless: !visible,
       chromiumSandbox: sandboxed,
       timeout: timeoutMs,
       env: { ...environment, TMPDIR: launchTemporary, TMP: launchTemporary, TEMP: launchTemporary,
@@ -216,6 +223,7 @@ child.on("exit", code => process.exit(code ?? 1));
     const browser = persistent === undefined ? await playwright.chromium.launch(options) : persistent.browser();
     if (browser === null) { await persistent!.close(); throw new Error("The restricted browser has no browser process."); }
     started = browser;
+    if (visible && persistent !== undefined) await Promise.all(persistent.pages().map((page) => page.close()));
     if (proxy !== undefined) {
       await persistent!.setHTTPCredentials(null);
       const check = await persistent!.newPage();
@@ -252,6 +260,6 @@ child.on("exit", code => process.exit(code ?? 1));
     return browser;
   } catch (error) {
     try { await started?.close(); } finally { await cleanup(); }
-    throw browserFailure(error, sandboxed);
+    throw browserFailure(error, sandboxed, visible);
   }
 };

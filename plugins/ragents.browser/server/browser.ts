@@ -76,7 +76,7 @@ export class RunBrowser implements BrowserRuntime {
     return pending;
   }
 
-  async navigate(runId: string, url: string, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
+  async navigate(runId: string, url: string, options: BrowserCallOptions = {}, visible?: boolean): Promise<BrowserSnapshot> {
     options.signal?.throwIfAborted();
     this.#assertRunning();
     const generation = this.#generation(runId);
@@ -84,7 +84,7 @@ export class RunBrowser implements BrowserRuntime {
     options.signal?.throwIfAborted();
     this.#assertRunning();
     if (generation !== this.#generation(runId)) throw new Error("The browser was closed.");
-    return this.#run(runId, BROWSER_OPERATIONS.navigate, { url, viewport: this.#viewports.get(runId) ?? DEFAULT_VIEWPORT }, options);
+    return this.#run(runId, BROWSER_OPERATIONS.navigate, { url, viewport: this.#viewports.get(runId) ?? DEFAULT_VIEWPORT, ...visible === undefined ? {} : { visible } }, options);
   }
 
   snapshot(runId: string, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {

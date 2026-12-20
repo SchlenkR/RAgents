@@ -18,7 +18,7 @@ export interface BrowserCallOptions {
 }
 
 export interface BrowserRuntime {
-  navigate: (runId: string, url: string, options?: BrowserCallOptions) => Promise<BrowserSnapshot>;
+  navigate: (runId: string, url: string, options?: BrowserCallOptions, visible?: boolean) => Promise<BrowserSnapshot>;
   evidence: (runId: string) => BrowserEvidence;
 }
 
