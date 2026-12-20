@@ -13,8 +13,8 @@ import { startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from 
 
 type Playwright = typeof import("playwright-core");
 
-/** What Chromium or Playwright log when this machine cannot set up Chromium's sandbox, such as a hardened container. */
 const NO_DISPLAY = /without having a XServer running|Missing X server or \$DISPLAY/;
+/** What Chromium or Playwright log when this machine cannot set up Chromium's sandbox, such as a hardened container. */
 const SANDBOX_FAILURE = /Chromium sandboxing failed|No usable sandbox|sys_chroot|SUID sandbox|Failed to move to new namespace/;
 
 const socketPathError = (socket: string, platform: NodeJS.Platform, cause?: unknown): Error => new Error(
