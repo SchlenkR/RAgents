@@ -4943,6 +4943,8 @@ at most three attempts; after that an unstable process remains an error and is n
 markerless. Vanished processes and explicit `<defunct>` entries are left out as
 ended. Negative system UIDs in macOS process tables are kept as such
 and block neither observation nor cleanup. Access, tool, and format errors trigger no retry.
+`ps` and `lsof` run with `LC_TIME=C`, so the start time has one format whatever the machine's
+language; the other locale categories stay, and arguments keep their characters.
 
 Every visible process has a compact end button with an icon and the accessible name "Stop <process name>".
 Process monitoring, its methods, and its channel require `runs.read` and `ragents.processes.read`.

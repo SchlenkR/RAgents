@@ -105,6 +105,7 @@ export {
   linuxProcessTable,
   parseDarwinMarkers,
   parseDarwinProcessTable,
+  processListEnvironment,
   parseLinuxStat,
   parseLinuxTcpTable,
   parseLsofListeners,

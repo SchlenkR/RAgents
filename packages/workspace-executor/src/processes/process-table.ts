@@ -38,9 +38,17 @@ const chunked = (pids: readonly number[]): number[][] => {
   return chunks;
 };
 
+/** ps prints start times in the machine's language; only the time format becomes C, so arguments keep their characters. */
+export const processListEnvironment = (source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => {
+  const all = source.LC_ALL;
+  if (!all) return { ...source, LC_TIME: "C" };
+  const inherited = Object.fromEntries(Object.entries(source).filter(([key]) => !key.startsWith("LC_")));
+  return { ...inherited, LANG: all, LC_TIME: "C" };
+};
+
 const runCommand = async (file: string, args: string[], toleratedExitCodes: readonly number[]): Promise<string> => {
   try {
-    const { stdout } = await execFileAsync(file, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 2_000 });
+    const { stdout } = await execFileAsync(file, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 2_000, env: processListEnvironment() });
     return stdout;
   } catch (error) {
     const failure = error as Error & { code?: number | string; stdout?: string; stderr?: string };

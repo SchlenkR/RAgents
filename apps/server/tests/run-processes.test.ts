@@ -21,6 +21,7 @@ import {
   linuxProcessTable,
   parseDarwinMarkers,
   parseDarwinProcessTable,
+  processListEnvironment,
   parseLinuxStat,
   parseLinuxTcpTable,
   parseLsofListeners,
@@ -39,6 +40,16 @@ test("negative macOS system UIDs do not block process discovery", () => {
   assert.equal(records[0]?.uid, -2);
   assert.equal(records[0]?.command, "/usr/libexec/dhcp6d");
   assert.throws(() => parseDarwinProcessTable(" -1158 1 1158 -2 Sun Sep 13 12:37:47 2026 invalid"), /Unreadable process line/);
+});
+
+test("the process list reads start times in the C format whatever the machine's language", { skip: process.platform === "darwin" ? false : "Reads the macOS process table" }, async (t) => {
+  assert.deepEqual(processListEnvironment({ LANG: "de_DE.UTF-8", HOME: "/home/alice" }), { LANG: "de_DE.UTF-8", HOME: "/home/alice", LC_TIME: "C" });
+  assert.deepEqual(processListEnvironment({ LANG: "en_US.UTF-8", LC_ALL: "de_DE.UTF-8", LC_TIME: "de_DE.UTF-8", LC_CTYPE: "C" }), { LANG: "de_DE.UTF-8", LC_TIME: "C" });
+  const previous = process.env.LC_ALL;
+  t.after(() => { if (previous === undefined) delete process.env.LC_ALL; else process.env.LC_ALL = previous; });
+  process.env.LC_ALL = "de_DE.UTF-8";
+  const own = (await darwinProcessTable().list()).find((entry) => entry.pid === process.pid);
+  assert.match(own?.startKey ?? "", /^\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4}$/);
 });
 
 const record = (values: Partial<ProcessRecord> & { pid: number }): ProcessRecord => ({

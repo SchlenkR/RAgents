@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-20: The process list reads start times in one format
+
+Chapter `spec/plugins.md`.
+
+On a machine with a German locale `ps` printed start times as `Fr. 11 Dez. 13:42:24 2026`, which
+the process table rejected as unreadable, so the process view and the cleanup of background commands
+failed there. `ps` now runs with `LC_TIME=C`. `LC_ALL=C` would have fixed the date as well, but it
+makes `ps` escape every non-ASCII character in the arguments.
+
 ## 2026-12-20: The views of a run are a menu in the header, not a rail
 
 Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.
