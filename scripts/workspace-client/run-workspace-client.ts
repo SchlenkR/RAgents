@@ -16,7 +16,7 @@ import { WorkspaceClient, workstationRunsDirectory } from "../../plugins/ragents
 
 const usage = (): string => `Usage: ragents workspace-client <server-url> [folder ...] [--id <id>] [--label <name>] [--detached] [--allow-full-access]
 Registers the folders as a workspace and executes commands with the same tools as VS Code.
-Full access is refused unless --allow-full-access explicitly permits it on this machine.
+Auto and full access are refused unless --allow-full-access explicitly permits them on this machine.
 Without folders the current directory applies. Tools are provisioned before registration.
 The npm package includes ripgrep and, on Windows, Bash. In a checkout run pnpm bundle:rg
 (and pnpm bundle:bash on Windows) first.

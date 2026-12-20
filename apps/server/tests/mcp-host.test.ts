@@ -232,6 +232,26 @@ test("run-scoped servers survive reload with restrictive storage and reach only 
   await assert.rejects(fixture.mcp.setRunServers("two", { profile: { command: "shadow" } }), /already exists in the profile/);
 });
 
+test("a tool call the check stops never reaches the MCP server", async (t) => {
+  const fixture = await runtimeFixture(t);
+  const checked: unknown[] = [];
+  let stopped = true;
+  const mcp = new RunMcp({ servers: { fixture: { command: "fixture-mcp" } }, execute: fixture.execute, fileFor: fixture.fileFor,
+    checkToolCall: async ({ caller }, toolCallId, name, input) => {
+      checked.push({ runId: caller.runId, toolCallId, name, input });
+      if (stopped) throw new Error("Stopped before it ran");
+    } });
+  t.after(() => mcp.shutdown());
+  const [echo] = await mcp.tools("one");
+  await assert.rejects(Promise.resolve(invoke(echo!, "call-one", { text: "first" })), /Stopped before it ran/);
+  const calls = () => fixture.requests.filter((request) => request.operation === MCP_OPERATIONS.call);
+  assert.deepEqual(calls(), []);
+  stopped = false;
+  await invoke(echo!, "call-two", { text: "second" });
+  assert.deepEqual(calls().map((request) => request.input), [{ server: "fixture", tool: "echo", arguments: { text: "second" } }]);
+  assert.deepEqual(checked, [["call-one", "first"], ["call-two", "second"]].map(([toolCallId, text]) => ({ runId: "one", toolCallId, name: echo!.name, input: { text } })));
+});
+
 test("the first concurrent tool resolutions wait together; later resolutions use a synchronous cache", async (t) => {
   const start = Promise.withResolvers<McpSnapshot>();
   const fixture = await runtimeFixture(t, { connect: () => start.promise });

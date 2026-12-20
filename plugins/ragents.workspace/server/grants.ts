@@ -6,7 +6,7 @@ import { ACCESS_OPERATIONS, assertNarrowWorkspaceGrant, type WorkspaceAccessInsp
 import { alwaysAvailable } from "@ragents/host/plugin-support/tool-availability.js";
 import type { SandboxServices } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { toolDescriptorFrom } from "@ragents/host/plugin-support/agent-tool.js";
-import { WORKSPACE_GRANTS_STATE_ID, WORKSPACE_PLUGIN_ID, isWorkspaceAccessRequest, workspaceContracts, type WorkspaceAccessRequest, type WorkspaceGrant } from "../contract.js";
+import { WORKSPACE_ALLOWED_CALLS_STATE_ID, WORKSPACE_GRANTS_STATE_ID, WORKSPACE_PLUGIN_ID, isWorkspaceAccessRequest, isWorkspaceStoppedCall, workspaceContracts, type WorkspaceAccessRequest, type WorkspaceGrant, type WorkspaceStoppedCall } from "../contract.js";
 import type { WorkspaceRunState } from "./binding.js";
 
 export const grantsOf = (state: WorkspaceRunState | null): readonly WorkspaceGrant[] => {
@@ -18,6 +18,29 @@ export const grantsOf = (state: WorkspaceRunState | null): readonly WorkspaceGra
   }
   return stored as unknown as readonly WorkspaceGrant[];
 };
+
+interface AllowedCall {
+  readonly actorId: string;
+  readonly fingerprint: string;
+}
+
+const isAllowedCall = (value: unknown): value is AllowedCall => {
+  const entry = value as Partial<AllowedCall> | null;
+  return typeof entry?.actorId === "string" && typeof entry.fingerprint === "string";
+};
+
+const allowedCallsOf = (state: RunState): readonly AllowedCall[] => {
+  const stored = [...state.pluginStates.values()].find((entry) => entry.pluginId === WORKSPACE_ALLOWED_CALLS_STATE_ID && entry.scope.kind === "run")?.state;
+  if (stored === undefined) return [];
+  if (!Array.isArray(stored) || !stored.every(isAllowedCall)) {
+    throw new DomainError("workspace-allowed-calls-invalid", "The stored allowed calls are invalid.", 409);
+  }
+  return stored as unknown as readonly AllowedCall[];
+};
+
+type OwnerRequest = WorkspaceAccessRequest | WorkspaceStoppedCall;
+
+const isOwnerRequest = (value: unknown): value is OwnerRequest => isWorkspaceAccessRequest(value) || isWorkspaceStoppedCall(value);
 
 export const ACCESS_REQUESTED = "Access request shown to the owner; the decision arrives as a new message.";
 const SUPERSEDED = "Access request closed by a new user message.";
@@ -71,6 +94,39 @@ export class WorkspaceAccessRequests {
     return ACCESS_REQUESTED;
   }
 
+  /** Puts a call the check stopped before the owner; false if a message of the user already waits for the actor. */
+  stop(scope: ToolScope, toolCallId: string, call: WorkspaceStoppedCall): boolean {
+    const { runId, actorId } = scope.caller;
+    const runtime = this.#requireRuntime();
+    if (runtime.select(runId, (state) => pendingHumanInput(state, actorId))) return false;
+    const shown = runtime.select(runId, (state) => [...state.actions.values()].some((action) => action.owner === WORKSPACE_PLUGIN_ID && action.status === "pending"
+      && action.askedBy === actorId && isWorkspaceStoppedCall(action.payload) && action.payload.fingerprint === call.fingerprint));
+    if (!shown) runtime.proposeAction(scope.context(toolCallId), runId, { owner: WORKSPACE_PLUGIN_ID, title: "Stopped call", payload: call as unknown as JsonObject });
+    return true;
+  }
+
+  /** Uses up one allowance of the owner for exactly this call of this actor. */
+  takeAllowed(runId: string, actorId: string, fingerprint: string): boolean {
+    const allowed = this.#requireRuntime().select(runId, allowedCallsOf);
+    const index = allowed.findIndex((entry) => entry.actorId === actorId && entry.fingerprint === fingerprint);
+    if (index < 0) return false;
+    this.#storeAllowed(runId, allowed.filter((_, position) => position !== index));
+    return true;
+  }
+
+  /** An allowance answers the situation the owner saw; what changes that situation ends it. */
+  dropAllowed(runId: string, actorId?: string): void {
+    const allowed = this.#requireRuntime().select(runId, allowedCallsOf);
+    const kept = actorId === undefined ? [] : allowed.filter((entry) => entry.actorId !== actorId);
+    if (kept.length < allowed.length) this.#storeAllowed(runId, kept);
+  }
+
+  #storeAllowed(runId: string, allowed: readonly AllowedCall[]): void {
+    const runtime = this.#requireRuntime();
+    runtime.replacePluginState({ actorId: runtime.state(runId).ownerId, commandId: `workspace-allowed-call:${randomUUID()}` }, runId,
+      { pluginId: WORKSPACE_ALLOWED_CALLS_STATE_ID, scope: { kind: "run" }, state: allowed as unknown as JsonValue });
+  }
+
   availability(runId: string, access: AccessContext): { disabledReason: string | null } {
     this.#requireRuntime();
     return { disabledReason: this.options.disabledReason(runId, access.user?.id ?? null) };
@@ -79,9 +135,15 @@ export class WorkspaceAccessRequests {
   async answer(runId: string, actionId: string, decision: "allow" | "allow-folder" | "deny", access: AccessContext, signal?: AbortSignal): Promise<void> {
     this.#assertMayAnswer(runId, access);
     const runtime = this.#requireRuntime();
-    const request = this.#pending(runId, actionId).payload;
+    const { payload: request, askedBy } = this.#pending(runId, actionId);
     if (decision === "deny") {
       runtime.resolveAction(this.#context(runId, actionId), runId, actionId, { decision: "dismissed", result: { decision } });
+      return;
+    }
+    if (request.kind === "stopped-call") {
+      if (decision !== "allow") throw new DomainError("workspace-stopped-call-folder", "Allow folder is available only for an access request.", 400);
+      runtime.resolveActionWithState(this.#context(runId, actionId), runId, actionId, { decision: "approved", result: { decision } },
+        { pluginId: WORKSPACE_ALLOWED_CALLS_STATE_ID, scope: { kind: "run" }, state: [...allowedCallsOf(runtime.state(runId)), { actorId: askedBy, fingerprint: request.fingerprint }] as unknown as JsonValue });
       return;
     }
     const inspected = await this.#inspect(runId, request.path, request.access, signal);
@@ -112,11 +174,11 @@ export class WorkspaceAccessRequests {
     if (reason) throw new DomainError("workspace-access-forbidden", reason, 403);
   }
 
-  #pending(runId: string, actionId: string): { payload: WorkspaceAccessRequest } {
+  #pending(runId: string, actionId: string): { payload: OwnerRequest; askedBy: string } {
     const action = this.#requireRuntime().state(runId).actions.get(actionId);
-    if (!action || action.owner !== WORKSPACE_PLUGIN_ID || !isWorkspaceAccessRequest(action.payload)) throw new DomainError("workspace-access-request-missing", "This access request does not exist.", 404);
+    if (!action || action.owner !== WORKSPACE_PLUGIN_ID || !isOwnerRequest(action.payload)) throw new DomainError("workspace-access-request-missing", "This access request does not exist.", 404);
     if (action.status !== "pending") throw new DomainError("action-already-resolved", "This access request is already closed.", 409);
-    return { payload: action.payload };
+    return { payload: action.payload, askedBy: action.askedBy };
   }
 
   #inspect(runId: string, requested: string, access: "read" | "write", signal?: AbortSignal): Promise<WorkspaceAccessInspection> {
@@ -136,11 +198,12 @@ export class WorkspaceAccessRequests {
       throw error;
     }
     for (const action of state.actions.values()) {
-      if (action.owner === WORKSPACE_PLUGIN_ID && isWorkspaceAccessRequest(action.payload) && action.status === "pending"
+      if (action.owner === WORKSPACE_PLUGIN_ID && isOwnerRequest(action.payload) && action.status === "pending"
         && (actorId === undefined || action.askedBy === actorId)) {
         runtime.resolveAction(this.#context(runId, action.id), runId, action.id, { decision: "dismissed", result: superseded ? { superseded: true } : { withdrawn: true } });
       }
     }
+    this.dropAllowed(runId, actorId);
   }
 
   #onJournal(events: JournalEvent[]): void {
@@ -160,16 +223,20 @@ export class WorkspaceAccessRequests {
     try {
       const state = runtime.state(runId);
       const action = state.actions.get(actionId);
-      if (!action || action.owner !== WORKSPACE_PLUGIN_ID || !isWorkspaceAccessRequest(action.payload)) return;
+      if (!action || action.owner !== WORKSPACE_PLUGIN_ID || !isOwnerRequest(action.payload)) return;
       const result = action.result as Record<string, unknown> | null;
       if (result?.withdrawn || result?.superseded) return;
       const actor = state.actors.get(action.askedBy);
       if (!actor || actor.kind === "human" || actor.lifecycle.kind === "stopped") return;
+      // A program would take the text for an input of its own.
+      if (actor.kind === "script" && isWorkspaceStoppedCall(action.payload)) return;
       const granted = runtime.events(runId).some((event) => (event.type === "plugin.state-replaced" || event.type === "plugin.state-patched")
-        && event.commandId === commandId && event.payload.pluginId === WORKSPACE_GRANTS_STATE_ID);
-      const content = granted ? `Access allowed (${action.payload.access}): ${String(result?.path)}`
-        : action.status === "dismissed" && result?.decision === "deny" ? "Access denied. Do not try to work around this refusal."
-          : "Access request closed without granting access.";
+        && event.commandId === commandId && event.payload.pluginId === (action.payload?.kind === "stopped-call" ? WORKSPACE_ALLOWED_CALLS_STATE_ID : WORKSPACE_GRANTS_STATE_ID));
+      const outcome = granted ? "allowed" : action.status === "dismissed" && result?.decision === "deny" ? "denied" : "closed";
+      const content = isWorkspaceStoppedCall(action.payload) ? STOPPED_CALL_OUTCOMES[outcome](action.payload)
+        : outcome === "allowed" ? `Access allowed (${action.payload.access}): ${String(result?.path)}`
+          : outcome === "denied" ? "Access denied. Do not try to work around this refusal."
+            : "Access request closed without granting access.";
       runtime.enqueueInput({ actorId: state.ownerId, commandId: `workspace-access-input:${actionId}` }, runId, { actorId: actor.id, content });
     } catch (error) {
       if (error instanceof DomainError && (error.code === "run-not-found" || error.code === "journal-unavailable")) return;
@@ -177,6 +244,14 @@ export class WorkspaceAccessRequests {
     }
   }
 }
+
+const fieldLinesOf = ({ call }: WorkspaceStoppedCall): string => call.map(({ name, text }) => `${name}: ${text}`).join("\n");
+
+const STOPPED_CALL_OUTCOMES: Record<"allowed" | "denied" | "closed", (call: WorkspaceStoppedCall) => string> = {
+  allowed: (call) => `The owner allowed this ${call.tool} call once. Make exactly this call again now:\n${fieldLinesOf(call)}`,
+  denied: (call) => `The owner denied this ${call.tool} call. Do not try to reach the same effect another way:\n${fieldLinesOf(call)}`,
+  closed: (call) => `This ${call.tool} call was closed without permission to run it:\n${fieldLinesOf(call)}`,
+};
 
 export const requestAccessTool = (service: WorkspaceAccessRequests) => defineRunFunction({
   name: "request_access",

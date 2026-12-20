@@ -12,6 +12,7 @@ import {
 } from "@ragents/engine";
 import {
   WORKSPACE_EXECUTOR_VERSION,
+  assertCheckedLevel,
   sandboxRunEnvironment,
   type ExecutorContributionRevision,
   type WorkspaceExecuteOptions,
@@ -150,7 +151,7 @@ export class WorkspaceClientRegistry {
 
   constructor(
     contributions: readonly ExecutorContributionRevision[],
-    accessFor: (runId: string) => WorkspaceAccess = () => ({ level: "isolated" }),
+    accessFor: (runId: string) => WorkspaceAccess = () => ({ level: "strict" }),
     runNameFor: (runId: string) => string | undefined = () => undefined,
   ) {
     this.#accessFor = accessFor;
@@ -327,11 +328,12 @@ export class WorkspaceClientRegistry {
     cwd: string,
     options: WorkspaceExecuteOptions,
   ): Promise<unknown> {
+    const access = operation === WORKSPACE_CLIENT_STOP_OPERATION || operation === WORKSPACE_CLIENT_DELETE_OPERATION ? { level: "strict" as const } : this.#accessFor(runId);
+    assertCheckedLevel(options.checkedLevel, access.level);
     const label = entry.info.label;
     const abandoned = new AbortController();
     entry.calls.add(abandoned);
     const signal = options.signal ? AbortSignal.any([options.signal, abandoned.signal]) : abandoned.signal;
-    const access = operation === WORKSPACE_CLIENT_STOP_OPERATION || operation === WORKSPACE_CLIENT_DELETE_OPERATION ? { level: "isolated" as const } : this.#accessFor(runId);
     try {
       const { value } = await Promise.race([
         entry.connection.call(

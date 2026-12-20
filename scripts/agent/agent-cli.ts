@@ -13,7 +13,7 @@ import { RpcError, type RpcClient } from "@ragents/rpc-client";
 import type { Action, RunShareAccess, RunSharing, RunView, Turn, TurnToolCall } from "../../packages/ragents/src/domain/model.ts";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
 import { askPayloadOf, ASK_PLUGIN_ID } from "../../plugins/ragents.ask/ask-payload.ts";
-import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, WORKSPACE_CLIENT_ID_PATTERN, type WorkspaceBindingPresentation } from "../../plugins/ragents.workspace/contract.ts";
+import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, WORKSPACE_CLIENT_ID_PATTERN, isWorkspaceAccessLevel, type WorkspaceAccessLevel, type WorkspaceBindingPresentation } from "../../plugins/ragents.workspace/contract.ts";
 import { interruptPrimaryTurn, stopWholeRun } from "./turn-control.ts";
 import { DEFAULT_PROFILE, LOGIN_REQUIRED, addressOf, defaultProfile, delay, ensureHost, healthy, hostClient as client, loadProfile, note, withLoginHint } from "./host.ts";
 export { addressOf, defaultProfile, loadProfile, LOGIN_REQUIRED, withLoginHint } from "./host.ts";
@@ -34,7 +34,7 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       List the host's methods with their one-line descriptions (runs.read and runs.inspect).
   acp [--profile <p>] [--data-dir <folder>]
       Serve Agent Client Protocol v1 over stdio for an editor. Logs go to stderr.
-  run [<folder>] "<task>" [--profile <p>] [--agent <name>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <isolated|full>] [--json]
+  run [<folder>] "<task>" [--profile <p>] [--agent <name>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <strict|auto|full>] [--json]
       [--share <user>[:read|:write]]... [--share-all <read|write>]
       Starts the profile's host if none is running, creates a run with a path binding to the
       folder, sends the task and waits until the turn ends. A single value is always the task:
@@ -46,9 +46,10 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       with a user of the profile (repeatable, read without a level), --share-all with every
       user; a refusal aborts before the task is sent. --parameters (needs --entry) is the JSON
       object of the template's parameters by name; the host refuses missing, unknown or wrongly
-      typed ones before the run changes. Access defaults to isolated unless the profile sets
-      full access for workstation folders or a template fixes the level. Full access requires
-      server permission on the server and local confirmation on a workstation.
+      typed ones before the run changes. Access defaults to strict unless the profile sets another
+      level for workstation folders or a template fixes it. Auto and full access require server
+      permission on the server and local confirmation on a workstation; auto also needs the
+      profile's AUTO_ACCESS_MODEL.
   send <run> "<text>" [--profile <p>] [--json]
       Follow-up message in the same run, same waiting. In a stopped run it continues the run: the
       primary actor gets what waited together with the text in one turn.
@@ -92,7 +93,7 @@ type ScriptParameterValues = Readonly<Record<string, unknown>>;
 
 export type AgentCommand =
   | CallCommand
-  | { readonly kind: "run"; readonly agent?: string; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: "isolated" | "full" }
+  | { readonly kind: "run"; readonly agent?: string; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: WorkspaceAccessLevel }
   | { readonly kind: "send"; readonly profile: string; readonly runId: string; readonly text: string; readonly json: boolean }
   | { readonly kind: "journal"; readonly profile: string; readonly runId: string; readonly json: boolean; readonly tools: boolean }
   | { readonly kind: "stop-turn"; readonly profile: string; readonly runId: string }
@@ -205,7 +206,7 @@ export const parseArguments = (argv: readonly string[]): AgentCommand => {
       throw new Error(`Invalid workstation id: ${flags.workstation} (8 to 64 characters from letters, digits, _ and -).`);
     }
     if (flags.parameters !== undefined && flags.entry === undefined) throw new Error("--parameters needs --entry, the template it starts.");
-    if (flags.access !== undefined && flags.access !== "isolated" && flags.access !== "full") throw new Error(`--access takes isolated or full, not ${flags.access}.`);
+    if (flags.access !== undefined && !isWorkspaceAccessLevel(flags.access)) throw new Error(`--access takes strict, auto or full, not ${flags.access}.`);
     const shared = flags.shares.length > 0 || flags.shareAll !== undefined;
     return { kind: "run", profile: flags.profile, folder, text, entry: flags.entry, json: flags.json,
       ...(flags.agent !== undefined ? { agent: flags.agent } : {}),

@@ -113,6 +113,14 @@ test("registration binds the calling connection, checks the executor and its end
   assert.doesNotThrow(() => registry.unregister("alice", CLIENT, renewed));
 });
 
+test("a call judged at another level than the run has now never reaches the workstation", async () => {
+  const registry = new WorkspaceClientRegistry([], () => ({ level: "auto" }));
+  await registry.register(CLIENT, description(), WORKSPACE_EXECUTOR_VERSION, [], stubConnection());
+  const executor = registry.executorFor("alice", CLIENT, description().label, description().folders[0]!);
+  await assert.rejects(executor.execute("run-1", "bash", { command: "true" }, { checkedLevel: "strict" }), /access changed before the call started/);
+  await assert.rejects(executor.execute("run-1", "bash", { command: "true" }, { checkedLevel: "auto" }), /does not respond/);
+});
+
 test("the same id under two users gives two workstations that never touch each other", async () => {
   const registry = new WorkspaceClientRegistry([]);
   const alices = stubConnection("alice");

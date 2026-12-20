@@ -10,7 +10,7 @@ import {
   WorkspaceOperationExecutor,
   createUnrestrictedNetworkSandbox,
   executorMachine,
-  isolatedWorkstationEnvironment,
+  strictWorkstationEnvironment,
   prepareWorkstationFolders,
   workstationAccessRule,
   workstationCacheEnvironment,
@@ -42,7 +42,7 @@ test("an isolated workstation browser keeps its profile in the run, reads and wr
   const machine = executorMachine("/unused");
   const playwright = await hostPlaywright(machine, hostRoot());
   await browserExecutable(playwright);
-  const source = isolatedWorkstationEnvironment(process.env);
+  const source = strictWorkstationEnvironment(process.env);
   const rule = await workstationAccessRule({ root, offered: [root], storage, data: [data], grants: [], environment: source, readable: [hostRoot()] });
   const sandbox = createUnrestrictedNetworkSandbox({ rule, temporary: folders.temporary, environment: source });
   const context = workspaceProcessContext({

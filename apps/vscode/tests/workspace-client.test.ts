@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import {
+  ACCESS_OPERATIONS,
   EXECUTOR_CONTRIBUTION_FILE,
   RUN_MARKER_ENV,
   languageServerOpenOperation,
@@ -16,7 +17,7 @@ import {
 } from "@ragents/workspace-executor";
 import { runContracts } from "../../../packages/ragents/src/http/contracts";
 import { coreContracts } from "../../server/src/api/contracts";
-import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract";
+import { workspaceClientContracts, type WorkspaceAccessLevel } from "../../../plugins/ragents.workspace/contract";
 import { type WorkspaceClientOptions, WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client";
 import { typescriptLanguageServer } from "../../../plugins/ragents.lsp-typescript/executor";
 import { ServerClient } from "@ragents/rpc-client/server-client";
@@ -55,10 +56,10 @@ const started = async (server: StubServer, rg?: string, accessOptions: Partial<W
     operation: string,
     input: unknown,
     cwd: string,
-    options: { onProgress?: (value: unknown) => void; signal?: AbortSignal; access?: "isolated" | "full"; runName?: string } = {},
+    options: { onProgress?: (value: unknown) => void; signal?: AbortSignal; access?: WorkspaceAccessLevel; runName?: string } = {},
   ) => server.workspaceConnection(CLIENT_ID)!.call(
     workspaceClientContracts.execute,
-    { runId: RUN, access: { level: options.access ?? "isolated" }, ...(options.runName ? { runName: options.runName } : {}), operation, toolCallId: `call-${operation}`, cwd, env: { [RUN_MARKER_ENV]: RUN, CI: "true" }, input },
+    { runId: RUN, access: { level: options.access ?? "strict" }, ...(options.runName ? { runName: options.runName } : {}), operation, toolCallId: `call-${operation}`, cwd, env: { [RUN_MARKER_ENV]: RUN, CI: "true" }, input },
     options,
   );
   return {
@@ -68,7 +69,7 @@ const started = async (server: StubServer, rg?: string, accessOptions: Partial<W
     storage,
     workspace,
     call,
-    execute: (operation: string, input: unknown, options?: { onProgress?: (value: unknown) => void; signal?: AbortSignal; access?: "isolated" | "full"; runName?: string }) =>
+    execute: (operation: string, input: unknown, options?: { onProgress?: (value: unknown) => void; signal?: AbortSignal; access?: WorkspaceAccessLevel; runName?: string }) =>
       call(operation, input, directory, options ?? {}),
   };
 };
@@ -124,7 +125,7 @@ test("Windows workstation file checks and environment filtering do not claim com
   assert.match(textOf((await fixture.execute("bash", { command })).value), /outside-command-probe/);
 });
 
-test("isolated workstation owns its home and temp until the run is deleted", async (t) => {
+test("a strict workstation run owns its home and temp until the run is deleted", async (t) => {
   const server = await startStubServer();
   const fixture = await started(server);
   t.after(async () => {
@@ -142,7 +143,7 @@ test("isolated workstation owns its home and temp until the run is deleted", asy
   await assert.rejects(readFile(join(storage, "home", "probe")), /ENOENT/);
 });
 
-test("an isolated working folder cannot contain workstation consent or other run storage", async (t) => {
+test("a strict working folder cannot contain workstation consent or other run storage", async (t) => {
   const server = await startStubServer();
   const fixture = await started(server, undefined, {}, true);
   t.after(async () => {
@@ -155,7 +156,7 @@ test("an isolated working folder cannot contain workstation consent or other run
   await assert.rejects(readFile(join(fixture.directory, "full-access", "forged.txt")), /ENOENT/);
 });
 
-test("the isolated workspace bash inherits toolchain variables of this machine, without other variables, VS Code variables and BASH_ENV", async () => {
+test("the strict workspace bash inherits toolchain variables of this machine, without other variables, VS Code variables and BASH_ENV", async () => {
   const server = await startStubServer();
   const { client, directory, runs, execute } = await started(server);
   const startup = join(directory, "startup.sh");
@@ -185,7 +186,7 @@ test("the isolated workspace bash inherits toolchain variables of this machine, 
 });
 
 
-test("isolated workstation commands remove secrets and full access uses the locally confirmed environment and files", async (t) => {
+test("strict workstation commands remove secrets and full access uses the locally confirmed environment and files", async (t) => {
   const server = await startStubServer();
   const confirmed: unknown[] = [];
   const { client, directory, runs, workspace, execute } = await started(server, undefined, {
@@ -206,13 +207,41 @@ test("isolated workstation commands remove secrets and full access uses the loca
   });
   const command = 'printf "%s" "${RAGENTS_TEST_TOKEN-empty}"';
   assert.equal(textOf((await execute("bash", { command })).value).trim(), "empty");
-  await assert.rejects(execute("write", { file_path: join(outside, "note.txt"), content: "isolated" }), /outside the working directory/);
+  await assert.rejects(execute("write", { file_path: join(outside, "note.txt"), content: "strict" }), /outside the working directory/);
   assert.equal(textOf((await execute("bash", { command }, { access: "full", runName: "Review project" })).value).trim(), "local-secret");
   await execute("write", { file_path: join(outside, "note.txt"), content: "full" }, { access: "full" });
   assert.equal(await readFile(join(outside, "note.txt"), "utf8"), "full");
-  assert.deepEqual(confirmed, [{ runId: RUN, name: "Review project" }]);
+  assert.deepEqual(confirmed, [{ runId: RUN, name: "Review project", level: "full" }]);
   assert.equal(textOf((await execute("bash", { command })).value).trim(), "empty");
   await assert.rejects(execute("read", { file_path: join(outside, "note.txt") }), /outside the working directory/);
+});
+
+test("auto access confirms its own level, reaches the account and still reports what the strict rule covers", async (t) => {
+  const server = await startStubServer();
+  const confirmed: unknown[] = [];
+  const { client, directory, runs, workspace, execute } = await started(server, undefined, {
+    confirmFullAccess: async (run) => { confirmed.push(run); return run.level === "auto"; },
+  });
+  const outside = await folder();
+  const previous = process.env.RAGENTS_TEST_TOKEN;
+  process.env.RAGENTS_TEST_TOKEN = "local-secret";
+  t.after(async () => {
+    if (previous === undefined) delete process.env.RAGENTS_TEST_TOKEN;
+    else process.env.RAGENTS_TEST_TOKEN = previous;
+    await workspace.unregister();
+    client.rpc.close();
+    await server.close();
+    await Promise.all([directory, join(runs, ".."), outside].map((path) => rm(path, { recursive: true, force: true })));
+  });
+  const note = join(outside, "note.txt");
+  assert.equal(textOf((await execute("bash", { command: 'printf "%s" "$RAGENTS_TEST_TOKEN"' }, { access: "auto", runName: "Review project" })).value).trim(), "local-secret");
+  await execute("write", { file_path: note, content: "auto" }, { access: "auto" });
+  assert.equal(await readFile(note, "utf8"), "auto");
+  assert.deepEqual(confirmed, [{ runId: RUN, name: "Review project", level: "auto" }]);
+  for (const [path, access, within] of [[note, "write", false], [note, "read", false], ["note.txt", "write", true]] as const) {
+    assert.equal((await execute(ACCESS_OPERATIONS.withinStrict, { path, access }, { access: "auto" })).value, within, `${access} ${path}`);
+  }
+  await assert.rejects(execute("read", { file_path: note }, { access: "full" }), /not allowed full access/);
 });
 
 test("only full access commands read current VS Code secrets and override inherited values", async (t) => {
@@ -239,9 +268,9 @@ test("only full access commands read current VS Code secrets and override inheri
     await server.close();
     await Promise.all([fixture.directory, fixture.storage].map((directory) => rm(directory, { recursive: true, force: true })));
   });
-  const check = async (access: "full" | "isolated", command: string) =>
+  const check = async (access: "full" | "strict", command: string) =>
     assert.equal(textOf((await fixture.execute("bash", { command }, { access })).value).trim(), "ok");
-  await check("isolated", 'test -z "${EXAMPLE_TOKEN+x}" && echo ok');
+  await check("strict", 'test -z "${EXAMPLE_TOKEN+x}" && echo ok');
   assert.equal(secrets.keys.mock.callCount(), 0);
   await check("full", 'test "$EXAMPLE_TOKEN" = inherited && echo ok');
   assert.equal(secrets.get.mock.callCount(), 0, "B never reads A's secret or the host value");
@@ -263,15 +292,15 @@ test("a workstation refuses full access before any tool side effect without a lo
     await rm(directory, { recursive: true, force: true });
     await rm(join(runs, ".."), { recursive: true, force: true });
   });
-  await assert.rejects(execute("write", { file_path: "unconfirmed.txt", content: "forbidden" }, { access: "full" }), /Isolated.*VS Code.*--allow-full-access/);
+  await assert.rejects(execute("write", { file_path: "unconfirmed.txt", content: "forbidden" }, { access: "full" }), /Strict.*VS Code.*--allow-full-access/);
   await assert.rejects(readFile(join(directory, "unconfirmed.txt")), /ENOENT/);
   for (const operation of ["stop", "delete"]) {
     await assert.rejects(server.workspaceConnection(CLIENT_ID)!.call(workspaceClientContracts.execute, {
-      runId: "../outside", access: { level: "isolated" }, operation, cwd: directory, env: {}, input: null,
+      runId: "../outside", access: { level: "strict" }, operation, cwd: directory, env: {}, input: null,
     }), /not usable as a folder name/);
   }
-  await execute("write", { file_path: "isolated.txt", content: "allowed" });
-  assert.equal(await readFile(join(directory, "isolated.txt"), "utf8"), "allowed");
+  await execute("write", { file_path: "strict.txt", content: "allowed" });
+  assert.equal(await readFile(join(directory, "strict.txt"), "utf8"), "allowed");
 });
 
 test("deleting an offered-folder run clears its local full access confirmation", async (t) => {
@@ -297,7 +326,7 @@ test("deleting an offered-folder run clears its local full access confirmation",
 });
 
 
-test("a downgrade ends a full access background command before executing isolated calls", { skip: process.platform === "win32", timeout: 30_000 }, async (t) => {
+test("a downgrade ends a full access background command before executing strict calls", { skip: process.platform === "win32", timeout: 30_000 }, async (t) => {
   const server = await startStubServer();
   const { client, directory, runs, workspace, execute } = await started(server, undefined, { fullAccess: () => "allow" });
   t.after(async () => {
@@ -316,7 +345,7 @@ test("a downgrade ends a full access background command before executing isolate
   const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
   assert.equal(alive(), true);
   await execute("read", { file_path: "full.pid" });
-  assert.equal(alive(), false, "the isolated operation only returns after the full access process ended");
+  assert.equal(alive(), false, "the strict operation only returns after the full access process ended");
 });
 
 test("a downgrade while local confirmation is pending prevents the full access call from starting", async (t) => {
@@ -337,7 +366,7 @@ test("a downgrade while local confirmation is pending prevents the full access c
   const full = execute("write", { file_path: "late.txt", content: "forbidden" }, { access: "full" });
   const refused = assert.rejects(full, /access changed before the operation started/);
   await waitFor(() => asked);
-  await execute("write", { file_path: "isolated.txt", content: "allowed" });
+  await execute("write", { file_path: "strict.txt", content: "allowed" });
   answer.resolve(true);
   await refused;
   await assert.rejects(readFile(join(directory, "late.txt")), /ENOENT/);
@@ -485,7 +514,7 @@ const withLanguageServer = async (server: StubServer) => {
   const workspace = new WorkspaceClient(client, {
     id: CLIENT_ID, label: "Notebook", hostname: "notebook.local", platform: process.platform, folders: [directory], runsDirectory: join(directory, "..", "runs"),
   }, { hostRoot: () => HOST_ROOT, fullAccess: () => "allow" });
-  const execute = (operation: string, input: unknown, access: "isolated" | "full" = "isolated") => {
+  const execute = (operation: string, input: unknown, access: "strict" | "full" = "strict") => {
     const connection = server.workspaceConnection(CLIENT_ID);
     assert.ok(connection, "the workspace is registered with the server");
     return connection.call(workspaceClientContracts.execute, { runId: RUN, access: { level: access }, operation, cwd: directory, env: { [RUN_MARKER_ENV]: RUN }, input });
@@ -494,7 +523,7 @@ const withLanguageServer = async (server: StubServer) => {
     client,
     directory,
     workspace,
-    open: async (access: "isolated" | "full" = "isolated") => (await execute(languageServerOpenOperation(typescriptLanguageServer.id), { root: "." }, access)).value as string,
+    open: async (access: "strict" | "full" = "strict") => (await execute(languageServerOpenOperation(typescriptLanguageServer.id), { root: "." }, access)).value as string,
     states: async () => ((await execute(languageServerSnapshotOperation(typescriptLanguageServer.id), null)).value as LanguageServerSnapshot)
       .instances.map((instance) => instance.state),
     close: async () => {
@@ -534,7 +563,7 @@ test("a workstation downgrade stops language servers and they reopen on demand",
   try {
     await workspace.register();
     assert.match(await open("full"), /1 open instance of TypeScript/);
-    assert.deepEqual(await states(), [], "the first isolated operation closes full access language servers");
+    assert.deepEqual(await states(), [], "the first strict operation closes full access language servers");
     assert.match(await open(), /1 open instance of TypeScript/);
     assert.deepEqual(await states(), ["ready"]);
   } finally {
@@ -654,7 +683,7 @@ export const executor = (machine) => ({ modules: [(host) => ({ operations: {
   await workspace.register();
   selection.root = roots[1]!;
   const version = () => server.workspaceConnection(CLIENT_ID)!.call(workspaceClientContracts.execute, {
-    runId: RUN, access: { level: "isolated" }, operation: "acme_version", cwd: project, env: {}, input: null,
+    runId: RUN, access: { level: "strict" }, operation: "acme_version", cwd: project, env: {}, input: null,
   });
   assert.deepEqual(await version(), { value: { version: 1 } });
   await workspace.register();
@@ -718,15 +747,15 @@ export const executor = () => {
   }, { hostRoot: () => directory, fullAccess: () => "allow" });
   t.after(() => workspace.unregister());
   await workspace.register();
-  const call = (level: "isolated" | "full") => server.workspaceConnection(CLIENT_ID)!.call(workspaceClientContracts.execute, {
+  const call = (level: "strict" | "full") => server.workspaceConnection(CLIENT_ID)!.call(workspaceClientContracts.execute, {
     runId: RUN, access: { level }, operation: "acme_stops", cwd: project, env: {}, input: null,
   });
   assert.deepEqual(await call("full"), { value: 0 });
-  await assert.rejects(call("isolated"), /cleanup blocked/);
-  assert.deepEqual(await call("isolated"), { value: 2 });
+  await assert.rejects(call("strict"), /cleanup blocked/);
+  assert.deepEqual(await call("strict"), { value: 2 });
 });
 
-test("a full access background command ends when the workstation loses its server connection", { skip: process.platform === "win32", timeout: 30_000 }, async (t) => {
+for (const access of ["auto", "full"] as const) test(`a background command with ${access} access ends when the workstation loses its server connection`, { skip: process.platform === "win32", timeout: 30_000 }, async (t) => {
   const server = await startStubServer();
   const { client, directory, runs, workspace, execute } = await started(server, undefined, { fullAccess: () => "allow" });
   t.after(async () => {
@@ -736,7 +765,7 @@ test("a full access background command ends when the workstation loses its serve
     await rm(directory, { recursive: true, force: true });
     await rm(join(runs, ".."), { recursive: true, force: true });
   });
-  await execute("bash", { command: 'printf "%s" $$ > disconnected.pid; while :; do sleep 0.1; done', run_in_background: true, startedBy: "agent-1" }, { access: "full" });
+  await execute("bash", { command: 'printf "%s" $$ > disconnected.pid; while :; do sleep 0.1; done', run_in_background: true, startedBy: "agent-1" }, { access });
   let pid = 0;
   await waitFor(() => {
     try { pid = Number(readFileSync(join(directory, "disconnected.pid"), "utf8")); return pid > 0; }

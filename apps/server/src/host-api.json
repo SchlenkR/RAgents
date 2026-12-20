@@ -329,6 +329,7 @@
       "TUNNEL_PING_INTERVAL_MS",
       "WORKSPACE_EXECUTOR_VERSION",
       "allowedWorkspacePath",
+      "assertCheckedLevel",
       "assertNarrowWorkspaceGrant",
       "bytesOf",
       "containsWorkspacePath",

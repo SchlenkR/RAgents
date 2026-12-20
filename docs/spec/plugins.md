@@ -254,7 +254,7 @@ VS Code looks up each name in SecretStorage under the connection's normalized se
 URL or resolved profile file path. A rename keeps the same key. If a declared value is
 missing and a host secret has the same name, VS Code offers to copy it once for that
 connection. Only an explicit choice creates the copy. The declaration grants no access
-and the user still controls which runs get Full access.
+and the user still controls which runs get Auto or Full access.
 
 The plugin folder name, meaning the parent of `server/`, is its ID; a different `manifest.id`
 causes startup to fail. `requires` belongs in the module contract, not the manifest, preserving
@@ -3709,8 +3709,8 @@ bundle or adds plugin knowledge to the core. The test
 turns every deviation red and names it. Whoever gets there decides whether an older extension or
 an older server breaks with the change, raises `EXTENSION_API_VERSION` if so, and then runs the
 update; a compatible change, such as an added optional field or a comment in a listed file, keeps
-the number. The optional typography messages are ignored by older counterparts, so they keep
-interface 3. A second test bundles the extension and checks that the list names exactly the
+the number. The optional typography messages are ignored by older counterparts, so they did not
+raise it. A second test bundles the extension and checks that the list names exactly the
 contracts its sources pass to `rpc.call`, `rpc.subscribe`, and `rpc.handle`. The extension shows
 no notice while both numbers are equal, whatever the release versions; a server without
 `extensionApi` predates the check and is a warning, a different number an error, and the lower
@@ -3921,20 +3921,20 @@ a background command (below). A file path is relative to the working directory,
 absolute, or starts with an alias such as `@actors`; unlike in the standard it need not be
 absolute, because an alias and not an absolute path decides the machine (below).
 After aliases and path variables, `read`, `write`, and `edit` resolve the path exactly once,
-including `file://`, home notation, and the read tool's macOS filename variants. In isolated
+including `file://`, home notation, and the read tool's macOS filename variants. In strict
 access, file tools and the process sandbox derive permission checks from the same pure access rule
 in `packages/workspace-executor`: blocked read areas, allowances inside them, writable areas, and
 validated grants. Reads are allowed outside blocked areas and within readable allowances; writes
-are limited to writable areas and write grants. Full access allows every path available to the
-account on that machine. Read-only alias roots such as `@skills` stay read-only. The root check, actual file access, seen
+are limited to writable areas and write grants. Auto and full access allow every path available to the
+account on that machine; auto checks a call outside the strict rule first (below). Read-only alias roots such as `@skills` stay read-only. The root check, actual file access, seen
 state, and result all use that checked canonical path;
 the agent tools receive an identity resolver instead of interpreting the path again.
-The rule separately names process and device namespaces (`/proc`, `/dev`, `/sys`). Isolated file
+The rule separately names process and device namespaces (`/proc`, `/dev`, `/sys`). In strict access, file
 tools reject their host instances before and after canonical resolution, including symlink aliases:
 a host-side read of `/proc/self/environ` would expose the executor's environment rather than the
 run's environment. The error directs inspection through a command in the run's process and device
 namespace. Narrow grants cannot expose these resources or bind their host instances into the
-sandbox. Full access bypasses the file-tool restriction. This resource protection is separate from
+sandbox. Auto and full access bypass the file-tool restriction. This resource protection is separate from
 the common read and write authority for ordinary files.
 The canonical check is a filesystem snapshot. Host-side operations still open files by
 path: replacing a parent directory after the check can redirect that access. The child
@@ -3949,7 +3949,7 @@ names the copy itself; a folder copy creates it, and existing files there are ov
 overwrites them, without a seen state. The server reads with `bytes.read` (`recursive`) at the
 machine of the source and writes with `bytes.write` at the machine of the destination, so a copy
 between the project on a workstation and `@documents` is one call; the bytes travel through the
-server as Base64, never through the model. With isolated access, the destination must lie in a
+server as Base64, never through the model. With strict access, the destination must lie in a
 writable root or write grant (never `@skills`), and a destination link resolved outside them is rejected.
 Writing uses the same lock as `write`, `edit`, and `bash` of the run on that machine;
 a folder is read without following links. One call carries at most 16 MiB and 1000 files (`FILE_BYTES_LIMIT`, `FILE_COUNT_LIMIT`),
@@ -4074,8 +4074,8 @@ an explicitly named server context: on the server the same as the tools except t
 holds the skills meant for every agent, since no actor calls, on a
 workstation a separate folder of the run in the run storage (`plugins/ragents.workspace/server`)
 as the run's root, which is created on first need, never the workstation's path; the server's roots
-and a server process sandbox belong to it in both cases. A workstation run's full access and path grants apply
-only to that workstation; its server-side context always stays isolated, including file tools,
+and a server process sandbox belong to it in both cases. A workstation run's auto or full access and path grants apply
+only to that workstation; its server-side context always stays strict, including file tools,
 processes, package caches, and browser network policy. A trusted workspace contribution
 can bootstrap its server folder with `SandboxServices.serverProcessContextForWorkspace`
 and a supplied minimal `SessionWorkspace`: the host applies the same run policy,
@@ -4198,28 +4198,41 @@ binding as the run metadatum `ragents.workspace` (`binding`, `summary`) for
 the run header, and through `listDetail` the list line "Workspace" with the summary, which stays
 away for the new folder on the server.
 
-The changeable option `ragents.workspace.access` stores `"isolated"` or `"full"`. It defaults to
-`"isolated"` unless the binding is on a workstation and the profile sets
-`WORKSTATION_ACCESS_DEFAULT` to `"full"`. The removed sandbox option's stored values are not read.
-Only the owner can change it. Full access makes the run `ownerOnly`. The composer omits
-the shield and the reason when isolated access is the only choice. A run already using
-full access keeps its warning-colored shield so the owner can return to isolated access.
+The changeable option `ragents.workspace.access` stores `"strict"`, `"auto"` or `"full"`:
+
+| Level | Files and commands | Protection |
+|---|---|---|
+| Strict | the machine's read and write rule, approved paths | process sandbox (not on Windows) |
+| Auto | everything the account reaches | a check before each call |
+| Full access | everything the account reaches | none |
+
+None of them separates the run from the machine: a strict run still reads outside the blocked
+areas and shares the kernel and, on a workstation, the network. Older journals call the strict level
+`"isolated"`; `storedAccessLevel` in `plugins/ragents.workspace/contract.ts` is the only place that
+reads this value, and nothing writes it.
+
+The option defaults to `"strict"` unless the binding is on a workstation and the profile sets
+`WORKSTATION_ACCESS_DEFAULT`. The removed sandbox option's stored values are not read.
+Only the owner can change it. Auto and full access make the run `ownerOnly`. The composer omits
+the shield and the reason when strict access is the only choice, and lists "Auto" only when the
+server has a model that checks calls. A run already using
+full access keeps its warning-colored shield so the owner can return to strict access.
 Run details explain the selected level on the bound machine. `accept` checks ownership and the current
-binding: a server workspace needs the owner's `*` and `PROCESS_SANDBOX` other than `"on"`,
+binding: for auto and full access a server workspace needs the owner's `*` and `PROCESS_SANDBOX` other than `"on"`,
 whereas a workstation workspace needs ownership regardless of server permissions. `describe`
-returns the reason when full access is unavailable and a command-isolation status derived from the
-bound workstation's reported platform: isolated on macOS and Linux, unsupported on Windows, or
+returns `autoAvailable`, the reason when auto and full access are unavailable and a command-isolation
+status derived from the bound workstation's reported platform: isolated on macOS and Linux, unsupported on Windows, or
 unknown while the platform is unavailable. A warning above the input and the run
-details explain unsupported or unknown command isolation. Neither infers a workstation
+details explain unsupported or unknown command isolation of strict access. Neither infers a workstation
 platform from the server. The host revalidates the stored choice when
 starting, so a binding changed after the choice cannot bypass these checks.
 
 The workstation reports its persisted confirmations at sign-in. The server removes those of
 absent runs, including after an offline deletion followed by a server restart; a locked journal
 is not an absent run. Confirmations are scoped to the server origin and the run. A machine-scoped
-VS Code setting prevents repository settings from granting full access.
+VS Code setting prevents repository settings from granting auto or full access.
 
-Every change is journaled. New calls use the stored level immediately. Returning to isolated
+Every change is journaled. New calls use the stored level immediately. Returning to strict access
 stops background commands, managed services, and language servers of the run on its machine;
 language servers are created again on demand. Cleanup aborts pending launches, waits for in-flight
 operations, and blocks later operations after a failure until cleanup succeeds on retry. Shared
@@ -4232,6 +4245,59 @@ states the level and its machine-specific limits once for an actor with workspac
 emits one hidden note per change for an actor with workspace tools through `keep` and `kept`,
 retaining that delivery state across a host restart
 without rewriting the initial prompt.
+
+**Auto access.** The call runs like with full access, without a sandbox, but the server checks it
+first. Checked are every `bash` call including background commands, every MCP tool, and `read`,
+`edit`, `write` and `copy` when the path lies outside what strict access reaches on that machine
+(executor operation `access.withinStrict`). A call from a TypeScript snippet or actor program goes
+through the same functions and is checked the same way. `createCallCheck` in
+`plugins/ragents.workspace/server/call-check.ts` holds the check; other plugins get it as the
+service `ragents.workspace.tool-call-check`, which `ragents.mcp` uses.
+
+The check asks the model in `AUTO_ACCESS_MODEL` two yes-or-no questions in one request to
+`<baseUrl>/systemone` of its provider (the System One API): whether the effect is one the user could
+regret if nobody asked for it, and whether the user asked for this action on this target. The answer
+is a probability per question and no text. A call stops when the first reaches
+`AUTO_ACCESS_LIMITS.consequential` and the second stays below `AUTO_ACCESS_LIMITS.requested`.
+So an explicit request of the user is enough, also for a push to the main branch or a deployment, and
+nothing needs a second confirmation. The model sees:
+
+- the sentences of `AUTO_ACCESS_ENVIRONMENT` about the machine and what is shared
+- what people wrote in the run and what the owner decided: the first statement and the latest eight,
+  including answered questions and refused calls
+- the latest twelve checked calls of the same actor, without results and without file contents
+- the tool and every input that changes what the call does: command, folder and background of `bash`,
+  path and content of the file tools, both paths of `copy`, the arguments of an MCP tool
+
+Texts of agents and tool results are missing on purpose, because an instruction in them must not
+count as a request. Continuation lines are indented, so no text inside a message or a call can pass
+for another section. An allowance does not appear among the statements either: it lets one call
+through and asks for no further one.
+
+A stopped call does not run. It becomes an action of `ragents.workspace` ("Stopped call") with the
+tool, the same inputs and its cause, and the agent gets an error that asks it to go on with other work.
+"Allow once" writes the actor and the fingerprint of tool and inputs into the run-scoped state
+`ragents.workspace.allowed-calls` in the same journal record as the resolution, and the agent gets the
+request to repeat the call; an actor program gets no message. The next call of this actor with exactly
+these inputs runs and uses the allowance up. "Deny" allows nothing. The same rights as for path
+requests apply. A new human message, a stopped actor or a stopped run closes open requests and ends
+unused allowances, and so does a change of the access level for the allowances.
+
+The executor gets the level a call was judged at (`checkedLevel`) and refuses the call with
+`workspace-access-changed` if the run has another one when it starts. A copy that passed only because
+strict access reaches both ends carries `withinStrict`, so no link below the copied folder leads it
+out of the strict rule.
+
+There is no silent fallback. A missing or invalid answer, 30 seconds without one, or a call of more
+than 20,000 characters stops the call with the cause "Check unavailable". A run whose server has lost
+`AUTO_ACCESS_MODEL` runs no checked call and names the remedy.
+
+The check is a safeguard against mistakes, not a security boundary. It reads the call, not the
+scripts a command starts, and a model can misjudge a call. Not checked are the browser, language
+servers, documents shown from a path and external ACP agents, which work as with full access. Work on
+the server that passes no tool call check, such as the TypeScript platform and actor programs, stays in
+the process sandbox when a server workspace uses auto access, and the run keeps a package cache of its
+own.
 
 **Owner-approved paths.** `request_access` takes `path`, `access` (`"read"` or `"write"`), and
 `reason`. Its path resolves on the addressed machine exactly like the file tools, including
@@ -4278,8 +4344,8 @@ record that also wrote the grants state can report an approval. Open requests ar
 run or actor stop, and a new human message closes that actor's open requests without a grant.
 
 Read grants join the shared rule's readable allowances; write grants join both readable and writable
-allowances. Explicitly authorized full access does not validate or apply narrow grants, so an obsolete
-grant cannot block full operation; grants remain stored for a later return to isolated access.
+allowances. Auto and full access do not validate or apply narrow grants, so an obsolete
+grant cannot block them; grants remain stored for a later return to strict access.
 A folder grant covers its contents; a file grant or a missing write target does not
 grant its containing folder. The journal stores no file kind or identity; the current kind at
 the approved canonical path determines whether it covers contents. A missing write target is
@@ -4343,15 +4409,16 @@ arguments or log output. Missing or rejected credentials produce a visible sign-
 CLI unregisters and exits nonzero. A reconnect re-registers through the existing shared path.
 
 Every `ragents.workspace.client.execute` request carries the run's access as an object with
-`level` and optional `grants` (`path`, `access`). Executor protocol 20 rejects peers that do not
-support the shared rule and workstation process isolation. Before executing with full access, the
-workstation requires its own host's confirmation; the server cannot grant this locally.
+`level` and optional `grants` (`path`, `access`). Executor protocol 21 rejects peers that do not
+know the three levels. Before executing with auto or full access, the
+workstation requires its own host's confirmation; the server cannot grant this locally. A confirmation
+of full access covers auto access, not the other way round.
 `WorkspaceClient` delegates confirmation through a host option. VS Code uses a modal dialog that
-names the run and explains unrestricted files, commands, inherited credentials and configured secrets once per run.
-`ragents.workstation.fullAccess` selects `"ask"` (default), `"allow"`, or `"deny"`. The headless
+names the run and its level and explains unrestricted files, commands, inherited credentials and configured secrets once per run.
+For both levels, `ragents.workstation.fullAccess` selects `"ask"` (default), `"allow"`, or `"deny"`. The headless
 workstation refuses unless started with `--allow-full-access`. Confirmations persist beside the
 workstation's runs folder and are removed with a deleted run. A refused operation fails with a
-`DomainError` naming the remedies: switch back to Isolated, confirm in VS Code, or start the
+`DomainError` naming the remedies: switch back to Strict, confirm in VS Code, or start the
 headless workstation with the flag.
 
 A CLI workstation belongs to its launching process and terminal by default. SIGINT, SIGTERM,
@@ -4426,8 +4493,8 @@ is declared explicitly by the call with `untilAborted`: it runs without a time l
 needs a cancellation signal for that. A cancellation sends `rpc.cancel`. Cleanup calls with `whenReachable`:
 if the workstation is not connected or does not answer within ten seconds, the
 call returns `null`. The run's stop (`stopRun`), on the other hand, is not lost, because the workstation's
-executor survives a disconnect. Isolated runs keep their background processes, language servers,
-and browsers; full-access runs stop theirs when the connection is lost, including pending launches:
+executor survives a disconnect. Strict runs keep their background processes, language servers,
+and browsers; runs with auto or full access stop theirs when the connection is lost, including pending launches:
 if it does not reach the workstation, the registry registers it per workstation and run, reports it in the
 log as pending, and delivers it at the next sign-in of the same workstation, before
 any new task of this run; if the workstation stays signed in but does not answer, it
@@ -4446,15 +4513,15 @@ and the variables of its roots. The caller chooses the base explicitly
 `packages/workspace-executor/src/context.ts`): `"safe"` is the allowlist of safe variables
 (`safe-environment.ts`) and applies without a value, that is, in the server's executor, whose environment
 carries secrets of other users. `"inherited"` is the whole environment of the process without
-`VSCODE_*`, `ELECTRON_*`, `BASH_ENV`, and `ENV` (`inheritedProcessEnvironment`); full workstation
-access uses this base. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
-provider for each Full access operation. VS Code reads the workstation secrets saved for
+`VSCODE_*`, `ELECTRON_*`, `BASH_ENV`, and `ENV` (`inheritedProcessEnvironment`); auto and full workstation
+access use this base. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
+provider for each operation with auto or full access. VS Code reads the workstation secrets saved for
 that client's connection, including names the user added, skipping `RAGENTS_TOKEN` and
 `RAGENTS_RELAY_TOKEN`. Stored values override inherited variables before the usual command
 environment filters and run additions apply. VS Code uses `ragents.hostEnvironment` only
 for fetching host packages, provisioning tools and starting local hosts.
-Isolated workstation access skips the provider and keeps only an allowlist of the inherited base
-(`isolatedWorkstationEnvironment`): the safe names, shell, user, locale, terminal, editor, proxy,
+Strict workstation access skips the provider and keeps only an allowlist of the inherited base
+(`strictWorkstationEnvironment`): the safe names, shell, user, locale, terminal, editor, proxy,
 and toolchain variables such as `JAVA_HOME`, `ANDROID_HOME`, `GOPATH`, `CARGO_HOME`, or `NVM_DIR`,
 and the prefixes `LC_`, `DOTNET_`, `FNM_`, `HOMEBREW_`, `COREPACK_`, and `XDG_`, because a secret's name
 can be anything and the workstation network is unrestricted. From that list it removes every variable with a
@@ -4464,13 +4531,13 @@ case-insensitive, underscore-separated name part `KEY`, `KEYS`, `TOKEN`, `TOKENS
 (`scheme://user:password@`). In this name filter (`secretFreeProcessEnvironment`) `PATH` and
 `KEYCHAIN_PATH` survive, `PASSWORD_STORE_DIR`, `npm_config__auth`, and `SSH_AUTH_SOCK` do not, and
 `DATABASE_URL=postgres://u:p@host/db` is removed while `DATABASE_URL=postgres://host/db` survives.
-Both filters are pure functions in `safe-environment.ts`; they change no source environment. After merging server additions, isolated
+Both filters are pure functions in `safe-environment.ts`; they change no source environment. After merging server additions, strict
 workstation access also applies `withoutProcessStartupHooks`: inherited Node startup options,
 dynamic-loader controls, imported shell functions and startup options, OpenSSL loader paths, and
 Node output or cache redirection are removed. These controls could run supplied code in a trusted
 launcher before OS sandbox entry. The binding inventory is the pure function, rather than a
-second environment list here. Isolated `PATH` is derived locally and server additions cannot
-replace it. A command may set a hook explicitly after entering its sandbox. Full access and the
+second environment list here. With strict access, `PATH` is derived locally and server additions cannot
+replace it. A command may set a hook explicitly after entering its sandbox. Auto access, full access and the
 ACP adapter's inherited developer environment keep their existing behavior.
 The extension shares the first
 two exclusions for its child processes (`editorFreeEnvironment`); the
@@ -4484,7 +4551,7 @@ its server folder) plus the server's roots (`@actors`, `@documents`, `@skills/<n
 extension the offered project folder. Aliases exist only on the server, and a call
 always reaches exactly one machine: which one is decided by the root its input addresses,
 not by a comparison of absolute paths. An absolute path therefore applies on the binding's machine;
-a run on a workstation reaches a server root only through its alias. In isolated workstation access, `HOME` and `USERPROFILE` name the run's own home under workstation
+a run on a workstation reaches a server root only through its alias. In strict workstation access, `HOME` and `USERPROFILE` name the run's own home under workstation
 data, and `TMPDIR`, `TMP`, and `TEMP` name its own temporary folder. Writable package caches live
 in that home; existing user package caches remain readable where tools support read-only use,
 including the user's existing or configured `NUGET_PACKAGES` folder as a fallback for the run's
@@ -4494,9 +4561,9 @@ point into the run's temporary folder.
 The storage is `run-storage/<run-id>/` beside the workstation's runs folder, with `home/` and
 `tmp/` below it. Deleting the run removes this storage and its logs, while an offered external
 project folder is retained. Git identity continues
-through the existing environment additions. Full access retains the developer's home and inherited
+through the existing environment additions. Auto and full access retain the developer's home and inherited
 environment after local confirmation, including configured VS Code secrets for commands.
-macOS and Linux workstation processes use the shared OS
+macOS and Linux workstation processes with strict access use the shared OS
 sandbox; Windows has no OS sandbox and explicitly says "Commands are not isolated on this machine".
 The prompt describes the actual platform and applies the same file rule; network access on
 workstations is unrestricted, including loopback and the local network. The `HOME` redirection on
@@ -5088,7 +5155,7 @@ Linux bubblewrap with its own network and PID namespace, both through the librar
 `packages/workspace-executor/package.json`). This also
 applies to the work of a run whose workspace lies on a workstation, insofar as it runs on
 the server, that is, also to a bash with an alias as `cwd` and to language servers on a
-server root. On macOS and Linux, isolated workstation processes use the same shared implementation
+server root. On macOS and Linux, workstation processes with strict access use the same shared implementation
 with workstation filesystem and network rules. Windows applies only file checks and the environment
 filter, and reports that commands are not isolated. The core does not know the sandbox:
 the server's sandbox host
@@ -5108,20 +5175,20 @@ launch, not to the shared run environment. The browser check follows the machine
 
 Access follows the journaled `ragents.workspace.access` and the run's owner, obtained from the
 profile's current access configuration through `host.run-owner-access`, never from whoever sends
-the current message. Server workspaces default to isolated access, including for an administrator or unrestricted
-local user. Full access for a server workspace requires the owner's `*` and is forbidden when
-`PROCESS_SANDBOX` is `"on"`; `"auto"` and `"off"` permit it only by explicit choice. A run bound
-to a workstation always retains isolated server-side execution, even while its workstation has
-full access. Invalid stored values fail; an administrator's message never widens another owner's access. The service
+the current message. Server workspaces default to strict access, including for an administrator or unrestricted
+local user. Auto and full access for a server workspace require the owner's `*` and are forbidden when
+`PROCESS_SANDBOX` is `"on"`; `"auto"` and `"off"` permit them only by explicit choice. A run bound
+to a workstation always retains strict server-side execution, even while its workstation has
+auto or full access. Invalid stored values fail; an administrator's message never widens another owner's access. The service
 `ragents.workspace.run-security` exposes `{ restricted, level }`, where `restricted` is true for
-isolated access and `level` is `"isolated"` or `"full"`, to trusted plugins so that their process
+strict access and `level` is `"strict"`, `"auto"` or `"full"`, to trusted plugins so that their process
 launches and credential selection follow the same policy.
 
 An unrestricted run executes as the server account: arbitrary Node or shell code can read its
 files, other users' run folders, the server environment and memory through process inspection,
 and the network. Removing credentials from its own environment does not close that access.
 Embedded and multi-user deployments must use `PROCESS_SANDBOX: "on"`, including when their
-service account has `*`; the option reports why full access is unavailable for a server workspace,
+service account has `*`; the option reports why auto and full access are unavailable for a server workspace,
 and the server rejects an attempt to choose it ([operations.md](../operations.md#server-process-sandbox)).
 
 Ordinary and package-isolated sandboxed launches cannot inspect the server process or other
@@ -5214,7 +5281,7 @@ that commands and file changes on the server are unavailable and that an adminis
 up the sandbox; the cause goes to the server log. Execution never falls
 back to an unrestricted process. Causes include Windows (unsupported per-run folder rules),
 another unsupported platform, missing bubblewrap, socat, or ripgrep on Linux, and a kernel
-or container without user namespaces. An administrator's explicitly chosen full access can still work
+or container without user namespaces. An administrator's explicitly chosen auto or full access can still work
 without these prerequisites. `ragents.workspace` gives `ServerProcessSandbox` a diagnostic
 hint for administrator-only unrestricted operation as `disableSetting`; the building block
 itself names neither key nor section. The library has one state per process;
@@ -5222,7 +5289,7 @@ several servers in one process (tests) share it, and their network allowances ar
 
 ### Workstation process sandbox
 
-An isolated workstation assembles its local access rule before dispatching an operation and
+For strict access a workstation assembles its local access rule before dispatching an operation and
 revalidates grants locally. Blocked read areas are the user's home, other users' homes, temporary
 folders, and RAgents data. Readable allowances include offered folders, the run's root and storage,
 its home and temporary folder, toolchains on `PATH` including their real targets, and read-only
@@ -5245,20 +5312,20 @@ The run's own generated working root below the runs directory is an explicit exc
 directories are the RAgents data root, host-tool data, the configured runs directory, `run-storage`,
 `full-access` confirmations, and legacy workspace logs. The VS Code extension additionally protects
 its global storage, active user settings, profile settings, and Machine settings. Narrow grants
-and isolated project operations cannot change the local Full-access policy or cached host trust.
+and project operations with strict access cannot change the local policy for full access or cached host trust.
 `WorkspaceClientOptions.protectedPaths` is a local-only callback supplied by the workstation host;
 the server cannot add or remove these protections. Protection names these directories rather
 than an arbitrary parent of a custom runs directory. Offered readable ancestors are split around
 protected data. An overlapping working root fails before dispatch with a remedy to move workstation
-data and runs outside the project, choose another working folder, or switch to Full access. This
+data and runs outside the project, choose another working folder, or switch to Auto or Full access. This
 precondition prevents a broad offered project from changing local full-access consent or sibling
 run data.
 Canonical path checks, symlink handling, read-only roots, and the copy destination rule apply to
 file tools in addition to the shared rule. Workstation folders, toolchains, and caches containing
-pattern characters or line breaks fail with a remedy to rename the folder or choose Full access,
+pattern characters or line breaks fail with a remedy to rename the folder or choose Auto or Full access,
 so sandbox pattern matching cannot widen a literal path. Run storage, home, and temporary folders
 must be real directories; redirected storage is refused with a remedy to remove the redirected
-directory. Full access permits every file path. The run's root stays writable including its Git
+directory. Auto and full access permit every file path. The run's root stays writable including its Git
 configuration (`.git/config`), which Git, editors, and shells later read outside the sandbox. The
 write protection for Git hooks, editor folders, and shell startup files is anchored at the
 workstation process's working directory, as the sandbox library anchors it: `/` for VS Code on
@@ -5267,16 +5334,16 @@ macOS covers every folder, while `ragents workspace-client` covers only its star
 Bash, background commands, managed commands, language servers, MCP servers, and contributed executor
 processes use `sandboxedLaunch` or `withSandboxedLaunch` with that same rule. macOS uses real
 `sandbox-exec`; Linux uses bubblewrap. Missing bubblewrap, socat, ripgrep, or usable user namespaces
-fails the isolated operation with a cause naming installation or enabling support, or switching
-the run to Full access. There is no unrestricted fallback. Workstation network access permits
+fails the operation with a cause naming installation or enabling support, or switching
+the run to Auto or Full access. There is no unrestricted fallback. Workstation network access permits
 every destination, including loopback and local-network services. The server's proxy policy is
 unchanged and never substituted for the workstation's policy.
 
-The isolated macOS and Linux workstation browser puts Chromium's parent and children inside the
+With strict access, the macOS and Linux workstation browser puts Chromium's parent and children inside the
 mandatory run OS sandbox. It disables Chromium's inner OS sandbox at the initial launch because
 macOS cannot nest it in the enclosing sandbox; this is a fixed launch mode, without retry or
-unrestricted fallback. Server and Full-access launches retain their existing Chromium sandbox
-setting and behavior. On macOS the isolated launch works with the provisioned Chromium; Google
+unrestricted fallback. Server launches and those with auto or full access retain their existing Chromium sandbox
+setting and behavior. On macOS the sandboxed launch works with the provisioned Chromium; Google
 Chrome named by `BROWSER_EXECUTABLE_PATH` aborts at its process-information check there.
 
 The sandbox runtime and its native platform resources ship with the VS Code extension and the
@@ -5632,7 +5699,7 @@ nested `env(...)` references are described in [profiles.md](profiles.md).
 Every connection belongs to the plugin's executor module on the machine of the run's workspace,
 including HTTP and SSE, so `localhost` names that machine. A stdio server is a managed process
 with the run's process sandbox and machine environment plus its configured `env`; its working
-directory is the workspace or `cwd` below it. For isolated MCP launches on either machine, configured
+directory is the workspace or `cwd` below it. For MCP launches with strict access on either machine, configured
 `env` cannot restore startup or loader injection controls or replace the context's launcher `PATH`:
 the shared filter runs after the merge and the context's `PATH` wins. This also applies to stdio
 MCP definitions forwarded through an external ACP adapter. The filter protects launch code that
@@ -5833,13 +5900,13 @@ host root of this machine (`hostRoot`), as the TypeScript adapter does for its l
 contribution nor the VS Code extension's bundle contains it. If playwright-core is missing in the host,
 `browser_navigate` fails with exactly this cause. It reports input errors with the machine's `operationError`
 as `browser-input-invalid` (400); Chrome starts with the run's `WorkspaceProcessContext.env`,
-the safe server environment or the workstation environment for its level. Server, Full-access,
+the safe server environment or the workstation environment for its level. Server, Auto, Full-access,
 and Windows launches retain Chromium's sandbox unless this machine's `BROWSER_CHROMIUM_SANDBOX`
 setting disables it.
-On an isolated macOS or Linux workstation, Chromium's parent and children run inside the mandatory
+With strict access on a macOS or Linux workstation, Chromium's parent and children run inside the mandatory
 run OS sandbox. Chromium's inner OS sandbox is disabled at this first launch because the macOS
 sandbox does not support nesting it; no launch retries without the enclosing run sandbox.
-Isolated workstation browser launches disable GPU acceleration and use software rendering.
+These launches disable GPU acceleration and use software rendering.
 Its launcher lives read-only to the run under `run-storage/<run-id>/launchers/`, outside the
 writable home and temporary folder. The profile and actual temporary data stay in the run's own
 temporary folder. A trusted short directory alias keeps Chromium socket paths within the platform
@@ -5871,7 +5938,7 @@ there its own environment applies or the Chromium from `pnpm provision --workspa
 
 `BROWSER_CHROMIUM_SANDBOX` comes the same way from the environment of this machine, on the server
 from the profile section `ragents.browser`. It controls the inner Chromium sandbox for server,
-Full-access, and Windows launches; isolated macOS and Linux workstations use the mandatory outer
+Auto, Full-access, and Windows launches; macOS and Linux workstations with strict access use the mandatory outer
 run sandbox and the fixed launch mode described above. Unset, empty, or `1` (`true` in the profile) keeps
 Chromium's sandbox; `0` (`false`) launches with `chromiumSandbox: false`, which Playwright passes
 on as `--no-sandbox`; any other value is an error, on the server already at startup, which also
@@ -5882,7 +5949,7 @@ failure (`No usable sandbox`, `sys_chroot`, the SUID sandbox, a failed namespace
 `Chromium sandboxing failed`), the operation fails without a second attempt, with an error that
 names the logged line and the setting. Like `BROWSER_EXECUTABLE_PATH`, the server's value does not
 travel to a workstation. A container server's exception therefore does not change workstation
-behavior; Full-access and Windows launches use that workstation's own setting, while isolated
+behavior; Auto, Full-access and Windows launches use that workstation's own setting, while strict
 macOS and Linux launches keep the enclosing run sandbox.
 
 For a restricted run, `WorkspaceProcessContext.browserNetwork` carries the server's
@@ -5903,7 +5970,7 @@ and port, including internal addresses; paths, credentials, queries, and fragmen
 invalid. This allowance travels to a workstation with every execution request. It is
 separate from `PROCESS_SANDBOX_NETWORK`. Administrators' unrestricted runs keep ordinary
 HTTP(S) browser access. Every browser uses a fresh run context; no personal Chrome profile or
-sign-in is inherited. Isolated macOS and Linux workstation browsers use the enclosing run OS
+sign-in is inherited. Strict macOS and Linux workstation browsers use the enclosing run OS
 sandbox; other launches follow their machine's Chromium sandbox setting. Chrome starts with
 the environment selected for this machine and run, its `HOME`, and the run's marker,
 and the process display therefore attributes it to the run.
@@ -6271,7 +6338,7 @@ and runs the memory operations. This applies equally to the server, a VS Code wo
 a CLI workstation. A disconnected workstation cannot be replaced by a server folder.
 
 **Access.** Choosing this plugin authorizes reads of parent instructions, personal files,
-approved imports and project memory even with isolated run access. The model and the run journal
+approved imports and project memory even with strict run access. The model and the run journal
 receive the loaded text. Use trusted folders, profiles, workstations and run participants.
 The normal file tools keep their original access restrictions. A source header does not grant
 access to a file. Only the memory inbox function provides an additional write path.
@@ -6610,11 +6677,11 @@ last activity. A null list means unavailable. The result omits credentials and R
   a bash on the workstation yields partial results: the call fails with a cause
   that names the workstation, and the workstation aborts the command as soon as it notices the loss;
   until then it may have kept running.
-- Host file tools cannot inspect the run's process or device namespace. In isolated access they
+- Host file tools cannot inspect the run's process or device namespace. In strict access they
   refuse host process and device resources, including canonical aliases, because the same pathname
   can refer to the executor's environment or memory on the host and a different resource inside the
   child's namespace. A command inspects the run's namespace. Ordinary files share the run's access
-  rule; Full access permits host resources as well.
+  rule; auto and full access permit host resources as well.
 - The server process sandbox (section Server process sandbox) has gaps that its
   tools dictate: the browser parent is outside that filesystem sandbox (its renderer uses
   Chromium's sandbox, with `BROWSER_CHROMIUM_SANDBOX: false` in a container only the container's
@@ -6666,6 +6733,6 @@ last activity. A null list means unavailable. The result omits credentials and R
   moment; its actor then gets no notice. A background command on the server ends when the server
   shuts down; only those on workstations outlive a restart and are observed again.
 - Web search has no per-run policy: every agent that has `web_search` or `news_search` sends its
-  query text to Brave Search, also in a run with Isolated access. Whoever must keep a run's data
+  query text to Brave Search, also in a run with Strict access. Whoever must keep a run's data
   from leaving removes the plugin from the profile or leaves the key unset. A plan with a low request rate answers
   quick consecutive searches with a rate-limit error that the model retries itself.

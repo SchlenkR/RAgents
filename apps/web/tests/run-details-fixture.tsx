@@ -26,7 +26,7 @@ const startedAt = new Date(Date.now() - 125_000).toISOString();
 const binding = { machine: "server" as const, folder: { path: "/home/user/project/worktrees/example-run" } };
 const options: readonly StartOptionState[] = [
   { id: WORKSPACE_BINDING_OPTION_ID, owner: "ragents.workspace", value: binding, presentation: { kind: "workspace-binding", clients: [], fresh: { server: "New folder", client: "New folder" }, serverFolders: true }, selectable: true, locked: true, chosen: true },
-  { id: WORKSPACE_ACCESS_OPTION_ID, owner: "ragents.workspace", value: "isolated", presentation: { kind: "workspace-access", machine: "server", commandIsolation: "isolated", fullAccessDisabledReason: null }, selectable: true, locked: false, chosen: true },
+  { id: WORKSPACE_ACCESS_OPTION_ID, owner: "ragents.workspace", value: "strict", presentation: { kind: "workspace-access", machine: "server", commandIsolation: "isolated", autoAvailable: false, unrestrictedDisabledReason: null }, selectable: true, locked: false, chosen: true },
   { id: "ragents.system-prompt", owner: "host", value: { promptIds: ["careful"], shareWithAgents: true }, presentation: { kind: "system-prompt", options: [{ id: "careful", label: "Check project conventions", text: "Read the project conventions before changing files." }] }, selectable: true, locked: true, chosen: true },
 ];
 const processMessage: RunProcessMessage = { kind: "snapshot", snapshot: { runId: "example-run", observedAt: startedAt, machine: "server", processes: processNames.map((label, index) => ({

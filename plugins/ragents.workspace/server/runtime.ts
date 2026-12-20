@@ -30,7 +30,7 @@ import { sandboxToolNaming } from "./workspace-tool-naming.js";
 import { WorkspaceSandboxHost, type ServerRootDescription } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import type { RunProcessSandboxes } from "@ragents/host/plugin-support/process-sandbox.js";
 import type { SkillReader } from "@ragents/host/ragents/host-services.js";
-import { FRESH_WORKSPACE_LABEL, isFreshFolder, type ExistingWorkspaceFolder, type WorkspaceBinding, type WorkspaceClientInfo } from "../contract.js";
+import { FRESH_WORKSPACE_LABEL, isFreshFolder, type ExistingWorkspaceFolder, type WorkspaceAccessLevel, type WorkspaceBinding, type WorkspaceClientInfo } from "../contract.js";
 import {
   bindingOf,
   boundServerDirectory,
@@ -41,6 +41,7 @@ import {
   type WorkstationBinding,
 } from "./binding.js";
 import type { WorkspaceClientRegistry, WorkstationSignIn } from "./clients.js";
+import type { ToolCallCheck } from "./contract.js";
 
 export interface RunWorkspaceRuntimeOptions {
   globalDirectory: string;
@@ -60,11 +61,12 @@ export interface RunWorkspaceRuntimeOptions {
   contributions: readonly WorkspaceExecutorParts[];
   /** The server's process sandbox; without it, the server's processes run without one. */
   processSandbox?: RunProcessSandboxes;
-  processSandboxFor?: (runId: string) => Promise<RunProcessSandboxes | undefined>;
+  processSandboxFor?: (runId: string, unchecked: boolean) => Promise<RunProcessSandboxes | undefined>;
   isolatedProcessSandboxFor?: (runId: string) => Promise<RunProcessSandboxes | undefined>;
   isolatedProcessSandbox?: () => Promise<RunProcessSandboxes | undefined>;
   restrictedFor?: (runId: string) => boolean;
-  fullAccessFor?: (runId: string) => boolean;
+  accessLevelFor?: (runId: string, unchecked: boolean) => WorkspaceAccessLevel;
+  checkToolCall?: ToolCallCheck;
   grantsFor?: (runId: string) => readonly WorkspaceGrant[];
   grantPolicyFor?: (runId: string) => Promise<WorkspaceGrantPolicy>;
   /** The server's bash from RAGENTS_BASH; required on Windows for the bash tool. */
@@ -184,7 +186,8 @@ export class RunWorkspaceRuntime implements WorkspaceRuntime {
       ...(options.restrictedFor ? { restrictedFor: options.restrictedFor } : {}),
       ...(options.grantsFor ? { grantsFor: options.grantsFor } : {}),
       ...(options.grantPolicyFor ? { grantPolicyFor: options.grantPolicyFor } : {}),
-      ...(options.fullAccessFor ? { fullAccessFor: options.fullAccessFor } : {}),
+      ...(options.accessLevelFor ? { accessLevelFor: options.accessLevelFor } : {}),
+      ...(options.checkToolCall ? { checkToolCall: options.checkToolCall } : {}),
       ...(options.bash === undefined ? {} : { bash: options.bash }),
       ...(options.rg === undefined ? {} : { rg: options.rg }),
       ...(options.bashTimeoutSeconds === undefined ? {} : { bashTimeoutSeconds: options.bashTimeoutSeconds }),
@@ -202,7 +205,7 @@ export class RunWorkspaceRuntime implements WorkspaceRuntime {
   async #homeFor(runId: string): Promise<SandboxHomeEnvironment> {
     const home = this.#options.sessionDirectory(runId, "home");
     await mkdir(home, { recursive: true });
-    const nugetPackages = this.#options.restrictedFor?.(runId)
+    const nugetPackages = this.#options.accessLevelFor?.(runId, true) === "strict"
       ? path.join(home, ".nuget", "packages")
       : this.#nugetCacheDirectory;
     await mkdir(nugetPackages, { recursive: true });

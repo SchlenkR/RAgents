@@ -90,6 +90,6 @@ test("the shell chapter leaves run access to its own contribution", async () => 
   const workstation = { machine: { client: CLIENT, label: "Laptop" }, folder: { path: "C:\\projects\\workshop" } } as const;
   const server = { machine: "server", folder: "fresh" } as const;
   for (const binding of [server, workstation]) {
-    assert.doesNotMatch(executorShellChapter(registry, "alice", binding, onServer), /Run access|Isolated access|Full access/);
+    assert.doesNotMatch(executorShellChapter(registry, "alice", binding, onServer), /Run access|Strict access|Full access/);
   }
 });

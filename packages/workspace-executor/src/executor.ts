@@ -1,5 +1,5 @@
 import type { UnreportedBackgroundTask } from "./background-tasks.js";
-import type { BrowserNetworkPolicy, WorkspaceProcessContext } from "./context.js";
+import { isUnrestricted, type BrowserNetworkPolicy, type WorkspaceAccessLevel, type WorkspaceProcessContext } from "./context.js";
 import { WorkspaceOperationError } from "./errors.js";
 import type { WorkspaceExecutorModule, WorkspaceModuleFactory, WorkspaceOperation } from "./module.js";
 import { NO_ROOTS, type OperationFootprint } from "./paths.js";
@@ -7,11 +7,13 @@ import type { ProcessSandbox } from "./process-sandbox.js";
 import { validateWorkspaceGrants } from "./grants.js";
 
 /** The version of the executor; server and workspace must carry the same one. */
-export const WORKSPACE_EXECUTOR_VERSION = "20";
+export const WORKSPACE_EXECUTOR_VERSION = "21";
 
 export interface WorkspaceExecuteOptions {
   browserNetwork?: BrowserNetworkPolicy;
   toolCallId?: string;
+  /** The access level the call was judged at; it fails if the run has another one by the time it starts. */
+  checkedLevel?: WorkspaceAccessLevel;
   signal?: AbortSignal;
   /** Receives the progress of the operation as a JSON value. */
   onProgress?: (value: unknown) => void;
@@ -61,7 +63,7 @@ export class WorkspaceOperationExecutor implements WorkspaceExecutor {
     const host = {
       contextFor: async (runId: string) => {
         const context = await options.contextFor(runId);
-        if (context.access?.level !== "full") await validateWorkspaceGrants(context.access?.grants ?? [], context.grantPolicy);
+        if (!isUnrestricted(context.access)) await validateWorkspaceGrants(context.access?.grants ?? [], context.grantPolicy);
         if (context.sandbox?.cleanup) {
           const sandboxes = this.#sandboxes.get(runId) ?? new Set();
           this.#sandboxes.set(runId, sandboxes.add(context.sandbox));

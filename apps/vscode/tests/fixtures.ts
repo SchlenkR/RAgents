@@ -188,7 +188,7 @@ export const startStubServer = async (options: {
     implement(runContracts.stop, async ({ runId }) => {
       for (const [id, connection] of workspaceConnections) {
         const cwd = workspaceClients.get(id)?.folders[0];
-        if (cwd) await connection.call(workspaceClientContracts.execute, { runId, access: { level: "isolated" }, operation: "stop", cwd, env: {}, input: null });
+        if (cwd) await connection.call(workspaceClientContracts.execute, { runId, access: { level: "strict" }, operation: "stop", cwd, env: {}, input: null });
       }
       return servedView(view);
     }),

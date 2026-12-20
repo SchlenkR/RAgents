@@ -11,6 +11,9 @@ import "../src/ui/tailwind.css";
 const query = new URLSearchParams(location.search);
 const calls: { method: string; input: unknown }[] = [];
 const requestedPath = "/home/user/reference/documentation/technical-guidance-for-the-example-project-and-its-extensions.md";
+const calledFields = query.has("long") ? [{ name: "file_path", text: "/home/user/.profile" }, { name: "content", text: Array.from({ length: 12 }, (_, line) => `export VALUE_${line}=${line}`).join("\n") }]
+  : [{ name: "command", text: "git push origin main --follow-tags" }, { name: "cwd", text: "packages/example" }];
+const stoppedCall = { kind: "stopped-call", tool: query.has("long") ? "write" : "bash", call: calledFields, cause: query.has("unavailable") ? "check-unavailable" : "not-asked-for", fingerprint: "example" };
 let answerError: string | undefined;
 let resolveAnswer: ((decision: string) => void) | undefined;
 
@@ -28,7 +31,7 @@ window.workspaceGrantsFixture = {
   call: async (method, input) => {
     calls.push({ method, input });
     if (method === "ragents.workspace.accessRequest.availability") return { disabledReason: query.has("shared")
-      ? "Only the run's owner may answer access requests." : query.has("restricted") ? "The server requires isolated access." : null };
+      ? "Only the run's owner may answer access requests." : query.has("restricted") ? "The server requires strict access." : null };
     if (method === "ragents.workspace.accessRequest.answer") {
       if (answerError) throw new Error(answerError);
       resolveAnswer?.((input as { decision: string }).decision);
@@ -54,10 +57,10 @@ function Fixture() {
     },
   } as SessionContext;
   const context: ActionViewContext = {
-    session, text: "Access request",
+    session, text: query.has("call") ? "Stopped call" : "Access request",
     action: {
       actionId: "example-action", owner: WORKSPACE_PLUGIN_ID,
-      payload: { kind: "access-request", path: requestedPath, access, reason: "Use the shared reference to answer the user's question.", file: !query.has("directory") },
+      payload: query.has("call") ? stoppedCall : { kind: "access-request", path: requestedPath, access, reason: "Use the shared reference to answer the user's question.", file: !query.has("directory") },
       ...(decision ? { status: decision === "deny" ? "dismissed" : "approved", result: { decision, path, access } } : {}),
     },
   };

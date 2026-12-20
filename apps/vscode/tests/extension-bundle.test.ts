@@ -1019,7 +1019,7 @@ test("the bundled extension isolates commands and scopes Full access secrets to 
     cwd: directory, timeout: 60_000,
     env: { ...host.environment, HOME: directory, EXAMPLE_TOKEN: "inherited", RAGENTS_TEST_WORKSTATIONS: JSON.stringify({ connections }) },
   });
-  const check = async (target: typeof server, level: "isolated" | "full", expected: string) => {
+  const check = async (target: typeof server, level: "strict" | "full", expected: string) => {
     await waitFor(() => target.workspaceClients().size === 1, 30_000);
     const client = [...target.workspaceClients().keys()][0]!;
     const result = await target.workspaceConnection(client)!.call(workspaceClientContracts.execute, {
@@ -1029,7 +1029,7 @@ test("the bundled extension isolates commands and scopes Full access secrets to 
     assert.deepEqual((result.value as { content: unknown }).content, [{ type: "text", text: expected }]);
   };
   try {
-    await check(server, "isolated", "unset");
+    await check(server, "strict", "unset");
     await check(server, "full", "first");
     await check(other, "full", "inherited");
   } finally {

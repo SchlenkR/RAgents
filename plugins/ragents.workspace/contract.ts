@@ -6,7 +6,22 @@ export const WORKSPACE_PLUGIN_ID = "ragents.workspace";
 
 export const WORKSPACE_ACCESS_OPTION_ID = "ragents.workspace.access";
 
+/** What a run may do on its machine: the access rule, every call checked before it runs, or everything. */
+export type WorkspaceAccessLevel = "strict" | "auto" | "full";
+
+export const workspaceAccessLevelSchema = Type.Union([Type.Literal("strict"), Type.Literal("auto"), Type.Literal("full")]);
+
+export const isWorkspaceAccessLevel = (value: unknown): value is WorkspaceAccessLevel =>
+  value === "strict" || value === "auto" || value === "full";
+
+/** The stored level; older, immutable journals call the strict level "isolated", and only here is it mapped. */
+export const storedAccessLevel = (value: unknown): WorkspaceAccessLevel | undefined =>
+  value === "isolated" ? "strict" : isWorkspaceAccessLevel(value) ? value : undefined;
+
 export const WORKSPACE_GRANTS_STATE_ID = "ragents.workspace.grants";
+
+/** The calls the owner allowed after the check had stopped them; each entry lets one identical call through once. */
+export const WORKSPACE_ALLOWED_CALLS_STATE_ID = "ragents.workspace.allowed-calls";
 
 export interface WorkspaceGrant {
   readonly path: string;
@@ -25,6 +40,33 @@ export const isWorkspaceAccessRequest = (value: unknown): value is WorkspaceAcce
   return request.kind === "access-request" && typeof request.path === "string" && request.path.length > 0
     && (request.access === "read" || request.access === "write") && typeof request.reason === "string"
     && request.reason.trim().length > 0 && typeof request.file === "boolean";
+};
+
+export interface WorkspaceCallField {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** A call the check stopped in a run with auto access, as its owner decides about it. */
+export interface WorkspaceStoppedCall {
+  readonly kind: "stopped-call";
+  readonly tool: string;
+  /** Every input that changes what the call does; an allowance covers exactly these. */
+  readonly call: readonly WorkspaceCallField[];
+  readonly cause: "not-asked-for" | "check-unavailable";
+  readonly fingerprint: string;
+}
+
+const isCallField = (value: unknown): value is WorkspaceCallField => {
+  const field = value as Partial<WorkspaceCallField> | null;
+  return typeof field?.name === "string" && typeof field.text === "string";
+};
+
+export const isWorkspaceStoppedCall = (value: unknown): value is WorkspaceStoppedCall => {
+  if (typeof value !== "object" || value === null) return false;
+  const request = value as Record<string, unknown>;
+  return request.kind === "stopped-call" && typeof request.tool === "string" && Array.isArray(request.call) && request.call.length > 0 && request.call.every(isCallField)
+    && (request.cause === "not-asked-for" || request.cause === "check-unavailable") && typeof request.fingerprint === "string";
 };
 
 export const BROWSE_ROOTS = ["workspace", "files"] as const;
@@ -190,7 +232,7 @@ export const workspaceClientContracts = {
       runId: Type.String({ minLength: 1, maxLength: 64, description: "ID of the run" }),
       runName: Type.Optional(Type.String({ maxLength: 500 })),
       access: Type.Object({
-        level: Type.Union([Type.Literal("isolated"), Type.Literal("full")]),
+        level: workspaceAccessLevelSchema,
         grants: Type.Optional(Type.Array(Type.Object({
           path: Type.String({ minLength: 1 }),
           access: Type.Union([Type.Literal("read"), Type.Literal("write")]),
@@ -219,14 +261,14 @@ const browseTarget = {
 export const workspaceContracts = {
   accessRequestAvailability: defineOperation({
     id: "ragents.workspace.accessRequest.availability",
-    description: "Whether the caller may answer access requests of this run, with the reason when unavailable.",
+    description: "Whether the caller may answer access requests and stopped calls of this run, with the reason when unavailable.",
     rights: ["runs.read", "runs.write"],
     input: Type.Object({ runId: Type.String({ minLength: 1, maxLength: 64 }) }, { additionalProperties: false }),
     result: Type.Object({ disabledReason: Type.Union([Type.String(), Type.Null()]) }, { additionalProperties: false }),
   }),
   answerAccess: defineOperation({
     id: "ragents.workspace.accessRequest.answer",
-    description: "Allow the requested path, allow its containing folder for a file, or deny access. Only the run's owner may answer; server grants require permission to choose full access.",
+    description: "Answer an access request or a stopped call: allow the path or the call, allow the containing folder of a requested file, or deny. Only the run's owner may answer; on the server the answer requires permission to choose full access.",
     rights: ["runs.read", "runs.write"],
     input: Type.Object({
       runId: Type.String({ minLength: 1, maxLength: 64 }),

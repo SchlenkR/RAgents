@@ -327,7 +327,7 @@ const workstationBinding = { machine: { client: "client-one", label: "Developmen
 
 const accessFixture = (
   runId: string, force: boolean, changed?: (runId: string) => Promise<void>,
-  entries: readonly PublicStartEntry[] = [], workstationDefault?: "isolated" | "full",
+  entries: readonly PublicStartEntry[] = [], workstationDefault?: "strict" | "full",
 ) => {
   const setup = fixture(runId, [], entries);
   setup.startOptions.register("ragents.workspace", [{
@@ -344,18 +344,18 @@ const accessFixture = (
 const accessOptionOf = (session: RunChatSession, userId: string) => session.startOptions(userId)
   .find((option) => option.id === WORKSPACE_ACCESS_OPTION_ID)!;
 
-test("every owner defaults to isolated and only an administrator may request full server access", async () => {
+test("every owner defaults to strict and only an administrator may request full server access", async () => {
   for (const force of [false, true]) {
     for (const owner of [alice, { id: "admin", label: "Administrator" }]) {
       const runId = `access-server-${owner.id}-${force}`;
       const { journal, session } = accessFixture(runId, force);
       try {
-        assert.equal(accessOptionOf(session, owner.id).value, "isolated");
+        assert.equal(accessOptionOf(session, owner.id).value, "strict");
         const allowed = owner.id === "admin" && !force;
         assert.deepEqual(accessOptionOf(session, owner.id).presentation, {
           kind: "workspace-access", machine: "server", commandIsolation: "isolated",
-          fullAccessDisabledReason: force ? "The server requires isolated access."
-            : allowed ? null : "Full access on the server requires administrator permissions.",
+          autoAvailable: false, unrestrictedDisabledReason: force ? "The server requires strict access."
+            : allowed ? null : "Auto and full access on the server require administrator permissions.",
         });
         if (allowed) {
           await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", owner.id);
@@ -365,9 +365,9 @@ test("every owner defaults to isolated and only an administrator may request ful
         }
         await session.send("Start", undefined, undefined, owner);
         await session.settle();
-        assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), allowed ? "full" : "isolated");
+        assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), allowed ? "full" : "strict");
         assert.deepEqual(securityPolicyFor(force, accessFor(owner.id), journal.stateOf(runId)), {
-          level: allowed ? "full" : "isolated", restricted: !allowed,
+          level: allowed ? "full" : "strict", restricted: !allowed,
         });
         assert.equal(accessOptionOf(session, owner.id).locked, false);
       } finally { journal.close(); }
@@ -380,16 +380,16 @@ test("the composer follows the selected binding until the owner chooses access",
   const { journal, session } = accessFixture(runId, true, undefined, [], "full");
   try {
     const level = () => accessOptionOf(session, alice.id).value;
-    assert.equal(level(), "isolated");
+    assert.equal(level(), "strict");
     await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, alice.id);
     assert.equal(level(), "full");
     await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, { machine: "server", folder: "fresh" }, alice.id);
-    assert.equal(level(), "isolated");
+    assert.equal(level(), "strict");
     await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, alice.id);
-    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", alice.id);
+    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", alice.id);
     await session.send("Start", undefined, undefined, alice);
     await session.settle();
-    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "isolated");
+    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "strict");
   } finally { journal.close(); }
 });
 
@@ -400,14 +400,14 @@ test("a workstation owner may request full access regardless of server permissio
     try {
       await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, "alice");
       assert.deepEqual(accessOptionOf(session, "alice").presentation, {
-        kind: "workspace-access", machine: "workstation", commandIsolation: "unknown", fullAccessDisabledReason: null,
+        kind: "workspace-access", machine: "workstation", commandIsolation: "unknown", autoAvailable: false, unrestrictedDisabledReason: null,
       });
       await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "alice");
       await session.send("Start", undefined, undefined, alice);
       await session.settle();
       assert.deepEqual(securityPolicyFor(force, accessFor("alice"), journal.stateOf(runId)), { level: "full", restricted: false });
       assert.equal(startOptions.entry(WORKSPACE_ACCESS_OPTION_ID)?.option.ownerOnly?.("full"), true);
-      assert.equal(startOptions.entry(WORKSPACE_ACCESS_OPTION_ID)?.option.ownerOnly?.("isolated"), false);
+      assert.equal(startOptions.entry(WORKSPACE_ACCESS_OPTION_ID)?.option.ownerOnly?.("strict"), false);
     } finally { journal.close(); }
   }
 });
@@ -419,16 +419,16 @@ test("only the owner can change access of a shared run, even an administrator ca
     await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, workstationBinding, "alice");
     await session.send("Start", undefined, undefined, alice);
     await session.settle();
-    for (const value of ["isolated", "full"]) {
+    for (const value of ["strict", "full"]) {
       for (const viewer of ["bob", "admin"]) {
         assert.deepEqual(accessOptionOf(session, viewer).presentation, {
-          kind: "workspace-access", machine: "workstation", commandIsolation: "unknown", fullAccessDisabledReason: "Only the run's owner may change its access.",
+          kind: "workspace-access", machine: "workstation", commandIsolation: "unknown", autoAvailable: false, unrestrictedDisabledReason: "Only the run's owner may change its access.",
         });
         await assert.rejects(session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, value, viewer),
           (error: unknown) => error instanceof DomainError && error.code === "workspace-access-owner" && error.status === 403);
       }
     }
-    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "isolated");
+    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "strict");
     await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "alice");
     assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "full");
   } finally { journal.close(); }
@@ -442,13 +442,13 @@ test("access chosen for a workstation is revalidated if the binding changes to t
     await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "alice");
     await session.selectStartOption(WORKSPACE_BINDING_OPTION_ID, { machine: "server", folder: "fresh" }, "alice");
     await assert.rejects(session.send("Start", undefined, undefined, alice), (error: unknown) =>
-      error instanceof DomainError && error.code === "workspace-access-forbidden" && /Isolated|workstation/.test(error.message));
+      error instanceof DomainError && error.code === "workspace-access-forbidden" && /Strict|workstation/.test(error.message));
     await session.settle();
     assert.equal(journal.stateOf(runId), null);
-    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "alice");
+    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "alice");
     await session.send("Start", undefined, undefined, alice);
     await session.settle();
-    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "isolated");
+    assert.equal(storedStartOption(journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "strict");
   } finally { journal.close(); }
 });
 
@@ -460,13 +460,13 @@ test("a fixed workstation binding supplies the access default and permits explic
     fixedStartOptions: { [WORKSPACE_BINDING_OPTION_ID]: workstationBinding },
   };
   const explicit = { ...entry, fixedStartOptions: { [WORKSPACE_ACCESS_OPTION_ID]: "full", [WORKSPACE_BINDING_OPTION_ID]: workstationBinding } };
-  for (const [template, level] of [[entry, "full"], [explicit, "isolated"]] as const) {
+  for (const [template, level] of [[entry, "full"], [explicit, "strict"]] as const) {
     const setup = accessFixture(runId, true, undefined, [template], level);
     try {
       const preview = setup.session.startOptions(alice.id, template.id).find((option) => option.id === WORKSPACE_ACCESS_OPTION_ID)!;
       assert.equal(preview.chosen, false);
       assert.equal(preview.value, "full");
-      assert.equal(accessOptionOf(setup.session, alice.id).value, "isolated");
+      assert.equal(accessOptionOf(setup.session, alice.id).value, "strict");
       await setup.session.send("Start", undefined, undefined, alice, entry.id);
       await setup.session.settle();
       assert.equal(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "full");
@@ -475,7 +475,7 @@ test("a fixed workstation binding supplies the access default and permits explic
   }
 });
 
-test("missing access is isolated for restored runs and invalid stored access fails clearly", () => {
+test("missing access is strict for restored runs and invalid stored access fails clearly", () => {
   for (const ownerUserId of ["alice", "admin", null]) {
     const runId = `access-restored-${ownerUserId ?? "unknown"}`;
     const { journal, runtime, session } = accessFixture(runId, false);
@@ -483,8 +483,8 @@ test("missing access is isolated for restored runs and invalid stored access fai
       runtime.createRun({ commandId: "restore" }, {
         runId, title: "Restored fixture", ownerHandle: "owner", ownerDisplayName: "Owner", ...(ownerUserId === null ? {} : { ownerUserId }),
       });
-      assert.deepEqual(securityPolicyFor(false, accessFor(ownerUserId), journal.stateOf(runId)), { level: "isolated", restricted: true });
-      assert.equal(accessOptionOf(session, "admin").value, "isolated");
+      assert.deepEqual(securityPolicyFor(false, accessFor(ownerUserId), journal.stateOf(runId)), { level: "strict", restricted: true });
+      assert.equal(accessOptionOf(session, "admin").value, "strict");
       for (const [index, invalid] of [false, true, "false", 0, null, {}, []].entries()) {
         runtime.replacePluginState({ actorId: runtime.state(runId).ownerId, commandId: `stored-access-invalid-${index}` }, runId, {
           pluginId: WORKSPACE_ACCESS_OPTION_ID, scope: { kind: "run" }, state: invalid,
@@ -521,17 +521,17 @@ test("a changed access value is stored before its awaited cleanup hook and an un
     const revision = setup.runtime.state(runId).revision;
     await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "admin");
     assert.equal(setup.runtime.state(runId).revision, revision);
-    await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "admin");
-    assert.equal(calls.at(-2), `${runId}:isolated`);
+    await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "admin");
+    assert.equal(calls.at(-2), `${runId}:strict`);
     assert.equal(calls.at(-1), "cleaned");
   } finally { setup.journal.close(); }
 });
 
-test("an access cleanup failure keeps the isolated value and retry awaits cleanup without another journal change", async () => {
+test("an access cleanup failure keeps the strict value and retry awaits cleanup without another journal change", async () => {
   const runId = "access-cleanup-retry";
   const cleanup: string[] = [];
   const setup = accessFixture(runId, false, async (id) => {
-    if (storedStartOption(setup.journal.stateOf(id), WORKSPACE_ACCESS_OPTION_ID) !== "isolated") return;
+    if (storedStartOption(setup.journal.stateOf(id), WORKSPACE_ACCESS_OPTION_ID) !== "strict") return;
     cleanup.push(id);
     if (cleanup.length === 1) throw new Error("Cleanup failed");
     await Promise.resolve();
@@ -541,10 +541,10 @@ test("an access cleanup failure keeps the isolated value and retry awaits cleanu
     await setup.session.send("Start", undefined, undefined, { id: "admin", label: "Administrator" });
     await setup.session.settle();
     await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "admin");
-    await assert.rejects(setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "admin"), /Cleanup failed/);
-    assert.equal(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "isolated");
+    await assert.rejects(setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "admin"), /Cleanup failed/);
+    assert.equal(storedStartOption(setup.journal.stateOf(runId), WORKSPACE_ACCESS_OPTION_ID), "strict");
     const revision = setup.runtime.state(runId).revision;
-    await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "admin");
+    await setup.session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "admin");
     assert.equal(setup.runtime.state(runId).revision, revision);
     assert.deepEqual(cleanup, [runId, runId, "finished"]);
   } finally { setup.journal.close(); }
@@ -566,23 +566,23 @@ test("the access note appears once after a change and keeps its delivery marker 
     await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "admin");
     assert.match((await hook()(agent, call()))!, /Run access changed.*Full access on the server/);
     assert.equal(await hook()(agent, call()), undefined);
-    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "admin");
-    assert.match((await hook()(agent, call()))!, /Run access changed.*Isolated access on the server/);
+    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "admin");
+    assert.match((await hook()(agent, call()))!, /Run access changed.*Strict access on the server/);
     assert.equal(await hook()(agent, call()), undefined);
     await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "full", "admin");
-    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "isolated", "admin");
-    assert.match((await hook()(agent, call()))!, /Run access changed.*Isolated access on the server/);
+    await session.selectStartOption(WORKSPACE_ACCESS_OPTION_ID, "strict", "admin");
+    assert.match((await hook()(agent, call()))!, /Run access changed.*Strict access on the server/);
   } finally { journal.close(); }
 });
 
 test("access descriptions name the machine's actual file, command and environment limits", () => {
-  assert.match(accessDescription("isolated", true), /read and write rule/);
-  assert.match(accessDescription("isolated", true, "darwin"), /Secrets are removed/);
-  for (const platform of ["darwin", "linux"]) assert.match(accessDescription("isolated", true, platform), /Commands are isolated by the workstation OS sandbox/);
-  assert.match(accessDescription("isolated", true, "win32"), /Commands are not isolated on this machine/);
-  assert.match(accessDescription("isolated", true), /platform is unavailable/);
+  assert.match(accessDescription("strict", true), /read and write rule/);
+  assert.match(accessDescription("strict", true, "darwin"), /Secrets are removed/);
+  for (const platform of ["darwin", "linux"]) assert.match(accessDescription("strict", true, platform), /Commands are isolated by the workstation OS sandbox/);
+  assert.match(accessDescription("strict", true, "win32"), /Commands are not isolated on this machine/);
+  assert.match(accessDescription("strict", true), /platform is unavailable/);
   assert.match(accessDescription("full", true), /including secrets.*local confirmation/);
-  assert.match(accessDescription("isolated", false), /server process sandbox.*safe environment allowlist/);
+  assert.match(accessDescription("strict", false), /server process sandbox.*safe environment allowlist/);
   assert.match(accessDescription("full", false), /every path.*safe allowlist/);
 });
 
@@ -714,8 +714,8 @@ test("the access presentation describes the bound workstation platform for its o
         assert.equal(owner, "alice");
         return platform;
       });
-      assert.deepEqual(option.describe("isolated", { runId, userId: "alice", values: { [WORKSPACE_BINDING_OPTION_ID]: workstationBinding } }), {
-        kind: "workspace-access", machine: "workstation", commandIsolation: isolation, fullAccessDisabledReason: null,
+      assert.deepEqual(option.describe("strict", { runId, userId: "alice", values: { [WORKSPACE_BINDING_OPTION_ID]: workstationBinding } }), {
+        kind: "workspace-access", machine: "workstation", commandIsolation: isolation, autoAvailable: false, unrestrictedDisabledReason: null,
       });
     }
   } finally { journal.close(); }

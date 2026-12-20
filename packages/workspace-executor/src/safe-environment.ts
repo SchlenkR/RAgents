@@ -83,7 +83,7 @@ export const secretFreeProcessEnvironment = (source: NodeJS.ProcessEnv): NodeJS.
     && !name.toUpperCase().split("_").some((part) => SECRET_NAME_PARTS.has(part))
     && (value === undefined || !/[a-z][a-z0-9+.-]*:\/\/[^\s/@:]*:[^\s/@]*@/i.test(value))));
 
-const ISOLATED_WORKSTATION_NAMES: ReadonlySet<string> = new Set([
+const STRICT_WORKSTATION_NAMES: ReadonlySet<string> = new Set([
   ...SAFE_ENVIRONMENT_NAMES, "SHELL", "USER", "LOGNAME", "LANGUAGE", "TERM_PROGRAM", "CLICOLOR", "EDITOR", "VISUAL", "PAGER",
   "CI", "NODE_ENV", "COMMAND_MODE", "__CF_USER_TEXT_ENCODING", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
   "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT", "ANDROID_NDK_HOME",
@@ -92,12 +92,12 @@ const ISOLATED_WORKSTATION_NAMES: ReadonlySet<string> = new Set([
   "PROGRAMW6432", "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "COMPUTERNAME", "OS",
 ].map((name) => name.toUpperCase()));
 
-const ISOLATED_WORKSTATION_PREFIXES = ["LC_", "DOTNET_", "FNM_", "HOMEBREW_", "COREPACK_", "XDG_"];
+const STRICT_WORKSTATION_PREFIXES = ["LC_", "DOTNET_", "FNM_", "HOMEBREW_", "COREPACK_", "XDG_"];
 
-/** Isolated workstation commands inherit only toolchain, locale and terminal variables, never secrets with arbitrary names. */
-export const isolatedWorkstationEnvironment = (source: NodeJS.ProcessEnv): NodeJS.ProcessEnv => secretFreeProcessEnvironment(Object.fromEntries(
-  Object.entries(source).filter(([name]) => ISOLATED_WORKSTATION_NAMES.has(name.toUpperCase())
-    || ISOLATED_WORKSTATION_PREFIXES.some((prefix) => name.toUpperCase().startsWith(prefix)))));
+/** Strict workstation commands inherit only toolchain, locale and terminal variables, never secrets with arbitrary names. */
+export const strictWorkstationEnvironment = (source: NodeJS.ProcessEnv): NodeJS.ProcessEnv => secretFreeProcessEnvironment(Object.fromEntries(
+  Object.entries(source).filter(([name]) => STRICT_WORKSTATION_NAMES.has(name.toUpperCase())
+    || STRICT_WORKSTATION_PREFIXES.some((prefix) => name.toUpperCase().startsWith(prefix)))));
 
 const startupHookNames = new Set([
   "NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE", "NODE_V8_COVERAGE", "NODE_REDIRECT_WARNINGS",

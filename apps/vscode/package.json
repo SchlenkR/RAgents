@@ -244,7 +244,7 @@
           "enum": ["ask", "allow", "deny"],
           "default": "ask",
           "scope": "machine",
-          "description": "Full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Full access includes every accessible file, the inherited environment and workstation secrets saved for this server."
+          "description": "Auto and full access for runs on this workstation: ask once per run with a local modal confirmation, always allow it, or always deny it. Both include every accessible file, the inherited environment and workstation secrets saved for this server."
         },
         "ragents.hostEnvironment": {
           "type": "array",

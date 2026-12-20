@@ -6,6 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/client";
 import { defineRunFunction, type AgentContribution, type RunFunction } from "@ragents/engine";
 import type { SandboxServices } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { alwaysAvailable } from "@ragents/host/plugin-support/tool-availability.js";
+import type { ToolCallCheck } from "@ragents/plugins/ragents.workspace/server/contract.js";
 import { parseMcpServers, type McpServers } from "../config.js";
 import { MCP_OPERATIONS, type McpServerSnapshot, type McpSnapshot } from "../executor/contract.js";
 import { redactMcpError } from "../executor/module.js";
@@ -32,6 +33,7 @@ export interface RunMcpOptions {
   readonly servers: McpServers;
   readonly execute: SandboxServices["execute"];
   readonly fileFor: (runId: string) => string;
+  readonly checkToolCall?: ToolCallCheck;
 }
 
 export class RunMcp implements McpRunServers {
@@ -140,7 +142,9 @@ export class RunMcp implements McpRunServers {
         resultSchema: Type.String(),
         available: alwaysAvailable,
         executionMode: tool.annotations?.readOnlyHint === true ? "parallel" : "sequential",
-        run: async ({ signal, modelContext }, toolCallId, input) => {
+        run: async (scope, toolCallId, input) => {
+          const { signal, modelContext } = scope;
+          await this.#options.checkToolCall?.(scope, toolCallId, name, input as object);
           state.images.delete(toolCallId);
           const result = await this.#options.execute(runId, MCP_OPERATIONS.call, { server: server.name, tool: tool.name, arguments: input }, { signal: signal ?? new AbortController().signal, untilAborted: true }) as CallToolResult;
           const mapped = mapMcpResult(result);

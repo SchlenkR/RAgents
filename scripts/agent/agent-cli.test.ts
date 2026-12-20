@@ -277,8 +277,8 @@ test("run requests access after binding and a refusal prevents the first message
     { optionId: WORKSPACE_BINDING_OPTION_ID, value: { machine: { client: workstation.id, label: workstation.label }, folder: { path: run.folder } } },
     { optionId: WORKSPACE_ACCESS_OPTION_ID, value: "full" },
   ]);
-  assert.equal(await execute({ ...run, access: "isolated" }, collect(context.lines)), 0);
-  assert.equal(context.selections.at(-1)?.value, "isolated");
+  assert.equal(await execute({ ...run, access: "strict" }, collect(context.lines)), 0);
+  assert.equal(context.selections.at(-1)?.value, "strict");
   const refused = await harness(t, "completed", { accessError: "Full access requires an administrator on the server." });
   await assert.rejects(execute({ ...run, folder: undefined, workstation: undefined, access: "full" }), /Full access requires an administrator/);
   assert.deepEqual(refused.messages, []);
@@ -515,10 +515,10 @@ test("the command line names command, folder, task and switches", () => {
   assert.deepEqual(parseArguments(["run", "Review", "--agent", "reviewer"]), {
     kind: "run", profile: "developer", folder: undefined, text: "Review", entry: undefined, json: false, agent: "reviewer",
   });
-  for (const access of ["isolated", "full"]) assert.deepEqual(parseArguments(["run", "Build", "--access", access]), {
+  for (const access of ["strict", "full"]) assert.deepEqual(parseArguments(["run", "Build", "--access", access]), {
     kind: "run", profile: "developer", folder: undefined, text: "Build", entry: undefined, json: false, access,
   });
-  assert.throws(() => parseArguments(["run", "Build", "--access", "admin"]), /--access takes isolated or full, not admin/);
+  assert.throws(() => parseArguments(["run", "Build", "--access", "admin"]), /--access takes strict, auto or full, not admin/);
   assert.throws(() => parseArguments(["run", "Build", "--access"]), /--access needs a value/);
   assert.throws(() => parseArguments(["run", "/work", "Build", "--workstation", "short"]), /Invalid workstation id/);
   assert.deepEqual(parseArguments(["run", "Build this", "--entry", "ragents.reference.word-game"]), {

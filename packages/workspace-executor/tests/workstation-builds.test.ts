@@ -12,7 +12,7 @@ import {
   createUnrestrictedNetworkSandbox,
   executorMachine,
   hostDataDirectory,
-  isolatedWorkstationEnvironment,
+  strictWorkstationEnvironment,
   pluginToolsDirectory,
   prepareWorkstationFolders,
   workstationAccessRule,
@@ -33,7 +33,7 @@ const fixture = async (t: TestContext, name: string) => {
   const storage = path.join(directory, "data", "run-storage", "build-run");
   await cp(path.join(fixtures, name), root, { recursive: true });
   const folders = await prepareWorkstationFolders(storage);
-  const source = isolatedWorkstationEnvironment(process.env);
+  const source = strictWorkstationEnvironment(process.env);
   const rule = await workstationAccessRule({ root, offered: [root], storage, data: [path.join(directory, "data")], grants: [], environment: source,
     readable: [repository, path.join(hostDataDirectory(), "tools")] });
   const sandbox = createUnrestrictedNetworkSandbox({ rule, temporary: folders.temporary, environment: source });

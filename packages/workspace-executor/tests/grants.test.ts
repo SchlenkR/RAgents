@@ -13,6 +13,7 @@ import {
   workspaceExecutorModules,
   workspaceProcessContext,
   type WorkspaceAccessInspection,
+  type WorkspaceAccessLevel,
   type WorkspaceGrant,
 } from "../src/index.ts";
 
@@ -87,6 +88,7 @@ const fixture = async () => {
   await writeFile(file, "hello\n");
   await writeFile(path.join(outside, "other.txt"), "other\n");
   let grants: readonly WorkspaceGrant[] = [];
+  let level: WorkspaceAccessLevel = "strict";
   const policy = { homeDirectories: [home, homedir()], dataDirectory: data };
   const executor = new WorkspaceOperationExecutor({
     contextFor: (runId) => Promise.resolve(workspaceProcessContext({
@@ -96,7 +98,7 @@ const fixture = async () => {
       home: { home: workspace },
       logDirectory: workspace,
       hostRoot: undefined,
-      access: { level: "isolated", grants },
+      access: { level, grants },
       grantPolicy: policy,
       readOnlyRoots: [{ directory: outside, alias: "@reference", environmentVariable: "RAGENTS_REFERENCE_DIR" }],
     })),
@@ -105,6 +107,8 @@ const fixture = async () => {
   return {
     directory, workspace, outside, home, data, file, policy, executor,
     use: (value: readonly WorkspaceGrant[]) => { grants = value; },
+    level: (value: WorkspaceAccessLevel) => { level = value; },
+    withinStrict: (filename: string, access: "read" | "write") => executor.execute("run", ACCESS_OPERATIONS.withinStrict, { path: filename, access }),
     inspect: (filename: string, access: "read" | "write") => executor.execute("run", ACCESS_OPERATIONS.inspect, { path: filename, access }) as Promise<WorkspaceAccessInspection>,
     close: async () => { await executor.shutdown(); await rm(directory, { recursive: true, force: true }); },
   };
@@ -125,6 +129,26 @@ test("inspection resolves relative paths, aliases, home notation and variables l
     assert.deepEqual(await f.inspect(".", "write"), { path: f.workspace, kind: "directory", reachable: true });
     await assert.rejects(f.inspect(f.home, "write"), /full access is required/);
     await assert.rejects(f.inspect(f.data, "read"), /full access is required/);
+  } finally { await f.close(); }
+});
+
+test("the strict reach of a path is the same at every level and follows links", async () => {
+  const f = await fixture();
+  try {
+    const secret = path.join(f.home, ".npmrc");
+    await writeFile(secret, "secret\n");
+    await symlink(secret, path.join(f.workspace, "link"));
+    for (const level of ["strict", "auto", "full"] as const) {
+      f.level(level);
+      for (const [filename, access, within] of [
+        ["notes.txt", "write", true], ["@reference/note.txt", "read", true], ["@reference/note.txt", "write", false],
+        ["../outside/note.txt", "write", false], [secret, "read", false], ["link", "read", false], ["link", "write", false],
+      ] as const) assert.equal(await f.withinStrict(filename, access), within, `${level} ${access} ${filename}`);
+      await assert.rejects(f.withinStrict("", "read"), /Give a path/);
+    }
+    assert.match(JSON.stringify(await f.executor.execute("run", "read", { file_path: secret })), /secret/);
+    f.level("auto");
+    assert.match(JSON.stringify(await f.executor.execute("run", "read", { file_path: secret })), /secret/);
   } finally { await f.close(); }
 });
 

@@ -12,7 +12,7 @@ import {
   pluginToolsDirectory,
   prepareExecutorContribution,
   ripgrepAvailable,
-  isolatedWorkstationEnvironment,
+  strictWorkstationEnvironment,
   withoutProcessStartupHooks,
   WorkspaceOperationError,
   WorkspaceOperationExecutor,
@@ -43,8 +43,10 @@ import {
   PLUGIN_ID_PATTERN,
   WORKSPACE_CLIENT_STOP_OPERATION,
   WORKSPACE_CLIENT_DELETE_OPERATION,
+  isWorkspaceAccessLevel,
   workspaceClientContracts,
   workspaceContracts,
+  type WorkspaceAccessLevel,
   type WorkspaceBinding,
   type WorkspaceClientDescription,
 } from "../contract";
@@ -199,7 +201,7 @@ interface Attachment {
   built: BuiltExecutor | undefined;
   readonly runsDirectory: string;
   readonly runs: Map<string, WorkspaceProcessContext>;
-  readonly access: Map<string, { level: "isolated" | "full"; revision: number; grants?: string }>;
+  readonly access: Map<string, { level: WorkspaceAccessLevel; revision: number; grants?: string }>;
   readonly stopping: Map<string, Promise<void>>;
   readonly needsStop: Set<string>;
   readonly release: () => void;
@@ -436,7 +438,7 @@ export class WorkspaceClient {
       return result;
     }
     const level = input.access?.level;
-    if (level !== "isolated" && level !== "full") throw new DomainError("workspace-access-invalid", "The workstation needs an access level of isolated or full.", 400);
+    if (!isWorkspaceAccessLevel(level)) throw new DomainError("workspace-access-invalid", "The workstation needs an access level of strict, auto or full.", 400);
     const previous = attachment.access.get(input.runId);
     const signature = JSON.stringify(input.access.grants ?? []);
     const access = previous?.level === level && previous.grants === signature ? previous : { level, revision: (previous?.revision ?? 0) + 1, grants: signature };
@@ -444,7 +446,7 @@ export class WorkspaceClient {
     if (previous && previous !== access) attachment.needsStop.add(input.runId);
     if (attachment.needsStop.has(input.runId)) await this.#stopProcesses(attachment, input.runId);
     await attachment.stopping.get(input.runId);
-    if (level === "full") await this.#confirmations.accept({ runId: input.runId, name: input.runName ?? input.runId });
+    if (level !== "strict") await this.#confirmations.accept({ runId: input.runId, name: input.runName ?? input.runId, level });
     const cwd = await this.#inside(input.cwd, input.runId);
     const root = await realPathOf(cwd);
     if (attachment !== this.#attachment) throw new Error("The workstation has signed out in the meantime");
@@ -458,17 +460,17 @@ export class WorkspaceClient {
         ...protectedPaths,
         ...[...attachment.runs].flatMap(([runId, context]) => runId === input.runId ? [] : [context.root])],
     };
-    const grants = level === "full" ? [] : await validateWorkspaceGrants(input.access.grants ?? [], grantPolicy);
+    const grants = level === "strict" ? await validateWorkspaceGrants(input.access.grants ?? [], grantPolicy) : [];
     const gitEnvironment = await gitIdentityEnvironment(root);
     const platform = this.options.platform ?? process.platform;
     const storage = storageFolderOf(attachment.runsDirectory, input.runId);
-    const folders = level === "isolated" ? await prepareWorkstationFolders(storage) : undefined;
-    const inherited = level === "isolated"
-      ? withoutProcessStartupHooks(isolatedWorkstationEnvironment(process.env))
+    const folders = level === "strict" ? await prepareWorkstationFolders(storage) : undefined;
+    const inherited = level === "strict"
+      ? withoutProcessStartupHooks(strictWorkstationEnvironment(process.env))
       : { ...process.env, ...await this.options.secretEnvironment?.() };
     const source = this.options.rg ? { ...inherited, PATH: [dirname(this.options.rg), inherited.PATH].filter(Boolean).join(delimiter) } : inherited;
     const additions = { ...input.env, ...gitEnvironment };
-    const accessRule = folders ? await workstationAccessRule({
+    const accessRule = level !== "full" ? await workstationAccessRule({
       root,
       offered: this.#identity.folders,
       storage,
@@ -545,7 +547,7 @@ export class WorkspaceClient {
   /** The stop needs no folder: it releases what the run holds, even if its folder is no longer offered. */
   async #stop(attachment: Attachment, runId: string): Promise<{ value: null }> {
     const previous = attachment.access.get(runId);
-    attachment.access.set(runId, { level: "isolated", revision: (previous?.revision ?? 0) + 1 });
+    attachment.access.set(runId, { level: "strict", revision: (previous?.revision ?? 0) + 1 });
     attachment.needsStop.add(runId);
     await this.#stopProcesses(attachment, runId);
     return { value: null };
@@ -553,11 +555,11 @@ export class WorkspaceClient {
 
   #disconnected(attachment: Attachment): void {
     for (const [runId, access] of attachment.access) {
-      if (access.level !== "full") continue;
-      attachment.access.set(runId, { level: "isolated", revision: access.revision + 1 });
+      if (access.level === "strict") continue;
+      attachment.access.set(runId, { level: "strict", revision: access.revision + 1 });
       attachment.needsStop.add(runId);
       void this.#stopProcesses(attachment, runId).catch((cause: unknown) => {
-        if (attachment === this.#attachment) this.#set({ kind: "failed", message: `Full access cleanup after disconnect failed: ${messageOf(cause)}`, mismatch: false });
+        if (attachment === this.#attachment) this.#set({ kind: "failed", message: `Cleanup after disconnect failed: ${messageOf(cause)}`, mismatch: false });
       });
     }
   }

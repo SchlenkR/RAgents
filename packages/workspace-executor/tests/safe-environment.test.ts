@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inheritedProcessEnvironment, isolatedWorkstationEnvironment, secretFreeProcessEnvironment, withoutProcessStartupHooks } from "../src/safe-environment.ts";
+import { inheritedProcessEnvironment, strictWorkstationEnvironment, secretFreeProcessEnvironment, withoutProcessStartupHooks } from "../src/safe-environment.ts";
 import { workspaceProcessContext } from "../src/context.ts";
 
 const secrets = [
@@ -14,7 +14,7 @@ test("isolated launcher environments remove startup code and loader hooks after 
   assert.deepEqual(withoutProcessStartupHooks(source), { PATH: "/usr/bin", LANG: "en_US.UTF-8" });
   const options = { runId: "startup-run", root: "/project", cwd: "/project", home: { home: "/run/home" }, logDirectory: "/run/tmp", hostRoot: undefined,
     source, additions: { NODE_OPTIONS: "--import /project/added.mjs", LD_AUDIT: "/project/audit.so" }, baseEnvironment: "inherited" as const };
-  const isolated = workspaceProcessContext({ ...options, access: { level: "isolated" } });
+  const isolated = workspaceProcessContext({ ...options, access: { level: "strict" } });
   assert.equal(isolated.env.NODE_OPTIONS, undefined);
   assert.equal(isolated.env.LD_AUDIT, undefined);
   assert.equal(isolated.env.PATH, "/usr/bin");
@@ -66,7 +66,7 @@ test("isolated workstations keep only toolchain, locale and terminal variables, 
     HTTPS_PROXY: "http://proxy:8080", https_proxy: "http://u:p@proxy:8080", HOMEBREW_GITHUB_API_TOKEN: "sensitive",
     EXAMPLE_APIKEY: "sensitive", TEAM_DATABASE_PW: "sensitive", EXAMPLE_SERVICE: "sensitive", MONKEY: "ordinary", SSH_AUTH_SOCK: "/tmp/agent.sock",
   };
-  assert.deepEqual(isolatedWorkstationEnvironment(source), {
+  assert.deepEqual(strictWorkstationEnvironment(source), {
     PATH: "/usr/bin", Path: "C:\\Windows", LANG: "en_US.UTF-8", LC_ALL: "C", TERM: "xterm", SHELL: "/bin/zsh", USER: "alice",
     JAVA_HOME: "/opt/java", DOTNET_ROOT: "/opt/dotnet", DOTNET_NOLOGO: "1", FNM_DIR: "/home/alice/.fnm", HOMEBREW_PREFIX: "/opt/homebrew",
     HTTPS_PROXY: "http://proxy:8080",

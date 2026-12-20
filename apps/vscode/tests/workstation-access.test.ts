@@ -43,7 +43,7 @@ const storage = path.join("editor-data", "User", "globalStorage", "ragents");
 assert.deepEqual(require("./access.cjs").workstationFullAccessOptions(storage).protectedPaths(), [
   path.join("editor-data", "User", "globalStorage"), path.join("editor-data", "User", "settings.json"), path.join("editor-data", "User", "profiles"), path.join("editor-data", "Machine"),
 ]);
-const run = { runId: "run-a", name: "Review project" };
+const run = { runId: "run-a", name: "Review project", level: "full" };
 const check = async () => {
   assert.equal(options.fullAccess(), "ask");
   state.policy = "allow";
@@ -61,6 +61,10 @@ const check = async () => {
   assert.equal(dialog.modal, true);
   assert.match(dialog.detail, /every file.*without an OS sandbox.*environment.*credentials.*remembered/);
   assert.equal(action, "Allow full access");
+  assert.equal(await options.confirmFullAccess({ ...run, level: "auto" }), false);
+  assert.match(state.dialogs[2][0], /^Allow auto access for the run "Review project"/);
+  assert.match(state.dialogs[2][1].detail, /checks each command first.*can miss something/);
+  assert.equal(state.dialogs[2][2], "Allow auto access");
 };
 check().catch((cause) => { console.error(cause); process.exitCode = 1; });
 `);

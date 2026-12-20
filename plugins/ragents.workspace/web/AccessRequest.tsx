@@ -3,7 +3,7 @@ import { Shield } from "lucide-react";
 import type { ActionViewContext } from "@ragents/web/PluginRegistry";
 import { rpc } from "@ragents/web/rpc";
 import { Alert, AlertDescription, Button } from "@ragents/web/ui";
-import { isWorkspaceAccessRequest, workspaceContracts, type WorkspaceAccessRequest, type WorkspaceGrant } from "../contract";
+import { isWorkspaceAccessRequest, isWorkspaceStoppedCall, workspaceContracts, type WorkspaceAccessRequest, type WorkspaceCallField, type WorkspaceGrant, type WorkspaceStoppedCall } from "../contract";
 import { workspaceGrantsOf } from "./WorkspaceGrants";
 
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause);
@@ -33,6 +33,42 @@ export const accessRequestOutcome = (request: WorkspaceAccessRequest, result: un
   return "Closed without granting access.";
 };
 
+export const stoppedCallOutcome = (result: unknown): string => {
+  const value = typeof result === "object" && result !== null ? result as Record<string, unknown> : {};
+  if (value.decision === "allow") return "Allowed once.";
+  if (value.decision === "deny") return "Denied.";
+  if (value.withdrawn === true) return "Withdrawn.";
+  return value.superseded === true || typeof value.supersededBy === "string" ? "Closed by a new message." : "Closed without an answer.";
+};
+
+const CAUSES: Readonly<Record<WorkspaceStoppedCall["cause"], string>> = {
+  "not-asked-for": "Not asked for in your messages",
+  "check-unavailable": "Check unavailable",
+};
+
+const FIELD_LABELS: Readonly<Record<string, string>> = {
+  cwd: "Folder",
+  run_in_background: "In background",
+  destination: "Destination",
+  content: "Content",
+  old_string: "Old text",
+  new_string: "New text",
+  replace_all: "All occurrences",
+};
+
+const LINES_SHOWN = 8;
+
+const fieldText = (text: string): string => text === "" ? "Empty" : text === "true" ? "Yes" : text;
+
+function CallField({ field }: { field: WorkspaceCallField }) {
+  const label = FIELD_LABELS[field.name] ?? field.name;
+  const text = fieldText(field.text);
+  const lines = text.split("\n").length;
+  const code = <code className="block min-w-0 whitespace-pre-wrap">{text}</code>;
+  if (lines > LINES_SHOWN) return <details><summary className="cursor-pointer text-muted-foreground">{label}, {lines} lines</summary>{code}</details>;
+  return <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted-foreground">{label}</span>{code}</div>;
+}
+
 export function AccessRequestView({ action, session }: ActionViewContext) {
   const [availability, setAvailability] = useState<{ runId: string; disabledReason: string | null }>();
   const [pending, setPending] = useState(false);
@@ -46,11 +82,12 @@ export function AccessRequestView({ action, session }: ActionViewContext) {
       .catch((cause: unknown) => { if (active) setAvailability({ runId: session.session.id, disabledReason: messageOf(cause) }); });
     return () => { active = false; };
   }, [open, session.connected, session.session.id]);
-  if (!isWorkspaceAccessRequest(action.payload)) {
+  if (!isWorkspaceAccessRequest(action.payload) && !isWorkspaceStoppedCall(action.payload)) {
     return <Alert variant="destructive"><AlertDescription>The access request has an invalid payload.</AlertDescription></Alert>;
   }
   const request = action.payload;
   const outcome = (() => {
+    if (request.kind === "stopped-call") return stoppedCallOutcome(action.result);
     try { return accessRequestOutcome(request, action.result, workspaceGrantsOf(session)); }
     catch { return "Closed without granting access."; }
   })();
@@ -68,19 +105,23 @@ export function AccessRequestView({ action, session }: ActionViewContext) {
       setPending(false);
     }
   };
-  return <div aria-label="Access request" className="flex min-w-0 flex-col gap-3 text-base wrap-anywhere" role="group">
+  const { label, strong, code, fields, detail, file } = request.kind === "stopped-call"
+    ? { label: "Stopped call", strong: request.tool, code: request.call[0]!.text, fields: request.call.slice(1), detail: CAUSES[request.cause], file: false }
+    : { label: "Access request", strong: request.access === "write" ? "Read and write" : "Read only", code: request.path, fields: [], detail: request.reason, file: request.file };
+  return <div aria-label={label} className="flex min-w-0 flex-col gap-3 text-base wrap-anywhere" role="group">
     <div className="grid gap-0.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Shield aria-hidden size={15} />
-        <strong>{request.access === "write" ? "Read and write" : "Read only"}</strong>
-        <code className="min-w-0 flex-[1_1_10rem] whitespace-pre-wrap">{request.path}</code>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <Shield aria-hidden className="self-start mt-1" size={15} />
+        <strong>{strong}</strong>
+        <code className="min-w-0 flex-[1_1_10rem] whitespace-pre-wrap">{code}</code>
       </div>
-      <p className="text-muted-foreground">{request.reason}</p>
+      {fields.map((field) => <CallField field={field} key={field.name} />)}
+      <p className="text-muted-foreground">{detail}</p>
     </div>
     {open ? <>
       <div aria-label="Access decision" className="flex flex-wrap gap-2" role="group">
-        <Button aria-label="Allow" disabled={disabled} onClick={() => { void answer("allow"); }} size="sm">{request.file ? "Allow file" : "Allow"}</Button>
-        {request.file && <Button disabled={disabled} onClick={() => { void answer("allow-folder"); }} size="sm" variant="outline">Allow folder</Button>}
+        <Button aria-label="Allow" disabled={disabled} onClick={() => { void answer("allow"); }} size="sm">{request.kind === "stopped-call" ? "Allow once" : file ? "Allow file" : "Allow"}</Button>
+        {file && <Button disabled={disabled} onClick={() => { void answer("allow-folder"); }} size="sm" variant="outline">Allow folder</Button>}
         <Button disabled={disabled} onClick={() => { void answer("deny"); }} size="sm" variant="ghost">Deny</Button>
       </div>
       {disabledReason && <p className="text-sm text-muted-foreground">{disabledReason}</p>}

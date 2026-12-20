@@ -35,9 +35,9 @@ const fixture = async (t: TestContext, allowFullAccess = false) => {
   }, { hostRoot: () => undefined, protectedPaths: () => [join(directory, "editor-config")], confirmFullAccess: async () => { if (allowFullAccess) return true; assert.fail("Narrow grants need no full-access confirmation."); } });
   await workspace.register();
   assert.deepEqual(workspace.status, { kind: "registered" });
-  const execute = (operation: string, input: unknown, grants: readonly WorkspaceGrant[] = [], options: { runId?: string; cwd?: string; level?: "isolated" | "full" } = {}) =>
+  const execute = (operation: string, input: unknown, grants: readonly WorkspaceGrant[] = [], options: { runId?: string; cwd?: string; level?: "strict" | "full" } = {}) =>
     server.workspaceConnection(CLIENT)!.call(workspaceClientContracts.execute, {
-      runId: options.runId ?? RUN, access: { level: options.level ?? "isolated", grants: grants.map((grant) => ({ ...grant })) },
+      runId: options.runId ?? RUN, access: { level: options.level ?? "strict", grants: grants.map((grant) => ({ ...grant })) },
       operation, toolCallId: `grant-${operation}`, cwd: options.cwd ?? project,
       env: { [RUN_MARKER_ENV]: options.runId ?? RUN }, input,
     });
@@ -151,7 +151,7 @@ test("custom workstation storage keeps consent and other run logs outside grants
     await assert.rejects(f.execute("write", { file_path: target, content: "confirmed\n" }, [{ path: target, access: "write" }]), /full access is required/);
   }
   await assert.rejects(readFile(consentFile), /ENOENT/);
-  await assert.rejects(new FullAccessConfirmations(f.runs, f.server.url, {}).accept({ runId: RUN, name: "Reference review" }), /has not allowed full access/);
+  await assert.rejects(new FullAccessConfirmations(f.runs, f.server.url, {}).accept({ runId: RUN, name: "Reference review", level: "full" }), /has not allowed full access/);
 });
 
 test("a server grant cannot rewrite the local editor's full access policy", async (t) => {

@@ -435,7 +435,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     } else {
       const value = await vscode.window.showInputBox({
         title: `Set secret for ${connection.name}`,
-        prompt: `${name} for workstation commands with Full access (${describeConnection(connection)})`,
+        prompt: `${name} for workstation commands with Auto or Full access (${describeConnection(connection)})`,
         password: true,
         ignoreFocusOut: true,
       });
@@ -466,7 +466,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     const actions = secret.url ? ["Set", "Open page"] : ["Set"];
     const choice = copy
       ? await vscode.window.showInformationMessage(
-        `Copy ${secret.name} from local hosts to ${describeConnection(connection)} for workstation commands with Full access? ${text}`,
+        `Copy ${secret.name} from local hosts to ${describeConnection(connection)} for workstation commands with Auto or Full access? ${text}`,
         ...actions, "Copy host value")
       : await vscode.window.showInformationMessage(text, ...actions);
     if (copy) await context.globalState.update(offered, true);

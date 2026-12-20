@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ComposerToolbar } from "../src/chat/ComposerNotice";
 import { AddresseeControl } from "../../../plugins/ragents.orchestration/web/run-panel/AddresseeControl";
 import { AccessBadge, AccessControl } from "../../../plugins/ragents.workspace/web/AccessOption";
-import { WORKSPACE_ACCESS_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
+import { WORKSPACE_ACCESS_OPTION_ID, isWorkspaceAccessLevel, type WorkspaceAccessLevel } from "../../../plugins/ragents.workspace/contract";
 import type { SessionContext, StartOptionState } from "../src/PluginRegistry";
 import { ChatViewSwitches, useChatViewSettings } from "../src/chat-view-settings";
 import { ContextUsageControl } from "../src/chat/ChatContextUsage";
@@ -17,8 +17,8 @@ import "../src/ui/tailwind.css";
 const query = new URLSearchParams(location.search);
 const changes: unknown[] = [];
 const machine = query.has("workstation") ? "workstation" : "server";
-const reason = query.has("forced") ? "The server requires isolated access (PROCESS_SANDBOX=on)."
-  : query.has("disabled") ? "Full access on the server requires administrator permissions." : null;
+const reason = query.has("forced") ? "The server requires strict access (PROCESS_SANDBOX=on)."
+  : query.has("disabled") ? "Auto and full access on the server require administrator permissions." : null;
 const session = {} as SessionContext;
 const primary: RunActor = { id: "agent", handle: "coordinator-with-a-long-name", displayName: "Coordinator", kind: "agent", createdAt: "now", grants: [] };
 const view: RunView = {
@@ -42,10 +42,10 @@ window.workspaceAccessFixture = { changes };
 
 function Fixture() {
   const settings = useChatViewSettings(view.id, primary.id, "primary");
-  const [value, setValue] = useState<"isolated" | "full">(query.has("full") ? "full" : "isolated");
+  const [value, setValue] = useState<WorkspaceAccessLevel>(query.has("full") ? "full" : query.has("autoLevel") ? "auto" : "strict");
   const option: StartOptionState = {
     id: WORKSPACE_ACCESS_OPTION_ID, owner: "ragents.workspace", value,
-    presentation: { kind: "workspace-access", machine, commandIsolation: query.has("windows") ? "unsupported" : query.has("disconnected") ? "unknown" : "isolated", fullAccessDisabledReason: reason }, selectable: true, locked: false, chosen: false,
+    presentation: { kind: "workspace-access", machine, commandIsolation: query.has("windows") ? "unsupported" : query.has("disconnected") ? "unknown" : "isolated", autoAvailable: query.has("auto"), unrestrictedDisabledReason: reason }, selectable: true, locked: false, chosen: false,
   };
   return <main className="flex min-h-screen flex-col gap-4 bg-background p-6 text-foreground">
     <div className="mt-auto" aria-label="Composer toolbar">
@@ -60,7 +60,7 @@ function Fixture() {
             error={query.has("failure") ? "The model change failed. Choose an available model and try again." : undefined} />
           <AccessControl disabled={query.has("locked")} error={undefined} machines="all" option={option} setValue={async (next) => {
             changes.push(next);
-            if (next === "isolated" || next === "full") setValue(next);
+            if (isWorkspaceAccessLevel(next)) setValue(next);
           }} />
         </>} /></QuasselHost>
     </div>

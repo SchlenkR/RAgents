@@ -521,7 +521,7 @@ it renders are then confined only by the container, because the browser runs out
 
 A workstation gets none of this from the server's profile: it takes `BROWSER_EXECUTABLE_PATH`
 from its own environment, otherwise the Chromium that `pnpm provision --workspace` fetches when
-`pnpm workspace-client` and the VS Code extension start. An isolated macOS or Linux workstation
+`pnpm workspace-client` and the VS Code extension start. With strict access, a macOS or Linux workstation
 puts Chromium's parent and children inside the run's OS sandbox and disables Chromium's inner
 sandbox at the initial launch because macOS does not support nesting it. This mode never retries
 without the run sandbox. Full-access and Windows launches keep Chromium's sandbox unless their
@@ -553,7 +553,7 @@ with the optional defaults:
 ```
 
 The server needs no other setup, and the search runs on the server, not on a workstation. Queries
-leave the server for Brave, also from runs with Isolated access; remove the plugin from `PLUGINS`
+leave the server for Brave, also from runs with Strict access; remove the plugin from `PLUGINS`
 to prevent that. A search that fails reports the cause to the agent: a rejected key, an exhausted
 quota (with the time of renewal), a rate limit (with the wait), or a network problem. Contract and
 result are in [plugins.md](spec/plugins.md) under "Web search".
@@ -784,29 +784,29 @@ macOS, `%LOCALAPPDATA%` on Windows, and `XDG_CACHE_HOME` or `~/.cache` on Linux.
 provisioned from the selected host. If neither source works, registration reports both causes.
 Different executor versions or contribution states still fail with their cause.
 
-Full access is refused unless this client was started with `--allow-full-access`. This flag
+Auto and full access are refused unless this client was started with `--allow-full-access`. This flag
 permits the full inherited environment and file access as the workstation account for runs
-using "Full access". Without it, switch the run back to "Isolated" or restart the
+using "Auto" or "Full access". Without it, switch the run back to "Strict" or restart the
 workstation with the flag before retrying. Confirmed runs are remembered in the workstation's
 data folder beside its runs folder; deleting a run removes its confirmation. Sign-in reconciles
-these confirmations after an offline deletion, including after a server restart. Full-access
-processes stop when the workstation loses its server connection; isolated background processes
+these confirmations after an offline deletion, including after a server restart. Processes with auto or full
+access stop when the workstation loses its server connection; strict background processes
 keep their existing reconnect behavior.
-An isolated workstation passes on only toolchain, locale, and terminal variables, without secrets
+With strict access a workstation passes on only toolchain, locale, and terminal variables, without secrets
 or inherited startup and loader overrides, keeps a locally derived `PATH`, and applies the same filesystem rule to file tools and
 sandboxed processes. Runtime packages, toolchains, provisioned tools, and existing caches remain
 read-only. Set any required process-start hook inside an already sandboxed command. It validates grants locally against its real home and data
 folder on every operation. macOS uses Seatbelt; Linux needs bubblewrap and the other prerequisites
 listed below. Network access remains unrestricted, including loopback and local services.
 Windows applies the file rule and environment filter, but commands are not isolated on that machine.
-Keep an isolated project's working folder separate from workstation data, run storage, and local
+With strict access, keep a project's working folder separate from workstation data, run storage, and local
 full-access confirmations. If they overlap, move workstation data and runs outside the project,
-choose another working folder, or explicitly use Full access. The VS Code extension also protects
-its global storage and user, profile, and Machine settings so isolated runs cannot alter the local
-Full-access policy or cached host trust through a project or narrow grant. A new working folder created for
+choose another working folder, or explicitly use Auto or Full access. The VS Code extension also protects
+its global storage and user, profile, and Machine settings so strict runs cannot alter the local
+policy for full access or cached host trust through a project or narrow grant. A new working folder created for
 this run inside the runs directory is allowed. VS Code uses its own local dialog and
-`ragents.workstation.fullAccess` setting instead of this flag. In VS Code, workstation commands
-with "Full access" also receive the workstation secrets saved for the run's server connection.
+`ragents.workstation.fullAccess` setting instead of this flag, for both levels. In VS Code, workstation commands
+with "Auto" or "Full access" also receive the workstation secrets saved for the run's server connection.
 
 Set `RAGENTS_TOKEN` for a personal or existing session token. For automatic sign-in and renewal,
 configure `RAGENTS_USER` and `RAGENTS_PASSWORD` in the process environment. Neither is a command-line
@@ -895,8 +895,8 @@ The local host and workspace also run on Windows. Requirements are:
   otherwise it tells the model to exclude dependency and build folders from `grep -r`.
 - **Git** is your own `git.exe` on `PATH`, for example from Git for Windows. The bundled bash
   contains no git, so your login works as usual: Git Credential Manager, `~/.gitconfig` and
-  `~/.ssh`. On your own machine Bash keeps only toolchain, locale, and terminal variables in "Isolated";
-  "Full access" inherits the environment except VS Code variables and `BASH_ENV`/`ENV`.
+  `~/.ssh`. On your own machine Bash keeps only toolchain, locale, and terminal variables in "Strict";
+  "Auto" and "Full access" inherit the environment except VS Code variables and `BASH_ENV`/`ENV`.
   VS Code also adds the workstation secrets saved for the run's server connection.
 - **CLI workstation** (`ragents workspace-client`) carries the same Bash and ripgrep as the
   extension. npm installs only the optional tools package for this machine; keep optional
@@ -909,7 +909,7 @@ The local host and workspace also run on Windows. Requirements are:
 - The **.NET SDK** is required when the profile includes Roslyn or FSAC. Provisioning downloads
   the language servers; the TypeScript server comes from the host directory.
 - A **server** on Windows has no process sandbox. `PROCESS_SANDBOX: "auto"` (the default)
-  permits an administrator to choose "Full access", but the default "Isolated" execution
+  permits an administrator to choose "Auto" or "Full access", but the default "Strict" execution
   requires a sandbox and fails.
   `PROCESS_SANDBOX: "on"` fails at startup. A Windows workstation connected to a server
   needs nothing for server process isolation, because the sandbox applies only to
@@ -944,14 +944,14 @@ allowed folders, writes only in its writable folders, cannot inspect other runs 
 account's home, environment, and memory, and can
 reach public web domains by default. Rules and limits are in [plugins.md](spec/plugins.md) under
 "Server process sandbox". File tools derive their permissions from the same rule, so reading a
-system file such as `/etc/hosts` agrees with `cat` in an isolated command. Read-only aliases and
+system file such as `/etc/hosts` agrees with `cat` in a sandboxed command. Read-only aliases and
 copy destinations retain their additional checks.
 
 On macOS and Linux, a writable linked Git worktree automatically includes read and write
 access to its Git metadata, including the main repository's shared `.git` directory.
 The shared hooks stay write-protected. The main checkout's working files need separate access.
 
-On macOS and Linux workstations, isolated Bash, background and managed commands, language servers,
+On macOS and Linux workstations with strict access, Bash, background and managed commands, language servers,
 MCP servers, and executor contributions use the shared OS sandbox. The user's home, other users'
 homes, temporary folders, and RAgents data are blocked except for the run's allowed folders,
 toolchains, readable package caches, and approved paths. Writes stay in the run's root, its own
@@ -961,63 +961,111 @@ a sibling `tmp` folder holds temporary files. Deletion removes this run storage 
 retaining an offered external project folder.
 Existing NuGet packages, including a configured package folder, remain a read-only fallback for
 the run's own `NUGET_PACKAGES`; installed browser caches stay read-only.
-A folder path containing pattern characters or line breaks must be renamed or used with Full
-access; isolated run storage refuses redirected home and temporary folders. The error names
+A folder path containing pattern characters or line breaks must be renamed or used with Auto or Full
+access; strict run storage refuses redirected home and temporary folders. The error names
 what needs repair. Workstation network access stays unrestricted, including loopback and the local network.
 ACP adapters and their permission-controlled terminal calls use the developer's full environment
 outside this sandbox because the external agent handles its own isolation and permission questions.
 Their stdio MCP definitions receive a separate run launcher and clean environment before reaching
-the adapter; MCP servers follow the run's access. Browser launches on isolated macOS and Linux
+the adapter; MCP servers follow the run's access. Strict browser launches on macOS and Linux
 workstations enclose Chromium's parent and children in the mandatory run OS sandbox. Chromium's
 inner sandbox is disabled at the initial launch because macOS does not support nested OS sandboxes;
 there is no unrestricted retry. The profile and temporary data stay in the run's own folders.
-Server and Full-access browser launches retain their existing Chromium sandbox behavior.
+Server browser launches and those with auto or full access retain their existing Chromium sandbox behavior.
 Windows has no OS sandbox: file tools apply the workstation rule and command environments keep
 only toolchain, locale, and terminal variables. The warning above the input, prompt, and run
-details explain this limit. Full access keeps the developer's home and inherited environment after local approval.
-On a VS Code workstation, each Full access command also reads the workstation secrets
+details explain this limit. Auto and full access keep the developer's home and inherited environment after local approval.
+On a VS Code workstation, each command with auto or full access also reads the workstation secrets
 saved for its connection in VS Code SecretStorage. Stored values override inherited ones.
-Work executed on the server for a workstation run, such as a Bash in `@actors`, stays isolated
-even when that run has full access on its workstation.
+Work executed on the server for a workstation run, such as a Bash in `@actors`, stays strict
+even when that run has auto or full access on its workstation.
 
-Server workspaces default to "Isolated" for every owner. Isolated server execution uses
+Server workspaces default to "Strict" for every owner. Strict server execution uses
 its own NuGet cache. The owner can change the level in the composer during a run.
-The shield is hidden when isolation is the only choice.
-For a workspace on the server, "Full access" requires `*` and is forbidden by
+The shield is hidden when strict access is the only choice.
+For a workspace on the server, "Auto" and "Full access" require `*` and are forbidden by
 `PROCESS_SANDBOX: "on"`; `"auto"` and `"off"` permit an explicit choice. A workstation's owner
-can choose full access with any server permissions, subject to that workstation's local
-confirmation. Returning to "Isolated" stops the run's background commands, managed services,
+can choose them with any server permissions, subject to that workstation's local
+confirmation. Returning to "Strict" stops the run's background commands, managed services,
 and language servers on its machine. Existing server folders can only be bound by
 administrators; other users use a new folder per run or their own workstation.
 
-To start new runs on workstation folders with "Full access", set
-`WORKSTATION_ACCESS_DEFAULT: "full"` in the profile's `ragents.workspace` section.
-The default is `"isolated"`. VS Code still applies `ragents.workstation.fullAccess`
+To start new runs on workstation folders with "Auto" or "Full access", set
+`WORKSTATION_ACCESS_DEFAULT` to `"auto"` or `"full"` in the profile's `ragents.workspace` section.
+The default is `"strict"`. VS Code still applies `ragents.workstation.fullAccess`
 ("ask", "allow" or "deny"), and a workspace client still requires `--allow-full-access`.
 The workstation checks access when it receives an operation. If it refuses, the operation
-fails and the run keeps "Full access". Switch to "Isolated" in the composer and retry.
+fails and the run keeps its level. Switch to "Strict" in the composer and retry.
 
-An isolated Linux operation fails if bubblewrap, socat, ripgrep, or required user-namespace support
+### Auto access
+
+Auto access needs a model that judges calls. Name it in the profile as `"<provider>/<model>"` or with
+an alias from `MODEL_ALIASES`; its provider comes from `MODEL_PROVIDERS` and must serve the System One API (`POST <baseUrl>/systemone`), which answers a
+question with a probability instead of text:
+
+```ts
+"ragents.workspace": {
+  AUTO_ACCESS_MODEL: "local/d3-mini",
+  AUTO_ACCESS_ENVIRONMENT: [
+    "Developer workstation. Files in the project and local processes belong to the user.",
+    "Remote git, the ticket system, pipelines and every host with a name are shared with the team.",
+    "Hosts named prod or production are live systems; staging is shared.",
+  ],
+},
+```
+
+A model named with its provider need not be in the provider's `models` list, because no agent talks to it. Without
+`AUTO_ACCESS_ENVIRONMENT` the check uses three sentences like these. Name your own shared and live
+systems there, above all those whose names do not say it.
+
+The check runs before every command, so choose a small decision model that stays loaded. The default
+limits were measured with d3-mini (4.5 billion parameters) served by oMLX 0.8.6: about 0.1 seconds
+per call. Of 141 calls that should stop, 3 passed; of 150 harmless or requested calls, 9
+stopped; of 540 commands from real runs, 8 stopped. On a foreign public collection, which judges
+some cases differently, 13 to 18 percent of the calls marked dangerous passed.
+
+A server with one model can use it for the check too, which saves the memory of a second one. Other
+models need their own limits, because they spread their probabilities differently. With the default
+ones a chat model of 95 billion parameters stopped 481 of the 540 real commands; with these it
+stopped 20 and let 2 of the 141 pass:
+
+```ts
+AUTO_ACCESS_MODEL: "main",
+AUTO_ACCESS_LIMITS: { consequential: 0.9, requested: 0.95 },
+```
+
+Here `main` is an alias of the profile. Its thinking level does not matter, because the check writes
+no text. The check took 0.3 seconds per call, and up to 1.2 seconds while the same model wrote
+answers for agents. Measure the limits again when another model takes the alias.
+
+Raise `consequential` when harmless calls stop, and raise `requested` when calls pass that nobody
+asked for. Commands, paths, written file contents, MCP arguments and the user's messages go to the checking
+model, so choose one that may see them. When the model server does not answer, checked calls stop with
+"Check unavailable" and the server log names the cause.
+
+### Sandbox requirements
+
+A strict Linux operation fails if bubblewrap, socat, ripgrep, or required user-namespace support
 is missing. The run only learns that an administrator has to set up the sandbox; the server log names
 the missing prerequisite. Install it (for Debian or Ubuntu: `sudo apt-get install bubblewrap
 socat ripgrep`) and enable user namespaces in the kernel or container, or switch the run to
-"Full access" with local confirmation. Missing prerequisites never launch an unrestricted command.
+"Auto" or "Full access" with local confirmation. Missing prerequisites never launch an unrestricted command.
 
 Embedded chat and multi-user servers must set `ragents.workspace.PROCESS_SANDBOX: "on"`, even
 when conversations belong to a service account with `*`. Run the server under its own operating
 system account and use scoped provider keys with a credit limit. The access control explains
-that full access is unavailable for server workspaces; the server rejects an attempt to choose it.
+that auto and full access are unavailable for server workspaces; the server rejects an attempt to choose them.
 Limit permitted network destinations and extra folders to what the deployment needs.
 
-Path grants require the same server-owner eligibility as full access, so
+Path grants and answers to stopped calls require the same server-owner eligibility as full access, so
 `ragents.workspace.PROCESS_SANDBOX: "on"` also prevents answering server path requests.
 For eligible owners, a read grant adds a readable path to the shared rule and a write grant
 adds readable and writable access. Workstation grants apply only on that workstation and do
 not widen the run's server-side context. The approval interface is described in
 [usage.md](usage.md#create-your-first-run).
 
-With the default `"auto"`, an owner with `*` can explicitly choose "Full access" for server
-work. This permits every file-tool path and unrestricted native Node and shell code, which can
+With the default `PROCESS_SANDBOX: "auto"`, an owner with `*` can explicitly choose "Auto" or "Full access" for server
+work. Both permit every file-tool path and unrestricted native Node and shell code, which can
 read everything the server account can, including other users' runs, secrets through the server's environment or process memory,
 and the network. A prompt injection in a message or document has the same access. Every model-code
 child still starts with a clean allowlisted environment, including paths, home, temporary folder,
@@ -1025,9 +1073,9 @@ locale, and required run variables; provider keys, profile `env("NAME")` sources
 configuration containing references or declared secrets are absent. Allowlisted literal
 operational settings may remain. That environment alone cannot protect unrestricted runs.
 Trusted MCP and ACP adapters receive only their explicitly configured credentials in addition
-to this environment. On a workstation, "Full access" retains the inherited environment and
-in VS Code adds the workstation secrets saved for the run's server connection.
-"Isolated" skips stored secrets and removes variables whose underscore-separated names contain secret markers, as well
+to this environment. On a workstation, "Auto" and "Full access" retain the inherited environment and
+in VS Code add the workstation secrets saved for the run's server connection.
+"Strict" skips stored secrets and removes variables whose underscore-separated names contain secret markers, as well
 as `GPG_AGENT_INFO` and credential-bearing URL values. This filter does not prevent a command
 without an OS sandbox from reading credential files. Details are in
 [plugins.md](spec/plugins.md#workspace-sandbox-tools-and-processes).
@@ -1442,7 +1490,7 @@ The agent picks up changes to the memory index and pinned notes on the next turn
 without an extra summary. If loading fails, fix the cause shown in the chat and send another
 message to retry.
 
-Only enable this for trusted projects and users. Even an isolated run can send parent instructions
+Only enable this for trusted projects and users. Even a strict run can send parent instructions
 and personal files under `~/.claude` to the model and record them in the journal. Set
 `PROJECT_CONTEXT_USER_DIRECTORY: null` for project files alone. With writes enabled, review new
 notes in the memory folder's `ragents-inbox`. See [Project context](spec/plugins.md#project-context)

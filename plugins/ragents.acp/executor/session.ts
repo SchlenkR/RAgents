@@ -130,7 +130,7 @@ export class AcpSession {
     const servers = await Promise.all(Object.entries(this.#servers).map(async ([name, server]): Promise<McpServer[]> => {
       if ("command" in server) {
         if (server.cwd) throw new Error(`MCP server ${name} specifies cwd, which ACP cannot pass to the agent`);
-        if (this.#context.externalAgentEnvironment && this.#context.access?.level !== "full") {
+        if (this.#context.externalAgentEnvironment && (this.#context.access?.level ?? "strict") === "strict") {
           const command = { command: server.command, args: [...server.args ?? []] };
           const launch = this.#context.sandbox ? await this.#context.sandbox.wrap(command) : command;
           const environment = Object.fromEntries(Object.entries({

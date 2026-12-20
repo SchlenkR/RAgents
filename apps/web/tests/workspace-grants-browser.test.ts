@@ -61,6 +61,34 @@ test("access cards send each decision through the workspace method and show actu
   assert.deepEqual(errors, []);
 });
 
+test("a stopped call shows the whole call with its cause and takes one decision", browserOnly, async (context) => {
+  const { page, url } = await fixturePage(context);
+  for (const [decision, button, outcome] of [["allow", "Allow", "Allowed once."], ["deny", "Deny", "Denied."]]) {
+    await page.goto(`${url}?call${decision === "deny" ? "&unavailable" : ""}`);
+    const card = page.getByRole("group", { name: "Stopped call", exact: true });
+    await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[aria-label="Access decision"] button')?.disabled);
+    assert.deepEqual(await card.locator("code").allTextContents(), ["git push origin main --follow-tags", "packages/example"]);
+    await card.getByText("Folder", { exact: true }).waitFor();
+    await card.getByText(decision === "deny" ? "Check unavailable" : "Not asked for in your messages", { exact: true }).waitFor();
+    assert.equal(await card.getByRole("button", { name: "Allow folder", exact: true }).count(), 0);
+    await card.getByRole("button", { name: button, exact: true }).click();
+    await card.getByText(outcome, { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.workspaceGrantsFixture.calls.at(-1)), {
+      method: "ragents.workspace.accessRequest.answer", input: { runId: "example-run", actionId: "example-action", decision },
+    });
+  }
+});
+
+test("a stopped call folds a long content and shows all of it on request", browserOnly, async (context) => {
+  const { page, url } = await fixturePage(context);
+  await page.goto(`${url}?call&long`);
+  const card = page.getByRole("group", { name: "Stopped call", exact: true });
+  await card.getByText("/home/user/.profile", { exact: true }).waitFor();
+  assert.equal(await card.getByText("VALUE_11").isVisible(), false);
+  await card.getByText("Content, 12 lines", { exact: true }).click();
+  assert.equal(await card.getByText("VALUE_11").isVisible(), true);
+});
+
 test("shared and restricted viewers cannot answer, directories have no folder choice, and errors permit retry", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
   for (const parameter of ["shared", "restricted", "offline"]) {
@@ -69,7 +97,7 @@ test("shared and restricted viewers cannot answer, directories have no folder ch
     await buttons.first().waitFor();
     for (const button of await buttons.all()) assert.equal(await button.isDisabled(), true);
     if (parameter === "shared") await page.getByText("Only the run's owner may answer access requests.", { exact: true }).waitFor();
-    if (parameter === "restricted") await page.getByText("The server requires isolated access.", { exact: true }).waitFor();
+    if (parameter === "restricted") await page.getByText("The server requires strict access.", { exact: true }).waitFor();
     if (parameter === "offline") await page.getByText("Reconnect to answer this request.", { exact: true }).waitFor();
     assert.equal((await page.evaluate(() => window.workspaceGrantsFixture.calls)).some((call) => call.method === "ragents.workspace.accessRequest.answer"), false);
   }

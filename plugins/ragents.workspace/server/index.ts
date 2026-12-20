@@ -23,17 +23,18 @@ import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/pro
 import { shellPlatformPrompt } from "./shell-platform.js";
 import { agentWorkspaceToolNames } from "./workspace-tool-naming.js";
 import { startOptionScope } from "@ragents/host/ragents/start-option-state.js";
-import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_METADATA_ID, WORKSPACE_GRANTS_STATE_ID, type WorkspaceBinding, type WorkspaceSessionMetadata } from "../contract.js";
+import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_METADATA_ID, WORKSPACE_GRANTS_STATE_ID, storedAccessLevel, type WorkspaceAccessLevel, type WorkspaceBinding, type WorkspaceSessionMetadata } from "../contract.js";
 import { WorkspaceAccessRequests, accessRequestMethods, grantsOf, requestAccessContributor } from "./grants.js";
-import { runSecurityPolicyToken } from "./contract.js";
+import { runSecurityPolicyToken, toolCallCheckToken } from "./contract.js";
 import { bindingOf, currentBindingOf, executorShellChapter, sessionMetadataOf, workspaceBindingOption, workspaceListDetail, workspaceLocation, workspaceOwnerOf, type WorkspaceRunState } from "./binding.js";
 import { createBrowseChannel, createBrowseMethods } from "./browse-route.js";
 import { clientMethods, WorkspaceClientRegistry } from "./clients.js";
 import { hostsTool } from "./hosts-tool.js";
+import { createCallCheck } from "./call-check.js";
 import { createCopyTool } from "./copy-tool.js";
-import { bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors, workstationAccessDefault } from "./config.js";
+import { autoAccessSetting, bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors, workstationAccessDefault } from "./config.js";
 import { RunWorkspaceRuntime } from "./runtime.js";
-import { accessStartOption, accessDescription, accessNoteContribution, assertAccessBinding, securityPolicyFor } from "./security.js";
+import { accessLevelOf, accessStartOption, accessDescription, accessNoteContribution, assertAccessBinding, securityPolicyFor } from "./security.js";
 
 const ragentsWorkspacePlugin: RAgentsPlugin = {
   manifest: { id: "ragents.workspace" },
@@ -65,6 +66,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const contribution = (): WorkspaceResolver | undefined => host.optionalService(workspaceResolverToken);
     host.config(...workspaceConfigDescriptors);
     const sandboxSetting = processSandboxSetting();
+    const autoAccess = autoAccessSetting();
     const ownerAccess = host.service(runOwnerAccessToken);
     const userAccess = host.service(userAccessToken);
     const securityFor = (runId: string) => {
@@ -119,9 +121,9 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       return events.find((event) => event.type === "plugin.state-replaced" && event.payload.pluginId === WORKSPACE_ACCESS_OPTION_ID
         && event.commandId === created?.commandId);
     };
-    const initialLevel = (runId: string): "isolated" | "full" => {
+    const initialLevel = (runId: string): WorkspaceAccessLevel => {
       const event = initialAccessEvent(runId);
-      return event?.type === "plugin.state-replaced" && event.payload.state === "full" ? "full" : "isolated";
+      return event?.type === "plugin.state-replaced" ? storedAccessLevel(event.payload.state) ?? "strict" : "strict";
     };
     const platformFor = (binding: WorkspaceBinding, owner: string | null): string | undefined =>
       binding.machine === "server" ? process.platform : clients.info(owner, binding.machine.client)?.platform;
@@ -149,6 +151,19 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       throw new DomainError("process-sandbox-unavailable", "Commands and file changes on the server are unavailable because its process sandbox "
         + "cannot start. Only an administrator can set it up; retrying does not help.", 503);
     });
+    /** On the server only a run bound to it leaves the sandbox; with auto access its programs stay in it, because only tool calls are checked. */
+    const serverLevel = (runId: string, unchecked = false): WorkspaceAccessLevel => {
+      if (bindingOf(runState(runId)).machine !== "server") return "strict";
+      const { level } = securityFor(runId);
+      return level === "auto" && unchecked ? "strict" : level;
+    };
+    const checkToolCall = createCallCheck({
+      setting: autoAccess,
+      levelFor: (runId) => accessLevelOf(runState(runId)),
+      runtime: orchestration,
+      sandbox: () => runtime.sandbox,
+      requests: () => accessRequests,
+    });
     const bash = bashSetting();
     const rg = rgSetting();
     const bashTimeoutSeconds = bashTimeoutSetting();
@@ -156,13 +171,14 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const runtime = new RunWorkspaceRuntime({
       clients,
       contributions: contributions.map((contribution) => contribution.parts),
-      processSandboxFor: (runId) => bindingOf(runState(runId)).machine !== "server" || securityFor(runId).restricted ? runSandbox() : Promise.resolve(undefined),
-      isolatedProcessSandboxFor: (runId) => bindingOf(runState(runId)).machine === "server" && !securityFor(runId).restricted ? Promise.resolve(undefined) : runSandbox(),
+      processSandboxFor: (runId, unchecked) => serverLevel(runId, unchecked) === "strict" ? runSandbox() : Promise.resolve(undefined),
+      isolatedProcessSandboxFor: (runId) => serverLevel(runId, true) === "strict" ? runSandbox() : Promise.resolve(undefined),
       isolatedProcessSandbox: () => sandboxSetting.mode === "off" ? Promise.resolve(undefined) : runSandbox(),
       restrictedFor: (runId) => bindingOf(runState(runId)).machine !== "server" || securityFor(runId).restricted,
       grantsFor: (runId) => bindingOf(runState(runId)).machine === "server" ? grantsOf(runState(runId)) : [],
       grantPolicyFor: localGrantPolicy,
-      fullAccessFor: (runId) => bindingOf(runState(runId)).machine === "server" && securityFor(runId).level === "full",
+      accessLevelFor: serverLevel,
+      checkToolCall,
       ...(bash === undefined ? {} : { bash }),
       ...(rg === undefined ? {} : { rg }),
       ...(bashTimeoutSeconds === undefined ? {} : { bashTimeoutSeconds }),
@@ -194,8 +210,9 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     });
     host.provide(workspaceRuntimeToken, runtime);
     host.provide(sandboxServicesToken, runtime.sandbox);
+    host.provide(toolCallCheckToken, checkToolCall);
     host.functions(hostsTool((runId) => ownerAccess(runId).can("*")));
-    host.functions(runtime.sandbox.workspaceTools(), createCopyTool(runtime.sandbox), requestAccessContributor(accessRequests));
+    host.functions(runtime.sandbox.workspaceTools(), createCopyTool(runtime.sandbox, checkToolCall), requestAccessContributor(accessRequests));
     host.agentRuntime(runtime.sandbox.readImageContribution(), accessNoteContribution(runState, (runId) =>
       orchestration().events(runId).filter((event) => (event.type === "plugin.state-replaced" || event.type === "plugin.state-patched")
         && event.payload.pluginId === WORKSPACE_ACCESS_OPTION_ID).at(-1)?.sequence ?? 0, (runId) => initialAccessEvent(runId)?.sequence ?? 0, platformFor));
@@ -203,7 +220,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const accessChapter = (runId?: string): string => {
       const state = runId === undefined ? null : runState(runId);
       const binding = bindingOf(state);
-      const level = runId === undefined ? "isolated" : initialLevel(runId);
+      const level = runId === undefined ? "strict" : initialLevel(runId);
       return `## Run access\n\n${accessDescription(level, binding.machine !== "server", platformFor(binding, workspaceOwnerOf(state)))}`;
     };
     host.prompts(
@@ -245,10 +262,11 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       const level = context.values?.[WORKSPACE_ACCESS_OPTION_ID] ?? securityFor(context.runId).level;
       assertAccessBinding(String(level), sandboxSetting.mode === "on", userAccess(state ? state.ownerUserId : context.userId), binding);
     }), accessStartOption(sandboxSetting.mode === "on", userAccess, runState, async (runId) => {
+      accessRequests.dropAllowed(runId);
       const results = await Promise.allSettled([orchestration().stopNativeProcesses(runId), runtime.accessChanged(runId)]);
       const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failed) throw failed.reason;
-    }, platformFor, workstationAccessDefault()));
+    }, platformFor, workstationAccessDefault(), autoAccess !== undefined));
     host.sessionMetadata({
       id: WORKSPACE_METADATA_ID,
       describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution()),

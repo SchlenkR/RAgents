@@ -37,7 +37,7 @@ export const workstationAccessRule = async (options: WorkstationRuleOptions): Pr
   const runFolder = options.runFolder === undefined ? undefined : canonicalSandboxPath(options.runFolder);
   if (data.some((entry) => containsWorkspacePath(root, entry)
     || containsWorkspacePath(entry, root) && !(runFolder && containsWorkspacePath(runFolder, root)))) {
-    throw new Error("The isolated working folder must be separate from workstation data and other run storage. Move the workstation data and runs folders outside the project, choose another working folder, or switch the run to Full access.");
+    throw new Error("The working folder of a run with strict or auto access must be separate from workstation data and other run storage. Move the workstation data and runs folders outside the project, choose another working folder, or switch the run to Full access.");
   }
   const blocked = canonical([
     home, ...platform === "win32" ? [path.dirname(home)] : sandboxHomeRoots(platform), options.temporary ?? tmpdir(), "/tmp", "/var/tmp", ...data,
@@ -52,7 +52,7 @@ export const workstationAccessRule = async (options: WorkstationRuleOptions): Pr
     .flatMap((entry) => beside(entry, data.filter((root) => !containsWorkspacePath(root, entry))));
   const toolchains = sandboxToolchainDirectories(options.environment, blocked);
   if (canonical([...literal, ...caches, ...toolchains]).some((entry) => /[*?\[\]\r\n]/.test(entry))) {
-    throw new Error("The isolated workstation needs folder paths without pattern characters or line breaks. Rename the folder or switch the run to Full access.");
+    throw new Error("Strict and auto access need folder paths without pattern characters or line breaks. Rename the folder or switch the run to Full access.");
   }
   const grants = await Promise.all(options.grants.map(async (grant) => ({
     ...grant,
@@ -83,7 +83,7 @@ export const prepareWorkstationFolders = async (storage: string): Promise<{ read
       if (error.code !== "EEXIST") throw error;
     });
     if (!(await lstat(directory)).isDirectory() || directory !== parent && !containsWorkspacePath(canonicalSandboxPath(storage), canonicalSandboxPath(directory))) {
-      throw new Error("The run's workstation storage must contain real home and temp directories. Remove the redirected directory before retrying isolated access.");
+      throw new Error("The run's workstation storage must contain real home and temp directories. Remove the redirected directory before retrying strict access.");
     }
     await chmod(directory, 0o700);
   }

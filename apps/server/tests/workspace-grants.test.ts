@@ -81,7 +81,7 @@ const fixture = async (t: TestContext, disk = false) => {
   const executor = new WorkspaceOperationExecutor({
     contextFor: (runId) => Promise.resolve(workspaceProcessContext({
       runId, cwd: workspace, root: workspace, home: { home: workspace }, logDirectory: workspace, hostRoot: undefined,
-      access: { level: "isolated", grants: grantsOf(runtime.state(runId)) }, grantPolicy: policy,
+      access: { level: "strict", grants: grantsOf(runtime.state(runId)) }, grantPolicy: policy,
     })),
     modules: workspaceExecutorModules({ contributions: [] }),
   });
@@ -236,10 +236,10 @@ test("answer availability and the method enforce current authorization again", a
   const f = await fixture(t);
   await f.request();
   assert.deepEqual(await dispatchMethod(f.methods, workspaceContracts.accessRequestAvailability.id, { runId: f.view.id }, accessFor()), { disabledReason: null });
-  f.disable("The server requires isolated access.");
+  f.disable("The server requires strict access.");
   assert.deepEqual(await dispatchMethod(f.methods, workspaceContracts.accessRequestAvailability.id, { runId: f.view.id }, accessFor()),
-    { disabledReason: "The server requires isolated access." });
-  await assert.rejects(f.answer("allow"), /The server requires isolated access/);
+    { disabledReason: "The server requires strict access." });
+  await assert.rejects(f.answer("allow"), /The server requires strict access/);
   assert.equal(f.action().status, "pending");
   assert.deepEqual(f.grants(), []);
 });
@@ -421,7 +421,7 @@ const pluginFixture = async (t: TestContext, mode = "auto", mockSandbox = true) 
     const view = orchestration.createRun({ commandId: `create:${runId}` }, {
       runId, title: runId, ownerHandle: "owner", ownerDisplayName: "Owner", ownerUserId,
       initialPluginStates: [
-        { pluginId: WORKSPACE_ACCESS_OPTION_ID, state: "isolated" },
+        { pluginId: WORKSPACE_ACCESS_OPTION_ID, state: "strict" },
         { pluginId: WORKSPACE_BINDING_OPTION_ID, state: binding as unknown as JsonValue },
       ],
     });
@@ -485,8 +485,8 @@ test("PROCESS_SANDBOX on forbids server grants even for the owner with all right
   const f = await pluginFixture(t, "on");
   const run = await f.createRun("forced");
   await run.request();
-  await assert.rejects(run.answer("allow"), /The server requires isolated access/);
-  assert.match(JSON.stringify(await run.availability()), /The server requires isolated access/);
+  await assert.rejects(run.answer("allow"), /The server requires strict access/);
+  assert.match(JSON.stringify(await run.availability()), /The server requires strict access/);
   assert.equal(run.action().status, "pending");
   assert.deepEqual(grantsOf(f.orchestration.state(run.runId)), []);
 });
@@ -550,7 +550,7 @@ test("workstation grants travel to the workstation and never enter its server pr
   const local = new WorkspaceOperationExecutor({
     contextFor: () => Promise.resolve(workspaceProcessContext({
       runId, cwd: machineRoot, root: machineRoot, home: { home: machineRoot }, logDirectory: machineRoot, hostRoot: undefined,
-      access: { level: "isolated", grants: grantsOf(f.orchestration.state(runId)) }, grantPolicy: { dataDirectory: path.join(machineRoot, "data") },
+      access: { level: "strict", grants: grantsOf(f.orchestration.state(runId)) }, grantPolicy: { dataDirectory: path.join(machineRoot, "data") },
     })),
     modules: workspaceExecutorModules({ contributions: [] }),
   });

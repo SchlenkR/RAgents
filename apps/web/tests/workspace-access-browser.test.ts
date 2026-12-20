@@ -33,7 +33,7 @@ test("the access composer chooses both levels and full access uses the theme war
   await page.goto(url + "?workstation");
   const control = page.getByRole("combobox", { name: "Run access" });
   await control.waitFor();
-  assert.match(await control.textContent() ?? "", /Isolated/);
+  assert.match(await control.textContent() ?? "", /Strict/);
   await page.getByText("Reads follow the machine's blocked and allowed areas; writes stay in the run's writable folders and write grants. Secrets are removed from the environment. Commands are isolated by the workstation OS sandbox. Network access is unrestricted.", { exact: true }).waitFor();
   await control.click();
   await page.getByRole("option", { name: "Full access", exact: true }).click();
@@ -51,21 +51,43 @@ test("the access composer chooses both levels and full access uses the theme war
     return matches;
   });
   await control.click();
-  await page.getByRole("option", { name: "Isolated", exact: true }).click();
+  await page.getByRole("option", { name: "Strict", exact: true }).click();
   await page.waitForFunction(() => window.workspaceAccessFixture.changes.length === 2);
-  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["full", "isolated"]);
+  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["full", "strict"]);
   assert.equal(await page.locator("[title]").count(), 0);
   assert.deepEqual(errors, []);
 });
 
-test("forced isolation hides the picker and its reason while a full run can return to isolated", browserOnly, async (context) => {
+test("auto access is a choice only on a server that can check calls", browserOnly, async (context) => {
+  const { page, url } = await fixturePage(context);
+  const control = page.getByRole("combobox", { name: "Run access" });
+  const labels = async () => {
+    await control.click();
+    const options = page.getByRole("option");
+    await options.first().waitFor();
+    return options.allTextContents();
+  };
+  await page.goto(url + "?workstation");
+  assert.deepEqual(await labels(), ["Strict", "Full access"]);
+  await page.goto(url + "?workstation&auto");
+  assert.deepEqual(await labels(), ["Strict", "Auto", "Full access"]);
+  await page.getByRole("option", { name: "Auto", exact: true }).click();
+  await page.waitForFunction(() => window.workspaceAccessFixture.changes.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["auto"]);
+  await page.getByText(/a check reads each command, MCP call and file access outside the working folder first/).waitFor();
+  await page.goto(url + "?workstation&autoLevel");
+  await labels();
+  assert.equal(await page.getByRole("option", { name: "Auto", exact: true }).getAttribute("aria-disabled"), "true");
+});
+
+test("forced strict access hides the picker and its reason while a full run can return to strict", browserOnly, async (context) => {
   const { page, url } = await fixturePage(context);
   const control = page.getByRole("combobox", { name: "Run access" });
   for (const restriction of ["forced", "disabled"]) {
     await page.goto(url + "?" + restriction);
     await page.getByRole("combobox", { name: "Model" }).waitFor();
     assert.equal(await control.count(), 0);
-    assert.doesNotMatch(await page.locator('[data-input="controls"]').innerHTML(), /requires isolated access|requires administrator|PROCESS_SANDBOX/);
+    assert.doesNotMatch(await page.locator('[data-input="controls"]').innerHTML(), /requires strict access|requires administrator|PROCESS_SANDBOX/);
     assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), []);
   }
   await page.goto(url + "?disabled&full");
@@ -73,9 +95,9 @@ test("forced isolation hides the picker and its reason while a full run can retu
   assert.equal(await control.isDisabled(), false);
   await control.click();
   assert.equal(await page.getByRole("option", { name: "Full access", exact: true }).getAttribute("aria-disabled"), "true");
-  await page.getByRole("option", { name: "Isolated", exact: true }).click();
+  await page.getByRole("option", { name: "Strict", exact: true }).click();
   await page.waitForFunction(() => window.workspaceAccessFixture.changes.length === 1);
-  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["isolated"]);
+  assert.deepEqual(await page.evaluate(() => window.workspaceAccessFixture.changes), ["strict"]);
   await control.waitFor({ state: "detached" });
   await page.goto(url + "?locked");
   await control.waitFor();
@@ -87,7 +109,7 @@ test("workstation command isolation limits appear above the input and in details
   await page.goto(url + "?workstation&windows");
   const control = page.getByRole("combobox", { name: "Run access" });
   await control.waitFor();
-  assert.match(await control.textContent() ?? "", /Isolated/);
+  assert.match(await control.textContent() ?? "", /Strict/);
   const notice = "Commands are not isolated on this machine.";
   const warning = page.getByRole("status", { name: notice }).filter({ hasText: notice });
   await warning.waitFor();

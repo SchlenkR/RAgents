@@ -437,7 +437,7 @@ and 2026-09-01):
   processes use a safe environment; operating-system process protection isolates files, processes,
   and network access. Embedded and multi-user deployments require protection for every run.
   Unrestricted execution remains an explicit choice for trusted local work, with the server
-  account's full access ([plugins.md](plugins.md#server-process-sandbox)).
+  account's access ([plugins.md](plugins.md#server-process-sandbox)).
 - No migrations, no legacy path compatibility. There is no migration extension point; the profile
   data under `~/.local/share/ragents/<profile>` counts as disposable development data. Old or
   corrupted journals are isolated with their cause; the server and other runs stay usable. Original

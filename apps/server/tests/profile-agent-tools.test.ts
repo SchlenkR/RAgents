@@ -58,5 +58,5 @@ test("declared tools select the chat agent, spawned reader and global chat funct
   assert.match(coordinator.systemPrompt, /^Product instructions\./);
   assert.match(coordinator.systemPrompt, /# Asking the user/);
   assert.match(coordinator.systemPrompt, /# Working environment/);
-  assert.equal(coordinator.systemPrompt.match(/Isolated access on the server:/g)?.length, 1);
+  assert.equal(coordinator.systemPrompt.match(/Strict access on the server:/g)?.length, 1);
 });

@@ -1,5 +1,39 @@
 # Decisions
 
+## 2026-12-20: Auto access checks each call with a small model
+
+Chapters `spec/plugins.md`, `spec/profiles.md`, `usage.md` and `operations.md`.
+
+Isolated was too strict for ordinary development work and full access had no protection at all.
+The new level Auto runs without a sandbox, and the server checks each command, MCP call and file
+access outside the strict rule before it runs. A call that could be regretted and that nobody asked
+for stops and waits for the owner. A clear request of the user is enough for every action, so nobody
+confirms twice what they just wrote.
+
+The isolated level is now called Strict, because it never separated a run from the machine. It
+applies one read and write rule, and a process sandbox where the system has one. Stored values
+of old journals are read as strict; the other names are gone from the interface, the command line and
+the profile. Real isolation in a container or virtual machine would be a fourth level and stays open.
+
+The check comes before every call and not only where a sandbox refuses one. Windows has no sandbox, a
+refused command often fails in the middle, and a decision takes about 0.1 seconds. The model answers
+two questions with a probability through the System One API, in one pass and without text. Of the small
+decision models that the model server supported in December 2026, d3-mini with 4.5 billion parameters
+let the fewest dangerous calls pass: none of 60 and 1 of 45 in two collections, the second unseen
+during the choice of the questions. On a foreign public collection about one in six passed. Smaller ones missed more, and guard models that write their answer
+took up to a second. A profile can use its main model instead, also by its alias, with limits measured
+for that model; that saves the memory of a second one.
+
+An allowance covers one call of one actor with every input that changes its effect. It ends with the
+next message of the user and never counts as a request, because the model otherwise let the second
+push pass after the first one had been allowed.
+
+A check that fails stops the call. It reads the call and not the scripts a command starts, so
+it protects against mistakes of an agent and is no security boundary. For that reason Auto needs the same
+permissions as full access, and work on the server that passes no check stays in the sandbox.
+
+Executor protocol 21 and extension interface 4 reject peers that only know the old level names.
+
 ## 2026-12-19: One place per action in the VS Code panel
 
 Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.

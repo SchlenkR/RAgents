@@ -303,20 +303,25 @@ export const createSandboxTools = async (
   };
 
   /** A path of the byte operations resolves like one of the file tools; messages name it as the caller named it. */
-  const resolvedIn = async (shown: unknown, writing: boolean): Promise<{ file: string; shown: string; writable: readonly string[] }> => {
+  const resolvedIn = async (shown: unknown, writing: boolean, context: WorkspaceProcessContext): Promise<{ file: string; shown: string; writable: readonly string[] }> => {
     if (typeof shown !== "string" || shown.trim() === "" || shown.includes("\0")) {
       throw new WorkspaceOperationError("workspace-path-invalid", `Invalid path: ${String(shown)}`, 400);
     }
-    const context = await contextFor();
     const requested = path.resolve(cwd, expandPathVariables(expandWorkspaceAlias(shown, context.workspaceAliases ?? {}), context.pathVariables ?? {}));
     const writable = await workspacePathRoots(context, requested, true);
     return { file: await pathInRoots(requested, shown, await workspacePathRoots(context, requested, writing)), shown, writable };
   };
 
-  const readBytes: ToolExecute = async (_toolCallId, input) => {
-    const params = (input ?? {}) as { path?: unknown; recursive?: unknown };
-    const { file, shown } = await resolvedIn(params.path, false);
+  /** With `withinStrict` every path of the operation stays within the strict rule, whatever the run's level is. */
+  const bytesContext = async ({ withinStrict }: { withinStrict?: unknown }): Promise<WorkspaceProcessContext> => {
     const context = await contextFor();
+    return withinStrict === true ? { ...context, access: { level: "strict" } } : context;
+  };
+
+  const readBytes: ToolExecute = async (_toolCallId, input) => {
+    const params = (input ?? {}) as { path?: unknown; recursive?: unknown; withinStrict?: unknown };
+    const context = await bytesContext(params);
+    const { file, shown } = await resolvedIn(params.path, false, context);
     return readFileBytes(file, shown, params.recursive === true, async (filename) => {
       const relative = path.relative(file, filename).split(path.sep).join("/");
       await pathInRoots(filename, relative ? `${shown}/${relative}` : shown, await workspacePathRoots(context, filename));
@@ -324,10 +329,10 @@ export const createSandboxTools = async (
   };
 
   const writeBytes: ToolExecute = async (_toolCallId, input) => {
-    const params = (input ?? {}) as { path?: unknown; content?: unknown };
+    const params = (input ?? {}) as { path?: unknown; content?: unknown; withinStrict?: unknown };
     const content = fileBytesOf(params.content);
-    const { file, shown, writable } = await resolvedIn(params.path, true);
-    const context = await contextFor();
+    const context = await bytesContext(params);
+    const { file, shown, writable } = await resolvedIn(params.path, true, context);
     await writeFileBytes(file, shown, content, writable, async (filename) => {
       const relative = path.relative(file, filename).split(path.sep).join("/");
       await pathInRoots(filename, relative ? `${shown}/${relative}` : shown, await workspacePathRoots(context, filename, true));

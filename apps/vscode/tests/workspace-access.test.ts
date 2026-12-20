@@ -6,7 +6,8 @@ import test, { type TestContext } from "node:test";
 import { DomainError } from "../../../packages/ragents/src/runtime/domain-error";
 import { FullAccessConfirmations, type FullAccessOptions } from "../../../plugins/ragents.workspace/client/full-access";
 
-const run = { runId: "run-a", name: "Review project" };
+const run = { runId: "run-a", name: "Review project", level: "full" } as const;
+const autoRun = { ...run, level: "auto" } as const;
 
 const fixture = async (t: TestContext) => {
   const directory = await mkdtemp(join(tmpdir(), "ragents-full-access-"));
@@ -20,7 +21,7 @@ test("full access without a local confirmation fails with all remedies", async (
   await assert.rejects(create().accept(run), (cause: unknown) => {
     assert.ok(cause instanceof DomainError);
     assert.equal(cause.code, "workspace-full-access-refused");
-    assert.match(cause.message, /Isolated.*VS Code.*--allow-full-access/);
+    assert.match(cause.message, /Strict.*VS Code.*--allow-full-access/);
     return true;
   });
 });
@@ -37,6 +38,20 @@ test("refusing full access does not remember approval", async (t) => {
   const create = await fixture(t);
   await assert.rejects(create({ confirmFullAccess: async () => false }).accept(run), /not allowed full access/);
   await assert.rejects(create().accept(run), /not allowed full access/);
+});
+
+test("consent to full access covers auto access, consent to auto access does not cover full access", async (t) => {
+  const create = await fixture(t);
+  const asked: string[] = [];
+  const confirmations = create({ confirmFullAccess: async ({ level }) => { asked.push(level); return true; } });
+  await confirmations.accept(autoRun);
+  await confirmations.accept(autoRun);
+  assert.deepEqual(asked, ["auto"]);
+  await assert.rejects(create().accept(run), /not allowed full access/);
+  await confirmations.accept(run);
+  await create().accept(autoRun);
+  assert.deepEqual(asked, ["auto", "full"]);
+  await assert.rejects(create({ fullAccess: () => "deny" }).accept(autoRun), /not allowed auto access/);
 });
 
 test("concurrent full access operations share one local confirmation", async (t) => {
@@ -61,7 +76,7 @@ test("local consent is scoped to the server and the run", async (t) => {
   const create = await fixture(t);
   await create({ fullAccess: () => "allow" }).accept(run);
   await assert.rejects(create({}, "https://other.example").accept(run), /not allowed full access/);
-  await assert.rejects(create().accept({ runId: "run-b", name: "Another run" }), /not allowed full access/);
+  await assert.rejects(create().accept({ runId: "run-b", name: "Another run", level: "full" }), /not allowed full access/);
 });
 
 test("deleting a run removes its local confirmation", async (t) => {
@@ -86,7 +101,7 @@ test("a policy changed to deny while the dialog is open refuses approval", async
 
 test("run identifiers cannot escape the confirmation folder", async (t) => {
   const create = await fixture(t);
-  await assert.rejects(create({ fullAccess: () => "allow" }).accept({ runId: "../escape", name: "Invalid" }), /not usable as a folder name/);
+  await assert.rejects(create({ fullAccess: () => "allow" }).accept({ runId: "../escape", name: "Invalid", level: "full" }), /not usable as a folder name/);
 });
 
 

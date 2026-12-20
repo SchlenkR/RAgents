@@ -120,7 +120,7 @@ test("Run details show ordered, wrapping rows and all process names at wide and 
     const sheet = page.locator('[data-slot="run-details-sheet"]');
     await detailRow(page, "System prompts").waitFor();
     assert.equal(await sheet.getByRole("group", { name: "Workspace" }).count(), 1, "metadata replaces the matching start option badge");
-    await detailRow(page, "Access").getByText("Isolated", { exact: true }).waitFor();
+    await detailRow(page, "Access").getByText("Strict", { exact: true }).waitFor();
     await detailRow(page, "Access").getByText("Reads follow the machine's blocked and allowed areas; writes stay in the run's writable folders and write grants. Commands use the process sandbox and the server environment keeps its safe allowlist.", { exact: true }).waitFor();
     const grants = detailRow(page, "Grants").getByRole("list", { name: "Granted paths" });
     assert.equal(await grants.getByRole("listitem").count(), 2);

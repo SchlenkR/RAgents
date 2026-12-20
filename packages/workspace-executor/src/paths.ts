@@ -1,6 +1,6 @@
 import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import type { WorkspaceProcessContext } from "./context.js";
+import { isUnrestricted, type WorkspaceProcessContext } from "./context.js";
 import { WorkspaceOperationError } from "./errors.js";
 import { validateWorkspaceGrants } from "./grants.js";
 import { ruleAllowsPath } from "./access-rule.js";
@@ -108,7 +108,7 @@ export const allowedWorkspacePath = async (filename: string, roots: readonly str
 };
 
 export const workspacePathRoots = async (context: WorkspaceProcessContext, filename: string, writing = false): Promise<readonly string[]> => {
-  if (context.access?.level === "full") return [path.parse(await resolvedWorkspacePath(filename)).root];
+  if (isUnrestricted(context.access)) return [path.parse(await resolvedWorkspacePath(filename)).root];
   if (context.accessRule) {
     await validateWorkspaceGrants(context.access?.grants ?? [], context.grantPolicy);
     const namespaces = context.accessRule.processNamespaces ?? [];

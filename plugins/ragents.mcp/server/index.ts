@@ -2,6 +2,7 @@ import { DomainError, implement, implementChannel, type RAgentsPlugin } from "@r
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { runtimeProviderToken, workspaceGuardToken } from "@ragents/host/ragents/host-services.js";
+import { toolCallCheckToken } from "@ragents/plugins/ragents.workspace/server/contract.js";
 import { parseMcpServers } from "../config.js";
 import { MCP_PLUGIN_ID, mcpContracts } from "../contract.js";
 import { RunMcp } from "./runtime.js";
@@ -21,7 +22,7 @@ const mcpPlugin: RAgentsPlugin = {
     })());
     const sandbox = host.service(sandboxServicesToken);
     const mcp = new RunMcp({ servers, execute: (runId, operation, input, options) => sandbox.execute(runId, operation, input, options),
-      fileFor: (runId) => host.storage.session(runId, "servers.json") });
+      fileFor: (runId) => host.storage.session(runId, "servers.json"), checkToolCall: host.service(toolCallCheckToken) });
     host.provide(mcpRunServersToken, mcp);
     host.functions({ name: "ragents.mcp.tools", dynamic: true, descriptors: [], tools: ({ runId }) => mcp.tools(runId) });
     host.prompts({ id: "ragents.mcp.servers", order: 760, render: () => "", renderForRun: (runId, instructionsOnly) => mcp.prompt(runId, instructionsOnly) });

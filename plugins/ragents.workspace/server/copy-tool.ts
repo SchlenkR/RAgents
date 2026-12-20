@@ -3,11 +3,12 @@ import { defineRunFunction, type RunFunction } from "@ragents/engine";
 import { BYTE_OPERATIONS, FILE_BYTES_LIMIT, FILE_COUNT_LIMIT, type FileBytes } from "@ragents/workspace-executor";
 import { alwaysAvailable } from "@ragents/host/plugin-support/tool-availability.js";
 import type { SandboxServices } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
+import type { ToolCallCheck } from "./contract.js";
 
 const reference = "named exactly as read names a file: relative to the working directory, absolute in a root of the run, or starting with an alias such as @documents";
 
 /** Reads at the machine of the source and writes at the machine of the destination; the bytes travel through the server, never through the model. */
-export const createCopyTool = (sandbox: Pick<SandboxServices, "execute">): RunFunction =>
+export const createCopyTool = (sandbox: Pick<SandboxServices, "execute">, checkToolCall?: ToolCallCheck): RunFunction =>
   defineRunFunction({
     name: "copy",
     label: "Copy",
@@ -22,10 +23,13 @@ export const createCopyTool = (sandbox: Pick<SandboxServices, "execute">): RunFu
     resultSchema: Type.String(),
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => {
-      const call = { toolCallId, caller: caller.actorId, ...(signal ? { signal } : {}) };
-      const content = await sandbox.execute(caller.runId, BYTE_OPERATIONS.read, { path: input.source, recursive: true }, call) as FileBytes;
-      await sandbox.execute(caller.runId, BYTE_OPERATIONS.write, { path: input.destination, content }, call);
+    run: async (scope, toolCallId, input) => {
+      const { caller, signal } = scope;
+      const clearance = await checkToolCall?.(scope, toolCallId, "copy", input);
+      const call = { toolCallId, caller: caller.actorId, ...(signal ? { signal } : {}), ...(clearance ? { checkedLevel: clearance.level } : {}) };
+      const withinStrict = clearance?.withinStrict ?? false;
+      const content = await sandbox.execute(caller.runId, BYTE_OPERATIONS.read, { path: input.source, recursive: true, withinStrict }, call) as FileBytes;
+      await sandbox.execute(caller.runId, BYTE_OPERATIONS.write, { path: input.destination, content, withinStrict }, call);
       const count = content.kind === "file" ? 1 : content.files.length;
       return `Copied ${count} ${count === 1 ? "file" : "files"}.`;
     },

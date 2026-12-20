@@ -30,6 +30,7 @@ import {
   BACKGROUND_TASK_OPERATIONS,
   WorkspaceOperationError,
   WorkspaceOperationExecutor,
+  assertCheckedLevel,
   containsWorkspacePath,
   resolvedWorkspacePath,
   safeProcessEnvironment,
@@ -44,6 +45,7 @@ import {
   type SandboxHomeEnvironment,
   type SeenFile,
   type SessionIdent,
+  type WorkspaceAccessLevel,
   type WorkspaceExecuteOptions,
   type WorkspaceExecutor,
   type WorkspaceExecutorParts,
@@ -120,11 +122,14 @@ export interface WorkspaceSandboxHostOptions {
   serverDirectoryFor?: (runId: string) => Promise<string>;
   /** The process sandbox in which every process of this server's executor starts; without it processes run without one. */
   processSandbox?: RunProcessSandboxes;
-  processSandboxFor?: (runId: string) => Promise<RunProcessSandboxes | undefined>;
+  /** `unchecked` stands for work that passes no tool call check, such as the TypeScript platform and actor programs. */
+  processSandboxFor?: (runId: string, unchecked: boolean) => Promise<RunProcessSandboxes | undefined>;
   isolatedProcessSandboxFor?: (runId: string) => Promise<RunProcessSandboxes | undefined>;
   isolatedProcessSandbox?: () => Promise<RunProcessSandboxes | undefined>;
   restrictedFor?: (runId: string) => boolean;
-  fullAccessFor?: (runId: string) => boolean;
+  accessLevelFor?: (runId: string, unchecked: boolean) => WorkspaceAccessLevel;
+  /** Runs before a file tool or a command reaches an executor and throws if the call must not run. */
+  checkToolCall?: (scope: ToolScope, toolCallId: string, tool: string, input: object) => Promise<{ readonly level: WorkspaceAccessLevel }>;
   grantsFor?: (runId: string) => readonly WorkspaceGrant[];
   grantPolicyFor?: (runId: string) => Promise<WorkspaceGrantPolicy>;
   /** The bash of this server's executor; required on Windows, otherwise the system's when not set. */
@@ -243,8 +248,8 @@ const existingRoots = async (roots: readonly ResolvedWorkspaceRoot[]): Promise<R
 /** The server's executor with the server's roots; an operation with an alias runs there, every other one at the executor of the run's binding. */
 export class WorkspaceSandboxHost implements SandboxServices {
   readonly #options: WorkspaceSandboxHostOptions;
-  /** The actor of the running call; the executors know only runs, so the call carries it to their context lookups. */
-  readonly #caller = new AsyncLocalStorage<string | undefined>();
+  /** The actor and the judged level of the running call; the executors know only runs, so the call carries them to their context lookups. */
+  readonly #call = new AsyncLocalStorage<{ readonly caller: string | undefined; readonly checkedLevel: WorkspaceAccessLevel | undefined }>();
   readonly #definitions: readonly AgentToolDefinition[];
   readonly #workspaceRoots: RegisteredWorkspaceRoot[] = [];
   #browserOrigins: (() => readonly string[]) | undefined;
@@ -270,14 +275,14 @@ export class WorkspaceSandboxHost implements SandboxServices {
     this.#options = options;
     this.#definitions = sandboxDefinitions(options.bashTimeoutSeconds);
     this.#local = new WorkspaceOperationExecutor({
-      contextFor: (runId) => this.#processContextFor(runId, this.#caller.getStore()),
+      contextFor: (runId) => this.#processContextFor(runId, this.#call.getStore()?.caller),
       modules: workspaceExecutorModules({
         contributions: options.contributions,
         ...(options.serverAddress ? { serverAddress: options.serverAddress } : {}),
       }),
     });
     this.#serverRoots = new WorkspaceOperationExecutor({
-      contextFor: (runId) => this.#serverRootsContextFor(runId, this.#caller.getStore()),
+      contextFor: (runId) => this.#serverRootsContextFor(runId, this.#call.getStore()?.caller),
       modules: workspaceExecutorModules({ contributions: options.contributions }),
     });
   }
@@ -350,19 +355,19 @@ export class WorkspaceSandboxHost implements SandboxServices {
 
   /** For a run with its own executor a folder of the run on the server, otherwise the same context as for its tools; work without a calling actor reaches the skills every agent of the run has. */
   serverProcessContextFor(runId: string): Promise<WorkspaceProcessContext> {
-    return this.#processContextFor(runId, undefined);
+    return this.#processContextFor(runId, undefined, true);
   }
 
-  async #processContextFor(runId: string, caller: string | undefined): Promise<WorkspaceProcessContext> {
-    if (!await this.#options.executorFor?.(runId)) return this.#contextFor(runId, caller);
-    return this.#contextFor(runId, caller, await this.#serverDirectory(runId, "does not work on the server"));
+  async #processContextFor(runId: string, caller: string | undefined, unchecked = false): Promise<WorkspaceProcessContext> {
+    if (!await this.#options.executorFor?.(runId)) return this.#contextFor(runId, caller, { unchecked });
+    return this.#contextFor(runId, caller, { unchecked, serverDirectory: await this.#serverDirectory(runId, "does not work on the server") });
   }
 
   async isolatedProcessContextFor(runId: string, directories: readonly string[], readable: readonly string[]): Promise<WorkspaceProcessContext> {
     const context = await this.serverProcessContextFor(runId);
     const processSandbox = this.#options.isolatedProcessSandboxFor
       ? await this.#options.isolatedProcessSandboxFor(runId)
-      : this.#options.processSandboxFor ? await this.#options.processSandboxFor(runId) : this.#options.processSandbox;
+      : this.#options.processSandboxFor ? await this.#options.processSandboxFor(runId, true) : this.#options.processSandbox;
     const writable = await Promise.all(directories.map(resolvedWorkspacePath));
     const dependencies = await Promise.all(readable.map(resolvedWorkspacePath));
     const own = writable[0]!;
@@ -387,12 +392,12 @@ export class WorkspaceSandboxHost implements SandboxServices {
   }
 
   async serverProcessContextForWorkspace(runId: string, workspace: SessionWorkspace): Promise<WorkspaceProcessContext> {
-    return this.#contextFor(runId, undefined, undefined, workspace);
+    return this.#contextFor(runId, undefined, { unchecked: true, suppliedWorkspace: workspace });
   }
 
   /** The server's roots of a run whose own root is gone, with the run's folder on the server in place of that root, as for a run on a workstation. */
   async #serverRootsContextFor(runId: string, caller: string | undefined): Promise<WorkspaceProcessContext> {
-    return this.#contextFor(runId, caller, await this.#serverDirectory(runId, "has lost its root"));
+    return this.#contextFor(runId, caller, { unchecked: false, serverDirectory: await this.#serverDirectory(runId, "has lost its root") });
   }
 
   #serverDirectory(runId: string, reason: string): Promise<string> {
@@ -402,7 +407,11 @@ export class WorkspaceSandboxHost implements SandboxServices {
   }
 
   /** The context of this server's executor; without its own folder the workspace itself, which must then lie on the server. */
-  async #contextFor(runId: string, caller: string | undefined, serverDirectory?: string, suppliedWorkspace?: SessionWorkspace): Promise<WorkspaceProcessContext> {
+  async #contextFor(runId: string, caller: string | undefined, { unchecked, serverDirectory, suppliedWorkspace }: {
+    readonly unchecked: boolean;
+    readonly serverDirectory?: string;
+    readonly suppliedWorkspace?: SessionWorkspace;
+  }): Promise<WorkspaceProcessContext> {
     const workspace = suppliedWorkspace ?? await this.#options.workspaceFor(runId);
     const { ident, home: suppliedHome, readOnlyRoots: stableReadOnlyRoots, temporary } = suppliedWorkspace
       ? await this.#resolveStableParts(runId, workspace)
@@ -417,8 +426,9 @@ export class WorkspaceSandboxHost implements SandboxServices {
     const skillRoots = workspace.hostSandbox ? [] : await this.#skillRoots(runId, caller);
     const readOnlyRoots = [...stableReadOnlyRoots, ...skillRoots, ...await this.#attachmentRoots(runId)];
     const grantPolicy = await this.#options.grantPolicyFor?.(runId);
-    const fullAccess = serverDirectory === undefined && this.#options.fullAccessFor?.(runId) === true;
-    const grants = serverDirectory === undefined && !fullAccess ? await validateWorkspaceGrants(this.#options.grantsFor?.(runId) ?? [], grantPolicy) : [];
+    const level = serverDirectory === undefined ? this.#options.accessLevelFor?.(runId, unchecked) ?? "strict" : "strict";
+    if (serverDirectory === undefined && !unchecked) assertCheckedLevel(this.#call.getStore()?.checkedLevel, level);
+    const grants = serverDirectory === undefined && level === "strict" ? await validateWorkspaceGrants(this.#options.grantsFor?.(runId) ?? [], grantPolicy) : [];
     const grantedPaths = await Promise.all(grants.map(async (grant) => ({
       ...grant,
       directory: await stat(grant.path).then((info) => info.isDirectory(), (error: NodeJS.ErrnoException) => {
@@ -431,7 +441,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
     const readableFolders = await Promise.all(sandboxFoldersWith(folders, "read").map(resolvedWorkspacePath));
     const storageRoot = this.#options.storageRootFor ? await resolvedWorkspacePath(this.#options.storageRootFor(runId)) : undefined;
     const processSandbox = this.#options.processSandboxFor
-      ? await this.#options.processSandboxFor(runId)
+      ? await this.#options.processSandboxFor(runId, unchecked)
       : this.#options.processSandbox;
     const processPolicy = processSandbox && temporary !== undefined
       ? processSandbox.forRun({
@@ -463,7 +473,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
     } : processPolicy;
     return workspaceProcessContext({
       runId,
-      access: { level: fullAccess ? "full" : "isolated", grants },
+      access: { level, grants },
       ...(processPolicy?.rule ? { accessRule: processPolicy.rule } : {}),
       ...(grantPolicy ? { grantPolicy } : {}),
       cwd,
@@ -581,7 +591,7 @@ export class WorkspaceSandboxHost implements SandboxServices {
 
   /** The duration an input asks for itself applies when the caller names none; it only extends the wait for a remote executor. */
   execute(runId: string, operation: string, input: unknown, { caller, ...options }: SandboxExecuteOptions = {}): Promise<unknown> {
-    return this.#caller.run(caller, async () => {
+    return this.#call.run({ caller, checkedLevel: options.checkedLevel }, async () => {
       try {
         const { executor, timed } = await this.#placed(runId, operation, input, options);
         return await executor.execute(runId, operation, input, timed);
@@ -681,16 +691,17 @@ export class WorkspaceSandboxHost implements SandboxServices {
 
   /** A background command stays with the executor that started it, which keeps the calling actor as its starter; the server remembers the executor and observes the end for that actor. */
   async #bashCall(runId: string, definition: AgentToolDefinition, scope: ToolScope, toolCallId: string, input: object): Promise<string> {
+    const clearance = await this.#options.checkToolCall?.(scope, toolCallId, "bash", input);
     const params = Value.Default(definition.parameters, structuredClone(input)) as { run_in_background?: boolean };
     const caller = scope.caller.actorId;
-    const options = { toolCallId, ...(scope.signal ? { signal: scope.signal } : {}) };
+    const options = { toolCallId, ...(clearance ? { checkedLevel: clearance.level } : {}), ...(scope.signal ? { signal: scope.signal } : {}) };
     if (params.run_in_background !== true) return textOf(await this.execute(runId, "bash", params, { ...options, caller }) as ToolOutput);
     const available = new Set(scope.availableFunctions().map((fn) => fn.name));
     const missing = taskToolNames.filter((name) => !available.has(name));
     if (missing.length > 0) throw backgroundToolsMissing(missing);
     try {
       const started = { ...params, startedBy: caller };
-      const { executor, result } = await this.#caller.run(caller, async () => {
+      const { executor, result } = await this.#call.run({ caller, checkedLevel: options.checkedLevel }, async () => {
         const { executor, timed } = await this.#placed(runId, "bash", started, options);
         return { executor, result: await executor.execute(runId, "bash", started, timed) as ToolOutput & { details?: { backgroundTaskId?: unknown } } };
       });
@@ -770,7 +781,8 @@ export class WorkspaceSandboxHost implements SandboxServices {
 
   /** A direct call of the model passes the state it has seen of the file and remembers the new one; a call from TypeScript works without it. */
   async #fileToolCall(runId: string, name: string, scope: ToolScope, toolCallId: string, input: { file_path: string }): Promise<string> {
-    const options = { toolCallId, caller: scope.caller.actorId, ...(scope.signal ? { signal: scope.signal } : {}) };
+    const clearance = await this.#options.checkToolCall?.(scope, toolCallId, name, input);
+    const options = { toolCallId, caller: scope.caller.actorId, ...(clearance ? { checkedLevel: clearance.level } : {}), ...(scope.signal ? { signal: scope.signal } : {}) };
     if (scope.modelContext === undefined) return textOf(await this.execute(runId, name, input, options) as ToolOutput);
     const known = this.#seen.get(runId) ?? new Map<string, SeenFile>();
     this.#seen.set(runId, known);

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "contracts": {
     "ragents.plugins.bootstrap": "e7fbbd16a57fe00ab28cb5645520312774e500fb0898efb52229d5d6c8f5b5de",
     "ragents.runs.list": "85490f582ae94f3bb7b57069fae055a65c6fee562919f29503b8372d60af8d79",
@@ -16,7 +16,7 @@
     "ragents.workspace.clients.contributions": "2022e1412eee224d7767c5544dd0151eab9737e3fceafaf60feccca38f338c67",
     "ragents.workspace.clients.register": "0ab96aa84386a61ac4ceaff85782314e70407c6846d027c8e6666bf3a14fa138",
     "ragents.workspace.clients.unregister": "53a6a81af0cee9f645ca1e75c593bda65a54198960bb7f2a5c5f1e897acf9b2b",
-    "ragents.workspace.client.execute": "9d6bb2561536d2fcae7db2cbb500154c073eeb1e524e3b94c39723c06c548f0e"
+    "ragents.workspace.client.execute": "0c703fdd396e18d3a3ee6c6d05825488008a286230947783867953f67406e2c4"
   },
   "files": {
     "packages/ui/src/run-panel/host-contract.ts": "56686c2b8efdf8c83931258b88c962764e5c6c641b29554dd88136a36f3360d0",

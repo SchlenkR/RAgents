@@ -163,7 +163,14 @@ The `ragents.workspace` section accepts these optional settings.
 - `PROCESS_SANDBOX` and `PROCESS_SANDBOX_NETWORK` control the
   [server process sandbox](../operations.md#server-process-sandbox).
 - `WORKSTATION_ACCESS_DEFAULT` sets the initial access for new runs bound to a workstation
-  folder. It accepts `"isolated"` (default) or `"full"`. Any other value stops server startup.
+  folder. It accepts `"strict"` (default), `"auto"` or `"full"`. Any other value, or `"auto"`
+  without `AUTO_ACCESS_MODEL`, stops server startup.
+- `AUTO_ACCESS_MODEL` names the model that checks the calls of runs with Auto access, as an alias
+  from `MODEL_ALIASES` or as `"<provider>/<model>"` with a provider from `MODEL_PROVIDERS`. Without
+  it nobody can choose that level ([operations.md](../operations.md#auto-access)).
+- `AUTO_ACCESS_LIMITS` sets the two probabilities at which the check stops a call, by default
+  `{ consequential: 0.2, requested: 0.9 }`.
+- `AUTO_ACCESS_ENVIRONMENT` is a list of sentences that tell the check what is shared or live.
 - `RAGENTS_BASH` and `RAGENTS_RG` select Bash and ripgrep on the server.
 - `RAGENTS_BASH_TIMEOUT_SECONDS` sets the default timeout for Bash calls.
 
@@ -1016,13 +1023,13 @@ journals, source code, tools, and general technical views. Language-server views
 With `CHAT_THINKING_VISIBLE: false` in `ragents.product`, the server omits thinking steps
 entirely, even for administrators.
 
-Server workspaces default to "Isolated" for every owner. A profile can set "Full access" as
+Server workspaces default to "Strict" for every owner. A profile can set "Auto" or "Full access" as
 the default for workstation folders. Only the owner can change the access level in the
-composer. The composer hides this control when "Isolated" is the only choice.
-For a workspace on the server, full access requires `*`
-and is forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
-the owner can choose it with any server permissions, but that machine must confirm locally.
-A run with full access is `ownerOnly`; sharing never permits changing its access.
+composer. The composer hides this control when "Strict" is the only choice.
+For a workspace on the server, auto and full access require `*`
+and are forbidden by `ragents.workspace.PROCESS_SANDBOX: "on"`. For a workstation workspace,
+the owner can choose them with any server permissions, but that machine must confirm locally.
+A run with auto or full access is `ownerOnly`; sharing never permits changing its access.
 Only administrators can bind an existing server folder; other users work in a new folder
 per run or on their own workstation.
 <!-- /guide:access -->
@@ -1163,19 +1170,19 @@ arguments, source, results, and reasoning texts. This keeps the current working 
 without revealing technical details. With `CHAT_THINKING_VISIBLE: false`, only tool markers remain.
 
 Settings and the global coordinator keep their own permissions. The changeable start option
-`ragents.workspace.access` stores `"isolated"` or `"full"`. Unless the owner or a template
+`ragents.workspace.access` stores `"strict"`, `"auto"` or `"full"`. Unless the owner or a template
 chooses a level, a new run uses `ragents.workspace.WORKSTATION_ACCESS_DEFAULT` for a
-workstation binding and `"isolated"` for a server binding. The setting defaults to `"isolated"`
+workstation binding and `"strict"` for a server binding. The setting defaults to `"strict"`
 and leaves existing runs unchanged. Stored values of the removed sandbox option are ignored.
-Only the run's owner can change the level, including while it is isolated and shared.
+Only the run's owner can change the level, including while it is strict and shared.
 `accept` enforces this and validates
-full access against the current binding; `describe` reports why it is unavailable. A server
+auto and full access against the current binding; `describe` reports why they are unavailable. A server
 binding requires the owner's `*` and `ragents.workspace.PROCESS_SANDBOX` other than `"on"`;
-`"auto"` and `"off"` permit an explicit full choice. A workstation binding requires ownership,
+`"auto"` and `"off"` permit an explicit choice. A workstation binding requires ownership,
 independently of server permissions, and the workstation's local confirmation; server-side work
-of such a run stays isolated. A changed binding must still permit the stored level when the run
-starts. A full run is `ownerOnly`.
-Full server execution can read the server account's files, other users' runs, environment and
+of such a run stays strict. A changed binding must still permit the stored level when the run
+starts. A run with auto or full access is `ownerOnly`.
+Server execution with auto or full access can read the server account's files, other users' runs, environment and
 memory through other processes, and the network, despite a clean child environment. Embedded and
 multi-user deployments require `"on"` ([operations.md](../operations.md#server-process-sandbox)). Neither sharing nor a
 message from an administrator widens a run's access

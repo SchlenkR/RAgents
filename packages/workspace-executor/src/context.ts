@@ -7,10 +7,15 @@ import type { ResolvedWorkspaceRoot } from "./paths.js";
 import type { WorkspaceGrant, WorkspaceGrantPolicy } from "./grants.js";
 import type { WorkspaceAccessRule } from "./access-rule.js";
 
+/** "strict" holds files and processes to the access rule, "full" lifts it; "auto" lifts it too, because the server checks each call before sending it. */
+export type WorkspaceAccessLevel = "strict" | "auto" | "full";
+
 export interface WorkspaceAccess {
-  readonly level: "isolated" | "full";
+  readonly level: WorkspaceAccessLevel;
   readonly grants?: readonly WorkspaceGrant[];
 }
+
+export const isUnrestricted = (access: WorkspaceAccess | undefined): boolean => access?.level === "auto" || access?.level === "full";
 
 export interface BrowserNetworkPolicy {
   readonly allowedOrigins: readonly string[];
@@ -163,7 +168,7 @@ export const workspaceProcessContext = (options: WorkspaceContextOptions): Works
   return {
     ...(options.accessRule ? { accessRule: options.accessRule } : {}),
     ...(options.externalAgentEnvironment ? { externalAgentEnvironment: options.externalAgentEnvironment } : {}),
-    access: options.access ?? { level: "isolated" },
+    access: options.access ?? { level: "strict" },
     ...(options.grantPolicy ? { grantPolicy: options.grantPolicy } : {}),
     runId: options.runId,
     cwd: options.cwd,
@@ -171,7 +176,7 @@ export const workspaceProcessContext = (options: WorkspaceContextOptions): Works
     home: options.home.home,
     logDirectory: options.logDirectory,
     hostRoot: options.hostRoot,
-    env: options.baseEnvironment === "inherited" && options.access?.level !== "full" ? withoutProcessStartupHooks(environment) : environment,
+    env: options.baseEnvironment === "inherited" && !isUnrestricted(options.access) ? withoutProcessStartupHooks(environment) : environment,
     ...(options.ident === undefined ? {} : { uid: options.ident.uid, gid: options.ident.gid }),
     additionalRoots: additionalRoots.map((root) => root.directory),
     readOnlyRoots: readOnlyRoots.map((root) => root.directory),
