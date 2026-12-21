@@ -514,9 +514,7 @@ override it.
 
 The live test of `ragents.brave-search` (`apps/server/tests/brave-search-live.test.ts`) calls the real
 Brave Search API and runs only with the key in the environment:
-`BRAVE_API_KEY=... PRODUCT_PROFILE=core pnpm test`; without it the three cases are skipped. The live
-test of `ragents.searxng` (`apps/server/tests/searxng-live.test.ts`) does the same against a real
-instance with `json` enabled: `SEARXNG_URL=https://searx.example.org PRODUCT_PROFILE=core pnpm test`.
+`BRAVE_API_KEY=... PRODUCT_PROFILE=core pnpm test`; without it the three cases are skipped.
 
 Checking behavior live: send a message by `POST http://localhost:<port>/rpc` with
 `{"jsonrpc":"2.0","id":1,"method":"ragents.chat.send","params":{"runId":"<uuid>","text":"..."}}`

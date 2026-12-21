@@ -1,6 +1,0 @@
-{
-  "id": "ragents.searxng",
-  "exports": {
-    "server": ["server/functions"]
-  }
-}

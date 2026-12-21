@@ -1,26 +1,5 @@
 # Decisions
 
-## 2026-12-21: A SearXNG plugin offers the web search functions without a commercial API
-
-Chapters `spec/plugins.md` (Web search with SearXNG, Open limits), `spec/profiles.md`, and the
-operations guide.
-
-An operator who runs a SearXNG instance had to choose between no web search and a key for a
-commercial API, and every query left for that provider. `ragents.searxng` offers `web_search` and
-`news_search` with the same input and result shape as `ragents.brave-search`, so prompts, skills,
-and agents need no change, and queries go to the instance the operator names in `SEARXNG_URL`.
-
-The two plugins keep the same function names on purpose, and a profile lists one of them: the tool
-registry already refuses a second owner of `web_search` at the start, with both plugin names in the
-message. No neutral profile lists the new plugin, so, unlike Brave Search, a missing address is a
-hard error instead of a quiet inactive plugin. SearXNG has no result count, no date range and no
-country: `count` cuts the page on the plugin's side and the cut part is counted in `omitted`,
-`freshness` takes only `day`, `week`, `month`, and `year`, and `country` does not exist. An empty
-answer with engines that did not answer is an error, because it cannot be told from a failure; a 403
-tells the operator to enable `json` in `search.formats`, the usual cause. The small text helpers of
-the client exist twice now, because the factory of each plugin must import only the engine and
-`typebox`; a shared module would need a third home that both can import.
-
 ## 2026-12-20: The process list reads start times in one format
 
 Chapter `spec/plugins.md`.

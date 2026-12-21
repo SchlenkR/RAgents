@@ -185,9 +185,7 @@ Plugin list of `core` in order: `ragents.orchestration`, `ragents.workspace`, `r
 `ragents.actor-programs`, `ragents.global-apps`, `ragents.lsp-roslyn`, `ragents.lsp-fsharp`, `ragents.lsp-typescript`,
 `ragents.model-relay`, `ragents.profile-distribution`. `ragents.brave-search` is inactive until
 `BRAVE_API_KEY` is set (`plugins.md`, section Web search); its profile section is optional and absent
-from the neutral files. `ragents.searxng` offers the same functions through a SearXNG instance, needs
-`SEARXNG_URL`, and is listed by none of the three profiles (`plugins.md`, section Web search with
-SearXNG).
+from the neutral files.
 
 The `showcase` profile (product ID `ragents-showcase`, port 4713) is the same setup plus
 `ragents.reference` after `ragents.global-apps`; sign-in, models, and language servers match
