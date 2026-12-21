@@ -41,7 +41,7 @@ export type MaskedToolResult = { toolResultId: string; text: string };
 export type ModelStepBlock =
     | { type: "text"; text?: string; textSignature?: string }
     | { type: "thinking"; thinking?: string; thinkingSignature?: string; redacted?: boolean }
-    | { type: "toolCall"; id: string; name: string; arguments: JsonObject; thoughtSignature?: string };
+    | { type: "toolCall"; id: string; name: string; arguments: JsonObject; thoughtSignature?: string; invalidArguments?: string };
 
 export type ModelStepUsage = {
     input: number;

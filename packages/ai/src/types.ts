@@ -232,6 +232,7 @@ export interface ToolCall {
 	name: string;
 	arguments: Record<string, any>;
 	thoughtSignature?: string; // Google-specific: opaque signature for reusing thought context
+	invalidArguments?: string; // The sent arguments when they are no JSON object; arguments is then empty and the call never runs
 }
 
 export interface Usage {

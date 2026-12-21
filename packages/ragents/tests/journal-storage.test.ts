@@ -43,7 +43,7 @@ test("compact records reconstruct every envelope field without changing inline r
     const record = recordFor({ sha256: "a".repeat(64), bytes: 8000, payloadRefs: { state: "ordinary data" } });
     const line = serializeJournalRecord(record, directory);
     const stored = JSON.parse(line);
-    assert.equal(stored.formatVersion, 20);
+    assert.equal(stored.formatVersion, 21);
     assert.equal(stored.occurredAt, record.events[0]!.occurredAt);
 
     for (const field of ["runId", "commandId", "schemaVersion", "occurredAt", "actorId"])
@@ -53,15 +53,15 @@ test("compact records reconstruct every envelope field without changing inline r
     assert.equal(existsSync(join(directory, "payloads")), false);
 });
 
-test("file formats 7 to 20 are readable, older ones without model context and a newer one are rejected by name", (t) => {
+test("file formats 7 to 21 are readable, older ones without model context and a newer one are rejected by name", (t) => {
     const directory = directoryFor(t);
     const record = recordFor({ value: 1 });
     const stored = JSON.parse(serializeJournalRecord(record, directory));
 
-    assert.equal(stored.formatVersion, 20);
-    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
+    assert.equal(stored.formatVersion, 21);
+    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
         assert.deepEqual(parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`), record);
-    for (const version of [4, 5, 6, 21]) {
+    for (const version of [4, 5, 6, 22]) {
         const hint = version < 7 ? " Journals before format 7 hold no model context and are not migrated." : "";
         assert.throws(
             () => parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`),
@@ -103,6 +103,23 @@ test("runtime errors and failed interruptions need format 20, older lines keep t
     }
     assert.throws(() => read(20, "runtime.output.recorded", { ...output, isError: "true" }), /boolean/);
     assert.throws(() => read(20, "model.output.completed", { ...output, isError: true }));
+});
+
+test("tool calls with invalid arguments need format 21, older steps keep their original payload", (t) => {
+    const directory = directoryFor(t);
+    const stored = JSON.parse(serializeJournalRecord(recordFor({}), directory));
+    const read = (formatVersion: number, content: object[]) => parseJournalRecord(JSON.stringify({
+        ...stored, formatVersion, events: [{ ...stored.events[0], type: "model.step.completed", payload: { ...step, content } }],
+    }), directory, "line").events[0]!.payload;
+    const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
+    const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost };
+    const step = { turnId: "turn-1", api: "openai-completions", provider: "acme", model: "acme/model", usage, stopReason: "toolUse", timestamp: 1 };
+    const call = { type: "toolCall", id: "call-1", name: "write", arguments: {} };
+    const broken = { ...call, invalidArguments: '{"path": "notes.md' };
+    assert.deepEqual(read(20, [call]), { ...step, content: [call] });
+    assert.throws(() => read(20, [broken]), /invalidArguments requires journal format 21/);
+    assert.deepEqual(read(21, [broken]), { ...step, content: [broken] });
+    assert.throws(() => read(21, [{ ...call, invalidArguments: 1 }]), /invalidArguments/);
 });
 
 test("context masking decodes only from format 19 and needs exact masks", (t) => {

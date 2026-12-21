@@ -6,6 +6,8 @@
 import {
 	type AssistantMessage,
 	type Context,
+	type MalformedToolCall,
+	malformedToolCallOf,
 	streamSimple,
 	type ToolResultMessage,
 	validateToolArguments,
@@ -29,6 +31,43 @@ export const EMPTY_RESPONSE_NUDGE =
 
 /** Error message of the assistant message that ends the loop after the nudge stayed unanswered. */
 export const EMPTY_RESPONSE_FAILURE = "The model returned an empty response twice.";
+
+/** Consecutive responses with a malformed tool call after which the loop ends instead of asking for the calls again. */
+export const MALFORMED_TOOL_CALL_LIMIT = 3;
+
+/** Error message of the assistant message that ends the loop after repeated malformed tool calls. */
+export const MALFORMED_TOOL_CALL_FAILURE = `The model sent malformed tool calls ${MALFORMED_TOOL_CALL_LIMIT} times in a row. Send another message to try again.`;
+
+const loopNotes = new WeakSet<object>();
+
+/** Whether a user message is a note of the loop itself, such as the nudge after an empty response; no input explains it. */
+export const isLoopNote = (message: AgentMessage): boolean => loopNotes.has(message);
+
+function loopNote(content: string): AgentMessage {
+	const note: AgentMessage = { role: "user", content, timestamp: Date.now() };
+	loopNotes.add(note);
+	return note;
+}
+
+/** The note after a response that a server rejected for a malformed tool call; none of its tool calls ran. */
+function malformedToolCallNote({ reason, toolName }: MalformedToolCall): string {
+	const call = toolName ? `the ${toolName} call` : "a tool call";
+	const fault = reason === "incomplete" ? "were cut off" : "were not valid JSON";
+	return `Your last response was discarded because the arguments of ${call} ${fault}. None of its tool calls ran. Send them again with complete, valid JSON arguments.`;
+}
+
+/** A response that a server rejected for a malformed tool call, or one with a tool call whose arguments are no JSON object. */
+function hasMalformedToolCall(message: AssistantMessage): boolean {
+	if (message.stopReason === "error") return malformedToolCallOf(message) !== undefined;
+	return (message.stopReason === "toolUse" || message.stopReason === "stop")
+		&& message.content.some((c) => c.type === "toolCall" && c.invalidArguments !== undefined);
+}
+
+function failMalformedToolCall(message: AssistantMessage, failOnMalformed: boolean): AssistantMessage {
+	return failOnMalformed && hasMalformedToolCall(message)
+		? { ...message, stopReason: "error", errorMessage: MALFORMED_TOOL_CALL_FAILURE }
+		: message;
+}
 
 function isEmptyResponse(message: AssistantMessage): boolean {
 	return (
@@ -108,6 +147,7 @@ async function runLoop(
 	let config = initialConfig;
 	let firstTurn = true;
 	let emptyStreak = 0;
+	let malformedStreak = 0;
 	let hasMoreToolCalls = true;
 	let pendingMessages: AgentMessage[] = (await config.getSteeringMessages?.()) || [];
 
@@ -130,10 +170,17 @@ async function runLoop(
 		}
 
 		// Stream assistant response
-		const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFn, emptyStreak > 0);
+		const failOnEmpty = emptyStreak > 0;
+		const failOnMalformed = malformedStreak + 1 >= MALFORMED_TOOL_CALL_LIMIT;
+		const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFn,
+			(response) => failMalformedToolCall(failEmptyResponse(response, failOnEmpty), failOnMalformed));
 		newMessages.push(message);
+		malformedStreak = hasMalformedToolCall(message) ? malformedStreak + 1 : 0;
+		const rejectedToolCall = message.stopReason === "error" && malformedStreak < MALFORMED_TOOL_CALL_LIMIT
+			? malformedToolCallOf(message)
+			: undefined;
 
-		if (message.stopReason === "error" || message.stopReason === "aborted") {
+		if ((message.stopReason === "error" && !rejectedToolCall) || message.stopReason === "aborted") {
 			await emit({ type: "turn_end", message, toolResults: [] });
 			await emit({ type: "agent_end", messages: newMessages });
 			return;
@@ -141,8 +188,8 @@ async function runLoop(
 
 		emptyStreak = isEmptyResponse(message) ? emptyStreak + 1 : 0;
 
-		// Check for tool calls
-		const toolCalls = message.content.filter((c) => c.type === "toolCall");
+		// Check for tool calls; a rejected response runs none of them
+		const toolCalls = rejectedToolCall ? [] : message.content.filter((c) => c.type === "toolCall");
 
 		const toolResults: ToolResultMessage[] = [];
 		hasMoreToolCalls = false;
@@ -200,7 +247,10 @@ async function runLoop(
 
 		pendingMessages = (await config.getSteeringMessages?.()) || [];
 		if (emptyStreak > 0) {
-			pendingMessages.push({ role: "user", content: EMPTY_RESPONSE_NUDGE, timestamp: Date.now() });
+			pendingMessages.push(loopNote(EMPTY_RESPONSE_NUDGE));
+		}
+		if (rejectedToolCall) {
+			pendingMessages.push(loopNote(malformedToolCallNote(rejectedToolCall)));
 		}
 	}
 
@@ -239,7 +289,7 @@ async function streamAssistantResponse(
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
 	streamFn: StreamFn | undefined,
-	failOnEmpty: boolean,
+	finish: (message: AssistantMessage) => AssistantMessage,
 ): Promise<AssistantMessage> {
 	// Apply context transform if configured (AgentMessage[] → AgentMessage[])
 	let messages = context.messages;
@@ -311,7 +361,7 @@ async function streamAssistantResponse(
 
 			case "done":
 			case "error": {
-				const finalMessage = failEmptyResponse(await response.result(), failOnEmpty);
+				const finalMessage = finish(await response.result());
 				if (addedPartial) {
 					context.messages[context.messages.length - 1] = finalMessage;
 				} else {
@@ -326,7 +376,7 @@ async function streamAssistantResponse(
 		}
 	}
 
-	const finalMessage = failEmptyResponse(await response.result(), failOnEmpty);
+	const finalMessage = finish(await response.result());
 	if (addedPartial) {
 		context.messages[context.messages.length - 1] = finalMessage;
 	} else {
@@ -579,6 +629,16 @@ async function prepareToolCall(
 			return {
 				kind: "immediate",
 				result: createErrorToolResult(config.formatUnknownToolError?.(toolCall.name) ?? `Tool ${toolCall.name} not found`),
+				isError: true,
+			};
+		}
+
+		if (toolCall.invalidArguments !== undefined) {
+			return {
+				kind: "immediate",
+				result: createErrorToolResult(
+					`Tool call "${toolCall.name}" was not executed: its arguments are not a valid JSON object. Send the call again with complete JSON arguments.`,
+				),
 				isError: true,
 			};
 		}

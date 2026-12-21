@@ -426,18 +426,23 @@ test("a rejected relay call names the relay address before status and body", asy
 	assert.equal(plain.errorMessage?.startsWith("Relay"), false);
 });
 
-test("a single tool chunk retains repairable JSON arguments", async (t) => {
-	t.mock.method(globalThis, "fetch", async () => response([
-		chunk({ tool_calls: [{ index: 0, id: "call-repair", type: "function", function: { name: "echo", arguments: '{"text":"Hello"' } }] }),
-		chunk({}, "tool_calls"),
-	]));
-	const { events, result } = await collect(stream(model, context, { apiKey: "test-only" }));
-	assert.equal(result.errorMessage, undefined);
-	assert.equal(result.stopReason, "toolUse");
-	assert.deepEqual(result.content.find((part) => part.type === "toolCall")?.arguments, { text: "Hello" });
-	const ended = events.find((event) => event.type === "toolcall_end");
-	assert.ok(ended?.type === "toolcall_end");
-	assert.deepEqual(ended.toolCall.arguments, { text: "Hello" });
+test("a single tool chunk repairs raw control characters, but arguments that are no complete JSON object stay invalid", async (t) => {
+	for (const [sent, expected] of [
+		['{"text":"Hello\nworld"}', { arguments: { text: "Hello\nworld" } }],
+		['{"text":"Hello"', { arguments: {}, invalidArguments: '{"text":"Hello"' }],
+	] as const) {
+		t.mock.method(globalThis, "fetch", async () => response([
+			chunk({ tool_calls: [{ index: 0, id: "call-repair", type: "function", function: { name: "echo", arguments: sent } }] }),
+			chunk({}, "tool_calls"),
+		]));
+		const { events, result } = await collect(stream(model, context, { apiKey: "test-only" }));
+		assert.equal(result.errorMessage, undefined);
+		assert.equal(result.stopReason, "toolUse");
+		assert.deepEqual(result.content.find((part) => part.type === "toolCall"), { type: "toolCall", id: "call-repair", name: "echo", ...expected });
+		const ended = events.find((event) => event.type === "toolcall_end");
+		assert.ok(ended?.type === "toolcall_end");
+		assert.deepEqual(ended.toolCall.arguments, expected.arguments);
+	}
 });
 
 test("a complete tool call followed by DONE without finish_reason remains a failed stream", async (t) => {

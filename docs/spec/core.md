@@ -166,7 +166,7 @@ checks that the workspace is accessible there. A timeout or missing workspace fa
 visibly; the host never substitutes a server folder. The wait observes cancellation.
 <!-- /guide:runtime -->
 
-### Empty responses, tool calls, and toolset
+### Empty responses, malformed tool calls, and toolset
 
 A model response without text and without a tool call (only reasoning, stop reason `stop`) does not
 end the turn: the agent loop nudges exactly once with the user message "Your response contained
@@ -175,6 +175,26 @@ response is empty as well, the turn ends as `failed` with the cause "The model r
 response twice." as runtime output and reason in `turn.finished`, not as `completed`. A response
 with text or a tool call resets the count; each completed step also resets the turn's inactivity
 limit.
+
+A tool call whose arguments are no JSON object never runs. The adapter repairs raw control
+characters and invalid escapes in strings, but it never completes a cut-off object; it keeps the
+sent text in the call's `invalidArguments` and leaves `arguments` empty. The call gets the error
+result "Tool call "<name>" was not executed: its arguments are not a valid JSON object. Send the
+call again with complete JSON arguments.", the other calls of the step run, and the turn continues.
+An OpenAI-compatible server can also reject the whole response because it could not parse a tool
+call: as an error in the stream, possibly after it already delivered other complete calls, or as an
+error body, each with the code `invalid_tool_call` (not valid JSON) or `incomplete_tool_call` (cut
+off). The adapter marks such a response with the diagnostic `malformed-tool-call` (`reason`, and
+`toolName` when the streamed arguments of a call show the broken one). Its step stays in the
+journal as an error and none of its calls run, also not the delivered ones; instead of a provider
+retry, the loop asks again with a note that names the tool when known: "Your last response was
+discarded because the arguments of a tool call were not valid JSON. None of its tool calls ran.
+Send them again with complete, valid JSON arguments." (with "were cut off" for `incomplete`). Calls
+that ran in earlier steps keep their results and do not run again. Three responses in a row with a
+malformed tool call (`MALFORMED_TOOL_CALL_LIMIT` in `packages/agent/src/loop/agent-loop.ts`) end the
+turn as `failed` with "The model sent malformed tool calls 3 times in a row. Send another message to
+try again."; the third response becomes an error step and none of its calls run. A response without
+a malformed tool call resets the count.
 
 The run view projects tool calls per turn as compact `toolCalls`: identifier, name, status, and
 start/end time. The existing start, result, and error events update them. If a turn ends with calls
@@ -315,19 +335,19 @@ to the completed turn. The binding payloads are in `domain/events.ts`.
 
 - `model.input.presented`: a user message exactly as it went to the model, at its position between
   the model steps: the input that starts the turn, every input taken over through steering
-  (`inputId`), and the loop's nudge after an empty response (`inputId` `null`). The text is
-  rendered, with the orientation before it, the header line of delivered events, and embedded text
-  attachments; preloaded skills follow as a second text part. Images, videos,
-  and PDFs are stored as the SHA-256 of their bytes under `artifacts/` (`{ type, mimeType, hash }`,
-  files with `filename`), never as Base64.
+  (`inputId`), and the loop's notes after an empty response or a rejected tool call (`inputId`
+  `null`). The text is rendered, with the orientation before it, the header line of delivered
+  events, and embedded text attachments; preloaded skills follow as a second text part. Images,
+  videos, and PDFs are stored as the SHA-256 of their bytes under `artifacts/`
+  (`{ type, mimeType, hash }`, files with `filename`), never as Base64.
 - `model.step.completed`: the complete assistant message of a model step, unabridged, with text,
-  thinking (signatures, `redacted`), and tool call blocks (`thoughtSignature`), plus `api`,
-  `provider`, `model`, `usage`, `stopReason`, `errorMessage`, and the provider's timestamp. It is in
-  one command with the observation events: before it, one `model.reasoning.completed` per non-empty
-  thinking block and one `model.output.completed` per non-empty text block, in block order and
-  unabridged; the step itself does not repeat this text, and a block without its own text field
-  takes the next text of its kind from its command. A step that the provider ends with an error is
-  written, an aborted one never.
+  thinking (signatures, `redacted`), and tool call blocks (`thoughtSignature`, `invalidArguments`),
+  plus `api`, `provider`, `model`, `usage`, `stopReason`, `errorMessage`, `diagnostics`, and the
+  provider's timestamp. It is in one command with the observation events: before it, one
+  `model.reasoning.completed` per non-empty thinking block and one `model.output.completed` per
+  non-empty text block, in block order and unabridged; the step itself does not repeat this text,
+  and a block without its own text field takes the next text of its kind from its command. A step
+  that the provider ends with an error is written, an aborted one never.
 - `model.tool-result.presented`: the original result of a tool call, after replacement by
   `afterToolCall` and before the bounded projection, with `isError`, images as a hash. If it is exactly the text of the
   `tool.call.completed` (output as text or JSON) or `tool.call.failed` of the same call, `content`
@@ -377,10 +397,12 @@ results, the entries from the first kept one, and everything after
 actor's log, including inherited context, and become independent user messages with their source
 and a historical-snapshot notice. The same host result limit applies to their text and image
 parts; the archived original stays unchanged. An archived tool
-result never appears without its call as an orphan tool message. The rules for steps with an error
-or abort, for tool calls without a result (a synthetic error result), and for replaying reasoning
-with the same model stay in `packages/ai/src/api/transform-messages.ts`. Model choice and thinking
-level are not context: every step names its model itself. The runtime adds to what the projection
+result never appears without its call as an orphan tool message. The calls of a step that ended
+with an error never ran; they stay without a result, also when the turn fails or is interrupted.
+The rules for steps with an error or abort, for tool calls without a result (a synthetic error
+result), and for replaying reasoning with the same model stay in
+`packages/ai/src/api/transform-messages.ts`. Model choice and thinking level are not context:
+every step names its model itself. The runtime adds to what the projection
 delivers per request only the notes of the hooks (`AgentTurn` in `drivers/agent-turn.ts`).
 
 A tool result with `newestOnly` counts only until the same actor gets a newer result with the
@@ -463,12 +485,13 @@ through the separate decision described under External runtimes.
 Every tool call of the model is in the journal, including one that fails before it starts: if the
 tool is missing at the call, the refresh of the tools fails, or the input does not match,
 `TurnToolset.invoke` writes start and error after the fact, and the model gets the error result.
-The turn continues. The identifier of a call is unique in the model context: if a model names an
-identifier already used, the call gets the suffix `-2`, `-3`, and so on before its execution and
-before the journal. If the agent loop itself fails, for example when refreshing the tools between
-two steps, the turn ends with that error; the loop's replacement message (`isRunFailure`) is not a
-model step and does not go into the journal. After a cancellation during the wait for a retry or
-during a compaction, the runtime reports no failed compaction.
+A call whose arguments are no JSON object reaches no tool; the turn records it with the input `{}`
+and its error result. The turn continues. The identifier of a call is unique in the model context:
+if a model names an identifier already used, the call gets the suffix `-2`, `-3`, and so on before
+its execution and before the journal. If the agent loop itself fails, for example when refreshing
+the tools between two steps, the turn ends with that error; the loop's replacement message
+(`isRunFailure`) is not a model step and does not go into the journal. After a cancellation during
+the wait for a retry or during a compaction, the runtime reports no failed compaction.
 
 An ActorInput starts at most one turn. Further inputs to an agent with a running turn come into
 that turn as steering: the agent loop queries its steering source (`Agent.steeringSource`) before
@@ -528,7 +551,9 @@ error step stays in the journal, and the model does not see it. The time limit o
 request is an idle timeout of ten minutes (`providerRequest.timeoutMs` in
 `packages/agent/src/core/agent-settings.ts`): every received chunk, reasoning included, restarts
 it, so a response that keeps streaming never expires; a request silent for the whole time ends as
-a retryable `Timeout` error.
+a retryable `Timeout` error. A response that a server rejects for a malformed tool call is no
+provider retry; the loop asks the model again (section Empty responses, malformed tool calls, and
+toolset).
 
 Compaction happens on the projection, with the values of the model that runs the turn
 (`Model.compaction`, type `ModelCompaction` in `packages/ai/src/types.ts`, evaluated by
@@ -1654,7 +1679,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 20 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 21 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1697,7 +1722,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 20 and reads formats 7 to 20, all with internal event schema 3. Format
+The journal writes file format 21 and reads formats 7 to 21, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1713,11 +1738,14 @@ run). Format 17 adds instruction fingerprints on model inputs, steps and compact
 and the reason for an instruction-change checkpoint (section Retries and compaction). Format 18
 adds `newestOnly` on `model.tool-result.presented` (section Projection), format 19 the event
 `context.masked` (section Retries and compaction). Format 20 permits `isError` on
-`runtime.output.recorded` and `cause: "error"` on `turn.interrupted` or `actor.stopped`. The reader normalizes legacy pause events to `run.stopped` and `run.continued` and maps
-the legacy restart-recovery outcome `paused` to `stopped`, without rewriting files. Legacy
+`runtime.output.recorded` and `cause: "error"` on `turn.interrupted` or `actor.stopped`, format 21
+`invalidArguments` on the tool call blocks of `model.step.completed` (section Empty responses,
+malformed tool calls, and toolset). The reader normalizes legacy pause events to `run.stopped` and
+`run.continued` and maps the legacy restart-recovery outcome `paused` to `stopped`, without
+rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 20 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 21 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken
@@ -1874,3 +1902,7 @@ at the next tool call.
 9. A masked tool result stays masked. If its actor later loses `context_recall`, through a
    changed tool list or a profile without `ragents.compaction`, the model still sees the stub
    and can no longer restore the original; the journal, the chat, and the event API keep it.
+10. Only the error codes `invalid_tool_call` and `incomplete_tool_call` mark a response that a
+    server rejected for a malformed tool call. A server that reports this otherwise ends the turn
+    with its error or goes through the provider retry, and a server that silently drops a broken
+    call cannot be told apart from a response without it.

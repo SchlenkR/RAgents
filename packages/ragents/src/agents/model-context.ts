@@ -128,7 +128,7 @@ class ActorContextLog {
 
             case "model.step.completed":
                 for (const block of event.payload.content)
-                    if (block.type === "toolCall")
+                    if (block.type === "toolCall" && event.payload.stopReason !== "error")
                         this.#pendingTools.set(`${event.payload.turnId}\0${block.id}`, { turnId: event.payload.turnId, id: block.id, name: block.name, ...fingerprintOf(event.payload) });
                 this.entries.push({ kind: "message", id: event.eventId, ...fingerprintOf(event.payload), message: assistantMessageOf(event, this.#observedByCommand.get(event.commandId) ?? []) });
                 this.#observedByCommand.delete(event.commandId);

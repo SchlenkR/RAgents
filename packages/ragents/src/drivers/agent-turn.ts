@@ -17,11 +17,11 @@ import {
     contextMessages,
     contextToolResults,
     convertToLlm,
-    EMPTY_RESPONSE_NUDGE,
     effectiveCompactionThreshold,
     estimateContextUsage,
     estimateTokens,
     formatSkillsForPrompt,
+    isLoopNote,
     isRunFailure,
     type ModelRuntime,
     modelOutputReserve,
@@ -667,8 +667,8 @@ export class AgentTurn {
         if (message.role === "user") {
             const inputId = this.#inputIds.get(message);
 
-            if (inputId === undefined && message.content !== EMPTY_RESPONSE_NUDGE)
-                throw new Error("The agent loop added a user message that no input and no nudge explains.");
+            if (inputId === undefined && !isLoopNote(message))
+                throw new Error("The agent loop added a user message that no input and no note of the loop explains.");
 
             request.recordContext({ kind: "input", inputId: inputId ?? null, content: message.content, instructionFingerprint: this.#instructionFingerprint });
             return;

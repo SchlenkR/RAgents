@@ -61,7 +61,7 @@ export {
 	type AgentMessage,
 	type AgentTool,
 	type AgentToolResult,
-	EMPTY_RESPONSE_NUDGE,
+	isLoopNote,
 	isRunFailure,
 	type ThinkingLevel,
 } from "./loop/index.ts";

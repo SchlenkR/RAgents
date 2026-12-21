@@ -1,9 +1,10 @@
 import { jsonSchema, streamText, stepCountIs, type LanguageModelUsage, type ModelMessage, type ProviderMetadata } from "ai";
 import { calculateCost, clampThinkingLevel } from "../models.ts";
 import type { AssistantMessage, Context, Model, SimpleStreamOptions, StreamFunction, StreamOptions, ToolCall } from "../types.ts";
+import { malformedToolCallDiagnostic, type MalformedToolCall } from "../utils/diagnostics.ts";
 import { formatProviderError, normalizeProviderError } from "../utils/error-body.ts";
 import { AssistantMessageEventStream } from "../utils/event-stream.ts";
-import { parseStreamingJson } from "../utils/json-parse.ts";
+import { parseStreamingJson, toolCallArgumentsOf } from "../utils/json-parse.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { convertMessages } from "./ai-sdk-messages.ts";
 import { createChatModel } from "./ai-sdk-transport.ts";
@@ -36,6 +37,9 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 	const signal = options?.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	let idleExpired = false;
+	const argumentsById = new Map<string, string>();
+	const rawTools = new Map<number, { id?: string; name?: string; input: string }>();
+	const sentArguments = (id: string) => [...rawTools.values()].find((tool) => tool.id === id)?.input ?? argumentsById.get(id) ?? "";
 	const restartIdleTimer = () => {
 		clearTimeout(idleTimer);
 		if (options?.timeoutMs === undefined) return;
@@ -84,8 +88,6 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 			providerOptions: useModelSuffix ? {} : providerOptionsOf(model, context, reasoning, sessionId),
 		});
 		const indices = new Map<string, number>();
-		const argumentsById = new Map<string, string>();
-		const rawTools = new Map<number, { id?: string; name?: string; input: string }>();
 		let rawThinkingIndex: number | undefined;
 		let hasFinishReason = false;
 		let finished = false;
@@ -184,8 +186,7 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 				case "tool-call": {
 					const contentIndex = requireIndex(indices, part.toolCallId);
 					const toolCall = output.content[contentIndex] as ToolCall;
-					const rawTool = [...rawTools.values()].find((tool) => tool.id === part.toolCallId);
-					if (rawTool) toolCall.arguments = parseStreamingJson(rawTool.input);
+					Object.assign(toolCall, toolCallArgumentsOf(sentArguments(part.toolCallId)));
 					const details = reasoningDetails(part.providerMetadata);
 					if (details) toolCall.thoughtSignature = JSON.stringify(details);
 					events.push({ type: "toolcall_end", contentIndex, toolCall, partial: output });
@@ -241,11 +242,30 @@ async function runStream(model: Model<"openai-completions">, context: Context, o
 		output.stopReason = options?.signal?.aborted ? "aborted" : "error";
 		const failure = idleExpired ? new Error(`Timeout: no data from the provider for ${options?.timeoutMs} ms`) : error;
 		output.errorMessage = formatProviderError(normalizeProviderError(failure), model.provider === "relay" ? `Relay ${model.baseUrl}` : undefined);
+		const code = errorCodeOf(failure);
+		const reason = output.stopReason === "error" ? TOOL_CALL_ERROR_CODES.get(code as string) : undefined;
+		if (reason) {
+			const broken = output.content.find((block): block is ToolCall => block.type === "toolCall" && toolCallArgumentsOf(sentArguments(block.id)).invalidArguments !== undefined);
+			const message = failure instanceof Error ? failure.message : output.errorMessage;
+			output.diagnostics = [malformedToolCallDiagnostic({ reason, ...(broken ? { toolName: broken.name } : {}) }, { message, code: code as string })];
+		}
 		events.push({ type: "error", reason: output.stopReason, error: output });
 	} finally {
 		clearTimeout(idleTimer);
 		events.end();
 	}
+}
+
+/** Error codes with which a server rejects a response for a tool call whose arguments it could not parse or that was cut off. */
+const TOOL_CALL_ERROR_CODES: ReadonlyMap<string, MalformedToolCall["reason"]> = new Map([
+	["invalid_tool_call", "invalid"],
+	["incomplete_tool_call", "incomplete"],
+]);
+
+/** The code of an error event in the stream, or of the error body of a rejected request. */
+function errorCodeOf(error: unknown): unknown {
+	const value = error as { code?: unknown; data?: { error?: { code?: unknown } } } | null | undefined;
+	return value?.code ?? value?.data?.error?.code;
 }
 
 function requireIndex(indices: Map<string, number>, id: string): number {

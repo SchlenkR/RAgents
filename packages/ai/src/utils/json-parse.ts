@@ -1,4 +1,5 @@
 import { parse as partialParse } from "partial-json";
+import type { ToolCall } from "../types.ts";
 
 const VALID_JSON_ESCAPES = new Set(['"', "\\", "/", "b", "f", "n", "r", "t", "u"]);
 
@@ -91,6 +92,22 @@ export function parseJsonWithRepair<T>(json: string): T {
 			return JSON.parse(repairedJson) as T;
 		}
 		throw error;
+	}
+}
+
+/** The complete arguments of a tool call: an empty text is no arguments, a text that is no JSON object stays as invalid arguments. */
+export function toolCallArgumentsOf(text: string): Pick<ToolCall, "arguments" | "invalidArguments"> {
+	if (text.trim() === "") {
+		return { arguments: {} };
+	}
+
+	try {
+		const value = parseJsonWithRepair<unknown>(text);
+		return value !== null && typeof value === "object" && !Array.isArray(value)
+			? { arguments: value as Record<string, any> }
+			: { arguments: {}, invalidArguments: text };
+	} catch {
+		return { arguments: {}, invalidArguments: text };
 	}
 }
 

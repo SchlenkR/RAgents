@@ -280,12 +280,13 @@ const modelStepBlockOf = (value: unknown, path: string) => {
     if (candidate.type !== "toolCall")
         fail(`${path}.type`, "must be text, thinking or toolCall");
 
-    const block = exactObject(value, path, ["type", "id", "name", "arguments"], ["thoughtSignature"]);
+    const block = exactObject(value, path, ["type", "id", "name", "arguments"], ["thoughtSignature", "invalidArguments"]);
     nonEmptyStringOf(block.id, `${path}.id`);
     stringOf(block.name, `${path}.name`);
     objectOf(block.arguments, `${path}.arguments`);
     assertJsonValue(block.arguments, `${path}.arguments`);
     optionalStringOf(block, "thoughtSignature", path);
+    optionalStringOf(block, "invalidArguments", path);
 };
 
 const modelStepUsageOf = (value: unknown, path: string) => {

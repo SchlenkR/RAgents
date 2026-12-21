@@ -1,5 +1,34 @@
 # Decisions
 
+## 2026-12-21: A malformed tool call costs one more model step, not the turn
+
+Chapter `spec/core.md` (Empty responses, malformed tool calls, and toolset, What goes into the
+journal, Projection, Retries and compaction, File format, write boundaries, and replay, Open
+limits).
+
+An OpenAI-compatible server that cannot parse a tool call can end the response with an error code
+`invalid_tool_call` or `incomplete_tool_call`, sometimes after it already streamed other calls of the
+same response. RAgents took that as a plain provider error: no retry, the turn failed, and the chat
+showed the server's raw text. The adapter now marks such a response with the diagnostic
+`malformed-tool-call`, and the loop answers it with a note to the model instead of ending the turn.
+None of the response's calls run, also not the delivered ones: the server asks for exactly that,
+and running only part of a response the model will send again would run those calls twice. The step
+stays in the journal as an error, so its calls keep no result and never appear in a later request.
+
+The adapter no longer completes cut-off arguments either. It used to fill in a missing brace and run
+the call with whatever the cut left, and arguments such as `null` passed as no object and broke the
+journal's step validation, which ended the turn. Arguments that are no JSON object now stay in
+`invalidArguments`, and the call gets an error result while the other calls of the step run.
+Older versions check tool call blocks with fixed keys and would reject such a step, so the journal
+format rises to 21. The record of the `ragents.runs.events` contract is refreshed with
+`EXTENSION_API_VERSION` unchanged at 4: the extension only takes the channel as a signal to reload
+and never reads the step.
+
+Both kinds count toward one limit of three responses in a row; then the turn fails with a short text
+that says what to do. A provider retry would have resent the same request and repeated the same
+calls, and a per-call error result for a rejected response would have answered calls the server
+never delivered.
+
 ## 2026-12-21: Workstations fetch released hosts as standalone archives, without Node or npm
 
 Chapters `spec/plugins.md` (bootstrap `hostPackage`, VS Code extension, Contributions to the
