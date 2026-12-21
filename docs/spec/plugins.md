@@ -6275,7 +6275,8 @@ right) returns the archive; a different version is 404. The counterpart is `rage
 
 `ragents.brave-search` gives agents `web_search` and `news_search` over the Brave Search API. It has
 no web half, no state, and no prompt chapter; the function descriptions carry the guidance, and
-nothing of it is stored in the run beyond the tool calls.
+nothing of it is stored in the run beyond the tool calls. A SearXNG instance serves the same
+functions without an API key, see "Web search with SearXNG" below.
 
 Configuration lives in the plugin section, all keys are environment keys:
 
@@ -6345,6 +6346,85 @@ created. The file is the plugin's declared server export (`server/functions`), i
 build tool, and host API), so the path exists in every installed `@schlenkr/ragents`. The tests
 `apps/server/tests/brave-search.test.ts` (fake `fetch`, profile composition) and, only with
 `BRAVE_API_KEY` set, `brave-search-live.test.ts` check the contract.
+
+## Web search with SearXNG
+
+`ragents.searxng` gives agents the same two functions, `web_search` and `news_search`, over a SearXNG
+instance that the operator runs or trusts, so queries go to a server of the operator's choice
+instead of a commercial API. It has no web half, no state, and no prompt chapter. No neutral
+profile lists it. A profile lists either this plugin or `ragents.brave-search`: both offer the same
+function names, and the start fails with `already declared by` when both are active.
+
+Configuration lives in the plugin section, all keys are environment keys:
+
+- `SEARXNG_URL`: required, the root of the instance as an http or https address, such as
+  `https://searx.example.org` or `http://localhost:8080`. A path prefix stays, a trailing slash goes,
+  and the plugin adds `/search`. A user name, password, query, or fragment in it is refused. Without
+  the key the start fails with its name, because no neutral profile lists the plugin for everyone.
+- `SEARXNG_AUTHORIZATION` (secret, so `env("NAME")` in the profile file): optional value of an
+  `Authorization` header, such as `Bearer <token>` or `Basic <base64>`, for an instance behind a
+  proxy that checks it. Model-code child processes, snippets, and workspace commands never receive it.
+- `SEARXNG_LANGUAGE`: default language (such as `de`, `en-GB`, or `all`); without it the instance
+  decides. A call can override it.
+- `SEARXNG_SAFESEARCH`: `off`, `moderate`, or `strict`; without it the instance's own setting applies.
+- `SEARXNG_TIMEOUT_SECONDS`: positive, default 15.
+
+A wrong value stops the start with the key's name:
+
+```ts
+"ragents.searxng": {
+  SEARXNG_URL: "https://searx.example.org",
+  SEARXNG_AUTHORIZATION: env("SEARXNG_TOKEN"),
+  SEARXNG_LANGUAGE: "de",
+},
+```
+
+The instance must offer the JSON format: `json` in `search.formats` of its `settings.yml`. With the
+bot limiter enabled, the server's address must pass it as well.
+
+**Functions.** `web_search` asks the category `general` and takes `query` (1 to 400 characters),
+`count` (1 to 20, default 8), `offset` (page 0 to 9, sent as `pageno` plus one), `freshness` (`day`,
+`week`, `month`, or `year`, sent as `time_range`; SearXNG filters by age and knows no date range), and
+`language`. `news_search` takes the same and asks the category `news`. SearXNG has no result count in
+its API: a page holds from ten to several dozen matches, the plugin returns the first `count` of them
+and counts the rest in `omitted`, so an agent raises `count` before it asks for the next page. Both are
+native tools, available in every turn the plugin is active.
+
+**Result.** `{ notice, results, omitted? }`. A result is `title` (at most 160 characters), `url` (http
+or https only), `snippet` (the engine's excerpt, at most 300), `age` (the publication day as
+`YYYY-MM-DD` when the engine reports one, which many do not), and for news `source` (the host of the
+address without `www.`). The call does not repeat its input. Everything else SearXNG sends (answers,
+infoboxes, suggestions, corrections, thumbnails, scores, engine names) is dropped; the plugin decodes
+entities and removes tags that remain. The serialized results stay within 8000 characters; matches
+that no longer fit are counted in `omitted`. `notice` states that the content is untrusted, as do both
+function descriptions.
+
+**Errors** name the instance's address and the next step and never contain the authorization. The class
+`SearxngError` has a `kind`: `request` (invalid input, checked before any request, or an HTTP 4xx
+other than the cases below, among them 404 for a base URL that includes `/search`), `auth` (HTTP 401),
+`format` (HTTP 403: the instance does not offer `json`, or a proxy or the bot limiter refuses the
+client; the message says to enable `json` in `settings.yml`), `rate-limit` (HTTP 429, with
+`retryAfterSeconds` from `Retry-After` when sent), `unavailable` (HTTP 5xx), `network`, `timeout`, and
+`response` (an answer that is not JSON or has no results list, as from a login page or another
+service), and `engines`: an answer without matches while `unresponsive_engines` names engines that
+did not answer, because such an empty list cannot be told from a failure; the message lists the
+first five with their reason. An answer with matches does not report engines that failed. There is no
+automatic retry. A cancellation of the call passes through unchanged.
+
+**Use as a library.** A host that embeds the engine imports the factory from the package, as for
+Brave Search:
+
+```ts
+import { searxngFunctions } from "@schlenkr/ragents/plugins/ragents.searxng/server/functions.ts";
+
+const functions = searxngFunctions({ baseUrl: "https://searx.example.org", language: "de" });
+```
+
+The config takes `baseUrl`, and optionally `authorization`, `language`, `safeSearch`, `timeoutSeconds`,
+`maxResultChars` (at least 500), and `fetch`; an invalid value throws when the functions are created.
+The file is the plugin's declared server export (`server/functions`) and imports only
+`@ragents/engine` and `typebox`. The tests `apps/server/tests/searxng.test.ts` (fake `fetch`, profile
+composition) and, only with `SEARXNG_URL` set, `searxng-live.test.ts` check the contract.
 
 ## Project context
 
@@ -6749,6 +6829,7 @@ last activity. A null list means unavailable. The result omits credentials and R
   moment; its actor then gets no notice. A background command on the server ends when the server
   shuts down; only those on workstations outlive a restart and are observed again.
 - Web search has no per-run policy: every agent that has `web_search` or `news_search` sends its
-  query text to Brave Search, also in a run with Strict access. Whoever must keep a run's data
-  from leaving removes the plugin from the profile or leaves the key unset. A plan with a low request rate answers
+  query text to Brave Search or to the configured SearXNG instance, which passes it on to its
+  engines, also in a run with Strict access. Whoever must keep a run's data
+  from leaving removes the plugin from the profile or, for Brave Search, leaves the key unset. A plan with a low request rate answers
   quick consecutive searches with a rate-limit error that the model retries itself.

@@ -558,6 +558,24 @@ to prevent that. A search that fails reports the cause to the agent: a rejected 
 quota (with the time of renewal), a rate limit (with the wait), or a network problem. Contract and
 result are in [plugins.md](spec/plugins.md) under "Web search".
 
+To search through your own SearXNG instance instead, list `ragents.searxng` in `PLUGINS` and remove
+`ragents.brave-search`: both offer `web_search` and `news_search`, and the server does not start with
+both. The instance needs no key, but it must offer the JSON format (`json` under `search.formats` in
+its `settings.yml`), and its address is required:
+
+```ts
+"ragents.searxng": {
+  SEARXNG_URL: "https://searx.example.org",
+  SEARXNG_LANGUAGE: "de",
+},
+```
+
+`SEARXNG_AUTHORIZATION: env("SEARXNG_TOKEN")` adds an `Authorization` header such as `Bearer <token>`
+for an instance behind a proxy that checks it. Queries go to the instance and from there to the
+engines it is configured with. A search that fails reports the cause to the agent: an instance that
+cannot be reached, a missing JSON format (HTTP 403), a rate limit, or engines that did not answer.
+Contract and result are in [plugins.md](spec/plugins.md) under "Web search with SearXNG".
+
 <!-- guide:distributed -->
 ## Work without a checkout
 
