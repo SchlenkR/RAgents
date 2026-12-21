@@ -22,9 +22,13 @@ export interface HostPackageSource {
   readonly fetch: (path: string, init?: RequestInit) => Promise<Response>;
 }
 
-export const findExecutable = (name: string, environment: NodeJS.ProcessEnv = process.env): string | undefined => {
-  const extensions = process.platform === "win32" && !path.extname(name) ? (environment.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
-  for (const directory of (environment.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+/** A variable of the environment; on Windows in any spelling, because a copied environment keeps Path as Path. */
+const variableOf = (environment: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform): string | undefined =>
+  platform === "win32" ? Object.entries(environment).find(([key, value]) => key.toUpperCase() === name && value)?.[1] : environment[name];
+
+export const findExecutable = (name: string, environment: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | undefined => {
+  const extensions = platform === "win32" && !path.extname(name) ? (variableOf(environment, "PATHEXT", platform) ?? ".EXE;.CMD;.BAT").split(";") : [""];
+  for (const directory of (variableOf(environment, "PATH", platform) ?? "").split(path.delimiter).filter(Boolean)) {
     for (const extension of extensions) {
       const candidate = path.join(directory, `${name}${extension.toLowerCase()}`);
       try {

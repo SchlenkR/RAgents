@@ -160,6 +160,14 @@ test("findExecutable searches the PATH", () => {
   assert.equal(findExecutable("does-not-exist", { PATH: path.dirname(process.execPath) }), undefined);
 });
 
+test("findExecutable reads the Windows spelling Path of a copied environment", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ragents-path-spelling-"));
+  const npm = path.join(directory, "npm.cmd");
+  writeFileSync(npm, "", { mode: 0o755 });
+  assert.equal(findExecutable("npm", { Path: directory, PATHEXT: ".EXE;.CMD" }, "win32"), npm);
+  assert.equal(findExecutable("npm", { Path: directory, PATHEXT: ".EXE;.CMD" }, "linux"), undefined);
+});
+
 /** An npm that records the calls and leaves the host behind the way a real installation would. */
 const fakeNpm = (body: string): { directory: string; environment: NodeJS.ProcessEnv; calls: () => string[] } => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-fake-npm-"));
