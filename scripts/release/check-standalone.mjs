@@ -197,7 +197,8 @@ export const config = {
   const html = await (await get(`${host.url}/?access=${host.token}`)).text();
   const stylesheet = /href="(\/ragents\.css\?v=[A-Za-z0-9_-]+)"/.exec(html)?.[1];
   assert.ok(stylesheet, "The page links the stylesheet under its content version");
-  assert.equal(html, readFileSync(path.join(app, "apps/web/dist/index.html"), "utf8").replace('href="/ragents.css"', `href="${stylesheet}"`));
+  assert.equal(html, readFileSync(path.join(app, "apps/web/dist/index.html"), "utf8").replace('href="/ragents.css"', `href="${stylesheet}"`)
+    .replace("<title>RAgents</title>", "<title>Acme</title>"));
   const assets = [...html.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))"/g)].map((match) => match[1]);
   assert.ok(assets.length > 0, "The prebuilt web names its assets");
   for (const asset of assets) await get(new URL(asset, host.url));
