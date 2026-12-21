@@ -4123,6 +4123,10 @@
     width: 3px;
     height: 3px;
   }
+  .qsl\:size-\[6px\] {
+    width: 6px;
+    height: 6px;
+  }
   .qsl\:h-5 {
     height: calc(var(--qsl-spacing) * 5);
   }
