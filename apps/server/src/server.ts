@@ -34,7 +34,7 @@ import { watchParentProcess } from "./parent-watch.js";
 import { hostRoot, isHeadlessPackage, readPackageVersion } from "./host-version.js";
 import { hostPackageRoute, loadServedHostPackage } from "./host-package.js";
 import { isLoopbackRequest } from "./local-request.js";
-import { hostWebProblem, isCheckout } from "./host-web.js";
+import { hostWebProblem, isCheckout, titleHostPage } from "./host-web.js";
 import { createStylesheet, linkVersionedStylesheet, STYLESHEET_PATH, stylesheetResponse, type Stylesheet } from "./web-stylesheet.js";
 import { isBundleSourceMap, isPublicBundleFile, isWebBundlePath, webBundleFile } from "./web-bundles.js";
 
@@ -387,7 +387,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
     res.writeHead(200, { "Cache-Control": "no-cache", "Content-Type": type });
-    res.end(linkVersionedStylesheet(content.toString("utf8"), built));
+    res.end(titleHostPage(linkVersionedStylesheet(content.toString("utf8"), built), productTitle));
     return;
   }
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

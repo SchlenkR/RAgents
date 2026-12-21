@@ -129,8 +129,8 @@ export const assertGreetingServed = async (host: Announced, webDirectory: string
   const html = await page.text();
   const versioned = /href="(\/ragents\.css\?v=[A-Za-z0-9_-]+)"/.exec(html)?.[1];
   assert.ok(versioned, "the page links the stylesheet under its content version");
-  assert.equal(html, readFileSync(path.join(webDirectory, "index.html"), "utf8").replace('href="/ragents.css"', `href="${versioned}"`),
-    "the web comes ready-made from the host");
+  assert.equal(html, readFileSync(path.join(webDirectory, "index.html"), "utf8").replace('href="/ragents.css"', `href="${versioned}"`)
+    .replace("<title>RAgents</title>", "<title>Acme</title>"), "the web comes ready-made from the host, named after the product");
   assert.equal(page.headers.get("cache-control"), "no-cache", "the page is revalidated, so it always links the current stylesheet");
   assert.ok((await (await fetch(`${host.url}/run-panel.html?access=${host.token}`)).text()).includes(`href="${versioned}"`));
   const stylesheet = await fetch(`${host.url}${versioned}`);

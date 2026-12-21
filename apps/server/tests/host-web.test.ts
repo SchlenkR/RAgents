@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { HOST_WEB_RECORD, hostWebProblem, hostWebRecordOf } from "../src/host-web.ts";
+import { HOST_WEB_RECORD, hostWebProblem, hostWebRecordOf, titleHostPage } from "../src/host-web.ts";
 import { resolvePluginEntries } from "../src/profile/plugin-discovery.ts";
 import { isBundleSourceMap, isPublicBundleFile, isWebBundlePath, webBundleFile } from "../src/web-bundles.ts";
 import { compileStylesheet, createStylesheet, hostWebClasses, linkVersionedStylesheet, stylesheetResponse } from "../src/web-stylesheet.ts";
@@ -145,4 +145,9 @@ test("pages link the stylesheet under its content version, and only the current 
   assert.equal(unchanged.status, 304);
   assert.equal(unchanged.body, undefined);
   assert.equal(unchanged.headers["Cache-Control"], "public, max-age=31536000, immutable");
+});
+
+test("a host page carries the product title, escaped", () => {
+  const page = "<head><title>RAgents</title></head><body><title>kept</title></body>";
+  assert.equal(titleHostPage(page, "Acme $& <Agents>"), "<head><title>Acme $&#38; &#60;Agents&#62;</title></head><body><title>kept</title></body>");
 });

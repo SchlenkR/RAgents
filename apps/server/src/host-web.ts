@@ -18,6 +18,12 @@ export const hostWebDirectory = (root = hostRoot()): string => path.join(root, "
 /** Only a checkout has a git folder; there the sources of the built web and of the built-in bundles can change. */
 export const isCheckout = (root = hostRoot()): boolean => existsSync(path.join(root, ".git"));
 
+const escapeHtml = (text: string): string => text.replace(/[&<>"]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+/** Names a host page after the product, so each profile shows its own title in the browser tab. */
+export const titleHostPage = (html: string, title: string): string =>
+  html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
+
 const fileHash = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 const isFile = (file: string): boolean => statSync(file, { throwIfNoEntry: false })?.isFile() === true;
