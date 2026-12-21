@@ -5,8 +5,8 @@ import { createInterface } from "node:readline";
 import { resolveBundledTools } from "@ragents/workspace-executor/src/bundled-tools";
 import { editorFreeEnvironment } from "@ragents/workspace-executor/src/safe-environment";
 import { parseMissingEnvironmentNotice, type MissingEnvironment } from "../../server/src/missing-environment";
-import { drained, findExecutable, hostProcessFailure, runHostCommand } from "../../../scripts/package/host-package.ts";
-export { ensureHostPackage, findExecutable, HOST_PACKAGE_NAME, hostPackageFolder, hostPackageSpecifier, installHostPackage, matchingHostVersion } from "../../../scripts/package/host-package.ts";
+import { drained, hostNode, hostProcessFailure, runHostCommand } from "../../../scripts/package/host-package.ts";
+export { ensureHostPackage, findExecutable, hostNode, hostPackageFolder, installHostPackage, matchingHostVersion, releaseHostFolder } from "../../../scripts/package/host-package.ts";
 
 export interface HostAnnouncement {
   url: string;
@@ -55,19 +55,13 @@ export const bundledBash = (extensionPath: string, platform: NodeJS.Platform = p
 export const bundledRipgrep = (extensionPath: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch): string | undefined =>
   resolveBundledTools({ root: extensionPath, distribution: "extension", platform, arch }).rg;
 
-/** The host from package or checkout: Node with the tsx loader in apps/server, on a free port with announcement. */
-export const hostCommand = (hostPath: string, environment: NodeJS.ProcessEnv = process.env): HostCommand => {
-  const node = findExecutable("node", environment);
-  if (!node) throw new Error("node was not found in the PATH; the local host needs Node 22");
-  return { file: node, args: ["--import", "tsx", "src/main.ts", "--port", "0"], cwd: path.join(hostPath, "apps/server") };
-};
+/** The host from a release or checkout: its Node with the tsx loader in apps/server, on a free port with announcement. */
+export const hostCommand = (hostPath: string, environment: NodeJS.ProcessEnv = process.env): HostCommand =>
+  ({ file: hostNode(hostPath, environment), args: ["--import", "tsx", "src/main.ts", "--port", "0"], cwd: path.join(hostPath, "apps/server") });
 
 /** Provisions the tools of a profile or, with --workspace, those of this workspace, like pnpm provision. */
-export const provisionTools = (hostPath: string, selection: string, environment: NodeJS.ProcessEnv, log: (line: string) => void): Promise<void> => {
-  const node = findExecutable("node", environment);
-  if (!node) throw new Error("node was not found in the PATH; the tools cannot be provisioned");
-  return runHostCommand(node, ["--import", "tsx", "../../scripts/provision/run-provision.ts", selection], path.join(hostPath, "apps/server"), environment, log);
-};
+export const provisionTools = async (hostPath: string, selection: string, environment: NodeJS.ProcessEnv, log: (line: string) => void): Promise<void> =>
+  runHostCommand(hostNode(hostPath, environment), ["--import", "tsx", "../../scripts/provision/run-provision.ts", selection], path.join(hostPath, "apps/server"), environment, log);
 
 /** The package version that belongs to this extension; the extension build writes it into its package.json. */
 export const packagedHostVersion = (extensionPath: string): string => {

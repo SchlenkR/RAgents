@@ -1,5 +1,37 @@
 # Decisions
 
+## 2026-12-21: Workstations fetch released hosts as standalone archives, without Node or npm
+
+Chapters `spec/plugins.md` (bootstrap `hostPackage`, VS Code extension, Contributions to the
+executor), `usage.md` (Run panel and VS Code extension, Server page), the operations guide (Deploy
+from a local build, Run a CLI workstation, Work on Windows), the development guide, and the root
+README. This replaces the npm-first selection of the entry of 05.10.2026.
+
+On a machine without Node.js and npm the extension could neither start a local profile nor register a
+workstation: it installed `@schlenkr/ragents@<version>` with the `npm` from `PATH`, and Windows
+reported that npm was not found. Every release already publishes standalone archives with Node.js
+for six platforms and a `release-manifest.json` with their SHA-256. The extension and the CLI
+workstation now fetch a released version from there, check the archive against the manifest before
+unpacking it, and run host, provisioning, and tools with the archive's Node.
+
+The version alone decides the way: `X.Y.Z` always comes from its release, a local build only from the
+server's retained package, installed with npm as before. Only that case still needs Node.js with npm.
+There is no fallback in either direction, so a failure names one cause: no reachable download, a
+checksum mismatch, a platform without release, or an archive with another version. An npm fallback
+would hide a broken mirror behind a slow install and keep two ways to test; preferring the server's
+package would need npm again and a server that retains a tarball, which an ordinary installation
+does not. The host does not get the runtime in its `PATH`, so agents' commands keep the user's own
+Node; only its own executable and its provisioning use it.
+
+`RAGENTS_HOST_PACKAGE_SPEC` is removed; `RAGENTS_RELEASES_URL` names a mirror with the layout of
+GitHub Releases and lets tests serve archives over loopback. An extension started from a checkout
+keeps using `node` from `PATH`. Hosts that npm installed for released versions under
+`hosts/<version>/` are no longer read and stay on disk until removed; the first use downloads the
+release, about 110 MB on macOS and 125 MB on Windows. The ZIP reader of the plugin tools now inflates
+one entry at a time and reads the backslashes that Windows PowerShell writes as separators. It still
+refuses Zip64, which an archive with more than 65535 entries would need; the Windows archive of
+0.1.125 has about 28800.
+
 ## 2026-12-21: Web search is connected as an MCP server, not as a plugin
 
 Chapters `spec/plugins.md` (MCP client, Open limits), `spec/profiles.md` (plugin lists), the

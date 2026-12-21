@@ -852,12 +852,13 @@ and a disconnect that affects only one. `RAGENTS_HOST_TEST_VSIX=<path>` checks t
 extension instead of the checkout: the runner unpacks the file into its user folder and
 loads `extension/` from it, that is, exactly what is also installed - without `node_modules`
 next to it. With `RAGENTS_HOST_TEST_SETTINGS=1` the runner checks the settings page without
-a host path; if `RAGENTS_HOST_PACKAGE_SPEC=<path to the .tgz>` is added, the extension fetches
-its host from this file instead of from npm and starts the local profile from
-`RAGENTS_HOST_TEST_PROFILE` with it. The override exists only for this test; in everyday use the
-specifier is always `@schlenkr/ragents@<version>`. Without VS Code, `apps/vscode/tests/extension-bundle.test.ts` checks the same on a small scale: the
+a host path; if `RAGENTS_RELEASES_URL=<mirror>` is added, the extension fetches its host's
+standalone archive from this release mirror (`<mirror>/v<version>/<file>`, the layout of GitHub
+Releases) and starts the local profile from `RAGENTS_HOST_TEST_PROFILE` with it. Without VS Code,
+`apps/vscode/tests/extension-bundle.test.ts` checks the same on a small scale: the
 built `dist/extension.js` lies in an empty temp folder, and a child process calls `activate`
-with a stub `vscode`.
+with a stub `vscode`. Its workstation tests serve release archives over loopback
+(`apps/vscode/tests/release-fixture.ts`) to a `PATH` without node and npm.
 
 The extension works with a server of another release as long as both speak the same extension
 interface (`EXTENSION_API_VERSION`, `docs/spec/plugins.md`, section Web as plugin host). If

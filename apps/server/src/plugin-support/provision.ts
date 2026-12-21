@@ -40,7 +40,7 @@ export const downloadArchive: ArchiveDownload = async (url) => {
   return Buffer.from(await response.arrayBuffer());
 };
 
-/** Stores the entries below `prefix` as a fresh folder `directory` in the tool folder. */
+/** Stores the entries below `prefix` as a fresh folder `directory` in `target`, inflating one entry at a time. */
 export const unpackArchive = async (
   archive: Buffer,
   prefix: string,
@@ -54,11 +54,11 @@ export const unpackArchive = async (
   for (const entry of entries) {
     const relative = entry.name.slice(prefix.length).split("/");
     if (relative.some((segment) => segment === "" || segment === "." || segment === "..")) {
-      throw new Error(`The archive entry ${entry.name} leaves the tool folder`);
+      throw new Error(`The archive entry ${entry.name} leaves the target folder`);
     }
     const file = path.join(destination, ...relative);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, entry.content);
+    await writeFile(file, await entry.content());
   }
   return entries.length;
 };

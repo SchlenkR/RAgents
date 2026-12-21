@@ -4,7 +4,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test, { before } from "node:test";
+import test, { before, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { DomainError } from "@ragents/engine";
@@ -12,6 +12,8 @@ import type { RunSharing } from "../../../packages/ragents/src/domain/model";
 import type { RunSharingResult } from "../../server/src/api/contracts";
 import { session, SESSION_TOKEN, startStubServer, stubProfile, waitFor } from "./fixtures";
 import { hostEnvironmentSecretKey, workstationSecretKey } from "../src/settings";
+import { findExecutable } from "../src/host-process";
+import { machineTarget, recordingNode, serveReleases, writeRelease, type ReleaseFile } from "./release-fixture";
 import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract.ts";
 
 const extensionRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -770,7 +772,7 @@ check().then(() => process.exit(0), (cause) => { console.error(cause); process.e
   }
 });
 
-test("the sharing bridge keeps saved server results open, refuses overlapping edits, and retains state after errors and closing", async () => {
+test("the sharing bridge keeps saved server results open, refuses overlapping edits, and retains state after errors and closing", async (t) => {
   const manifest = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
   const users = [{ id: "bob", label: "Bob" }, { id: "carol", label: "Carol" }];
   const initial: RunSharingResult = { sharing: { everyone: null, users: [{ userId: "bob", label: "Bob", access: "read" }] }, users };
@@ -800,7 +802,7 @@ test("the sharing bridge keeps saved server results open, refuses overlapping ed
   });
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-sharing-bridge-"));
   try {
-    const host = workstationHosts(directory, [manifest.version as string]);
+    const host = await workstationHosts(t, directory, [manifest.version as string]);
     writeFileSync(path.join(directory, "check.cjs"), CHECK_SHARING);
     const configuration = { url: server.url, token: SESSION_TOKEN, initial, next, saved, refused, late, final };
     const checked = await execute(process.execPath, ["check.cjs"], {
@@ -815,7 +817,7 @@ test("the sharing bridge keeps saved server results open, refuses overlapping ed
   }
 });
 
-test("the title bar selects one server for Start, Runs, plugin sources, and new-run actions across reconnect and reactivation", async () => {
+test("the title bar selects one server for Start, Runs, plugin sources, and new-run actions across reconnect and reactivation", async (t) => {
   const manifest = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
   const version = manifest.version as string;
   assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.switchRun" && entry.icon === "$(history)"));
@@ -844,7 +846,7 @@ test("the title bar selects one server for Start, Runs, plugin sources, and new-
   second.setSessions([session({ pendingActions: 5 })]);
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-environments-"));
   try {
-    const host = workstationHosts(directory, [version]);
+    const host = await workstationHosts(t, directory, [version]);
     writeFileSync(path.join(directory, "check.cjs"), CHECK_ENVIRONMENTS);
     mkdirSync(path.join(directory, "other-workspace"));
     const configuration = { connections: [{ name: "first", url: first.url }, { name: "second", url: second.url }], token: SESSION_TOKEN };
@@ -862,8 +864,8 @@ const CHECK_WORKSTATION_HOSTS = `${LOAD_EXTENSION}
 const configuration = JSON.parse(process.env.RAGENTS_TEST_WORKSTATIONS);
 settings["ragents.connections"] = configuration.connections;
 if (configuration.checkout) context.extensionPath = path.join(configuration.checkout, "apps/vscode");
-settings["ragents.hostEnvironment"] = ["NPM_CONFIG_REGISTRY"];
-secrets.set(configuration.registrySecret, "https://registry.example.com");
+settings["ragents.hostEnvironment"] = ["RAGENTS_RELEASES_URL"];
+secrets.set(configuration.releasesSecret, configuration.releases);
 vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(path.join(process.cwd(), "workspace")) }];
 context.globalState.get = () => path.join(process.cwd(), "stale-host");
 const progress = [];
@@ -890,77 +892,77 @@ const check = async () => {
 check().then(() => process.exit(0), (cause) => { console.error(cause.stack ?? cause); process.exit(1); });
 `;
 
-const stubHost = (directory: string, version: string): { plugin: string; revision: string } => {
+const stubHostFiles = (version: string): { files: Readonly<Record<string, ReleaseFile>>; contribution: { plugin: string; revision: string } } => {
   const plugin = "acme.executor";
   const contribution = `export const version = ${JSON.stringify(version)};\nexport const executor = () => ({});\n`;
-  mkdirSync(path.join(directory, "apps/server/src"), { recursive: true });
-  mkdirSync(path.join(directory, "bundles", plugin, "executor"), { recursive: true });
-  writeFileSync(path.join(directory, "package.json"), JSON.stringify({ name: "@schlenkr/ragents", version }));
-  writeFileSync(path.join(directory, "apps/server/src/main.ts"), "");
-  writeFileSync(path.join(directory, "bundles", plugin, "executor/index.mjs"), contribution);
-  return { plugin, revision: createHash("sha256").update(contribution).digest("hex") };
+  return {
+    files: {
+      "package.json": { content: JSON.stringify({ name: "@schlenkr/ragents", version }) },
+      "apps/server/src/main.ts": { content: "" },
+      [`bundles/${plugin}/executor/index.mjs`]: { content: contribution },
+    },
+    contribution: { plugin, revision: createHash("sha256").update(contribution).digest("hex") },
+  };
 };
 
-const stubCommand = (directory: string, name: string, body: string): void => {
-  const script = path.join(directory, `${name}.cjs`);
-  writeFileSync(script, `#!${process.execPath}\n${body}`, { mode: 0o755 });
-  if (process.platform === "win32") writeFileSync(path.join(directory, `${name}.cmd`), `@"${process.execPath}" "${script}" %*\r\n`);
-  else copyFileSync(script, path.join(directory, name));
-  if (name === "npm" && process.platform === "win32") {
-    const cli = path.join(directory, "node_modules", "npm", "bin", "npm-cli.js");
-    mkdirSync(path.dirname(cli), { recursive: true });
-    copyFileSync(script, cli);
+const stubHost = (directory: string, version: string): { plugin: string; revision: string } => {
+  const { files, contribution } = stubHostFiles(version);
+  for (const [file, { content }] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
+    writeFileSync(path.join(directory, file), content);
   }
+  return contribution;
 };
 
-const workstationHosts = (directory: string, versions: readonly string[], failure?: string) => {
+/** The release of a stub host for this machine; its runtime Node records each call and, started as host, announces RAGENTS_TEST_HOST_URL. */
+const stubRelease = (releases: string, version: string, contained = version): Promise<string> => writeRelease(releases, version, machineTarget, {
+  ...Object.fromEntries(Object.entries(stubHostFiles(contained).files).map(([file, entry]) => [`app/${file}`, entry])),
+  [process.platform === "win32" ? "runtime/node.exe" : "runtime/bin/node"]: recordingNode,
+});
+
+/** The PATH of this machine without the folders that hold node or npm, as on a machine that never installed Node. */
+const pathWithoutNode = (): string => (process.env.PATH ?? "").split(path.delimiter)
+  .filter((directory) => directory && !["node", "npm"].some((name) => existsSync(path.join(directory, name)))).join(path.delimiter);
+
+/** Windows runs no script as node.exe, so the fake runtime of a release cannot start there. */
+const scriptRuntime = process.platform === "win32" ? "The fake runtime Node of a release is a script, which Windows cannot start." : false;
+
+type WorkstationConnection = { name: string; url: string } | { name: string; profileFile: string };
+
+const workstationHosts = async (t: TestContext, directory: string, versions: readonly string[], gate?: string) => {
   copyExtension(directory);
   copyFileSync(path.join(extensionRoot, "package.json"), path.join(directory, "package.json"));
   writeFileSync(path.join(directory, "vscode.cjs"), VSCODE_STUB);
   writeFileSync(path.join(directory, "check.cjs"), CHECK_WORKSTATION_HOSTS);
   mkdirSync(path.join(directory, "workspace"));
-  mkdirSync(path.join(directory, "bin"));
-  const contributions = versions.map((version) => stubHost(path.join(directory, "packages", version), version));
+  const releases = path.join(directory, "releases");
+  for (const version of versions) await stubRelease(releases, version);
   stubHost(path.join(directory, "stale-host"), "0.0.1");
-  stubCommand(path.join(directory, "bin"), "npm", `
-const fs = require("node:fs");
-const path = require("node:path");
-const args = process.argv.slice(2);
-const folder = args[args.indexOf("--prefix") + 1];
-fs.appendFileSync(process.env.RAGENTS_TEST_NPM_CALLS, JSON.stringify({ args, registry: process.env.NPM_CONFIG_REGISTRY }) + "\\n");
-const gate = process.env.RAGENTS_TEST_NPM_GATE;
-const install = () => {
-  if (gate && !fs.existsSync(gate)) { setTimeout(install, 20); return; }
-  const failure = process.env.RAGENTS_TEST_FETCH_FAILURE;
-  if (failure) { console.error(failure); process.exit(1); }
-  const root = path.join(folder, "node_modules", "@schlenkr", "ragents");
-  fs.cpSync(path.join(process.env.RAGENTS_TEST_PACKAGES, path.basename(folder)), root, { recursive: true });
-};
-
-setTimeout(install, 150);
-`);
-  stubCommand(path.join(directory, "bin"), "node", `
-require("node:fs").appendFileSync(process.env.RAGENTS_TEST_PROVISION_CALLS, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }) + "\\n");
-`);
-  const calls = path.join(directory, "npm-calls.jsonl");
-  const environment = {
+  const served = await serveReleases(releases, gate);
+  t.after(() => served.close());
+  const calls = path.join(directory, "node-calls.jsonl");
+  const environment: NodeJS.ProcessEnv = {
     ...process.env,
-    PATH: `${path.join(directory, "bin")}${path.delimiter}${process.env.PATH ?? ""}`,
+    PATH: pathWithoutNode(),
+    HOME: directory,
     DATA_DIR: path.join(directory, "data"),
-    RAGENTS_TEST_NPM_CALLS: calls,
-    RAGENTS_TEST_PROVISION_CALLS: path.join(directory, "provision-calls.jsonl"),
-    RAGENTS_TEST_PACKAGES: path.join(directory, "packages"),
-    RAGENTS_TEST_FETCH_FAILURE: failure ?? "",
-    RAGENTS_HOST_PACKAGE_SPEC: path.join(directory, "fixture.tgz"),
+    RAGENTS_RELEASES_URL: served.url,
+    RAGENTS_TEST_NODE_CALLS: calls,
   };
+  assert.deepEqual(["node", "npm"].map((name) => findExecutable(name, environment)), [undefined, undefined], "the PATH has neither node nor npm");
   return {
-    contributions,
+    contributions: versions.map((version) => stubHostFiles(version).contribution),
     environment,
-    calls: (): Array<{ args: string[]; registry: string }> => existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [],
-    run: async (configuration: { connections: Array<{ name: string; url: string }>; checkout?: string; restart?: boolean }) => {
+    releases,
+    served,
+    storage: path.join(realpathSync(directory), "storage/User/globalStorage/ragents"),
+    nodeCalls: (): Array<{ node: string; args: string[]; cwd: string }> => existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [],
+    /** Runs the extension with the mirror from the SecretStorage through ragents.hostEnvironment instead of its own environment. */
+    run: async (configuration: { connections: WorkstationConnection[]; checkout?: string; restart?: boolean }, extra: NodeJS.ProcessEnv = {}) => {
+      const { RAGENTS_RELEASES_URL: releasesUrl, ...inherited } = environment;
       const result = await execute(process.execPath, ["check.cjs"], {
         cwd: directory, timeout: 60_000,
-        env: { ...environment, RAGENTS_TEST_WORKSTATIONS: JSON.stringify({ ...configuration, registrySecret: hostEnvironmentSecretKey("NPM_CONFIG_REGISTRY") }) },
+        env: { ...inherited, ...extra, RAGENTS_TEST_WORKSTATIONS: JSON.stringify({ ...configuration, releases: releasesUrl, releasesSecret: hostEnvironmentSecretKey("RAGENTS_RELEASES_URL") }) },
       });
       assert.equal(result.stderr, "");
       return JSON.parse(result.stdout) as {
@@ -1002,7 +1004,7 @@ test("the bundled extension isolates commands and scopes Full access secrets to 
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-bundled-sandbox-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const manifest = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
-  const host = workstationHosts(directory, [manifest.version]);
+  const host = await workstationHosts(t, directory, [manifest.version]);
   const server = await startStubServer({ version: manifest.version, contributions: host.contributions });
   t.after(() => server.close());
   const other = await startStubServer({ version: manifest.version, contributions: host.contributions });
@@ -1038,76 +1040,102 @@ test("the bundled extension isolates commands and scopes Full access secrets to 
   }
 });
 
-test("a remote-only workstation fetches the server's host version, registers, and reuses it after restart", async (t) => {
-  const directory = mkdtempSync(path.join(tmpdir(), "ragents-workstation-hosts-"));
+test("a fresh machine without node and npm starts a local profile and registers a workstation from release archives, and reuses them after restart", {
+  skip: scriptRuntime,
+}, async (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ragents-fresh-machine-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const host = workstationHosts(directory, ["0.1.8"]);
-  const server = await startStubServer({ version: "0.1.8", contributions: host.contributions });
-  t.after(() => server.close());
-  const result = await host.run({ connections: [{ name: "remote", url: server.url }], restart: true });
-  assert.deepEqual(result.workspaces, [{ kind: "registered" }]);
-  assert.equal(result.first[0]?.problem, undefined);
-  assert.equal(result.final[0]?.state.kind, "connected");
-  assert.ok(result.progress.includes("Fetching host package 0.1.8 ..."));
+  const packaged = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8")).ragents.packageVersion as string;
+  const host = await workstationHosts(t, directory, [packaged, "0.1.8"]);
+  const local = await startStubServer({ version: packaged, contributions: [host.contributions[0]!], tokenGate: true });
+  const remote = await startStubServer({ version: "0.1.8", contributions: [host.contributions[1]!] });
+  t.after(() => Promise.all([local.close(), remote.close()]));
+  const profileFile = path.join(directory, "profiles", "ragents.config.demo.ts");
+  mkdirSync(path.dirname(profileFile));
+  writeFileSync(profileFile, "export default {};\n");
+  const result = await host.run({ connections: [{ name: "local", profileFile }, { name: "remote", url: remote.url }], restart: true },
+    { RAGENTS_TEST_HOST_URL: local.url, RAGENTS_TEST_HOST_TOKEN: SESSION_TOKEN });
+  assert.deepEqual(result.workspaces, [{ kind: "registered" }, { kind: "registered" }]);
+  assert.deepEqual(result.final.map((entry) => entry.state.kind), ["connected", "connected"]);
+  assert.ok(result.progress.includes(`Fetching host ${packaged} ...`) && result.progress.includes("Fetching host 0.1.8 ..."), result.progress.join("\n"));
   assert.ok(result.progress.includes("Provisioning workstation tools ..."));
-  assert.equal(host.calls().length, 1);
-  const call = host.calls()[0];
-  assert.deepEqual({ ...call, args: call?.args.map((argument) => argument.replace(/[/\\]\.staging-[^/\\]+/g, "")) }, {
-    args: ["install", "--prefix", path.join(realpathSync(directory), "storage/User/globalStorage/ragents/hosts/0.1.8"), host.environment.RAGENTS_HOST_PACKAGE_SPEC],
-    registry: "https://registry.example.com",
-  });
+  assert.deepEqual([...host.served.downloads()].sort(), [packaged, "0.1.8"].map((version) => `v${version}/ragents-${version}-${machineTarget}.tar.gz`).sort(),
+    "each version is downloaded once and reused after the restart");
+  const release = (version: string) => path.join(host.storage, "standalone", version);
+  const started = host.nodeCalls().filter((call) => call.args.includes("src/main.ts"));
+  assert.deepEqual(started, [1, 2].map(() => ({
+    node: path.join(release(packaged), "runtime", "bin", "node"), args: ["--import", "tsx", "src/main.ts", "--port", "0"], cwd: path.join(release(packaged), "app", "apps", "server"),
+  })), "the local host runs twice on the Node of its release");
+  assert.ok(host.nodeCalls().some((call) => call.node === path.join(release("0.1.8"), "runtime", "bin", "node") && call.args.includes("--workspace")),
+    "the workstation tools are provisioned with the Node of the server's release");
 });
 
 test("two servers select separate host versions instead of a remembered host", async (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-workstation-versions-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const host = workstationHosts(directory, ["0.1.8", "0.2.0"]);
+  const host = await workstationHosts(t, directory, ["0.1.8", "0.2.0"]);
   const first = await startStubServer({ version: "0.1.8", contributions: [host.contributions[0]!] });
   const second = await startStubServer({ version: "0.2.0", contributions: [host.contributions[1]!] });
   t.after(() => Promise.all([first.close(), second.close()]));
   const result = await host.run({ connections: [{ name: "first", url: first.url }, { name: "second", url: second.url }] });
   assert.deepEqual(result.workspaces, [{ kind: "registered" }, { kind: "registered" }]);
-  assert.deepEqual(host.calls().map(({ args }) => path.basename(args[2]!)).sort(), ["0.1.8", "0.2.0"]);
+  assert.deepEqual(host.served.downloads().map((download) => download.split("/")[0]).sort(), ["v0.1.8", "v0.2.0"]);
 });
 
-test("the extension's checkout replaces package fetching and mismatched versions or contribution states fail clearly", async (t) => {
+test("the extension's checkout replaces fetching, runs on node from the PATH, and mismatched versions or contribution states fail clearly", {
+  skip: scriptRuntime,
+}, async (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-workstation-checkout-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const host = workstationHosts(directory, ["0.1.8"]);
-  const checkout = path.join(directory, "packages/0.1.8");
+  const host = await workstationHosts(t, directory, ["0.1.8"]);
+  const checkout = path.join(directory, "checkout");
+  stubHost(checkout, "0.1.8");
   const stale = path.join(directory, "stale-host");
   for (const root of [checkout, stale]) {
     mkdirSync(path.join(root, "apps/vscode"), { recursive: true });
     copyFileSync(path.join(extensionRoot, "package.json"), path.join(root, "apps/vscode/package.json"));
   }
+  const bin = path.join(directory, "bin");
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, "node"), recordingNode.content, { mode: recordingNode.mode });
+  const developer = { PATH: `${bin}${path.delimiter}${host.environment.PATH}` };
   const server = await startStubServer({ version: "0.1.8", contributions: host.contributions });
   t.after(() => server.close());
   const connections = [{ name: "remote", url: server.url }];
-  assert.deepEqual((await host.run({ connections, checkout })).workspaces, [{ kind: "registered" }]);
-  const mismatch = await host.run({ connections, checkout: stale });
+  assert.deepEqual((await host.run({ connections, checkout }, developer)).workspaces, [{ kind: "registered" }]);
+  assert.deepEqual(host.nodeCalls().map(({ node, cwd }) => ({ node, cwd })), [{ node: path.join(realpathSync(bin), "node"), cwd: path.join(realpathSync(checkout), "apps/server") }]);
+  const mismatch = await host.run({ connections, checkout: stale }, developer);
   assert.equal(mismatch.workspaces[0]?.kind, "failed");
   assert.match(mismatch.first[0]!.versionNotice!.text, /host.*version 0\.0\.1, the server requires 0\.1\.8/);
   writeFileSync(path.join(checkout, "bundles/acme.executor/executor/index.mjs"), "export const executor = () => ({});\n");
-  const drift = await host.run({ connections, checkout });
+  const drift = await host.run({ connections, checkout }, developer);
   assert.equal(drift.workspaces[0]?.kind, "failed");
   assert.match(drift.first[0]!.versionNotice!.text, /acme\.executor.*has the version.*required is/);
-  assert.equal(host.calls().length, 0);
+  assert.deepEqual(host.served.downloads(), []);
 });
 
-test("fetch failures show the npm cause on the Servers entry and a retry can register", async (t) => {
+test("a tampered or mismatched release shows its cause on the Servers entry, leaves no host behind, and the repaired release registers", async (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-workstation-failure-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const host = workstationHosts(directory, ["0.1.8"], "npm error ENOTFOUND registry.example.com: offline");
+  const host = await workstationHosts(t, directory, ["0.1.8"]);
   const server = await startStubServer({ version: "0.1.8", contributions: host.contributions });
   t.after(() => server.close());
   const connections = [{ name: "remote", url: server.url }];
-  const result = await host.run({ connections });
-  assert.equal(result.workspaces[0]?.kind, "failed");
-  assert.match(result.first[0]!.problem!, /Workspace not registered:.*code 1.*ENOTFOUND registry\.example\.com: offline/s);
-  assert.ok(result.progress.includes("Fetching host package 0.1.8 ..."));
-  host.environment.RAGENTS_TEST_FETCH_FAILURE = "";
+  const archive = await stubRelease(host.releases, "0.1.8");
+  writeFileSync(archive, Buffer.concat([readFileSync(archive), Buffer.from("tampered")]));
+  const tampered = await host.run({ connections });
+  assert.equal(tampered.workspaces[0]?.kind, "failed");
+  assert.match(tampered.first[0]!.problem!, /Workspace not registered:.*Host 0\.1\.8 is unavailable: ragents-0\.1\.8-\S+ does not match the SHA-256 of its release manifest; nothing was unpacked/s);
+  assert.ok(tampered.progress.includes("Fetching host 0.1.8 ..."));
+  assert.equal(existsSync(path.join(host.storage, "standalone", "0.1.8")), false);
+  await stubRelease(host.releases, "0.1.8", "0.0.1");
+  const mismatched = await host.run({ connections });
+  assert.equal(mismatched.workspaces[0]?.kind, "failed");
+  assert.match(mismatched.first[0]!.problem!, /Host 0\.1\.8 is unavailable: ragents-0\.1\.8-\S+ contains RAgents 0\.0\.1, not 0\.1\.8/s);
+  assert.equal(existsSync(path.join(host.storage, "standalone", "0.1.8")), false);
+  await stubRelease(host.releases, "0.1.8");
   assert.deepEqual((await host.run({ connections })).workspaces, [{ kind: "registered" }]);
-  assert.equal(host.calls().length, 2);
+  assert.equal(host.served.downloads().length, 3);
 });
 
 const CHECK_NEW_RUN_BINDING = `${LOAD_EXTENSION}
@@ -1160,14 +1188,14 @@ const check = async () => {
   const registering = api.session("open").updateFolders([folder]);
   await waitFor(() => {
     const status = api.session("open").workspaceClient.status;
-    return status.kind === "preparing" && status.detail.startsWith("Fetching host package");
+    return status.kind === "preparing" && status.detail.startsWith("Fetching host");
   });
   posted.length = 0;
   const started = api.newRun("open");
   await pause();
   assert.deepEqual(newRuns(), [], "the new run waits for the workstation registration");
-  assert.ok(progress.some((entry) => entry.title === "RAgents: open" && entry.message.startsWith("Fetching host package")), "the wait shows what is being prepared");
-  fs.writeFileSync(process.env.RAGENTS_TEST_NPM_GATE, "");
+  assert.ok(progress.some((entry) => entry.title === "RAgents: open" && entry.message.startsWith("Fetching host")), "the wait shows what is being prepared");
+  fs.writeFileSync(process.env.RAGENTS_TEST_DOWNLOAD_GATE, "");
   await started;
   await registering;
   assert.equal(api.session("open").workspaceClient.status.kind, "registered");
@@ -1198,7 +1226,8 @@ test("a new run in VS Code binds an open folder, waits for the workstation regis
   const version = manifest.version as string;
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-new-run-binding-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const host = workstationHosts(directory, [version]);
+  const gate = path.join(directory, "download-gate");
+  const host = await workstationHosts(t, directory, [version], gate);
   const serverWorkspace = { "ragents.workspace.binding": { machine: "server", folder: "fresh" } };
   const profile = stubProfile({ startEntries: stubProfile().startEntries.map((entry) => entry.action === "script" ? { ...entry, fixedStartOptions: serverWorkspace } : entry) });
   const open = await startStubServer({ version, profile });
@@ -1212,8 +1241,8 @@ test("a new run in VS Code binds an open folder, waits for the workstation regis
   ];
   const result = await execute(process.execPath, ["check.cjs"], {
     cwd: directory, timeout: 60_000,
-    env: { ...host.environment, RAGENTS_TEST_NPM_GATE: path.join(directory, "npm-gate"), RAGENTS_TEST_NEW_RUNS: JSON.stringify({ connections }) },
+    env: { ...host.environment, RAGENTS_TEST_DOWNLOAD_GATE: gate, RAGENTS_TEST_NEW_RUNS: JSON.stringify({ connections }) },
   }).catch((cause: unknown) => { assert.fail(cause instanceof Error ? cause.message : String(cause)); });
   assert.equal(result.stderr, "");
-  assert.equal(host.calls().length, 1, "the host package is fetched once");
+  assert.equal(host.served.downloads().length, 1, "the host is downloaded once");
 });

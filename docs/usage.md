@@ -1321,23 +1321,28 @@ tools; the web interface comes finished with the host. With a checkout as host, 
 to start while its built-in bundles or its web interface are outdated and names the build
 command. If a server distributes a client profile, the extension
 fetches it after sign-in like `pnpm connect`, starts its host locally, and supplies the token as
-`RAGENTS_TOKEN`. For workstation registration, the extension downloads the host itself:
-`npm install --prefix <globalStorage>/hosts/<package-version> @schlenkr/ragents@<package-version>`,
-using the `npm` available on `PATH` and the configured process environment, including registry
-settings. If npm cannot provide that version and the server offers its own host package, the
-extension downloads it after sign-in, verifies its SHA-512 integrity, and installs it with npm
-into the same cache. This also supports servers deployed from an unpublished local build; see
+`RAGENTS_TOKEN`. The extension fetches the host itself and needs neither Node.js nor npm on the
+machine. A released version comes from the standalone archive of its GitHub release,
+`ragents-<version>-<platform>-<arch>.tar.gz` or `.zip` on Windows: the extension reads the
+release's `release-manifest.json`, checks the archive against its SHA-256 before unpacking anything,
+unpacks it into `<globalStorage>/standalone/<version>/`, and runs the host, its provisioning, and
+its tools with the Node.js included in the archive. `RAGENTS_RELEASES_URL` names a mirror with the
+same layout (`<url>/v<version>/<file>`, https, plain http only on this machine), set in the
+environment or through `ragents.hostEnvironment`. A server deployed from a local build has no
+release: if it offers its own host package, the extension downloads it after sign-in, verifies its
+SHA-512 integrity, and installs it with npm into `<globalStorage>/hosts/<version>/`. Only this case
+needs Node.js 22 with npm on `PATH`; see
 [Deploy from a local build](operations.md#deploy-from-a-local-build). For workstation registration,
 each server supplies its RAgents version through
 `ragents.plugins.bootstrap`; for a distributed profile, through `ragents.profile.describe`;
 for a local profile, the extension supplies its own `ragents.packageVersion` from `package.json`.
 Different server versions get separate hosts; a cached version is reused across restarts.
-Workstation registration needs no previous local profile or distributing server. npm output
-appears in the `RAgents` output channel, fetching progress and failures with their cause in the
-server entry. A local profile therefore needs no checkout. There is no setting for the host: only
-an extension started from a checkout (`scripts/start-vscode.sh`) uses that checkout instead of the
-package; its version and contribution states must match the server, or registration fails without
-fetching another host.
+Workstation registration needs no previous local profile or distributing server. Download,
+unpacking, and npm output appear in the `RAgents` output channel, fetching progress and failures
+with their cause in the server entry. A local profile therefore needs no checkout. There is no
+setting for the host: only an extension started from a checkout (`scripts/start-vscode.sh`) uses
+that checkout instead of fetching a host and runs it with the `node` on `PATH`; its version and
+contribution states must match the server, or registration fails without fetching another host.
 The status bar shows the number of connected servers and opens the home when clicked. See
 the root `README.md` for details.
 
@@ -1455,9 +1460,9 @@ disconnect, and remove servers with confirmation. "New server" and the shortcut 
 actions, status and any requests for workstation secrets. If a connected server does not accept this window's folders as a workstation, its
 entry says "Workstation not registered" with the cause, and new runs there that need the
 workstation are refused with it.
-Before registration, the entry shows `Fetching host package <version> ...` and
-`Provisioning workstation tools ...`. If npm and the server download cannot supply the host,
-or the download's integrity differs, the entry shows the cause. Every registration selects and
+Before registration, the entry shows `Fetching host <version> ...` and
+`Provisioning workstation tools ...`. If no download is reachable, the archive's checksum differs,
+or no release exists for the platform, the entry shows the cause. Every registration selects and
 verifies the server's exact host version and provisions its tools, even if no executor
 contributions are requested.
 
@@ -1553,7 +1558,7 @@ if you have several, then select or enter a name. The names requested by that co
 plugins come first. Use "RAgents: Delete secret" to remove a value from a connection.
 
 For local hosts, use "RAgents: Set host secret" and "RAgents: Delete host secret".
-Only host package downloads, tool provisioning and local host startup use the names
+Only host downloads, tool provisioning and local host startup use the names
 listed in `ragents.hostEnvironment`.
 
 To make RAgents smaller or larger independently of VS Code's window zoom, set `ragents.zoom`
@@ -1626,8 +1631,8 @@ available to you."
   Distances are in pixels.
 - `ragents.zoom` (50 to 200 percent, default 100) scales the entire interface including
    mini-apps immediately, without reloading pages. VS Code's window zoom stays unchanged.
-- `ragents.hostEnvironment` lists environment variable names for fetching host packages,
-  provisioning tools and starting local hosts. Use "RAgents: Set host secret" to save a
+- `ragents.hostEnvironment` lists environment variable names for fetching hosts, such as
+  `RAGENTS_RELEASES_URL`, provisioning tools and starting local hosts. Use "RAgents: Set host secret" to save a
   value in VS Code SecretStorage and "RAgents: Delete host secret" to remove it. Local
   hosts read these values at startup, overriding inherited values. "Missing values" on
   the Servers page offers "Set value" for names without a stored value. The `RAgents`

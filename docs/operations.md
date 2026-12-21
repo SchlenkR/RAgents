@@ -644,9 +644,9 @@ identifies a checkout by `pnpm-workspace.yaml`, it should test for something the
 instead, such as `apps/server/src/main.ts` beside `package.json`. Start with `ragents start <path-to-profile>`;
 the symlink is used only by scripts and tsconfig files in the external repository.
 
-The VS Code extension starts the same profile from the same package, fetched in its own version.
-For workstation registration, it fetches the package in the server's version as described under
-Run panel and VS Code extension in [usage.md](usage.md).
+The VS Code extension starts the same profile from the standalone release archive of its own
+version, with the Node.js included there. For workstation registration, it fetches the host in the
+server's version as described under Run panel and VS Code extension in [usage.md](usage.md).
 
 ## Deploy from a local build
 
@@ -701,11 +701,11 @@ register a network workstation: bootstrap offers no archive and the download ret
 Loopback clients can use a profile without users, still with `runs.write`. These are the same
 access rules as workstation registration.
 
-The extension and CLI workstation first try npm for the server's exact version.
-A headless archive has a separate workstation cache. The extension requires the full host.
-If that fails, they download the retained archive from the server, verify its SHA-512 integrity,
-and install it into their per-version cache with npm. No manual host installation is required on the
-workstation.
+A local build has no GitHub release, so the extension and CLI workstation take its host only from
+the server: they download the retained archive, verify its SHA-512 integrity, and install it into
+their per-version cache with npm. Such workstations therefore need Node.js 22 with npm on `PATH`;
+for released versions they need neither. A headless archive has a separate workstation cache. The
+extension requires the full host. No manual host installation is required on the workstation.
 
 ## Connect to a server
 
@@ -778,11 +778,15 @@ and executor as the VS Code extension. No folder means the current directory; `-
 set its stable identity and display name. The npm installation includes ripgrep on every supported
 platform and the curated Bash on Windows. Plugin tools are provisioned before registration.
 For each registration, the client selects the server's exact host version. It reuses its own
-host when the versions match; otherwise it installs from npm first, then from the server's
-retained tarball when offered, verifying SHA-512 before installing the download. Fetched hosts
-are reused at `<user-cache>/ragents/hosts/<version>/`: the user cache is `~/Library/Caches` on
-macOS, `%LOCALAPPDATA%` on Windows, and `XDG_CACHE_HOME` or `~/.cache` on Linux. Tools are
-provisioned from the selected host. If neither source works, registration reports both causes.
+host when the versions match; otherwise it fetches a released version from the standalone archive
+of its GitHub release, checked against the SHA-256 in the release manifest before unpacking, and a
+local build from the server's retained tarball when offered, verifying SHA-512 before installing it
+with npm. `RAGENTS_RELEASES_URL` names a mirror of the releases with the same layout. Fetched hosts
+are reused at `<user-cache>/ragents/standalone/<version>/`, local builds at
+`<user-cache>/ragents/hosts/<version>/`: the user cache is `~/Library/Caches` on macOS,
+`%LOCALAPPDATA%` on Windows, and `XDG_CACHE_HOME` or `~/.cache` on Linux. Tools are provisioned
+from the selected host with its own Node.js. If the host cannot be fetched, registration reports
+the cause.
 Different executor versions or contribution states still fail with their cause.
 
 Auto and full access are refused unless this client was started with `--allow-full-access`. This flag
@@ -904,7 +908,10 @@ The local host and workspace also run on Windows. Requirements are:
   dependencies enabled. A checkout uses the extension build from `pnpm bundle:rg` and
   `pnpm bundle:bash`. A standalone server (`ragents start`) still takes `RAGENTS_BASH` and
   `RAGENTS_RG` from its environment; these variables do not override workstation bundles.
-- **Node.js** is enough with `@schlenkr/ragents`. A checkout additionally needs **pnpm**, and
+- **Node.js** is not needed by the VS Code extension: it fetches its host as the standalone
+  release archive with Node.js included and unpacks the ZIP without external tools. Only a server
+  deployed from a local build makes it install the host with npm, which needs Node.js 22 with npm.
+  `@schlenkr/ragents` from npm needs Node.js. A checkout additionally needs **pnpm**, and
   `pnpm install`, `pnpm build:agent`, and `scripts/start.sh` need a bash of your own, such as
   Git Bash.
 - The **.NET SDK** is required when the profile includes Roslyn or FSAC. Provisioning downloads
@@ -1529,8 +1536,8 @@ the server rejects the registration with both versions and names what to update:
 workstation the RAgents extension or `@schlenkr/ragents` there, for a newer one the server.
 Likewise, both need the same plugin contributions to the executor, such as the language servers
 and the browser: the server names them before registration. Both clients select the host in the
-server's exact version from `ragents.plugins.bootstrap`, using npm first and the verified server
-download when needed, and reuse cached installations. See [Run a CLI workstation](#run-a-cli-workstation)
+server's exact version from `ragents.plugins.bootstrap`, from its release archive or, for a local
+build, from the verified server download, and reuse cached hosts. See [Run a CLI workstation](#run-a-cli-workstation)
 and [Run panel and VS Code extension](usage.md#run-panel-and-vs-code-extension) for the caches
 and progress. A machine that connects only to remote servers needs no local profile or
 distributing server. An extension started from a checkout uses that checkout instead; a different
@@ -1546,8 +1553,7 @@ Playwright's browser cache; TypeScript and `playwright-core` come from the host 
 `ROSLYN_LANGUAGE_SERVER`, `FSHARP_LANGUAGE_SERVER`, and `BROWSER_EXECUTABLE_PATH` override this.
 The VS Code extension provisions once per selected host during an activation, before registration,
 and writes the report to its `RAgents` output channel. The Server entry shows fetching and
-provisioning progress; if npm and the server download cannot supply the host, the cause stays
-there. Every registration selects and verifies the server's exact host version and provisions
+provisioning progress; if the host cannot be fetched, the cause stays there. Every registration selects and verifies the server's exact host version and provisions
 its tools, even if no contributions are requested. `HOME` stays the developer's home, so that
 Git, SSH, and NuGet work with their credentials; language server logs end up under `os.tmpdir()`. Every tool call of the model
 appears as one line on stdout (run ID, tool, duration, `ok` or error text); the VS Code extension

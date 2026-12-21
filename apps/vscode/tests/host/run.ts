@@ -489,18 +489,18 @@ const checkSettings = async (api: RAgentsApi, serverUrl: string, profileFile: st
   if (view("relative") !== undefined) await api.panelAction({ action: "remove", name: "relative" });
   else if (!/^The profile file \//.test(String(api.panel().problem))) throw new Error(`The message does not name the resolved path: ${String(api.panel().problem)}`);
 
-  // Without a checkout, the extension fetches the host as a package and starts the local profile from it; the .tgz comes from RAGENTS_HOST_PACKAGE_SPEC.
-  if (process.env.RAGENTS_HOST_PACKAGE_SPEC) {
+  // Without a checkout, the extension fetches the host's standalone archive and starts the local profile from it; RAGENTS_RELEASES_URL names the release mirror.
+  if (process.env.RAGENTS_RELEASES_URL) {
     await api.panelAction({ action: "startProfile", name: "profile" });
-    await waitFor(() => ["connected", "failed"].includes(view("profile")?.state.kind ?? ""), 900_000, "the local profile comes up from the fetched host package");
+    await waitFor(() => ["connected", "failed"].includes(view("profile")?.state.kind ?? ""), 900_000, "the local profile comes up from the fetched host");
     const started = view("profile")?.state;
-    checks.startFromPackage = { state: started, host: channelLines.filter((line) => line.includes("host package") || line.includes("Host running")) };
+    checks.startFromPackage = { state: started, host: channelLines.filter((line) => line.startsWith("== Downloading host") || line.startsWith("== Unpacking") || line.includes("Host running")) };
     if (started?.kind !== "failed" && started?.kind !== "connected") throw new Error(`The local profile appears as ${String(started?.kind)}`);
-    if (started.kind === "failed") throw new Error(`The local profile from the package failed: ${started.message}`);
+    if (started.kind === "failed") throw new Error(`The local profile from the fetched host failed: ${started.message}`);
     await api.panelAction({ action: "stopProfile", name: "profile" });
     await waitFor(() => view("profile")?.state.kind === "stopped", 60_000, "the local profile is stopped again");
   } else {
-    checks.startFromPackage = { skipped: "Without RAGENTS_HOST_PACKAGE_SPEC, the extension would fetch the published package" };
+    checks.startFromPackage = { skipped: "Without RAGENTS_RELEASES_URL, the extension would download the release archive from GitHub" };
   }
 
   // The file dialog belongs to VS Code; only if the extension has the same vscode API as the test runner can it be stubbed here.

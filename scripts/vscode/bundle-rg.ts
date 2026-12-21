@@ -73,9 +73,9 @@ const tarEntries = (archive: string, keep: (name: string) => boolean): ReadonlyM
   return found;
 };
 
-const archiveEntries = (archive: string, target: RipgrepTarget, keep: (name: string) => boolean): ReadonlyMap<string, Buffer> =>
+const archiveEntries = async (archive: string, target: RipgrepTarget, keep: (name: string) => boolean): Promise<ReadonlyMap<string, Buffer>> =>
   onWindows(target)
-    ? new Map(readZipEntries(readFileSync(archive), keep).map((entry) => [entry.name, entry.content] as const))
+    ? new Map(await Promise.all(readZipEntries(readFileSync(archive), keep).map(async (entry) => [entry.name, await entry.content()] as const)))
     : tarEntries(archive, keep);
 
 export interface RipgrepBundle {
@@ -101,7 +101,7 @@ export const bundleRipgrep = async (target: RipgrepTarget, options: RipgrepBundl
   const prefix = `ripgrep-${RIPGREP_VERSION}-${RIPGREP_TARGETS[target].triple}/`;
   const executable = ripgrepExecutable(target);
   const wanted = [executable, ...RIPGREP_LICENSE_FILES];
-  const entries = archiveEntries(archive, target, (name) => wanted.some((file) => name === `${prefix}${file}`));
+  const entries = await archiveEntries(archive, target, (name) => wanted.some((file) => name === `${prefix}${file}`));
   const missing = wanted.filter((file) => !entries.has(`${prefix}${file}`));
   if (missing.length > 0) throw new Error(`${ripgrepAsset(target)} does not contain under ${prefix}: ${missing.join(", ")}`);
   const contentOf = (file: string): Buffer => entries.get(`${prefix}${file}`)!;

@@ -1,13 +1,16 @@
-import { inflateRawSync } from "node:zlib";
+import { promisify } from "node:util";
+import { inflateRaw } from "node:zlib";
 
 const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
 const CENTRAL_FILE_HEADER = 0x02014b50;
 const LOCAL_FILE_HEADER = 0x04034b50;
 const MAX_COMMENT = 0xffff;
+const inflate = promisify(inflateRaw);
 
 export interface ZipEntry {
   readonly name: string;
-  readonly content: Buffer;
+  /** Inflates only this entry, so that a large archive is never unpacked in memory at once. */
+  readonly content: () => Promise<Buffer>;
 }
 
 const endOffset = (archive: Buffer): number => {
@@ -18,12 +21,12 @@ const endOffset = (archive: Buffer): number => {
   throw new Error("The archive has no end of central directory; it is not a ZIP file");
 };
 
-const contentOf = (archive: Buffer, localOffset: number, compression: number, compressedSize: number): Buffer => {
+const contentOf = async (archive: Buffer, localOffset: number, compression: number, compressedSize: number): Promise<Buffer> => {
   if (archive.readUInt32LE(localOffset) !== LOCAL_FILE_HEADER) throw new Error(`The local entry at ${localOffset} is missing from the archive`);
   const start = localOffset + 30 + archive.readUInt16LE(localOffset + 26) + archive.readUInt16LE(localOffset + 28);
   const raw = archive.subarray(start, start + compressedSize);
   if (compression === 0) return Buffer.from(raw);
-  if (compression === 8) return inflateRawSync(raw);
+  if (compression === 8) return inflate(raw);
   throw new Error(`The archive uses the unknown compression ${compression}`);
 };
 
@@ -34,7 +37,7 @@ interface DirectoryEntry {
   readonly localOffset: number;
 }
 
-/** Reads the central directory; Zip64 and encryption are hard errors. */
+/** Reads the central directory; Zip64 and encryption are hard errors. Windows PowerShell writes backslashes, which count as separators. */
 const readDirectory = (archive: Buffer): readonly DirectoryEntry[] => {
   const end = endOffset(archive);
   const count = archive.readUInt16LE(end + 10);
@@ -46,7 +49,7 @@ const readDirectory = (archive: Buffer): readonly DirectoryEntry[] => {
     if (archive.readUInt32LE(offset) !== CENTRAL_FILE_HEADER) throw new Error(`The directory entry ${index} is missing from the archive`);
     const flags = archive.readUInt16LE(offset + 8);
     const nameLength = archive.readUInt16LE(offset + 28);
-    const name = archive.subarray(offset + 46, offset + 46 + nameLength).toString("utf8");
+    const name = archive.subarray(offset + 46, offset + 46 + nameLength).toString("utf8").replaceAll("\\", "/");
     if ((flags & 0x1) !== 0) throw new Error(`The archive entry ${name} is encrypted`);
     if (!name.endsWith("/")) {
       entries.push({
@@ -66,4 +69,4 @@ export const readZipNames = (archive: Buffer): readonly string[] => readDirector
 export const readZipEntries = (archive: Buffer, keep: (name: string) => boolean): readonly ZipEntry[] =>
   readDirectory(archive)
     .filter((entry) => keep(entry.name))
-    .map((entry) => ({ name: entry.name, content: contentOf(archive, entry.localOffset, entry.compression, entry.compressedSize) }));
+    .map((entry) => ({ name: entry.name, content: () => contentOf(archive, entry.localOffset, entry.compression, entry.compressedSize) }));

@@ -10,7 +10,7 @@ import { hostRoot, readPackageVersion } from "../../apps/server/src/host-version
 import { callerDirectory } from "../../apps/server/src/profile-target.ts";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { ensureHostLinks } from "../package/host-links.mjs";
-import { ensureHostPackage, findExecutable, matchingHostVersion, runHostCommand } from "../package/host-package.ts";
+import { ensureHostPackage, hostNode, matchingHostVersion, runHostCommand } from "../package/host-package.ts";
 import { workspaceClientTransport } from "../../plugins/ragents.workspace/client/transport.ts";
 import { WorkspaceClient, workstationRunsDirectory } from "../../plugins/ragents.workspace/client/workspace-client.ts";
 
@@ -191,9 +191,7 @@ const main = async (): Promise<void> => {
       const selected = await selectWorkspaceHost(transport, root, process.env, console.log);
       ensureHostLinks(selected);
       report("Provisioning workstation tools ...");
-      const node = findExecutable("node");
-      if (!node) throw new Error("node was not found in the PATH; workstation tools cannot be provisioned");
-      await runHostCommand(node, ["--import", "tsx", "../../scripts/provision/run-provision.ts", "--workspace"], path.join(selected, "apps/server"), process.env, console.log)
+      await runHostCommand(hostNode(selected, process.env), ["--import", "tsx", "../../scripts/provision/run-provision.ts", "--workspace"], path.join(selected, "apps/server"), process.env, console.log)
         .catch((cause: unknown) => console.error(`== Workspace tools: ${cause instanceof Error ? cause.message : String(cause)}`));
       return selected;
     },

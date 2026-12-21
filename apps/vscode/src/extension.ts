@@ -494,10 +494,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   /** The host used for profile suggestions: the extension's checkout or the last local host. */
   const knownHost = (): string | undefined => checkout ?? context.globalState.get<string>(HOST_PATH_KEY);
 
-  /** The extension's checkout or the cached package in the requested version. */
+  /** The extension's checkout or the fetched host of the requested version. */
   const ensureHost = async (version: string, report: (detail: string) => void, source?: import("../../../scripts/package/host-package.ts").HostPackageSource): Promise<string> => {
     if (checkout) return checkout;
-    report(`Fetching host package ${version} ...`);
+    report(`Fetching host ${version} ...`);
     return ensureHostPackage(context.globalStorageUri.fsPath, version, await hostEnvironment(), log, source);
   };
 

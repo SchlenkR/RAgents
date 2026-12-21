@@ -706,7 +706,9 @@ fetching a profile, registering the VS Code workstation or opening a panel. Full
 servers keep the existing version and response shape.
 
 Bootstrap also returns `hostPackage`: either `null` or
-`{ path: "/api/host-package", integrity: "sha512-..." }`. For the headless npm archive
+`{ path: "/api/host-package", integrity: "sha512-..." }`. Workstations use it only for a version
+without a GitHub release, such as a local build `0.1.40-local.<commit>`; a released version comes
+from its standalone archive (section Contributions to the executor). For the headless npm archive
 the descriptor also includes `headless: true` so the CLI workstation installs and caches
 the matching package. A full host started with `--no-web` still offers its full archive.
 The descriptor is present only when
@@ -3888,7 +3890,7 @@ entry in its place in `ragents.connections`, so that renaming keeps the stored
 sign-in data - it is tied to the address, not to the name.
 
 Before workstation registration, each session selects the host in its server's reported RAgents
-version (section Contributions to the executor). Its row shows `Fetching host package <version> ...`
+version (section Contributions to the executor). Its row shows `Fetching host <version> ...`
 and `Provisioning workstation tools ...`, or a failure with its cause. A remote server needs no
 previously started local profile.
 
@@ -4523,7 +4525,7 @@ provider for each operation with auto or full access. VS Code reads the workstat
 that client's connection, including names the user added, skipping `RAGENTS_TOKEN` and
 `RAGENTS_RELAY_TOKEN`. Stored values override inherited variables before the usual command
 environment filters and run additions apply. VS Code uses `ragents.hostEnvironment` only
-for fetching host packages, provisioning tools and starting local hosts.
+for fetching hosts, provisioning tools and starting local hosts.
 Strict workstation access skips the provider and keeps only an allowlist of the inherited base
 (`strictWorkstationEnvironment`): the safe names, shell, user, locale, terminal, editor, proxy,
 and toolchain variables such as `JAVA_HOME`, `ANDROID_HOME`, `GOPATH`, `CARGO_HOME`, or `NVM_DIR`,
@@ -5125,21 +5127,39 @@ A workstation loads exactly these contributions from the built-in bundles of its
 (`<host>/bundles/<id>/executor/index.mjs`) and builds them with its data folder's tools folders.
 The VS Code extension and headless `ragents workspace-client` select a host separately for each
 server from `version` in `ragents.plugins.bootstrap`. Their shared `ensureHostPackage` in
-`scripts/package/host-package.ts` first installs `@schlenkr/ragents@<version>` from npm with the
-client's configured process environment, including registry settings. If that fails and bootstrap
-offers `hostPackage`, it downloads from the authenticated server, verifies SHA-512 against the
-descriptor, and installs the tarball with npm into the same per-version cache. Integrity failures
-abort before installation. If neither source works, registration reports the npm cause and the
-download cause or its absence. No local profile or distributing server is required.
+`scripts/package/host-package.ts` decides by the version alone, without a fallback between ways.
+A released version (`X.Y.Z`) comes from the standalone archive of its GitHub release,
+`ragents-<version>-<platform>-<arch>.tar.gz` or `.zip` for win32, under
+`https://github.com/SchlenkR/RAgents/releases/download/v<version>/`; `RAGENTS_RELEASES_URL` names a
+mirror with the same layout, https only except on loopback. The client reads the release's
+`release-manifest.json`, takes the archive's SHA-256 from `files`, streams the archive into a
+staging folder while hashing it, and unpacks only after the hash matches: tar.gz with its links and
+modes through `tar`, the Windows ZIP through the host's own reader (`plugin-support/zip.ts`), which
+inflates one entry at a time and reads backslashes as separators. The archive must carry the host in
+`app/` at the requested version and its Node runtime, `runtime/bin/node` or `runtime/node.exe` on
+win32. The machine needs neither Node nor npm, and the server's `hostPackage` is never used for a
+released version. A version without a release, such as a local build, comes only from the server:
+if bootstrap offers `hostPackage`, the client downloads it from the authenticated server, verifies
+SHA-512 against the descriptor, and installs the tarball with npm from the `PATH`. Integrity failures
+abort before unpacking or installation. Errors name the cause: no reachable download, a checksum
+mismatch, an archive with another version or without runtime, a platform without release (darwin,
+linux with glibc, and win32, each on x64 and arm64), a local build without offered package, or a
+missing npm. No local profile or distributing server is required.
 
-The extension cache is `<globalStorage>/hosts/<version>/`; the CLI cache is `ragents/hosts/<version>/`
-under the operating system's user cache directory. Requests for the same version share the fetch;
-clients in separate processes each install into a private staging folder next to the cache and
-move it into place, keeping a host that another client placed first, so a failed attempt never
-removes a folder another client is installing into. Installed packages are reused across sessions
-and restarts. The CLI reuses its launching host
-when its package version matches the server. The Servers entry reports fetching progress and
-failures with their cause.
+Released hosts are cached in `<globalStorage>/standalone/<version>/` in the extension and in
+`ragents/standalone/<version>/` under the operating system's user cache directory in the CLI, each
+with `app/`, `runtime/`, and `bin/`; local builds in `hosts/<version>/` (`hosts-headless/` for the
+headless package) beside them. Requests for the same version share the fetch; clients in separate
+processes each prepare a private staging folder next to the cache and move it into place, retrying
+briefly while Windows still holds fresh files, and keep a host that another client placed first, so
+a failed attempt never removes a folder another client is unpacking into. A transfer without data
+for 60 seconds is aborted. Fetched hosts are reused across sessions and restarts. The CLI reuses its
+launching host when its package version matches the server. The Servers entry reports fetching
+progress and failures with their cause.
+
+`hostNode` picks the Node for everything a client starts with a host: a fetched release runs its
+host and its provisioning on the Node of its archive, a checkout or npm installation on `node` from
+the `PATH`. The host's own `PATH` stays unchanged, so agents' commands keep the user's Node.
 
 An extension started from a checkout uses that checkout instead of fetching. Before loading, the selected host's package
 version must match the server's RAgents version, and every requested contribution must match its
@@ -5446,8 +5466,9 @@ resolves `typescript-language-server` and `typescript` through the machine's `ho
 folder the run's context names as `hostRoot`. Every
 caller of the executor sets the value: the server its own root (`hostRoot()`), both workstation
 clients the host selected for this server: in VS Code the extension's checkout or the
-package under `<globalStorage>/hosts/<server-version>/`, in the CLI its matching launching host
-or package in the user cache. No adapter
+fetched host under `<globalStorage>/standalone/<server-version>/app/` (a local build under
+`hosts/<server-version>/`), in the CLI its matching launching host or the fetched host in the user
+cache. No adapter
 and no module resolves anything, downloads anything, or checks anything on
 disk when its contribution is loaded: every resolution happens only in the call and fails there with a cause. A contribution that
 did so on loading would take down every executor that carries it, such as the VS Code extension's.

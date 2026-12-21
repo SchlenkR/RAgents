@@ -53,11 +53,14 @@ When a folder is open, the extension registers the current VS Code window as a R
 Runs can use its file, shell, and language-server tools, restricted to the folders offered by the
 window.
 
-Node.js 22 and npm are required. A source checkout also requires Git, pnpm, and installed
-dependencies. The extension builds for Windows, macOS, and Linux bring ripgrep (`rg`) for fast
-code search. Windows is implemented but has only been tested with unit tests that
-simulate the platform; the Windows build of the extension brings its own bash with the GNU tools
-and uses your own Git.
+Node.js and npm are not required: the extension downloads the host of its own version, or of the
+server's version, as the standalone archive of the GitHub release with Node.js included, and checks
+it against the release's SHA-256 checksums before unpacking it. Only a server deployed from a local
+build makes the workstation install its host with Node.js 22 and npm. A source checkout requires
+Node.js 22, Git, pnpm, and installed dependencies. The extension builds for Windows, macOS, and
+Linux bring ripgrep (`rg`) for fast code search. Windows is implemented but has only been tested
+with unit tests that simulate the platform; the Windows build of the extension brings its own bash
+with the GNU tools and uses your own Git.
 
 Source, documentation, and issue tracking are in this repository. The host is also published as
 [`@schlenkr/ragents`](https://www.npmjs.com/package/@schlenkr/ragents).
