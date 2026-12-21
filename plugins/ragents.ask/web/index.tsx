@@ -1,9 +1,11 @@
+import { CircleQuestionMarkIcon } from "lucide-react";
 import {
   type SessionContext,
   type WebPlugin,
   type WebPluginDescriptor,
 } from "@ragents/web/PluginRegistry";
-import { actorAddress, runViewFrom, type RunAction, type RunView } from "@ragents/web/run-view";
+import type { PendingAction } from "@schlenkr/quassel";
+import { actorAddress, runViewFrom, type RunView } from "@ragents/web/run-view";
 import { askPayloadComplaints, ASK_PLUGIN_ID, type AskPayload } from "../ask-payload";
 import { AskActionView } from "./AskActionView";
 
@@ -16,8 +18,14 @@ const askerHandle = (view: RunView, askedBy: string): string => {
 };
 
 /** The card itself reports a payload it cannot read; the note then counts the call as one question of its asker. */
-const readable = (action: RunAction): AskPayload | undefined =>
+const readable = (action: { readonly payload: unknown }): AskPayload | undefined =>
   askPayloadComplaints(action.payload).length === 0 ? action.payload as unknown as AskPayload : undefined;
+
+const describeQuestion = (action: PendingAction) => ({
+  label: "Question",
+  icon: <CircleQuestionMarkIcon />,
+  count: readable(action)?.questions.length ?? 1,
+});
 
 const attentionFor = (session: SessionContext) => {
   const view = runViewFrom(session.runView);
@@ -39,6 +47,7 @@ const configuredPlugin = (descriptor: WebPluginDescriptor): WebPlugin => ({
   actionViews: [{
     owner: ASK_PLUGIN_ID,
     View: AskActionView,
+    describe: describeQuestion,
   }],
   attention: [{
     id: "ragents.ask.pending-questions",

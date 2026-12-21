@@ -308,6 +308,7 @@ test("the web module distinguishes missing, without contributions and contributi
         brand: { title: "Test" },
         workspaceTabs: [{ id: "board", label: "Board", order: 1, Icon: Empty, Panel: Empty }],
         cardSections: [{ id: "sec", order: 1, Section: Empty }],
+        inputBarEntries: [{ id: "note", order: 1, entry: () => undefined }],
       },
     ],
     product: { id: "test", title: "Test" },
@@ -324,8 +325,10 @@ test("the web module distinguishes missing, without contributions and contributi
     "Sidebar tabs",
     "Branding",
     "Card sections",
+    "Input bar entries",
   ]);
   assert.deepEqual(loud.web.contributions[0].details, ["board (Board)"]);
+  assert.deepEqual(loud.web.contributions[3].details, ["note"]);
 });
 
 test("the filter leaves only one kind of contribution", () => {

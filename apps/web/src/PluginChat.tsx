@@ -49,6 +49,8 @@ import { SurfaceModalContext, RunModalContext } from "./ui/dialog";
 import {
   ChatStepsProvider,
   PluginSessionProviders,
+  inputBarFor,
+  useActionDescriber,
   useActionRenderer,
   useToolRenderer,
   primaryChatActor,
@@ -385,6 +387,7 @@ function ChatWorkspace({
   const renderChat = (options: ChatDisplayOptions = {}) => (
     <ChatSurface
       autoFocus={autoFocusChat && options.autoFocus !== false}
+      navigation={navigation}
       onAutoFocusSettled={onAutoFocusChatSettled}
       options={options}
       registry={registry}
@@ -421,6 +424,7 @@ function ChatWorkspace({
                     toolbarContainer={dockActionsContainer ?? toolbarContainer}
                     statusContainer={statusContainer}
                     cardSections={registry.cardSections}
+                    inputBarEntries={registry.inputBarEntries}
                     surfaceElements={registry.surfaceElements}
                     navigation={navigation}
                     renderChat={renderChat}
@@ -469,6 +473,7 @@ function SurfaceElementView({ elementId, navigation, registry, session }: {
 
 function ChatSurface({
   autoFocus,
+  navigation,
   onAutoFocusSettled,
   options,
   registry,
@@ -476,6 +481,7 @@ function ChatSurface({
   session,
 }: {
   autoFocus?: boolean;
+  navigation: SessionNavigation;
   onAutoFocusSettled?: () => void;
   options: ChatDisplayOptions;
   registry: PluginRegistry;
@@ -485,11 +491,14 @@ function ChatSurface({
   const access = useAccess();
   const writable = access.can("runs.write");
   const renderAction = useActionRenderer();
-  const chatView = useChatViewSettings(session.session.id, primaryChatActor(session.runView), "primary");
+  const describeAction = useActionDescriber();
+  const actorId = primaryChatActor(session.runView);
+  const chatView = useChatViewSettings(session.session.id, actorId, "primary");
   const [sendError, setSendError] = useState<string>();
   const startOptions = useStartOptions();
   const attachments = useAttachmentCapabilities(session.session.id, "primary", JSON.stringify(startOptions.options.map(({ id, value }) => [id, value])));
   const messages = useMemo(() => withToolSummaries(session.messages), [session.messages]);
+  const bar = useMemo(() => inputBarFor(registry.inputBarEntries, { actorId, navigation, session }), [registry, actorId, navigation, session]);
   const working = session.connected && session.running;
   const partner = primaryChatState(session.runView, session.session.id);
   const view = runViewFrom(session.runView);
@@ -500,6 +509,7 @@ function ChatSurface({
   } : undefined;
   return (
     <ChatPanel
+      bar={bar}
       className={cn(chatElementClass, options.chatElementClassName)}
       composer={
         primaryIsProgram(session.runView, session.session.id) ? <div className="flex min-w-0 flex-col gap-2">
@@ -509,8 +519,8 @@ function ChatSurface({
             <StoppedRunNotice runId={session.session.id} view={session.runView} />
           </div>
         </div>
-        : partner.kind === "stopped" ? <div className="[--qsl-input-card-radius:var(--radius-lg)]"><StoppedActorNotice actor={partner.actor} runId={session.session.id} toolbar={<>{options.toolbarLeft}<ChatViewSwitches settings={chatView} /></>} /></div>
-        : <div className="[--qsl-input-card-radius:var(--radius-lg)]">
+        : partner.kind === "stopped" ? <StoppedActorNotice actor={partner.actor} runId={session.session.id} toolbar={<>{options.toolbarLeft}<ChatViewSwitches settings={chatView} /></>} />
+        : <>
           {sendError && <p className="text-base text-destructive" role="alert">{sendError}</p>}
           <StartOptionPresetErrors className="text-base text-destructive" />
           <ComposerToolbar
@@ -538,7 +548,7 @@ function ChatSurface({
             }
             toolbarRight={<><ChatContextUsage runId={session.session.id} revision={JSON.stringify(startOptions.options.map(({ id, value }) => [id, value]))} /><StartOptionControls disabled={!session.connected || !writable} placement="composer" registry={registry} /></>}
           />
-        </div>
+        </>
       }
     >
       {options.notice ?? <ChatMessages
@@ -546,6 +556,7 @@ function ChatSurface({
         detailMode={chatView.detailMode}
         transcriptMode={chatView.transcriptMode}
         messages={messages}
+        describeAction={describeAction}
         onDismissAction={writable ? (actionId) => void dismissAction(session.session.id, actionId) : undefined}
         renderAction={renderAction}
         renderTool={renderTool}

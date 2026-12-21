@@ -156,7 +156,7 @@ test("preparation attachments check the selected model before sending", {
   await imageChat.getByRole("button", { name: "Remove example.png" }).click();
   await imagePage.evaluate(() => { window.chatViewFixture.modelInput = ["text", "image"]; });
   await imageChat.locator('input[type="file"]').setInputFiles(image);
-  await imageChat.getByAltText("example.png").waitFor();
+  await imageChat.getByRole("button", { name: "Remove example.png" }).waitFor();
   await imageChat.getByRole("button", { name: "Discuss task", exact: true }).click();
   await imageChat.getByText("Good, the task is clear.").waitFor();
   assert.deepEqual(errors, []);
@@ -227,7 +227,6 @@ test("chat text stays bounded and user backgrounds fit their content in narrow a
           return { scroller: rect(scroller), column: rect(column), composer: rect(composer),
             viewport: { x: scrollerBox.x + scroller.clientLeft, width: scroller.clientWidth },
             composerContainer: rect(panel ?? scroller), users,
-            dock: panel ? rect(panel.querySelector('[data-chat="actions"]')!.parentElement!) : null,
             padding: parseFloat(getComputedStyle(column).getPropertyValue("--qsl-chat-inset")), lines };
         });
         const near = (actual: number, expected: number, label: string) => assert.ok(Math.abs(actual - expected) < 2, `${mode} at ${width}: ${label}: ${actual} vs ${expected}`);
@@ -235,11 +234,8 @@ test("chat text stays bounded and user backgrounds fit their content in narrow a
         near(geometry.column.width, Math.min(900, geometry.viewport.width - 2 * geometry.padding), "column width");
         near(geometry.column.x + geometry.column.width / 2, geometry.viewport.x + geometry.viewport.width / 2, "column center");
         const center = geometry.composerContainer.x + geometry.composerContainer.width / 2;
-        for (const [name, box] of Object.entries({ composer: geometry.composer, dock: geometry.dock })) {
-          if (!box) continue;
-          near(box.width, Math.min(900, geometry.composerContainer.width - 2 * geometry.padding), `${name} width`);
-          near(box.x + box.width / 2, center, `${name} center`);
-        }
+        near(geometry.composer.width, Math.min(900, geometry.composerContainer.width - 2 * geometry.padding), "composer width");
+        near(geometry.composer.x + geometry.composer.width / 2, center, "composer center");
         assert.ok(geometry.users.length > 0, `${mode}: a user message exercises the background geometry`);
         for (const user of geometry.users) {
           assert.equal(user.backgroundWidth, "content", `${mode}: user backgrounds fit the bubble`);

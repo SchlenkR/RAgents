@@ -1232,6 +1232,30 @@ actor is unknown at this boundary. Anyone using actor fields must check them wit
 
 Contract fields: web.cardSections.
 
+### Entries in the bar on the chat input
+
+A plugin can put a short entry into the bar above the chat input, beside the entries of other plugins: a label, a count, one line of state and content that opens above the bar. Waiting actions of the plugin appear in the same bar.
+
+Place of use: Properties of a WebPlugin; a neutral entry that depends on the run state only.
+
+```tsx
+const bar = {
+  id: "ragents.example",
+  inputBarEntries: [{ id: "ragents.example.checks", order: 100,
+    entry: ({ session }) => session.running
+      ? { label: "Checks", count: 2, summary: "Link check running", content: <p>Two checks are running.</p> }
+      : undefined }],
+} satisfies WebPlugin;
+```
+
+The host calls entry while the chat renders and adds the id and the order of the contribution. Returning undefined keeps the entry out; the bar exists only while it has entries. entry also receives actorId, the actor whose chat shows the bar.
+
+An entry with attention: true waits for the user: it comes first, shows in the accent color and opens itself when it appears. At most one entry is open. Content of a closed entry stays mounted, so its local state survives.
+
+Open actions are not contributions of this kind: the display of an action in actionViews becomes an attention entry on its own, and its describe function names the entry.
+
+Contract fields: web.inputBarEntries.
+
 ### Run data and React context
 
 Several interface contributions of a plugin can need shared data about the open run. A SessionProvider passes this data on through React context. With needsRunView, the plugin additionally requests the run state provided by the server.
@@ -1449,11 +1473,12 @@ const interaction = {
     assess: (session) => session.running ? { active: true, label: "Working" } : undefined }],
   actionViews: [{ owner: "ragents.example",
     View: ({ action, session }) => <button onClick={() =>
-      void answerQuestion(session.session.id, action.actionId, "ok")}>{String(action.payload)}</button> }],
+      void answerQuestion(session.session.id, action.actionId, "ok")}>{String(action.payload)}</button>,
+    describe: () => ({ label: "Approval", count: 1 }) }],
 } satisfies WebPlugin;
 ```
 
-There is exactly one display per owner. Without a display, the chat shows the action generically with a title, waiting for input, and discard. Attention itself creates no action or background work.
+There is exactly one display per owner. Without a display, the chat shows the action generically with a title, waiting for input, and discard. The action waits as an entry in the bar on the chat input; the optional describe sets its label, icon and count. Attention itself creates no action or background work.
 
 Contract fields: web.attention, web.actionViews.
 
@@ -2799,6 +2824,7 @@ export interface WebPlugin extends WebPluginDescriptor {
   surface?: SurfaceContribution;
   surfaceElements?: SurfaceElementContribution[];
   cardSections?: CardSectionContribution[];
+  inputBarEntries?: InputBarEntryContribution[];
   chatDisplayPolicy?: ChatDisplayPolicy;
   chatSuggestions?: ChatSuggestions;
   resolveRunUrl?: RunUrlResolver;

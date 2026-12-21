@@ -6,7 +6,7 @@ import { LayoutGridIcon, PlusIcon } from "lucide-react";
 import { useAccess } from "@ragents/web/AccessContext";
 import { ChatPanel } from "@schlenkr/quassel";
 import { useRunPanelHost } from "@ragents/web/run-panel/host";
-import { useSurfaceController, type SurfaceCenterContext, type CardSectionContribution, type SessionContext, type SessionNavigation } from "@ragents/web/PluginRegistry";
+import { inputBarFor, useSurfaceController, type SurfaceCenterContext, type CardSectionContribution, type InputBarEntryContribution, type SessionContext, type SessionNavigation } from "@ragents/web/PluginRegistry";
 import { INSPECTION_TAB_ID } from "../InspectionPanel";
 import { RobotHeadIcon, StartupNotice } from "@ragents/web/ui";
 import { ActorChat } from "../ActorChat";
@@ -28,7 +28,7 @@ export function OrchestrationRunPanel(props: SurfaceCenterContext) {
   return <RunPanel key={props.session.session.id} {...props} />;
 }
 
-function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, cardSections, navigation, renderChat, session, toolbarContainer }: SurfaceCenterContext) {
+function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, cardSections, inputBarEntries, navigation, renderChat, session, toolbarContainer }: SurfaceCenterContext) {
   const runId = session.session.id;
   const surface = useSurfaceController();
   const access = useAccess();
@@ -86,7 +86,7 @@ function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, card
       {view && actors.filter((actor) => actor.id !== primaryId && (visitedActors.has(actor.id) || actor.id === selectedActor?.id)).map((actor) => {
         const selected = actor.id === selectedActor?.id;
         return <div className={viewClass} hidden={!selected} inert={!selected} key={actor.id} style={selected ? undefined : { display: "none" }}>
-          <ActorRunPanelChat actor={actor} autoFocus={autoFocusChat && selected && session.connected} onAutoFocusSettled={onAutoFocusChatSettled} cardSections={cardSections} navigation={navigation} notice={notice} onNavigate={navigate} session={session} toolbarLeft={addressee} view={view} />
+          <ActorRunPanelChat actor={actor} autoFocus={autoFocusChat && selected && session.connected} onAutoFocusSettled={onAutoFocusChatSettled} cardSections={cardSections} inputBarEntries={inputBarEntries} navigation={navigation} notice={notice} onNavigate={navigate} session={session} toolbarLeft={addressee} view={view} />
         </div>;
       })}
     </section>
@@ -96,7 +96,7 @@ function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, card
       id: `actor:${actor.id}`,
       title: `@${actorAddress(actor)}`,
       icon: <ActorIcon actor={actor} className="size-5" view={view} />,
-      content: <ActorRunPanelChat actor={actor} cardSections={cardSections} navigation={navigation} notice={notice} onNavigate={navigate} session={session} view={view} />,
+      content: <ActorRunPanelChat actor={actor} cardSections={cardSections} inputBarEntries={inputBarEntries} navigation={navigation} notice={notice} onNavigate={navigate} session={session} view={view} />,
     })) : []} />;
   const appActions = (elements.length > 0 || additions.length > 0) && <DockWindowActions items={elements.map(({ definition }) => ({ id: definition.id, title: definition.title ?? definition.id, icon: <LayoutGridIcon /> }))}
     extras={additions.map((entry) => ({ id: entry.id, title: entry.label, icon: <PlusIcon />, hint: entry.label }))}
@@ -112,11 +112,12 @@ function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, card
   </div>;
 }
 
-export function ActorRunPanelChat({ actor, autoFocus, onAutoFocusSettled, cardSections, navigation, notice, onNavigate, session, toolbarLeft, view }: {
+export function ActorRunPanelChat({ actor, autoFocus, onAutoFocusSettled, cardSections, inputBarEntries, navigation, notice, onNavigate, session, toolbarLeft, view }: {
   actor: RunActor;
   autoFocus?: boolean;
   onAutoFocusSettled?: () => void;
   cardSections: readonly CardSectionContribution[];
+  inputBarEntries: readonly InputBarEntryContribution[];
   navigation: SessionNavigation;
   notice?: ReactNode;
   onNavigate: (selection: FlowSelection) => void;
@@ -125,11 +126,12 @@ export function ActorRunPanelChat({ actor, autoFocus, onAutoFocusSettled, cardSe
   view: RunView;
 }) {
   const running = actor.lifecycle?.kind === "running";
+  const bar = useMemo(() => inputBarFor(inputBarEntries, { actorId: actor.id, navigation, session }), [inputBarEntries, actor.id, navigation, session]);
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col">
     <div className={`${cardSectionsClass} max-h-[40%] flex-none overflow-auto overscroll-contain border-t-0 border-b`} data-slot="card-sections">
       {cardSections.map(({ id, Section }) => <Section actor={actor} key={id} navigation={navigation} session={session} />)}
     </div>
-    <ChatPanel className="flex-1" composer={<ActorChatControls actor={actor} autoFocus={autoFocus} onAutoFocusSettled={onAutoFocusSettled} presentation="panel"
+    <ChatPanel bar={bar} className="flex-1" composer={<ActorChatControls actor={actor} autoFocus={autoFocus} onAutoFocusSettled={onAutoFocusSettled} presentation="panel"
       running={running} display="panel" suggestions={session.suggestions} toolbarLeft={toolbarLeft} view={view} />}>
       {notice ?? <ActorChat actor={actor} conversation={session.actorConversations?.[actor.id]} historyError={session.conversationError} onNavigate={onNavigate}
         presentation="inspector" primaryMessages={session.messages} running={running} display="panel" view={view} />}

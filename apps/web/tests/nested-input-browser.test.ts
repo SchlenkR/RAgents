@@ -40,11 +40,11 @@ test("clipboard images reach Quassel through the shell and both nested frame lev
       const composer = level.getByRole("region", { name: "Clipboard chat" });
       const input = composer.getByRole("textbox");
       await input.press("Meta+v");
-      await composer.getByAltText("clipboard.png").waitFor();
+      await composer.getByRole("button", { name: "Remove clipboard.png" }).waitFor();
       await composer.getByRole("button", { name: "Remove clipboard.png" }).click();
-      assert.equal(await composer.getByAltText("clipboard.png").count(), 0);
+      assert.equal(await composer.getByRole("button", { name: "Remove clipboard.png" }).count(), 0);
       await input.press("Meta+v");
-      await composer.getByAltText("clipboard.png").waitFor();
+      await composer.getByRole("button", { name: "Remove clipboard.png" }).waitFor();
       await input.press("Enter");
       await level.locator("#sent").filter({ hasText: "clipboard.png" }).waitFor();
       assert.deepEqual(JSON.parse(await level.locator("#sent").innerText()), {

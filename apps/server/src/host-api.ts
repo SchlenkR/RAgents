@@ -133,7 +133,7 @@ export const hostApi: { readonly server: HostApiModules; readonly web: HostApiMo
     "@ragents/web/DiffCode": ["DiffCode"],
     "@ragents/web/PluginRegistry": [
       "SurfaceControllerProvider", "ChatStepsProvider", "chatDisplayPolicyFrom", "pluginRoutePrefixFrom",
-      "useActionRenderer", "useSurfaceController", "useChatSteps", "useToolRenderer", "workspaceAccessible",
+      "inputBarFor", "useActionDescriber", "useActionRenderer", "useSurfaceController", "useChatSteps", "useToolRenderer", "workspaceAccessible",
     ],
     "@ragents/web/RenderBoundary": ["RenderBoundary"],
     "@ragents/web/SourceCode": ["SourceCode"],

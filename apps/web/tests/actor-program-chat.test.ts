@@ -227,7 +227,7 @@ test("actor chats show localized days in the panel, inspector and mini-apps", ()
 });
 
 test("LLM panel chats retain the conversation and expose the shared permanent composer", () => {
-  const html = renderToStaticMarkup(createElement(ActorRunPanelChat, { actor: worker, view, session: session(), navigation: {} as SessionNavigation, cardSections: [], onNavigate: () => {} }));
+  const html = renderToStaticMarkup(createElement(ActorRunPanelChat, { actor: worker, view, session: session(), navigation: {} as SessionNavigation, cardSections: [], inputBarEntries: [], onNavigate: () => {} }));
   assert.match(html, /Check the text/);
   assert.match(html, /Checked/);
   assert.match(html, /data-chat="composer"/);
@@ -262,7 +262,7 @@ const withAskPlugin = (writable: boolean, panelSession: SessionContext, content:
 const renderQuestionPanel = (writable: boolean, status: RunAction["status"] = "pending") => {
   const panelSession = questionPanelSession(status);
   return withAskPlugin(writable, panelSession, createElement(ActorRunPanelChat, {
-    actor: worker, view: panelSession.runView as RunView, session: panelSession, navigation: panelNavigation, onNavigate: () => {}, cardSections: askRegistry.cardSections,
+    actor: worker, view: panelSession.runView as RunView, session: panelSession, navigation: panelNavigation, onNavigate: () => {}, cardSections: askRegistry.cardSections, inputBarEntries: askRegistry.inputBarEntries,
   }));
 };
 const renderOpenQuestionAction = (writable: boolean, action: PendingAction = { actionId: questionAction.id, owner: "ragents.ask", payload: questionAction.payload }, text = questionAction.title) => {
@@ -272,7 +272,7 @@ const renderOpenQuestionAction = (writable: boolean, action: PendingAction = { a
   return withAskPlugin(writable, questionPanelSession("pending"), createElement(OpenQuestion));
 };
 
-test("an open question leaves the chat transcript for the dock at the input and no longer needs a card section", () => {
+test("an open question leaves the chat transcript for the input bar and no longer needs a card section", () => {
   assert.deepEqual(askRegistry.cardSections, []);
   const html = renderQuestionPanel(true);
   assert.match(html, /I need a decision/);
@@ -291,13 +291,13 @@ test("the chat renders an open question through the ask view, answerable only wi
   assert.equal((writable.match(/type="radio"/g) ?? []).length, 2);
   assert.match(writable, /aria-label="3 days Short review"/);
   assert.match(writable, /aria-label="14 days"/);
-  assert.match(writable, /<input[^>]*aria-label="Free answer: Period"[^>]*placeholder="\.\.\. or answer freely"/);
-  assert.match(writable, /<button[^>]*disabled=""[^>]*>Submit answer<\/button>/);
+  assert.match(writable, /<input[^>]*aria-label="Free answer: Period"[^>]*placeholder="Other answer \.\.\."/);
+  assert.match(writable, /<button[^>]*disabled=""[^>]*>Submit<\/button>/);
   const readonly = renderOpenQuestionAction(false);
   assert.match(readonly, /Which review period applies\?/);
   assert.match(readonly, /View only/);
   assert.match(readonly, /<li>.*?3 days.*?Short review.*?<\/li><li>.*?14 days.*?<\/li>/);
-  assert.doesNotMatch(readonly, /data-question="option"|or answer freely|<button|<input/);
+  assert.doesNotMatch(readonly, /data-question="option"|Other answer|<button|<input/);
   assert.match(renderQuestionPanel(false), /<textarea[^>]*disabled=""/);
 });
 
@@ -307,12 +307,13 @@ test("the ask view shows several questions together, the asker the chat names, a
     { question: "Which checks run first?", header: "Checks", options: [{ label: "lint", description: "" }, { label: "tests", description: "" }], multiSelect: true },
   ] };
   const html = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several }, "reviewer: Which review period applies?\nWhich checks run first?");
-  assert.equal((html.match(/role="group"/g) ?? []).length, 2);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 2);
+  assert.equal((html.match(/role="tabpanel"/g) ?? []).length, 2);
   assert.doesNotMatch(html, /data-slot="card"/);
-  assert.equal((html.match(/role="checkbox"/g) ?? []).length, 2);
+  assert.equal((html.match(/type="checkbox"/g) ?? []).length, 2);
   assert.match(html, /<span class="[^"]*">reviewer<\/span>/);
-  assert.equal((html.match(/placeholder="\.\.\. or answer freely"/g) ?? []).length, 2);
-  assert.match(html, />Submit answers<\/button>/);
+  assert.equal((html.match(/placeholder="Other answer \.\.\."/g) ?? []).length, 2);
+  assert.match(html, />Next<\/button>/);
   const answered = renderOpenQuestionAction(true, { actionId: "several", owner: "ragents.ask", payload: several, status: "approved",
     result: { answers: [{ selected: ["14 days"] }, { text: "only lint" }] } }, "Which review period applies?\nWhich checks run first?");
   assert.deepEqual([...answered.matchAll(/data-question="answered"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)</g)].map((match) => match[1]), ["14 days", "only lint"]);
@@ -335,7 +336,7 @@ test("the ask view shows several questions together, the asker the chat names, a
 test("an answered question stays in the chat transcript as a receipt without controls", () => {
   const answered = renderQuestionPanel(true, "approved");
   assert.match(answered, /data-quassel-transcript[\s\S]*Which review period applies\?[\s\S]*data-question="answered"[^>]*>.*14 days[\s\S]*data-chat="composer"/);
-  assert.match(answered, /data-chat="actions"><\/div>/);
+  assert.doesNotMatch(answered, /data-chat="(?:actions|bar)"/);
   assert.doesNotMatch(answered, /data-question="option"|or answer freely|waiting for input/);
 });
 

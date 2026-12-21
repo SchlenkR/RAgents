@@ -63,7 +63,7 @@ test("activation loads web halves by address with their stylesheet and leaves pl
   const { loader, stylesheets } = loaderOf({
     "/plugins/ragents.product/web/index.js": { webPlugin: { id: "ragents.product", brand: { title: "Core" } } },
     "/plugins/ragents.todo/web/index.js": {
-      webPlugin: { id: "ragents.todo", cardSections: [{ id: "ragents.todo.items", order: 200, Section: () => null }] },
+      webPlugin: { id: "ragents.todo", inputBarEntries: [{ id: "ragents.todo.items", order: 100, entry: () => undefined }] },
     },
   });
   const withProduct = {
@@ -77,7 +77,7 @@ test("activation loads web halves by address with their stylesheet and leaves pl
   const { registry, bootstrap: parsed } = await activatePlugins(pluginBootstrapFrom(withProduct), loader);
   assert.equal(parsed.product.title, "Core");
   assert.deepEqual(registry.activePlugins.map((plugin) => plugin.id), ["ragents.product", "ragents.todo", "ragents.orchestration"]);
-  assert.deepEqual(registry.cardSections.map((section) => section.id), ["ragents.todo.items"]);
+  assert.deepEqual(registry.inputBarEntries.map((entry) => entry.id), ["ragents.todo.items"]);
   assert.equal(registry.brand.title, "Core");
   assert.deepEqual(stylesheets, ["/plugins/ragents.product/web/index.css"]);
   assert.deepEqual(registry.startEntries, [], "templates of plugins outside the list are dropped");

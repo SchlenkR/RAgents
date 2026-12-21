@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createAccessContext } from "../../../packages/ragents/src/access";
 import { webPlugin } from "../../../plugins/ragents.todo/web/index.ts";
 import type { TodoItem } from "../../../plugins/ragents.todo/contract.ts";
-import { PluginRegistry, type SessionContext, type SessionNavigation } from "../src/PluginRegistry.tsx";
+import { inputBarFor, PluginRegistry, type SessionContext, type SessionNavigation } from "../src/PluginRegistry.tsx";
 import type { RunActor, RunView } from "../src/run-view.ts";
 
 const at = "2026-12-20T10:00:00Z";
@@ -45,4 +45,27 @@ test("a reader opens every to-do list of the run from the menu as soon as one ex
   const done = tabOf(viewWith({ coordinator: [item("Step 1", "completed")] }))!;
   assert.match(done.panel, /1\/1/);
   assert.equal(done.badge, "");
+});
+
+test("the to-do list of the chat's actor is an entry of the input bar and no card section", () => {
+  assert.deepEqual(registry.cardSections, []);
+  const steps = [item("Read the log", "completed"), item("Check the policy", "in_progress"), item("Write the summary", "pending")];
+  const run = viewWith({ coordinator: steps, helper: [item("Read the log", "completed")] });
+  const entriesOf = (actorId: string, runView: RunView | undefined) =>
+    inputBarFor(registry.inputBarEntries, { actorId, navigation, session: { session: { id: "run" }, runView } as unknown as SessionContext });
+
+  const [entry, ...others] = entriesOf("coordinator", run);
+  assert.deepEqual(others, []);
+  assert.deepEqual([entry.id, entry.order, entry.label, entry.count, entry.summary, entry.attention], ["ragents.todo.items", 100, "To-do", "1/3", "Check the policy now", undefined]);
+  const content = renderToStaticMarkup(entry.content as ReactElement);
+  assert.match(content, /Read the log/);
+  assert.match(content, /Check the policy now/);
+  assert.match(content, /Write the summary/);
+  assert.doesNotMatch(content, /1\/3|To-do/, "The row of the bar names the list; its content only lists the items.");
+
+  const [helper] = entriesOf("helper", run);
+  assert.deepEqual([helper.count, helper.summary], ["1/1", undefined]);
+  assert.deepEqual(entriesOf("idle", run), []);
+  assert.deepEqual(entriesOf("coordinator", viewWith({ coordinator: [] })), []);
+  assert.deepEqual(entriesOf("coordinator", undefined), []);
 });

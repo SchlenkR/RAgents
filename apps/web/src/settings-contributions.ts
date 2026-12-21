@@ -250,6 +250,7 @@ const webContributionsOf = (plugin: WebPlugin): readonly WebContribution[] => [
   flagged("Surface", plugin.surface !== undefined),
   counted("Surface elements", (plugin.surfaceElements ?? []).length),
   counted("Card sections", (plugin.cardSections ?? []).length),
+  listed("Input bar entries", (plugin.inputBarEntries ?? []).map((entry) => entry.id)),
   counted("Tool presenters", (plugin.toolPresenters ?? []).length),
   counted("Entity presenters", (plugin.entityPresenters ?? []).length),
   counted("Session header contributions", (plugin.sessionHeaders ?? []).length),

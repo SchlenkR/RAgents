@@ -2,7 +2,7 @@ import { useAccess } from "@ragents/web/AccessContext";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@ragents/web/ui";
 import { useCallback, useMemo } from "react";
 import { ChatMessages, type Message } from "@schlenkr/quassel";
-import { useActionRenderer, useToolRenderer } from "@ragents/web/PluginRegistry";
+import { useActionDescriber, useActionRenderer, useToolRenderer } from "@ragents/web/PluginRegistry";
 import { useChatViewSettings } from "@ragents/web/chat-view-settings";
 import { actorChatMessages } from "@ragents/web/actor-conversation";
 import type { FlowSelection } from "./FlowInspector";
@@ -30,6 +30,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
   const compact = presentation === "inspector" && display !== "panel";
   const renderTool = useToolRenderer();
   const renderAction = useActionRenderer();
+  const describeAction = useActionDescriber();
   const configuredMode = chatView.detailMode;
   const detailMode = inspect || configuredMode === "off" ? configuredMode : "current";
   const messages = useMemo(() => actorChatMessages(view, actor, primaryMessages, conversation), [view, actor, primaryMessages, conversation]);
@@ -48,6 +49,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     detailMode={detailMode}
     transcriptMode={chatView.transcriptMode}
     emptyState={<Empty><EmptyHeader><EmptyTitle>{actor.kind === "script" ? "No history yet" : "No conversation yet"}</EmptyTitle><EmptyDescription>{actor.kind === "script" ? "Program inputs and their processing appear here." : "Write a message to start the conversation."}</EmptyDescription></EmptyHeader></Empty>}
+    describeAction={describeAction}
     messages={messages}
     renderAction={renderAction}
     renderTool={renderTool}

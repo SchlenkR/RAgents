@@ -11,7 +11,7 @@ import {
 import { useAccess } from "./AccessContext";
 import { RenderBoundary } from "./RenderBoundary";
 import { unrestrictedAccess, type AccessContext } from "../../../packages/ragents/src/access";
-import { DETAIL_MODES, type ChatAttachmentInput, type DetailMode, type Message, type PendingAction, type ToolInfo, type ChatStartupStatus } from "@schlenkr/quassel";
+import { DETAIL_MODES, type ActionDescription, type ChatAttachmentInput, type ChatBarEntry, type DetailMode, type Message, type PendingAction, type ToolInfo, type ChatStartupStatus } from "@schlenkr/quassel";
 import type { SessionInfo } from "./api";
 import type { ChatSuggestions } from "./chat/suggestions";
 import type { ChatUserLocation } from "../../server/src/chat-context";
@@ -134,6 +134,7 @@ export interface SurfaceCenterContext {
   toolbarContainer: HTMLElement | null;
   statusContainer: HTMLElement | null;
   cardSections: readonly CardSectionContribution[];
+  inputBarEntries: readonly InputBarEntryContribution[];
   surfaceElements: readonly SurfaceElementContribution[];
   navigation: SessionNavigation;
   renderChat: (options?: ChatDisplayOptions) => ReactNode;
@@ -206,6 +207,23 @@ export interface CardSectionContribution {
   id: string;
   order: number;
   Section: ComponentType<CardSectionContext>;
+}
+
+/** The chat the bar belongs to: its actor's ID, and the run it shows. */
+export interface InputBarEntryContext {
+  actorId: string;
+  navigation: SessionNavigation;
+  session: SessionContext;
+}
+
+/** What a plugin puts into the bar on the chat input; the host adds the ID and the order of the contribution. */
+export type InputBarEntry = Omit<ChatBarEntry, "id" | "order">;
+
+export interface InputBarEntryContribution {
+  id: string;
+  order: number;
+  /** Called while the chat renders; undefined keeps the entry out of the bar. */
+  entry: (context: InputBarEntryContext) => InputBarEntry | undefined;
 }
 
 export interface WorkspaceTabContext {
@@ -349,6 +367,8 @@ export interface ActionViewContext {
 export interface ActionViewContribution {
   owner: string;
   View: ComponentType<ActionViewContext>;
+  /** Label, icon and count of the action's entry in the input bar; without it the entry is a generic action. */
+  describe?: (action: PendingAction, text: string) => ActionDescription | undefined;
 }
 
 export interface AttentionState {
@@ -380,6 +400,7 @@ export interface WebPlugin extends WebPluginDescriptor {
   surface?: SurfaceContribution;
   surfaceElements?: SurfaceElementContribution[];
   cardSections?: CardSectionContribution[];
+  inputBarEntries?: InputBarEntryContribution[];
   chatDisplayPolicy?: ChatDisplayPolicy;
   chatSuggestions?: ChatSuggestions;
   resolveRunUrl?: RunUrlResolver;
@@ -428,6 +449,7 @@ export class PluginRegistry {
   readonly surface: SurfaceContribution | undefined;
   readonly surfaceElements: readonly SurfaceElementContribution[];
   readonly cardSections: readonly CardSectionContribution[];
+  readonly inputBarEntries: readonly InputBarEntryContribution[];
   readonly chatDisplayPolicy: ChatDisplayPolicy;
   readonly chatSuggestions: ChatSuggestions | undefined;
   readonly resolveRunUrl: RunUrlResolver | undefined;
@@ -487,6 +509,10 @@ export class PluginRegistry {
       .flatMap((plugin) => plugin.cardSections ?? [])
       .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
     assertUnique(this.cardSections, (section) => section.id, "Card section");
+    this.inputBarEntries = this.activePlugins
+      .flatMap((plugin) => plugin.inputBarEntries ?? [])
+      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
+    assertUnique(this.inputBarEntries, (entry) => entry.id, "Input bar entry");
     this.needsRunView = this.activePlugins.some((plugin) => plugin.needsRunView);
     const chatPolicies = this.activePlugins.flatMap((plugin) => plugin.chatDisplayPolicy ? [plugin.chatDisplayPolicy] : []);
     if (chatPolicies.length > 1) throw new Error(`Multiple chat display policies registered: ${chatPolicies.length}`);
@@ -746,6 +772,17 @@ const ActionRendererContext = createContext<(action: PendingAction, text: string
 
 export const useActionRenderer = () => useContext(ActionRendererContext);
 
+const ActionDescriberContext = createContext<(action: PendingAction, text: string) => ActionDescription | undefined>(() => undefined);
+
+export const useActionDescriber = () => useContext(ActionDescriberContext);
+
+/** The entries of the bar on a chat input: those the plugins contribute for this actor's chat, in their order. */
+export const inputBarFor = (contributions: readonly InputBarEntryContribution[], context: InputBarEntryContext): readonly ChatBarEntry[] =>
+  contributions.flatMap(({ id, order, entry }) => {
+    const definition = entry(context);
+    return definition === undefined ? [] : [{ ...definition, id, order }];
+  });
+
 export function PluginSessionProviders(props: PropsWithChildren<{
   navigation: SessionNavigation;
   registry: PluginRegistry;
@@ -774,6 +811,8 @@ function SessionProviders({
     const View = registry.actionViewFor(action.owner)?.View;
     return View ? <View action={action} session={session} text={text} /> : undefined;
   }, [registry, session]);
+  const describeAction = useMemo(() => (action: PendingAction, text: string) =>
+    registry.actionViewFor(action.owner)?.describe?.(action, text), [registry]);
   const content = registry.activePlugins.reduceRight<ReactNode>((content, plugin) => {
     if (!plugin.SessionProvider) return content;
     return <RenderBoundary key={plugin.id} resetKeys={[plugin.SessionProvider, session.session.id]} title={`Plugin ${plugin.id} could not be displayed`}>
@@ -782,7 +821,9 @@ function SessionProviders({
   }, children);
   return (
     <ToolRendererContext.Provider value={renderTool}>
-      <ActionRendererContext.Provider value={renderAction}>{content}</ActionRendererContext.Provider>
+      <ActionRendererContext.Provider value={renderAction}>
+        <ActionDescriberContext.Provider value={describeAction}>{content}</ActionDescriberContext.Provider>
+      </ActionRendererContext.Provider>
     </ToolRendererContext.Provider>
   );
 }

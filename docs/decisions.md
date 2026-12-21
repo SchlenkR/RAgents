@@ -1,5 +1,59 @@
 # Decisions
 
+## 2026-12-21: The card composer is rounder and flatter, and the host sets no corner radius of its own
+
+Chapters `spec/plugins.md` (Web as plugin host: the card composer, attachments), `usage.md` (Chat
+attachments). quassel 0.18.0 changes the default look of its card composer.
+
+The composer sat on 8 pixel corners next to a bar with 12 pixel corners, a separator line cut it into
+an input and a control row, and RAgents shrank its radius again in the places that rendered it. The
+card is now the one look: 12 pixel corners with a 1 pixel border, the text on top, one control row
+without a separator below it, 26 pixel controls with 6 pixel corners and 16 pixel icons, and a filled
+send button with an arrow up. Pending attachments are chips of 24 pixels in a row above the text: a
+thumbnail for images, an icon for other files, the name and a remove button. quassel exposes the two
+radii as `--qsl-input-card-radius` and `--qsl-input-control-radius`.
+
+RAgents removes its three overrides of `--qsl-input-card-radius` and lets the stopped-actor notice
+read the same variable. Inside the control row the host scopes `--spacing-control-sm` to 26 pixels
+and `--radius` to the control radius, so the switches and pickers that the host places there match
+the buttons of quassel without a rule per control. The bar below the composer reads its text one step
+smaller than the chat (`--qsl-small-scale`), so its 32 pixel rows keep their proportions at the host's
+text size.
+
+The copy actions at the end of a message no longer paint a background. A hidden action row reserves
+no space and floats in the gap between two messages; its fill used `--qsl-background`, which is not
+the surface of a docked chat window, and showed as a dark or white box behind the icons in every
+palette. Hover and focus keep the quiet fill of the other icon buttons.
+
+## 2026-12-21: One bar on the chat input holds the to-do list, waiting questions and every other open action
+
+Chapters `spec/plugins.md` (Web as plugin host: `inputBarEntries`, `actionViews`, `cardSections`,
+the question flow of `ragents.ask`), `usage.md` (Chat), the development guide (web slots), and the
+developer reference of the homepage. quassel 0.18.0 replaces the action dock with this bar.
+
+Three things competed for the space above the chat input: the dock of open actions, the card
+sections of an actor chat, and nothing at all in the main chat, which had no place for the to-do
+list. Each had its own frame, its own height rule and its own way of jumping when it appeared.
+quassel now owns one bar on the composer, and the host's contributions only fill it. A web plugin
+returns entries from `inputBarEntries` (`id`, `order`, and a function of the chat's actor, the
+navigation and the run); `actionViews` gain an optional `describe` that names the bar entry of an
+open action. Open actions are always entries that wait for the user: they come first, show the
+accent color, and open themselves. Keeping the slot a function that returns data, not a component,
+lets quassel decide what is shown in the row and what is content, and keep the content of a closed
+entry mounted.
+
+`ragents.todo` no longer contributes a card section. Its list is the entry "To-do" in every chat,
+the main chat included, with `done/total` and the item in progress; the workspace tab "To-do" with
+the lists of all actors stays. `ragents.ask` shows a call as the entry "Question": a tab per question,
+numbered option rows, a last row for a free answer, "Next" and "Submit". The digits 1 to 9 pick an
+option of a single-choice question. The shortcut belongs to the plugin and not to quassel because
+only the plugin knows its options, and it acts only while its entry is open and no text field has
+focus. After the answer the entry leaves the bar and the transcript keeps the record.
+
+The generic card in the bar has no Dismiss button of its own; the X in the head of the entry takes
+its place. Actor chats offer no dismissal, as before. `HOST_API_VERSION` stays: the change only adds
+names (`useChatBarEntry`, `useActionDescriber`, `inputBarFor`).
+
 ## 2026-12-21: A malformed tool call costs one more model step, not the turn
 
 Chapter `spec/core.md` (Empty responses, malformed tool calls, and toolset, What goes into the

@@ -68,7 +68,13 @@
     container: composer / inline-size;
 }
 
+[data-chat="bar"] {
+    --qsl-small-scale: 0.93;
+}
+
 [data-layout="card"] > [data-input="controls"] {
+    --spacing-control-sm: max(26px, calc(var(--control-line-height) + 2px));
+    --radius: var(--qsl-input-control-radius, 6px);
     white-space: nowrap;
     overflow-x: auto;
     scrollbar-width: none;

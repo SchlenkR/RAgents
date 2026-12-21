@@ -3772,6 +3772,10 @@
     container-type: inline-size;
     container-name: chat;
   }
+  .qsl\:\@container\/entry {
+    container-type: inline-size;
+    container-name: entry;
+  }
   .qsl\:recording-aura {
     position: fixed;
     visibility: hidden;
@@ -3939,11 +3943,11 @@
   .qsl\:z-\[121\] {
     z-index: 121;
   }
-  .qsl\:-mx-\[min\(16px\,var\(--qsl-chat-inset\)\)\] {
-    margin-inline: calc(min(16px, var(--qsl-chat-inset)) * -1);
-  }
   .qsl\:mx-2 {
     margin-inline: calc(var(--qsl-spacing) * 2);
+  }
+  .qsl\:mx-\[8px\] {
+    margin-inline: 8px;
   }
   .qsl\:mx-\[calc\(var\(--qsl-party-row-inset\,min\(12px\,var\(--qsl-chat-inset\)\)\)\*-1\)\] {
     margin-inline: calc(var(--qsl-party-row-inset,min(12px, var(--qsl-chat-inset))) * -1);
@@ -3998,6 +4002,12 @@
   }
   .qsl\:mr-2 {
     margin-right: calc(var(--qsl-spacing) * 2);
+  }
+  .qsl\:mr-\[6px\] {
+    margin-right: 6px;
+  }
+  .qsl\:mr-px {
+    margin-right: 1px;
   }
   .qsl\:mb-0\.5 {
     margin-bottom: calc(var(--qsl-spacing) * 0.5);
@@ -4127,6 +4137,18 @@
     width: 6px;
     height: 6px;
   }
+  .qsl\:size-\[14px\] {
+    width: 14px;
+    height: 14px;
+  }
+  .qsl\:size-\[20px\]\! {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .qsl\:size-\[26px\]\! {
+    width: 26px !important;
+    height: 26px !important;
+  }
   .qsl\:h-5 {
     height: calc(var(--qsl-spacing) * 5);
   }
@@ -4145,6 +4167,18 @@
   .qsl\:h-\[1lh\] {
     height: 1lh;
   }
+  .qsl\:h-\[24px\] {
+    height: 24px;
+  }
+  .qsl\:h-\[26px\]\! {
+    height: 26px !important;
+  }
+  .qsl\:h-\[28px\] {
+    height: 28px;
+  }
+  .qsl\:h-\[32px\] {
+    height: 32px;
+  }
   .qsl\:h-\[112px\] {
     height: 112px;
   }
@@ -4157,11 +4191,11 @@
   .qsl\:max-h-\[20dvh\] {
     max-height: 20dvh;
   }
+  .qsl\:max-h-\[100px\] {
+    max-height: 100px;
+  }
   .qsl\:max-h-\[208px\] {
     max-height: 208px;
-  }
-  .qsl\:max-h-\[240px\] {
-    max-height: 240px;
   }
   .qsl\:max-h-\[calc\(100vh-6rem\)\] {
     max-height: calc(100vh - 6rem);
@@ -4260,6 +4294,9 @@
   }
   .qsl\:flex-\[0_1_auto\] {
     flex: 0 1 auto;
+  }
+  .qsl\:flex-\[1_1_0\] {
+    flex: 1 1 0;
   }
   .qsl\:flex-auto {
     flex: auto;
@@ -4394,6 +4431,9 @@
   .qsl\:gap-4 {
     gap: calc(var(--qsl-spacing) * 4);
   }
+  .qsl\:gap-\[2px\] {
+    gap: 2px;
+  }
   .qsl\:gap-\[3px\] {
     gap: 3px;
   }
@@ -4403,14 +4443,14 @@
   .qsl\:gap-\[5px\] {
     gap: 5px;
   }
+  .qsl\:gap-\[6px\] {
+    gap: 6px;
+  }
   .qsl\:gap-\[8px\] {
     gap: 8px;
   }
   .qsl\:gap-\[var\(--qsl-chat-answer-part-gap\,8px\)\] {
     gap: var(--qsl-chat-answer-part-gap,8px);
-  }
-  .qsl\:gap-\[var\(--qsl-chat-message-gap\,12px\)\] {
-    gap: var(--qsl-chat-message-gap,12px);
   }
   .qsl\:gap-\[var\(--qsl-timestamp-gap\,4px\)\] {
     gap: var(--qsl-timestamp-gap,4px);
@@ -4474,8 +4514,14 @@
   .qsl\:overscroll-y-contain {
     overscroll-behavior-y: contain;
   }
+  .qsl\:rounded-\[3px\] {
+    border-radius: 3px;
+  }
   .qsl\:rounded-\[4px\] {
     border-radius: 4px;
+  }
+  .qsl\:rounded-\[4px\]\! {
+    border-radius: 4px !important;
   }
   .qsl\:rounded-\[min\(--theme\(--radius-md\)\,10px\)\] {
     border-radius: min(var(--qsl-radius-md, calc(var(--qsl-radius) * 0.8)), 10px);
@@ -4489,8 +4535,14 @@
   .qsl\:rounded-\[var\(--qsl-bubble-radius\,10px\)\] {
     border-radius: var(--qsl-bubble-radius,10px);
   }
-  .qsl\:rounded-\[var\(--qsl-input-card-radius\,--theme\(--radius-xl\)\)\] {
-    border-radius: var(--qsl-input-card-radius,var(--qsl-radius-xl, calc(var(--qsl-radius) * 1.4)));
+  .qsl\:rounded-\[var\(--qsl-input-card-radius\,12px\)\] {
+    border-radius: var(--qsl-input-card-radius,12px);
+  }
+  .qsl\:rounded-\[var\(--qsl-input-control-radius\,6px\)\] {
+    border-radius: var(--qsl-input-control-radius,6px);
+  }
+  .qsl\:rounded-\[var\(--qsl-input-control-radius\,6px\)\]\! {
+    border-radius: var(--qsl-input-control-radius,6px) !important;
   }
   .qsl\:rounded-\[var\(--qsl-party-row-radius\,10px\)\] {
     border-radius: var(--qsl-party-row-radius,10px);
@@ -4510,6 +4562,10 @@
   .qsl\:rounded-panel {
     border-radius: var(--qsl-radius-panel);
   }
+  .qsl\:rounded-t-\[var\(--qsl-bar-radius\,12px\)\] {
+    border-top-left-radius: var(--qsl-bar-radius,12px);
+    border-top-right-radius: var(--qsl-bar-radius,12px);
+  }
   .qsl\:border {
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -4518,17 +4574,13 @@
     border-style: var(--tw-border-style);
     border-width: 0px;
   }
-  .qsl\:border-t {
-    border-top-style: var(--tw-border-style);
-    border-top-width: 1px;
-  }
-  .qsl\:border-t-0 {
-    border-top-style: var(--tw-border-style);
-    border-top-width: 0px;
-  }
   .qsl\:border-b {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
+  }
+  .qsl\:border-b-0 {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 0px;
   }
   .qsl\:border-l {
     border-left-style: var(--tw-border-style);
@@ -4546,6 +4598,12 @@
   }
   .qsl\:border-border-strong {
     border-color: var(--qsl-border-strong);
+  }
+  .qsl\:border-destructive\/50 {
+    border-color: var(--qsl-destructive);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--qsl-destructive) 50%, transparent);
+    }
   }
   .qsl\:border-input {
     border-color: var(--qsl-border);
@@ -4661,9 +4719,6 @@
   .qsl\:bg-\[linear-gradient\(to_right\,var\(--qsl-scroll-cover\,var\(--qsl-background\)\)_50\%\,transparent\)_left\/20px_100\%_no-repeat_local\,linear-gradient\(to_left\,var\(--qsl-scroll-cover\,var\(--qsl-background\)\)_50\%\,transparent\)_right\/20px_100\%_no-repeat_local\,linear-gradient\(to_right\,\#00000047\,transparent\)_left\/14px_100\%_no-repeat_scroll\,linear-gradient\(to_left\,\#00000047\,transparent\)_right\/14px_100\%_no-repeat_scroll\] {
     background-image: linear-gradient(to right,var(--qsl-scroll-cover,var(--qsl-background)) 50%,transparent) left/20px 100% no-repeat local,linear-gradient(to left,var(--qsl-scroll-cover,var(--qsl-background)) 50%,transparent) right/20px 100% no-repeat local,linear-gradient(to right,#00000047,transparent) left/14px 100% no-repeat scroll,linear-gradient(to left,#00000047,transparent) right/14px 100% no-repeat scroll;
   }
-  .qsl\:\[mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,12px\)\)\,transparent\)\] {
-    mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,12px)),transparent);
-  }
   .qsl\:\[mask-image\:linear-gradient\(to_bottom\,\#000_calc\(var\(--qsl-fade-edge\)_-_40px\)\,transparent_calc\(var\(--qsl-fade-edge\)_\+_var\(--qsl-fade-overlap\,16px\)\)\)\] {
     mask-image: linear-gradient(to bottom,#000 calc(var(--qsl-fade-edge) - 40px),transparent calc(var(--qsl-fade-edge) + var(--qsl-fade-overlap,16px)));
   }
@@ -4679,6 +4734,9 @@
   .qsl\:p-0 {
     padding: 0px;
   }
+  .qsl\:p-0\! {
+    padding: 0px !important;
+  }
   .qsl\:p-1 {
     padding: var(--qsl-spacing);
   }
@@ -4693,6 +4751,9 @@
   }
   .qsl\:p-4 {
     padding: calc(var(--qsl-spacing) * 4);
+  }
+  .qsl\:p-\[6px\] {
+    padding: 6px;
   }
   .qsl\:px-1\.5 {
     padding-inline: calc(var(--qsl-spacing) * 1.5);
@@ -4712,11 +4773,20 @@
   .qsl\:px-\[3px\] {
     padding-inline: 3px;
   }
+  .qsl\:px-\[5px\] {
+    padding-inline: 5px;
+  }
+  .qsl\:px-\[6px\] {
+    padding-inline: 6px;
+  }
   .qsl\:px-\[7px\] {
     padding-inline: 7px;
   }
-  .qsl\:px-\[min\(16px\,var\(--qsl-chat-inset\)\)\] {
-    padding-inline: min(16px, var(--qsl-chat-inset));
+  .qsl\:px-\[11px\] {
+    padding-inline: 11px;
+  }
+  .qsl\:px-\[12px\] {
+    padding-inline: 12px;
   }
   .qsl\:px-\[var\(--qsl-bubble-padding-x\,10px\)\] {
     padding-inline: var(--qsl-bubble-padding-x,10px);
@@ -4763,11 +4833,14 @@
   .qsl\:pt-2 {
     padding-top: calc(var(--qsl-spacing) * 2);
   }
-  .qsl\:pt-2\.5 {
-    padding-top: calc(var(--qsl-spacing) * 2.5);
+  .qsl\:pt-\[8px\] {
+    padding-top: 8px;
   }
-  .qsl\:pt-3 {
-    padding-top: calc(var(--qsl-spacing) * 3);
+  .qsl\:pt-\[11px\] {
+    padding-top: 11px;
+  }
+  .qsl\:pt-\[12px\] {
+    padding-top: 12px;
   }
   .qsl\:pt-px {
     padding-top: 1px;
@@ -4778,20 +4851,29 @@
   .qsl\:pr-2\.5 {
     padding-right: calc(var(--qsl-spacing) * 2.5);
   }
-  .qsl\:pr-8 {
-    padding-right: calc(var(--qsl-spacing) * 8);
+  .qsl\:pr-\[6px\] {
+    padding-right: 6px;
   }
-  .qsl\:pb-2 {
-    padding-bottom: calc(var(--qsl-spacing) * 2);
+  .qsl\:pr-\[10px\] {
+    padding-right: 10px;
   }
   .qsl\:pb-3\.5 {
     padding-bottom: calc(var(--qsl-spacing) * 3.5);
   }
+  .qsl\:pb-\[3px\] {
+    padding-bottom: 3px;
+  }
+  .qsl\:pb-\[5px\] {
+    padding-bottom: 5px;
+  }
+  .qsl\:pb-\[10px\] {
+    padding-bottom: 10px;
+  }
+  .qsl\:pb-\[12px\] {
+    padding-bottom: 12px;
+  }
   .qsl\:pb-\[calc\(var\(--qsl-composer-height\,0px\)_\+_max\(3\.25em\,40px\)\)\] {
     padding-bottom: calc(var(--qsl-composer-height,0px) + max(3.25em, 40px));
-  }
-  .qsl\:pb-\[var\(--qsl-chat-message-gap\,12px\)\] {
-    padding-bottom: var(--qsl-chat-message-gap,12px);
   }
   .qsl\:pl-1 {
     padding-left: var(--qsl-spacing);
@@ -4804,6 +4886,12 @@
   }
   .qsl\:pl-\[4px\] {
     padding-left: 4px;
+  }
+  .qsl\:pl-\[6px\] {
+    padding-left: 6px;
+  }
+  .qsl\:pl-\[12px\] {
+    padding-left: 12px;
   }
   .qsl\:pl-\[13px\] {
     padding-left: 13px;
@@ -5052,9 +5140,6 @@
   .qsl\:\[--qsl-scroll-cover\:var\(--qsl-secondary\)\] {
     --qsl-scroll-cover: var(--qsl-secondary);
   }
-  .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(100\%_-_var\(--qsl-chat-message-gap\,12px\)\)\,transparent\)\] {
-    -webkit-mask-image: linear-gradient(to bottom,#000 calc(100% - var(--qsl-chat-message-gap,12px)),transparent);
-  }
   .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(var\(--qsl-fade-edge\)_-_40px\)\,transparent_calc\(var\(--qsl-fade-edge\)_\+_var\(--qsl-fade-overlap\,16px\)\)\)\] {
     -webkit-mask-image: linear-gradient(to bottom,#000 calc(var(--qsl-fade-edge) - 40px),transparent calc(var(--qsl-fade-edge) + var(--qsl-fade-overlap,16px)));
   }
@@ -5066,6 +5151,10 @@
   }
   :is(.qsl\:\*\:max-w-\[var\(--qsl-chat-content-max-width\,none\)\] > *) {
     max-width: var(--qsl-chat-content-max-width,none);
+  }
+  .qsl\:not-first\:border-l:not(:first-child) {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1px;
   }
   @media (hover: hover) {
     .qsl\:group-hover\/message\:pointer-events-auto:is(:where(.qsl\:group\/message):hover *) {
@@ -5127,9 +5216,6 @@
   .qsl\:last\:grow:last-child {
     flex-grow: 1;
   }
-  .qsl\:empty\:hidden:empty {
-    display: none;
-  }
   .qsl\:focus-within\:pointer-events-auto:focus-within {
     pointer-events: auto;
   }
@@ -5168,6 +5254,14 @@
     @supports (color: color-mix(in lab, red, red)) {
       .qsl\:hover\:bg-destructive\/20:hover {
         background-color: color-mix(in oklab, var(--qsl-destructive) 20%, transparent);
+      }
+    }
+    .qsl\:hover\:bg-foreground\/5:hover {
+      background-color: var(--qsl-foreground);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .qsl\:hover\:bg-foreground\/5:hover {
+        background-color: color-mix(in oklab, var(--qsl-foreground) 5%, transparent);
       }
     }
     .qsl\:hover\:bg-muted:hover {
@@ -5222,6 +5316,10 @@
   }
   .qsl\:focus-visible\:text-foreground:focus-visible {
     color: var(--qsl-foreground);
+  }
+  .qsl\:focus-visible\:shadow-\[inset_0_-2px_0_var\(--qsl-muted-foreground\)\]:focus-visible {
+    --tw-shadow: inset 0 -2px 0 var(--tw-shadow-color, var(--qsl-muted-foreground));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .qsl\:focus-visible\:ring-3:focus-visible {
     --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
@@ -5305,9 +5403,6 @@
   :where([data-tone="overseer-details"]) .qsl\:in-data-\[tone\=overseer-details\]\:flex-nowrap {
     flex-wrap: nowrap;
   }
-  :where([data-tone="overseer-details"]) .qsl\:in-data-\[tone\=overseer-details\]\:overflow-y-auto {
-    overflow-y: auto;
-  }
   .qsl\:has-data-\[icon\=inline-end\]\:pr-1\.5:has([data-icon="inline-end"]) {
     padding-right: calc(var(--qsl-spacing) * 1.5);
   }
@@ -5362,6 +5457,12 @@
   }
   .qsl\:data-self\:text-\[var\(--qsl-mention-self-foreground\,inherit\)\][data-self] {
     color: var(--qsl-mention-self-foreground,inherit);
+  }
+  .qsl\:data-\[attention\=true\]\:border-primary[data-attention="true"] {
+    border-color: var(--qsl-primary);
+  }
+  .qsl\:data-\[selected\=true\]\:bg-secondary[data-selected="true"] {
+    background-color: var(--qsl-secondary);
   }
   .qsl\:data-\[side\=bottom\]\:slide-in-from-top-2[data-side="bottom"] {
     --tw-enter-translate-y: calc(var(--qsl-spacing) * 2*-1);
@@ -5449,6 +5550,11 @@
   @container chat (width < 620px) {
     .qsl\:\@max-\[620px\]\/chat\:max-w-full {
       max-width: 100%;
+    }
+  }
+  @container entry (width < 176px) {
+    .qsl\:\@max-\[176px\]\/entry\:hidden {
+      display: none;
     }
   }
   .qsl\:dark\:border-input:where([data-theme="dark"], [data-theme="dark"] *) {
@@ -5704,6 +5810,10 @@
   .qsl\:\[\&\>\[data-chat\=message-actions\]\]\:mt-0 > [data-chat=message-actions] {
     margin-top: 0px;
   }
+  .qsl\:\[\&\>svg\]\:size-\[14px\] > svg {
+    width: 14px;
+    height: 14px;
+  }
   @media (hover:none) {
     .qsl\:\[\@media\(hover\:none\)\]\:pointer-events-auto {
       pointer-events: auto;
@@ -5746,11 +5856,10 @@
   @media (hover: hover) {
     [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"]:not([data-footer]) {
       position: absolute;
-      top: 100%;
+      top: calc(100% - 3px);
       right: 0;
       z-index: 1;
       max-width: 100%;
-      background: var(--qsl-background);
     }
   }
   [data-quassel-markdown][data-streaming] > div > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after, [data-quassel-markdown][data-streaming] > div > :last-child:is(ul, ol) > li:last-child::after, [data-quassel-markdown][data-streaming] > div > :last-child:is(blockquote) > p:last-child::after, [data-quassel-markdown][data-streaming] > div > :last-child:is(pre) > code::after, [data-quassel-markdown][data-streaming] > div > :last-child > pre > code::after, [data-quassel-markdown][data-streaming] > div > :last-child[data-quassel-table] tbody > tr:last-child > td:last-child::after {
@@ -6271,7 +6380,12 @@
 [data-quassel][data-layout="card"] {
   container: composer / inline-size;
 }
+[data-chat="bar"] {
+  --qsl-small-scale: 0.93;
+}
 [data-layout="card"] > [data-input="controls"] {
+  --spacing-control-sm: max(26px, calc(var(--control-line-height) + 2px));
+  --radius: var(--qsl-input-control-radius, 6px);
   white-space: nowrap;
   overflow-x: auto;
   scrollbar-width: none;

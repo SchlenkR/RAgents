@@ -57,7 +57,7 @@ resources through a command; file tools with strict access refuse the host's pro
 access outside the strict rule before it runs. Reading, building, testing and changing the project
 pass. What changes or publishes something shared, deletes files, or reads credentials stops
 unless your messages ask for it. A clear request is enough: after "push the branch" the push runs
-without another question. A stopped call appears above the input with everything that changes its effect, such as the folder of
+without another question. A stopped call appears in the bar above the input with everything that changes its effect, such as the folder of
 a command or the content of a file. "Allow once" lets the agent repeat exactly this call, and "Deny"
 refuses it. A new message closes it and ends an allowance that was not used yet. If the check
 cannot answer, the call stops too and the card says "Check unavailable". The check can misjudge a
@@ -289,7 +289,8 @@ outside the image closes the viewer and returns focus to the preview.
 When an agent writes a to-do list, "To-do" joins the end of the views menu. It opens
 the lists of all agents in the run, the main agent's first. Completed items are checked, and the
 item in progress shows its running form, such as "Running tests". The dot on the menu button stays until
-every item is completed. A chat window of a single agent also shows that agent's list above the chat.
+every item is completed. Every chat also shows its agent's list as the entry "To-do" in the bar above the input,
+with the number of completed items and the item in progress; a click opens the list.
 
 Activity lists each active step with its kind and elapsed time. Journal shows the newest events
 first, with the event name before the actor, time and sequence number. Search, expand an event
@@ -319,12 +320,16 @@ timestamps, and the detail-level selector use the same controls in both hosts. A
 input toolbar of every chat switches between all replies and only the latest reply between two
 of your inputs (hiding the intermediate replies of a long turn; your inputs and the final answers
 stay); the choice is kept per chat in the browser, ordinary chats start with all replies and the
-global coordinator starts with the latest reply only. Questions appear directly above the input.
-An agent can ask up to four at once. Each starts with a topic and a question. Choose a row
-with a circle for a single choice or tick several boxes when allowed. Typing a free answer
-replaces that question's selection. Submit becomes available once every question has an answer.
-For a single question with one choice, clicking an option or pressing Space or Enter on it
-sends the answer immediately. Arrow keys move the selection without sending.
+global coordinator starts with the latest reply only. Above the input sits a bar with one entry per
+topic, such as "To-do" and "Question"; several entries share the row, and "+ 2" lists those that do not
+fit. A click opens an entry above the bar, a second click, the arrow button or Escape closes it. An entry
+that waits for you, such as a question or a stopped call, comes first in the accent color and opens itself.
+An agent can ask up to four questions at once, one tab each with a ring that becomes a check once the
+question has an answer. Choose a numbered row for a single choice or tick several rows when allowed; the
+digits 1 to 9 pick a row of a single choice while no text field has focus. The last row takes a free answer
+and replaces that question's selection. Next opens the following question, Submit on the last one
+becomes available once every question has an answer. Arrow keys move the selection without sending.
+The X in the question's header dismisses it.
 
 The history keeps each question with a check mark and your answer below it. A cross and a
 reason show when a question closed without an answer. An agent that asks
@@ -360,7 +365,7 @@ unchanged; the failed task is available separately with a preview. With
 Images, videos, and files can be dragged into the chat input or selected through the attachment
 button. You paste images and files from the clipboard with Cmd+V or Ctrl+V, including in
 the VS Code panel and chats inside mini-apps.
-Before sending, previews with file names and a remove button appear. You can also send without
+Before sending, a chip per file appears above the text with the file name, a small thumbnail for images, and a remove button. You can also send without
 additional text. This applies to new runs, the global coordinator,
 the actor view, and chat controls in actor views.
 

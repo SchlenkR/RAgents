@@ -510,7 +510,7 @@ resources through a command; file tools with strict access refuse the host's pro
 access outside the strict rule before it runs. Reading, building, testing and changing the project
 pass. What changes or publishes something shared, deletes files, or reads credentials stops
 unless your messages ask for it. A clear request is enough: after "push the branch" the push runs
-without another question. A stopped call appears above the input with everything that changes its effect, such as the folder of
+without another question. A stopped call appears in the bar above the input with everything that changes its effect, such as the folder of
 a command or the content of a file. "Allow once" lets the agent repeat exactly this call, and "Deny"
 refuses it. A new message closes it and ends an allowance that was not used yet. If the check
 cannot answer, the call stops too and the card says "Check unavailable". The check can misjudge a

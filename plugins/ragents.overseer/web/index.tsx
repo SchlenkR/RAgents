@@ -144,7 +144,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
             </DialogContent>
           </Dialog>
         </RunModalContext.Provider>}
-        <ChatPanel className="flex-1" composer={<div className="[--qsl-input-card-radius:var(--radius-lg)]">
+        <ChatPanel className="flex-1" composer={<>
           <ComposerToolbar {...input} handleRef={composer}
             disabled={!writable || resetting || confirmReset} sendDisabled={input.sendDisabled || !chat.connected || modelState.status === "saving" || resetting}
             maxRows={4} rows={1} onErrorChange={setComposerError} onSend={(text, attachments) => chat.send(text, attachments, userLocation)}
@@ -161,7 +161,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
             </>}
             toolbarRight={<ChatContextUsage runId={runId} revision={JSON.stringify([modelState.settings?.provider, modelState.settings?.model])} />}
           />
-        </div>}>
+        </>}>
           <ChatMessages announce={false} className="min-h-16!" codeBlockOptions={codeBlocks} scrollerRef={setScroller}
             detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
             emptyState={<p className="p-2 text-muted-foreground">Ask about your runs or give a task.</p>}

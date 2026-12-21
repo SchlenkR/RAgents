@@ -4,25 +4,26 @@ import { ChatInputToolbar, ChatMessages, ChatPanel, type Message } from "@schlen
 import { createAccessContext } from "../../../packages/ragents/src/access";
 import { askTitleOf, type AskPayload, type QuestionAnswer } from "../../../plugins/ragents.ask/ask-payload";
 import { webPlugin as askWebPlugin } from "../../../plugins/ragents.ask/web/index";
+import { webPlugin as todoWebPlugin } from "../../../plugins/ragents.todo/web/index";
 import { ActorRunPanelChat } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { AccessContext } from "../src/AccessContext";
 import { QuasselHost } from "@ragents/ui/chat/QuasselHost.tsx";
-import { ChatStepsProvider, defaultChatDisplayPolicy, PluginRegistry, PluginSessionProviders, useActionRenderer, type ChatDisplayOptions, type SessionContext } from "../src/PluginRegistry";
+import { ChatStepsProvider, defaultChatDisplayPolicy, inputBarFor, PluginRegistry, PluginSessionProviders, useActionDescriber, useActionRenderer, type ChatDisplayOptions, type SessionContext, type WebPlugin } from "../src/PluginRegistry";
 import { createBrowserHost, RunPanelHostProvider } from "../src/run-panel/host";
 import type { RunAction, RunView } from "../src/run-view";
 import "../src/ui/tailwind.css";
 
 declare global {
   interface Window {
-    dockFixture: { calls: Array<[string, Record<string, unknown>]>; resolve: () => void };
+    barFixture: { calls: Array<[string, Record<string, unknown>]>; resolve: () => void };
   }
 }
 
 const params = new URLSearchParams(location.search);
-const runId = params.get("run") ?? "dock";
+const runId = params.get("run") ?? "bar";
 const at = "2026-09-29T10:00:00Z";
-const running = { kind: "running", turnId: "turn", inputId: "input", startedAt: at } as const;
+const lifecycle = params.get("idle") === "1" ? { kind: "idle", since: at } as const : { kind: "running", turnId: "turn", inputId: "input", startedAt: at } as const;
 const period = {
   question: "Which review period applies?", header: "Period", multiSelect: false,
   options: [{ label: "3 days", description: "" }, { label: "14 days", description: "" }, { label: "30 days", description: "" }],
@@ -43,21 +44,35 @@ const question: RunAction = {
   payload,
   parameters: {}, input: null, status: "pending", proposedAt: at, resolvedAt: null, resolvedBy: null, result: null,
 };
+const todos = [
+  { content: "Read the log", status: "completed", activeForm: "Reading the log" },
+  { content: "Check the policy", status: "in_progress", activeForm: "Checking the policy" },
+  { content: "Write the summary", status: "pending", activeForm: "Writing the summary" },
+];
 const history: Message[] = Array.from({ length: 12 }, (_, index) => ({ key: `answer-${index}`, role: "assistant", text: `Answer ${index}: ${"Text in the history. ".repeat(15)}`, closed: true }));
-const registry = new PluginRegistry({ brand: { title: "Dock" }, product: { id: "dock", title: "Dock" }, startEntries: [], plugins: [askWebPlugin] }, new Map());
+const extraEntries = (): WebPlugin[] => params.get("entries") === "many" ? [{
+  id: "fixture.extra",
+  inputBarEntries: [
+    { id: "fixture.changes", order: 200, entry: () => ({ label: "Changes", count: 3, summary: "docs/release-notes.md", content: <p>Three files changed.</p> }) },
+    { id: "fixture.agents", order: 300, entry: () => ({ label: "Agents", count: 2, summary: "2 running", content: <p>Two agents are running.</p> }) },
+    { id: "fixture.checks", order: 400, entry: () => ({ label: "Checks", count: 1, summary: "Link check running", content: <p>One check is running.</p> }) },
+  ],
+}] : [];
+const registry = new PluginRegistry({ brand: { title: "Bar" }, product: { id: "bar", title: "Bar" }, startEntries: [], plugins: [askWebPlugin, todoWebPlugin, ...extraEntries()] }, new Map());
 const navigation = { activeTabId: "", openTab() {}, revealEntity: () => false, selectionFor: () => undefined };
 const access = createAccessContext({ enabled: true, user: { id: "operator", label: "Operator", rights: params.get("access") === "read" ? ["runs.read", "runs.inspect"] : ["runs.read", "runs.write", "runs.inspect"] } });
 const host = createBrowserHost(window);
 
 const sessionFor = (answered: boolean): SessionContext => {
   const view: RunView = {
-    id: runId, revision: 1, title: "Dock", ownerId: "owner", primaryActorId: "primary", createdAt: at, forkedFrom: null,
+    id: runId, revision: 1, title: "Bar", ownerId: "owner", primaryActorId: "primary", createdAt: at, forkedFrom: null,
     actors: [
       { id: "owner", kind: "human", handle: "owner", displayName: "Owner", grants: [], createdAt: at },
-      { id: "primary", kind: "agent", handle: "coordinator", displayName: "Coordinator", grants: [], createdAt: at, lifecycle: running },
-      { id: "worker", kind: "agent", handle: "reviewer", displayName: "Reviewer", grants: [], createdAt: at, createdBy: "primary", lifecycle: running },
+      { id: "primary", kind: "agent", handle: "coordinator", displayName: "Coordinator", grants: [], createdAt: at, lifecycle },
+      { id: "worker", kind: "agent", handle: "reviewer", displayName: "Reviewer", grants: [], createdAt: at, createdBy: "primary", lifecycle },
     ],
-    inputs: [], turns: [], subscriptions: [], pluginStates: [], artifacts: [],
+    inputs: [], turns: [], subscriptions: [], artifacts: [],
+    pluginStates: params.get("todos") === "none" ? [] : ["primary", "worker"].map((actorId) => ({ pluginId: "ragents.todo", scope: { kind: "actor" as const, actorId }, state: { todos }, updatedAt: at })),
     actions: [answered ? { ...question, status: "approved", resolvedAt: at, resolvedBy: "operator", result: { answers } } : question],
   };
   const action: Message = { key: question.id, role: "action", text: question.title, closed: true, action: {
@@ -66,30 +81,39 @@ const sessionFor = (answered: boolean): SessionContext => {
   const conversation = [...history, action];
   return {
     connected: true, pluginEvents: [], runView: view, running: true, messages: conversation, actorConversations: { worker: conversation },
-    session: { id: runId, title: "Dock", updatedAt: 0 }, send: async () => {}, start: async () => {},
+    session: { id: runId, title: "Bar", updatedAt: 0 }, send: async () => {}, start: async () => {},
   };
 };
 
 function Chat({ options, session }: { options: ChatDisplayOptions; session: SessionContext }) {
   const renderAction = useActionRenderer();
-  return <ChatPanel className={`min-h-0 flex-1 ${options.chatElementClassName ?? ""}`} composer={<ChatInputToolbar maxRows={4} onSend={() => {}} rows={1} toolbarLeft={options.toolbarLeft} />}>
-    <ChatMessages messages={session.messages} renderAction={renderAction} running scrollerRef={options.chatScrollerRef} />
+  const describeAction = useActionDescriber();
+  const bar = inputBarFor(registry.inputBarEntries, { actorId: "primary", navigation, session });
+  return <ChatPanel bar={bar} className={`min-h-0 flex-1 ${options.chatElementClassName ?? ""}`} composer={<ChatInputToolbar maxRows={4} onSend={() => {}} rows={1} toolbarLeft={options.toolbarLeft} />}>
+    <ChatMessages
+      describeAction={describeAction}
+      messages={session.messages}
+      onDismissAction={(actionId) => window.barFixture.calls.push(["dismiss", { actionId }])}
+      renderAction={renderAction}
+      running
+      scrollerRef={options.chatScrollerRef}
+    />
   </ChatPanel>;
 }
 
 function Fixture() {
   const [answered, setAnswered] = useState(params.get("status") === "approved");
-  window.dockFixture.resolve = () => setAnswered(true);
+  window.barFixture.resolve = () => setAnswered(true);
   const session = sessionFor(answered);
   const view = session.runView as RunView;
   return <AccessContext.Provider value={{ ...access, logout: async () => {} }}><QuasselHost><ChatStepsProvider policy={defaultChatDisplayPolicy}>
     <PluginSessionProviders navigation={navigation} registry={registry} session={session}><RunPanelHostProvider value={host}>
       {params.get("scene") === "actor"
         ? <div className="flex min-h-0 flex-1 flex-col" data-fixture="actor">
-          <ActorRunPanelChat actor={view.actors[2]} cardSections={registry.cardSections} navigation={navigation} onNavigate={() => {}} session={session} view={view} />
+          <ActorRunPanelChat actor={view.actors[2]} cardSections={registry.cardSections} inputBarEntries={registry.inputBarEntries} navigation={navigation} onNavigate={() => {}} session={session} view={view} />
         </div>
         : <OrchestrationRunPanel
-          cardSections={registry.cardSections} navigation={navigation} session={session} statusContainer={null} tabIds={[]} toolbarContainer={null}
+          cardSections={registry.cardSections} inputBarEntries={registry.inputBarEntries} navigation={navigation} session={session} statusContainer={null} tabIds={[]} toolbarContainer={null}
           renderChat={(options = {}) => <Chat options={options} session={session} />}
           surfaceElements={[{ id: "mini", order: 0, select: () => [{ id: "mini", title: "Stage" }], Element: () => <div><button className="m-8 self-start" id="stage-button">Operate mini-app</button><input aria-label="App draft" /></div> }]}
         />}
@@ -97,5 +121,5 @@ function Fixture() {
   </ChatStepsProvider></QuasselHost></AccessContext.Provider>;
 }
 
-window.dockFixture = { calls: [], resolve: () => {} };
+window.barFixture = { calls: [], resolve: () => {} };
 createRoot(document.getElementById("root")!).render(<Fixture />);

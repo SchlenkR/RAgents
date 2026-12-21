@@ -1726,7 +1726,7 @@ The [interface style guide](interface.md) defines how host and plugin views use 
 shared library. This section covers contracts and runtime behavior.
 
 Chat content uses the host's `--chat-max-width` token, the same 1280 pixels as pages (`--container-page`). quassel's inherited
-`--qsl-chat-content-max-width` constrains transcript content, composers, and action docks,
+`--qsl-chat-content-max-width` constrains transcript content and composers,
 while transcript scrollers fill their panels. Standalone actor composers use the same token.
 An open flyout exists only in the current page; persisted layouts store it as hidden.
 Pending run starts retain a visible title in the accessible Run title bar region.
@@ -1952,22 +1952,27 @@ Instead, plugins fill typed slots for:
   `@ragents/web/ui`. The default `actions` label is visually hidden. A toolbar contribution that
   opens a view uses `collapse="pages"` to show its label while space permits.
 - run providers and surface (`surface.RunPanel`): one component for browser and VS Code
-  receives `SurfaceCenterContext`, including chat, catalog, navigation, and card contributions.
+  receives `SurfaceCenterContext`, including chat, catalog, navigation, card contributions, and
+  input bar entries.
 
 - run status contributions (`sessionStatus`): the browser sorts groups by `order`.
   `Status` receives the same run and navigation context as a header contribution. The
   surface receives the target through `statusContainer`. For VS Code see
   [Narrow views and hosts](interface.md#narrow-views-and-hosts).
 - sections on an actor (`cardSections`)
+- entries in the bar on the chat input (`inputBarEntries`): see below
 - presentation of a pending action (`actionViews`): per owner exactly one component that
-  receives the action's title, payload, and result and knows its shape itself. The chat shows an
-  action without a registered presentation generically: title, "waiting for input", and "Discard".
-  quassel decides where it appears based on its state: when open, `ChatMessages` renders it in a
-  `ChatPanel` with input in the dock directly above the input (`data-chat="actions"`, at most
-  half the frame height `--qsl-panel-height`, beyond that it scrolls) and not in the history; confirmed
-  or discarded, it stays as a record in its place in the history. This applies to the run chat,
-  the actor chat in the run panel, which both use `ChatPanel` with input. Without
-  `ChatPanel` with input, in the actor inspector, and for the global
+  receives the action's title, payload, and result and knows its shape itself. The optional
+  `describe(action, text)` names the action's entry in the input bar: `label`, `icon`, `count`,
+  `summary`, `order` (quassel's `ActionDescription`); without it the entry is a generic action.
+  The chat shows an action without a registered presentation generically: title, "waiting for
+  input", and "Discard". quassel decides where it appears based on its state: when open,
+  `ChatMessages` renders it in a `ChatPanel` with input as an attention entry of the input bar
+  directly above the input (`data-chat="bar"`) and not in the history; the X in the head of the
+  open entry discards it where the chat offers discarding (the run chat; the actor chat in the run
+  panel does not). Confirmed or discarded, it stays as a record in its place in the history. This
+  applies to the run chat and the actor chat in the run panel, which both use `ChatPanel` with
+  input. Without `ChatPanel` with input, in the actor inspector, and for the global
   coordinator, open actions stay in the history. For this the web knows only open actions,
   no question shape.
   `ragents.ask` creates one action per call with the payload `{ questions, recipient? }`, each
@@ -2045,13 +2050,33 @@ the shared run panel; a contribution without content returns `null`; several con
 on the same actor are the normal case. The core web does NOT know the actor domain model at this boundary: the context
 passes `actor` through untyped, and the contributing plugin parses it through the contract of the
 orchestration plugin. Currently `ragents.orchestration` (artifacts with
-`createdBy === actor.id`) and `ragents.todo` (actor scope from `RunView.pluginStates`) contribute.
-The main chat shows no card sections, so `ragents.todo` also contributes the workspace tab "To-do"
-with the lists of all actors. It needs no right beyond `runs.read` and is available once a list has
-an entry. Its order places it last, so the other menu entries keep their position when it appears.
-Open actions are not a card contribution; they are in the chat's dock (section on
-`actionViews`). The sections stay scrollable above the actor chat and never change
-an actor's identity, capabilities, or tool selection.
+`createdBy === actor.id`) contributes. The main chat shows no card sections. The sections stay
+scrollable above the actor chat and never change an actor's identity, capabilities, or tool
+selection.
+
+The contribution `inputBarEntries` (`id`, `order`, `entry`) puts entries into the bar on the
+chat input (`data-chat="bar"` of quassel's `ChatPanel`, in the run chat and in the actor chat of
+the run panel). `entry(context)` runs while the chat renders, with the actor whose chat shows the
+bar (`actorId`), the navigation, and the run (`session`), and returns the entry or `undefined`;
+the host adds the `id` and the `order` of the contribution (`InputBarEntry`, `inputBarFor`).
+An entry has `label`, `icon`, `count` (a number or a text such as `2/5`), `summary` (one line
+after the label), `attention`, `onDismiss`, and `content`. The bar exists only while it has
+entries. Open actions join the same bar as attention entries (section on `actionViews`), so
+there is one place above the input. A single entry fills a row of 32 px; several share the row
+in equal widths, an entry never moves when its text changes, and entries that do not fit go
+behind a last entry "+ N" that lists them. A click opens the content above the row inside the
+same frame; at most one entry is open, a click on it, the chevron, or Escape closes it, and the
+content is capped at half the chat height and scrolls inside the bar. An entry with `attention`
+waits for the user: it comes first, shows label and icon in the accent color, colors the frame
+border, and opens itself when it appears. Closed content stays mounted, so local state such as a
+draft survives, and content reads `useChatBarEntry().open` to react to keys only while its entry
+is shown. The bar sorts by attention first, then by `order`; equal orders follow the entry ID.
+
+`ragents.todo` contributes the to-do list of the chat's actor as the entry "To-do" (order 100):
+`count` is `done/total`, `summary` the `activeForm` of the item in progress, and the content the
+list. It exists once the actor has a list. Besides, the workspace tab "To-do" holds the lists of
+all actors. It needs no right beyond `runs.read` and is available once a list has an entry. Its
+order places it last, so the other menu entries keep their position when it appears.
 
 Every browser window without an existing or remembered place splits the largest visible active
 window by measured area, excluding the main Chat. If Chat is the only visible window, it is
@@ -2680,7 +2705,11 @@ For thinking and tool details, `QuasselHost` passes the step icon, title and loc
 action from quassel 0.16 to the shared popover header. The body scrolls below that header.
 The host retains the chat's text size, portal target and positioning.
 
-The host uses quassel's default assistant layout and card composer. Consecutive assistant
+The host uses quassel's default assistant layout and card composer. The composer keeps quassel's
+corners (`--qsl-input-card-radius`, `--qsl-input-control-radius`); the host sets no radius on it and
+only scopes `--spacing-control-sm` and `--radius` inside the control row, so its switches and pickers
+match the 26 pixel controls. The bar above the composer reads its text at 0.93 of the chat text
+through `--qsl-small-scale`. Consecutive assistant
 text parts with no visible step between them share one timestamp and one set of copy actions.
 Each part retains its own text cursor. Pill composition,
 multi-party rows, threads, reactions, and mentions remain optional library features for callers
@@ -2815,19 +2844,27 @@ The user answered your questions:
 
 A dismissal reads "The user dismissed your questions without an answer:" followed by the quoted
 questions; with a single question the text says "question". If the asker's turn is still running,
-the input enters it as steering. The web shows one unframed block per call at the chat text edge.
-Each open question has a muted topic, a semibold prompt, bordered option rows and a free answer
-field. Rows use a 1px border, 4px corners and 7px by 11px padding. Selected rows use the
-selection background, focus border and a filled radio or checked box. Option titles use weight
-500 with muted descriptions beside them. Parts have 8px gaps. The input and submit button have
-4px corners. Read access shows "View only" and the options without controls.
+the input enters it as steering. The web shows each open call as the attention entry "Question"
+of the input bar (`describe` of the action view: label "Question", a question mark icon, the
+number of questions as count; the row shows the question text). A call with several questions
+has a tab per question, marked with a ring until the question has an answer and with a check
+afterwards; a call with one question shows its muted topic before the semibold prompt. Options
+are numbered rows with the semibold title and the muted description below it; the last row takes
+a free answer ("Other answer ..."). Rows use a 1px border, 6px corners and a selection
+background and border when chosen; focus shows as a surface and a line at the bottom of the row,
+never as a ring. Read access shows "View only" and the options without controls.
 
 A radio group takes one answer, checkboxes take several. Free text and choices replace each
-other. Submit requires an answer to every question. For one single-choice question a click,
-Space or Enter on an option answers immediately. Arrow navigation only selects. A failed
-submission leaves the draft and an inline error. Each closed question shows its muted topic
-and prompt above the answer with a success check or a cross with the reason for closure.
-The lines are 4px apart and records in one call are 16px apart. The transcript spaces separate calls.
+other. "Next" opens the following question once the current one has an answer; "Submit" on the
+last tab requires an answer to every question. Enter in the free answer field does the same as
+the button. Arrow navigation in a group only selects, Left and Right move between the tabs. The
+digits 1 to 9 pick the option of that number of a single-choice question while its entry is open,
+unless a text field has focus, a modifier key is held, or an input method is composing. The X of
+the entry dismisses the call where the chat offers it. A failed submission leaves the draft and an
+inline error. After the answer the entry leaves the bar. Each closed question stays in the
+transcript with its muted topic and prompt above the answer with a success check or a cross with
+the reason for closure. The lines are 4px apart and records in one call are 16px apart. The
+transcript spaces separate calls.
 
 `AskService.ask` waits for the answers and is only for questions outside a turn that the run's
 owner asks on behalf of the system (`AskCall.agentId` is the owner, `turnId: null`), such as the
@@ -2916,8 +2953,8 @@ also names the reason but does not offer the restart.
 
 All chat inputs accept attachments through file selection, drag and drop, and the clipboard:
 preparation chat, running chat, global coordinator, actor popout, and mini-app controls.
-The shared composer shows images and videos as previews and files with name and size;
-attachments can be removed before sending. A message without text is also possible.
+The shared composer shows each pending attachment as a chip above the text: a thumbnail for
+images, an icon for other files, the name and a remove button; attachments can be removed before sending. A message without text is also possible.
 The limits for count and total size are in the shared chat attachment contract in the code.
 A send error keeps text and attachments. The run history contains durable, run-bound
 download links and media previews, also after reopening.

@@ -307,7 +307,7 @@ export. `apps/web/tests/style-guide.test.ts` checks the fixtures against the cha
 the plugin types and the rendered markup.
 
 A web plugin fills slots in the frontend (`WebPlugin` in `apps/web/src/PluginRegistry.tsx`):
-`brand`, `surface` (one `RunPanel`), `surfaceElements`, `cardSections`, `chatDisplayPolicy`, `chatSuggestions`, `resolveRunUrl`, `startOptions`,
+`brand`, `surface` (one `RunPanel`), `surfaceElements`, `cardSections`, `inputBarEntries`, `chatDisplayPolicy`, `chatSuggestions`, `resolveRunUrl`, `startOptions`,
 `needsRunView`, `SessionProvider`, `sessionHeaders`, `sessionStatus`, `overviewPanels`, `pages`,
 `settings`, `workspaceTabs`, `workspaceTabsFor`, `toolPresenters`, `entityPresenters`, `guides`,
 `sessionMetadata`, `actionViews`, `attention`; plus `activate` and `enabled`. `actionViews`

@@ -17,7 +17,7 @@ const render = (kind: RunPanelHost["kind"], apps: boolean) => {
   const host = { ...createBrowserHost({} as Window), kind };
   const props: SurfaceCenterContext = {
     session, navigation: { activeTabId: "", openTab() {}, revealEntity: () => false, selectionFor: () => undefined },
-    cardSections: [], tabIds: [], statusContainer: null, toolbarContainer: null,
+    cardSections: [], inputBarEntries: [], tabIds: [], statusContainer: null, toolbarContainer: null,
     renderChat: () => createElement("textarea", { "aria-label": "Message" }),
     surfaceElements: apps ? [{
       id: "apps", order: 0,

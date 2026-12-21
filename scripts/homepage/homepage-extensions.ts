@@ -808,6 +808,14 @@ const cards = {
   cardSections: [{ id: "ragents.example.note", order: 100,
     Section: () => <p>Additional card content</p> }],
 } satisfies WebPlugin;`, ["web.cardSections"], ["actor is unknown at this boundary. Anyone using actor fields must check them with the contract of the responsible plugin. An empty contribution can render null."], "tsx"),
+  entry("web-input-bar", "Web contributions", "Entries in the bar on the chat input", "A plugin can put a short entry into the bar above the chat input, beside the entries of other plugins: a label, a count, one line of state and content that opens above the bar. Waiting actions of the plugin appear in the same bar.", "Properties of a WebPlugin; a neutral entry that depends on the run state only.", `
+const bar = {
+  id: "ragents.example",
+  inputBarEntries: [{ id: "ragents.example.checks", order: 100,
+    entry: ({ session }) => session.running
+      ? { label: "Checks", count: 2, summary: "Link check running", content: <p>Two checks are running.</p> }
+      : undefined }],
+} satisfies WebPlugin;`, ["web.inputBarEntries"], ["The host calls entry while the chat renders and adds the id and the order of the contribution. Returning undefined keeps the entry out; the bar exists only while it has entries. entry also receives actorId, the actor whose chat shows the bar.", "An entry with attention: true waits for the user: it comes first, shows in the accent color and opens itself when it appears. At most one entry is open. Content of a closed entry stays mounted, so its local state survives.", "Open actions are not contributions of this kind: the display of an action in actionViews becomes an attention entry on its own, and its describe function names the entry."], "tsx"),
   entry("web-context", "Web contributions", "Run data and React context", "Several interface contributions of a plugin can need shared data about the open run. A SessionProvider passes this data on through React context. With needsRunView, the plugin additionally requests the run state provided by the server.", "Properties of a WebPlugin; the provider can use its own Context.Provider here.", `
 const sessionUi = {
   id: "ragents.example",
@@ -924,8 +932,9 @@ const interaction = {
     assess: (session) => session.running ? { active: true, label: "Working" } : undefined }],
   actionViews: [{ owner: "ragents.example",
     View: ({ action, session }) => <button onClick={() =>
-      void answerQuestion(session.session.id, action.actionId, "ok")}>{String(action.payload)}</button> }],
-} satisfies WebPlugin;`, ["web.attention", "web.actionViews"], ["There is exactly one display per owner. Without a display, the chat shows the action generically with a title, waiting for input, and discard. Attention itself creates no action or background work."], "tsx"),
+      void answerQuestion(session.session.id, action.actionId, "ok")}>{String(action.payload)}</button>,
+    describe: () => ({ label: "Approval", count: 1 }) }],
+} satisfies WebPlugin;`, ["web.attention", "web.actionViews"], ["There is exactly one display per owner. Without a display, the chat shows the action generically with a title, waiting for input, and discard. The action waits as an entry in the bar on the chat input; the optional describe sets its label, icon and count. Attention itself creates no action or background work."], "tsx"),
   entry("run-snippet", "Actor programs", "Run a small TypeScript snippet", "One-off calculations, queries, and setup steps need no actor of their own. The model discovers the current API and combines its functions directly in TypeScript.", "code for typescript_eval, or the same source text in a file for path.", `
 const actors = await context.functions.actor_list({});
 return actors;`, [], [
