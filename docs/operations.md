@@ -531,32 +531,33 @@ where recordings are stored, and how long a check stays valid is in
 
 ## Provide web search
 
-`ragents.brave-search` lets agents search the web and the news through the Brave Search API
-(`web_search`, `news_search`). The neutral profiles list it, and it stays inactive until the server
-finds a key: the log then says `Web search: BRAVE_API_KEY is not set` once, and agents get no search
-functions. Create a key in the Brave Search API dashboard and set it before the server starts:
-
-```sh
-export BRAVE_API_KEY=...
-```
-
-If your shell already holds the key under another name, reference it in the profile instead, together
-with the optional defaults:
+Web search is not a plugin of its own. Agents search the web through an MCP server that the
+profile connects with `ragents.mcp`; the entry format and the rules for secrets are in
+[Connect MCP servers](#connect-mcp-servers). Two servers that run as a local command with
+Node.js 22 or newer:
 
 ```ts
-"ragents.brave-search": {
-  BRAVE_API_KEY: env("BRAVE_SEARCH_KEY"),
-  BRAVE_SEARCH_COUNTRY: "DE",
-  BRAVE_SEARCH_LANGUAGE: "de",
-  BRAVE_SEARCH_SAFESEARCH: "moderate",
+"ragents.mcp": {
+  MCP_SERVERS: {
+    brave: {
+      command: "npx",
+      args: ["-y", "@brave/brave-search-mcp-server", "--transport", "stdio"],
+      env: { BRAVE_API_KEY: env("BRAVE_SEARCH_KEY") },
+    },
+    searxng: {
+      command: "npx",
+      args: ["-y", "mcp-searxng"],
+      env: { SEARXNG_URL: "https://searx.example.org" },
+    },
+  },
 },
 ```
 
-The server needs no other setup, and the search runs on the server, not on a workstation. Queries
-leave the server for Brave, also from runs with Strict access; remove the plugin from `PLUGINS`
-to prevent that. A search that fails reports the cause to the agent: a rejected key, an exhausted
-quota (with the time of renewal), a rate limit (with the wait), or a network problem. Contract and
-result are in [plugins.md](spec/plugins.md) under "Web search".
+`@brave/brave-search-mcp-server` is Brave's own server and needs a key from the Brave Search API
+dashboard; `mcp-searxng` sends the queries to your own SearXNG instance. List one of them, or both.
+The command starts on the machine that holds the run's workspace and follows the run's process
+sandbox, so Node.js and network access must be available there. The tools keep the names and
+results of the MCP server; the "MCP servers" tab of a run shows whether the connection opened.
 
 <!-- guide:distributed -->
 ## Work without a checkout

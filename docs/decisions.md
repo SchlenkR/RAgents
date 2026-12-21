@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-21: Web search is connected as an MCP server, not as a plugin
+
+Chapters `spec/plugins.md` (MCP client, Open limits), `spec/profiles.md` (plugin lists), the
+operations guide, and the homepage extensions. This reverses the entry of 28.10.2026 on the Brave
+Search plugin.
+
+A search provider needs no code of its own in RAgents: it publishes an MCP server, and `ragents.mcp`
+already connects such servers with secrets through `env(...)`, a stdio process in the run's sandbox,
+and a visible connection state. Every further provider as a plugin would have repeated the same
+pieces (key handling, result shape, error texts, tests), and a second plugin for SearXNG was about to
+do so. `ragents.brave-search` is removed with its `braveSearchFunctions` export, its tests, and its
+entries in the profiles, and the unreleased `ragents.searxng` plugin was reverted. `core`,
+`showcase`, and `developer` list neither; their empty `MCP_SERVERS` map is the place to add
+`@brave/brave-search-mcp-server` or `mcp-searxng`, and the operations guide shows both entries.
+
+What changes for agents: the tools are `mcp__<server>__<tool>` with the server's own names and
+inputs, no longer `web_search` and `news_search`, and results follow the MCP limits instead of the
+plugin's. Nothing in the repository imported the removed factory.
+
 ## 2026-12-20: The process list reads start times in one format
 
 Chapter `spec/plugins.md`.
