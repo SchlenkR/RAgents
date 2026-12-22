@@ -2780,7 +2780,9 @@ placement in regular and compact views.
   owner presentation, and existing sender labels are kept. An explicit owner stays without a
   speech bubble; bubble content is at most 86 percent on wide surfaces, full width on mobile. A user
   background fits its text by default, with uniform corners and compact padding.
-  `userBackgroundFullWidth: true` fills the available row while preserving text alignment and width.
+  `userBackgroundFullWidth: true` fills the available row while preserving text alignment and width;
+  a width such as `"80%"` gives the box of every user message that share of the row. Every RAgents
+  chat uses `chatBubbles` with 80 percent, in plugins through `useChatViewSettings().bubbleOptions`.
 - `messageActions` configures copying per text message, editing own messages,
   requesting responses again, and custom actions. Editing and requesting again
   appear only with a host callback; the components change neither the journal nor the model run.

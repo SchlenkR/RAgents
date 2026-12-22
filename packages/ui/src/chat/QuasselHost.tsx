@@ -1,5 +1,5 @@
 import { Children, isValidElement, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { QuasselProvider, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
+import { QuasselProvider, type BubbleOptions, type QuasselButtonProps, type QuasselComponents, type QuasselPopoverContentProps, type QuasselToggleProps, type TimestampOptions } from "@schlenkr/quassel";
 import { appearanceChoices, defaultAppearance, isAppearanceValue, type AppearanceValues } from "../appearance-options";
 import { Button, Card, ImagePreviewGroup, Popover, PopoverContent, StopButton, Toggle } from "../ui";
 
@@ -34,6 +34,9 @@ const components: QuasselComponents = { Button: QuasselButton, Toggle: QuasselTo
 
 /** Long code lines wrap in every chat; a narrow chat would otherwise cut them off without a visible scrollbar. */
 export const chatCodeBlocks = { wrap: true } as const;
+
+/** Every message of the user has the same box, whatever its length. */
+export const chatBubbles: BubbleOptions = { userBackgroundFullWidth: "80%" };
 
 const timestampKeys = ["timestampAlign", "timestampGap", "timestampIndent"] as const;
 type TimestampLooks = Pick<AppearanceValues, typeof timestampKeys[number]>;

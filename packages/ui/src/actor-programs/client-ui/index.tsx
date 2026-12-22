@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore, type ComponentProps } from "react";
 import { cn } from "../../ui";
 import { ChatPanel, ChatMessages as QuasselChatMessages, ChatInputToolbar, Markdown as QuasselMarkdown } from "@schlenkr/quassel";
-import { QuasselHost, chatCodeBlocks, useChatTimestampOptions } from "../../chat/QuasselHost";
+import { QuasselHost, chatBubbles, chatCodeBlocks, useChatTimestampOptions } from "../../chat/QuasselHost";
 import type { ActorChatProps, ChatAttachmentInput, ChatConnection, ChatInputProps, ChatProps, ControlledChatProps } from "./contracts";
 
 export * from "../../ui";
@@ -26,7 +26,7 @@ const chatDisplay = "flex h-full min-h-0 w-full min-w-0 flex-col text-foreground
 
 function ChatMessages(props: ComponentProps<typeof QuasselChatMessages>) {
   const timestampOptions = useChatTimestampOptions();
-  return <QuasselHost><QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...props} /></QuasselHost>;
+  return <QuasselHost><QuasselChatMessages bubbleOptions={chatBubbles} codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...props} /></QuasselHost>;
 }
 
 function Markdown(props: ComponentProps<typeof QuasselMarkdown>) {
@@ -58,7 +58,7 @@ function ChatView({ title, showInput = true, onSend, placeholder, suggestions, r
         running={messages.running}
         suggestions={suggestions}
       /> : undefined}>
-        <QuasselChatMessages codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...messages} />
+        <QuasselChatMessages bubbleOptions={chatBubbles} codeBlockOptions={chatCodeBlocks} timestampOptions={timestampOptions("compact")} {...messages} />
       </ChatPanel></QuasselHost>
     </section>
   );

@@ -162,7 +162,7 @@ test("preparation attachments check the selected model before sending", {
   assert.deepEqual(errors, []);
 });
 
-test("chat text stays bounded and user backgrounds fit their content in narrow and ultrawide panels", {
+test("chat text stays bounded and every user message keeps one box width in narrow and ultrawide panels", {
   skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 120_000,
 }, async (context) => {
   const directory = await mkdtemp(join(tmpdir(), "ragents-chat-width-"));
@@ -238,14 +238,13 @@ test("chat text stays bounded and user backgrounds fit their content in narrow a
         near(geometry.composer.x + geometry.composer.width / 2, center, "composer center");
         assert.ok(geometry.users.length > 0, `${mode}: a user message exercises the background geometry`);
         for (const user of geometry.users) {
-          assert.equal(user.backgroundWidth, "content", `${mode}: user backgrounds fit the bubble`);
+          assert.equal(user.backgroundWidth, "fixed", `${mode}: the box does not depend on the text`);
           assert.equal(user.rowBackground, false, `${mode}: no full-row background`);
           assert.notEqual(user.color, "rgba(0, 0, 0, 0)", `${mode}: the bubble has a visible background`);
           near(user.content.y, user.row.y, "user background top");
           near(user.content.height, user.row.height, "user background height");
           near(user.content.x + user.content.width, user.row.x + user.row.width, "user content end alignment");
-          const maxWidth = geometry.viewport.width > 620 ? user.row.width * 0.86 : user.row.width;
-          assert.ok(user.content.width <= maxWidth + 1, `${mode}: user content keeps its width limit`);
+          near(user.content.width, user.row.width * 0.8, "user box width");
         }
         assert.ok(geometry.lines.length > 0);
         for (const line of geometry.lines) {

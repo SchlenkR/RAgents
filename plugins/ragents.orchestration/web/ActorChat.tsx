@@ -45,6 +45,7 @@ export function ActorChat({ actor, view, presentation, display = presentation, p
     {historyError && <p className="my-2 text-sm text-destructive" role="alert">{historyError}</p>}
     <ChatMessages
     className={className}
+    bubbleOptions={chatView.bubbleOptions}
     codeBlockOptions={codeBlocks}
     detailMode={detailMode}
     transcriptMode={chatView.transcriptMode}

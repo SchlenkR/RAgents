@@ -8,7 +8,7 @@ import { selectedRunPanelActor } from "./run-panel-actors";
 import { ActorGraph, ActorIcon } from "./ActorGraph";
 
 const chipClass = "flex h-6.5 min-w-[70px] max-w-[min(220px,19cqi)] flex-[0_1_auto] items-center gap-0.5 rounded-md text-sm font-medium text-muted-foreground @max-[580px]/composer:min-w-0";
-const pickClass = "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 aria-expanded:bg-hover aria-expanded:text-hover-foreground @max-[580px]/composer:w-6 @max-[580px]/composer:flex-none @max-[580px]/composer:justify-center @max-[580px]/composer:px-0";
+const pickClass = "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 aria-expanded:bg-hover aria-expanded:text-hover-foreground @max-[580px]/composer:w-6 @max-[580px]/composer:flex-none @max-[580px]/composer:justify-center @max-[580px]/composer:px-0";
 const backClass = "mr-1 grid size-5 flex-none cursor-pointer place-items-center rounded-full text-muted-foreground [&>svg]:size-3";
 const busyClass = "flex h-6.5 min-w-0 flex-[0_1_auto] cursor-pointer items-center gap-1 rounded-md px-2 text-sm text-active @max-[440px]/composer:justify-center @max-[440px]/composer:px-1";
 
@@ -44,7 +44,7 @@ export function AddresseeControl({ actors, onSelect, selected, view }: {
         ref={buttonRef} aria-label={`Addressee: @${actorAddress(selected)}. Click to choose another actor`} type="button">
         <ActorIcon actor={selected} className="size-5" view={view} />
         <span className="truncate @max-[580px]/composer:hidden">@{actorAddress(selected)}</span>
-        <ChevronDownIcon aria-hidden className="-ml-0.5 size-3 flex-none text-muted-foreground @max-[580px]/composer:hidden" />
+        <ChevronDownIcon aria-hidden className="-ml-1 size-3 flex-none text-muted-foreground @max-[580px]/composer:hidden" />
       </InteractiveItem>
       {back && <InteractiveItem aria-label={`Back to @${actorAddress(back)}`} className={backClass} onClick={() => onSelect(back)} aria-description={`Back to @${actorAddress(back)}`} type="button"><XIcon aria-hidden /></InteractiveItem>}
     </span>

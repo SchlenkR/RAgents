@@ -552,6 +552,7 @@ function ChatSurface({
       }
     >
       {options.notice ?? <ChatMessages
+        bubbleOptions={chatView.bubbleOptions}
         codeBlockOptions={chatCodeBlocks}
         detailMode={chatView.detailMode}
         transcriptMode={chatView.transcriptMode}

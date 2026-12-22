@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-22: The box of a user message is always 80 percent wide
+
+Chapter `spec/plugins.md` (Web as plugin host: `bubbleOptions`). quassel 0.19.0 accepts a width in
+`bubbleOptions.userBackgroundFullWidth`.
+
+A box that fits its text gave every message another left edge, so a transcript of short and long
+messages looked ragged. The box now has the same width for every message and ends where the composer
+ends. quassel already had an option for a background across the whole row; it now takes a width too,
+instead of a second option beside it or a style override in RAgents. `chatBubbles` holds the value for
+all chats, and narrow panels keep the same share.
+
 ## 2026-12-22: Focus is one ring from the shared controls, and code text is one size
 
 Chapters `spec/interface.md` (Type, color and state; Open limits), `spec/plugins.md` (the question

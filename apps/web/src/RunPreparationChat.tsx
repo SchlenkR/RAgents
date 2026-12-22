@@ -122,7 +122,7 @@ export function RunPreparationChat({ initialPrompt, entry, registry, sessionRef 
       </div>
       <div aria-label="Start options" className="flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden"><StartOptionControls disabled={busy} fixed={fixed} registry={registry} /></div>
     </div>}>
-      {messages.length > 0 && <ChatMessages codeBlockOptions={chatCodeBlocks} detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
+      {messages.length > 0 && <ChatMessages bubbleOptions={chatView.bubbleOptions} codeBlockOptions={chatCodeBlocks} detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
         messages={messages} running={operation === "preparing"} showTimestamps={chatView.showTimestamps}
         timestampOptions={chatView.timestampOptions("compact")} stepsExpandable={chatView.stepsExpandable} />}
     </ChatPanel>

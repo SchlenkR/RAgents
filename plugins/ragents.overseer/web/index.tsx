@@ -162,7 +162,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
             toolbarRight={<ChatContextUsage runId={runId} revision={JSON.stringify([modelState.settings?.provider, modelState.settings?.model])} />}
           />
         </>}>
-          <ChatMessages announce={false} className="min-h-16!" codeBlockOptions={codeBlocks} scrollerRef={setScroller}
+          <ChatMessages announce={false} className="min-h-16!" bubbleOptions={chatView.bubbleOptions} codeBlockOptions={codeBlocks} scrollerRef={setScroller}
             detailMode={chatView.detailMode} transcriptMode={chatView.transcriptMode}
             emptyState={<p className="p-2 text-muted-foreground">Ask about your runs or give a task.</p>}
             messages={messages} running={chat.running} showTimestamps={chatView.showTimestamps}
