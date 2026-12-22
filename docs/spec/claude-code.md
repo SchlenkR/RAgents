@@ -1,9 +1,17 @@
 # Claude Code
 
-`packages/ragents-claude` drives the Claude Code that is installed on the user's computer. It is
-the process layer of a small program that will show Claude Code in the Agents window of VS Code; the
-connection to that window and the command do not exist yet. The package stands alone: it uses no
-engine, server, or plugin code, and nothing in RAgents uses it.
+`packages/ragents-claude` shows the Claude Code that is installed on the user's computer in the
+Agents window of VS Code. It is a program of its own, `ragents-claude`, beside `ragents ahp`: it
+starts no RAgents host and shows no runs, and nothing in RAgents uses it.
+
+The package has two layers, and the import boundary test keeps them apart:
+
+- `src` drives Claude Code: process, events, permissions, saved sessions. It imports nothing from the
+  repository.
+- `src/agent-host` connects that to the window. It is the only part that knows `@ragents/ahp`, the
+  agent host library that `ragents ahp` uses too, and implements its interface `AgentBackend`.
+
+The command is not published; from the source it starts with `pnpm ragents-claude`.
 
 ## Rules
 
@@ -27,6 +35,21 @@ processes. A signal that kills the caller skips this step, so a program that use
 
 Every start sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless the environment says otherwise, because
 Claude Code offers the to-do tools to newer models only on request.
+
+## In the Agents window
+
+- The list shows the 100 most recently used sessions of all folders that still exist, those from the
+  terminal included. It is read again every 15 seconds.
+- Opening a session only reads its file. `claude` starts with the first prompt and continues it.
+- Models, permission modes, and slash commands are the ones Claude Code reports; the mode set by the
+  user's own settings comes first.
+- A permission request offers "Allow", "Allow for this session" if Claude Code suggests rules, and
+  "Deny". A plan appears as text with the same decision.
+- The task tools appear as the to-do list and `AskUserQuestion` as a form. `ToolSearch` is not shown.
+- Images are passed on as images, text as text, and files as their path.
+- Deleting a session is refused, because it would also vanish from the terminal.
+- Port and token are kept in `endpoint.json` (mode 0600) of `~/.local/share/ragents-claude`. The
+  server listens on 127.0.0.1 only. `SIGINT`, `SIGTERM`, and `SIGHUP` close all sessions.
 
 ## Events
 
@@ -63,9 +86,13 @@ the only place that reads its files, `projects/<folder>/<id>.jsonl` under `CLAUD
 - Claude Code does not always generate a title and does not report one to a running session. The first
   prompt then stays the title, or is replaced at the end of a turn once a title is saved.
 - Claude Code reports only its current permission mode, so the list of modes is fixed in
-  `src/permissions.ts`. `bypassPermissions` is missing.
+  `src/permissions.ts`. `bypassPermissions` is missing, and so is `dontAsk`: VS Code hides the whole
+  choice if it does not know one of the modes.
 - Effort levels are reported with the models but cannot be set.
-- Prompts are text only. Images in a past conversation appear as `[Image]`.
+- Images in a past conversation appear as `[Image]`.
+- A session that runs in the terminal at the same time is not mirrored live.
+- After `/clear` the conversation goes on in the same session of the window; after a restart of
+  `ragents-claude` its new part is a session of its own.
 - File changes come from the file tools. What a shell command changes is not reported, and the
   changes of a subagent have no diff.
 - On Windows only `claude.exe` is found, not a script that wraps it.

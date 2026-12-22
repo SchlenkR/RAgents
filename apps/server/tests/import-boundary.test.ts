@@ -57,10 +57,16 @@ const pluginServer = /^plugins\/[^/]+\/(server\/|executor\/|contract\.ts$|execut
 const pluginWeb = /^plugins\/[^/]+\/web(\/|$)/;
 
 const agentHost = /^packages\/ragents-ahp\//;
+const claude = /^packages\/ragents-claude\//;
+const claudeBinding = /^packages\/ragents-claude\/(src\/agent-host|tests)\//;
 
 const forbidden = (file: string, target: string): boolean => {
   // The agent host package serves any backend, so it knows nothing else of this repository.
   if (agentHost.test(file) && (/^@ragents\//.test(target) || (/^(apps|packages|plugins|scripts)\//.test(target) && !agentHost.test(target)))) return true;
+  // Claude Code runs without RAgents; only its binding knows the agent host.
+  if (claude.test(file) && !claude.test(target) && (/^@ragents\//.test(target) || /^(apps|packages|plugins|scripts)\//.test(target))) {
+    return !claudeBinding.test(file) || !(target === "@ragents/ahp" || agentHost.test(target));
+  }
   if (file.startsWith("packages/")) {
     if (/^packages\/[^/]+\/tests\//.test(file) && /^plugins\/[^/]+\/server\//.test(target)) return false;
     return /^(apps|plugins)(\/|$)/.test(target) || (!sharedUi.test(file) && (ui.test(target) || sharedUi.test(target)));
@@ -157,6 +163,9 @@ test("paths are relative to the importer, including URL paths and dependencies o
     "packages/ui/src/control.tsx": 'import "react"; import "../../../apps/web/src/view";',
     "packages/ragents-ahp/src/index.ts": 'import "ws"; import "./host.ts"; import "@ragents/engine"; import type { Run } from "../../core/src/index";',
     "packages/ragents-ahp/src/host.ts": "",
+    "packages/ragents-claude/src/session.ts": 'import type { AgentBackend } from "@ragents/ahp"; import "./events.ts";',
+    "packages/ragents-claude/src/events.ts": "",
+    "packages/ragents-claude/src/agent-host/chat.ts": 'import type { AgentBackend } from "@ragents/ahp"; import "../session.ts"; import "@ragents/engine";',
     "packages/ragents-ahp/tests/host.ts": 'import "../src/index.ts"; import "../../../scripts/cli";',
     "packages/core/src/index.ts": 'import "@ragents/ui"; export * from "../../ui/src/control.js";',
     "apps/server/src/control.ts": 'import "@ragents/ui/control.tsx";',
@@ -188,6 +197,8 @@ test("paths are relative to the importer, including URL paths and dependencies o
     "packages/ragents-ahp/src/index.ts: @ragents/engine",
     "packages/ragents-ahp/src/index.ts: packages/core/src/index.ts",
     "packages/ragents-ahp/tests/host.ts: scripts/cli.ts",
+    "packages/ragents-claude/src/agent-host/chat.ts: @ragents/engine",
+    "packages/ragents-claude/src/session.ts: @ragents/ahp",
     "packages/ui/src/control.tsx: apps/web/src/view.ts",
     "plugins/demo/contract.ts: react",
     "plugins/demo/executor.ts: plugins/demo/web/ui.tsx",

@@ -410,6 +410,10 @@ importers:
         version: 5.9.3
 
   packages/ragents-claude:
+    dependencies:
+      '@ragents/ahp':
+        specifier: workspace:*
+        version: link:../ragents-ahp
     devDependencies:
       '@types/node':
         specifier: ^24.10.0

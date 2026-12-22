@@ -72,7 +72,7 @@ test("an unsent session leaves nothing behind; the first prompt creates it with 
 
   await client.createSession("sent", folder);
   await client.openSession("sent");
-  assert.equal(await client.send(sessionUri("sent"), { type: "session/configChanged", config: { approvalMode: "allow-all" } }), undefined);
+  assert.equal(await client.send(sessionUri("sent"), { type: "session/configChanged", config: { approvalMode: "allow-all", sensitiveEditLocations: [] } }), undefined);
   const { items } = await client.client.completions({ kind: "userMessage" as never, channel: chatUri("sent"), text: "/re", offset: 3 });
   assert.deepEqual(items.map(({ insertText }) => insertText), ["/review ", "/release "]);
   const image = Buffer.from([1, 2, 3]).toString("base64");
@@ -90,6 +90,8 @@ test("an unsent session leaves nothing behind; the first prompt creates it with 
   await until(() => client.notifications.some(({ type, params }) => type === "sessionAdded" && (params.summary as { resource: string }).resource === sessionUri("sent")), "the new session");
   assert.equal(client.chat("sent").activeTurn?.id, "turn-1");
   await until(() => client.session("sent").title === "New task", "the title");
+  await until(() => client.session("sent").chats[0]?.title === "New task", "the title of the chat");
+  assert.deepEqual(client.chat("sent").changesets, []);
   await assert.rejects(client.createSession("sent", folder), { code: -32003 });
 });
 

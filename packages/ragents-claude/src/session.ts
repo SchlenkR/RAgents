@@ -32,6 +32,8 @@ export interface ClaudeOptions {
 export interface SessionOptions extends ClaudeOptions {
   /** The id of an earlier session to continue. */
   readonly resume?: string;
+  /** The id of a new session, a UUID; without it one is generated. */
+  readonly id?: string;
   /** Without a model or mode, the user's own settings decide. */
   readonly model?: string;
   readonly permissionMode?: string;
@@ -39,10 +41,20 @@ export interface SessionOptions extends ClaudeOptions {
   readonly onEvent: (event: ClaudeEvent) => void;
 }
 
+export interface Image {
+  readonly mediaType: string;
+  readonly data: Buffer;
+}
+
 interface OpenRequest {
   readonly isQuestion: boolean;
   readonly input: JsonObject;
 }
+
+const contentWith = (prompt: string, images: readonly Image[]): readonly JsonObject[] => [
+  ...images.map(({ mediaType, data }) => ({ type: "image", source: { type: "base64", media_type: mediaType, data: data.toString("base64") } })),
+  ...prompt ? [{ type: "text", text: prompt }] : [],
+];
 
 const assertFolder = async (folder: string): Promise<void> => {
   if (!await stat(folder).then((entry) => entry.isDirectory(), () => false)) {
@@ -74,7 +86,7 @@ export class ClaudeSession {
   #id: string;
 
   private constructor(private readonly options: SessionOptions) {
-    this.#id = options.resume ?? randomUUID();
+    this.#id = options.resume ?? options.id ?? randomUUID();
   }
 
   static async open(options: SessionOptions): Promise<ClaudeSession> {
@@ -94,11 +106,11 @@ export class ClaudeSession {
   }
 
   /** Sends a prompt, also into a running turn, and returns the id under which userMessage reports it. */
-  send(prompt: string): string {
+  send(prompt: string, images: readonly Image[] = []): string {
     this.#assertOpen();
     const id = randomUUID();
     this.#turnRuns = true;
-    this.#process.send({ type: "user", uuid: id, message: { role: "user", content: prompt } });
+    this.#process.send({ type: "user", uuid: id, message: { role: "user", content: images.length === 0 ? prompt : contentWith(prompt, images) } });
     if (this.#title === undefined) this.#setTitle(titleFrom(prompt));
     return id;
   }

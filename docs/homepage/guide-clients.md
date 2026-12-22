@@ -849,6 +849,25 @@ run here while `ragents ahp` runs. If the connection to the server breaks, the c
 continues after it is back. Archiving, renaming, marking as unread and restoring a checkpoint are
 refused with a message.
 
+## Show Claude Code in the Agents window
+
+`ragents-claude` shows the Claude Code installed on your computer in the same window. It is separate
+from RAgents and needs no RAgents host. It is not published yet; start it from the source:
+
+```sh
+pnpm ragents-claude
+```
+
+It uses your own `claude` with your login and settings. If you are not logged in, run `claude` in a
+terminal first. The command prints one line with address and token; enter them in
+`chat.remoteAgentHosts` as above, with the name `RAgents Claude`. `--port` and `--data-dir` work as
+with `ragents ahp`, `--claude` names another `claude` program, and `RAGENTS_CLAUDE_TOKEN` sets your own
+token.
+
+The window lists your recent sessions from all folders, those from the terminal included, and
+continues them. You choose the model and the permission mode, answer questions, and allow or deny tool
+calls. Do not work on the same session in the terminal at the same time. Deleting sessions is refused.
+
 ## Run external ACP actors
 
 Configured ACP agents run as participants alongside the chat agent and TypeScript actors.

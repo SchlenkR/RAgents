@@ -13,7 +13,9 @@ import { promptOf } from "./prompt.ts";
 
 export const SESSION_PREFIX = "ahp-session:/";
 export const CHAT_PREFIX = "ahp-chat:/";
-const APPROVAL_MODE = "approvalMode";
+const COMMON_MODES: ReadonlySet<string> = new Set(["manual", "assisted", "allow-all"]);
+/** VS Code has a picker for the common modes and another one for an agent's own; each reads its own setting. */
+const approvalKey = (modes: readonly Choice[]): string => modes.every(({ id }) => COMMON_MODES.has(id)) ? "approvalMode" : "permissionMode";
 const CHANGES_DELAY_MS = 300;
 const STATUS: Readonly<Record<Activity, SessionStatus>> = { running: SessionStatus.InProgress, waiting: SessionStatus.InputNeeded, idle: SessionStatus.Idle, failed: SessionStatus.Error };
 const CHANGESETS = {
@@ -36,15 +38,16 @@ export interface SessionHost {
   created(session: Session): void;
 }
 
-export const configSchemaOf = (modes: readonly Choice[]): SessionConfigSchema => ({ type: "object", properties: modes.length === 0 ? {} : { [APPROVAL_MODE]: {
+export const configSchemaOf = (modes: readonly Choice[]): SessionConfigSchema => ({ type: "object", properties: modes.length === 0 ? {} : { [approvalKey(modes)]: {
   type: "string", title: "Approvals", enum: modes.map(({ id }) => id), enumLabels: modes.map(({ title }) => title),
   enumDescriptions: modes.map(({ description }) => description ?? ""), default: modes[0]!.id, sessionMutable: true,
 } } });
 
 export const configValuesOf = (modes: readonly Choice[], given: Record<string, unknown> | undefined): Record<string, unknown> => {
   if (modes.length === 0) return {};
-  const mode = given?.[APPROVAL_MODE];
-  return { [APPROVAL_MODE]: modes.some(({ id }) => id === mode) ? mode : modes[0]!.id };
+  const key = approvalKey(modes);
+  const mode = given?.[key];
+  return { [key]: modes.some(({ id }) => id === mode) ? mode : modes[0]!.id };
 };
 
 /** JSON drops undefined, so a removed text is sent as an empty one. */
@@ -81,14 +84,18 @@ export class Session {
     this.#state = { ...this.#state, chats: [this.#chatSummary()] };
   }
 
+  /** The protocol cannot rename a chat, so a new one leaves its title to the session. */
+  get #chatTitle(): string { return this.draft ? "" : this.info.title; }
+  get #approvalKey(): string { return approvalKey(this.host.approvalModes); }
   get summary(): SessionSummary { return this.#summary; }
   get #current(): SessionState { return { ...this.#state, title: this.info.title, status: this.#summary.status, activity: this.#summary.activity, chats: [this.#chatSummary()] }; }
   /** Closing it now would lose a turn's live events or messages that wait here. */
   get busy(): boolean { return this.draft || this.#conversation.state.activeTurn !== undefined || (this.#conversation.state.queuedMessages?.length ?? 0) > 0; }
 
+  /** VS Code shows the changes of the session only when the chat has a list of its own, even an empty one. */
   #newConversation(onAction: (action: ChatAction) => void, replaying = false): Conversation {
     return new Conversation({
-      resource: this.chatUri, title: this.info.title, status: SessionStatus.Idle | (this.info.unread ? 0 : SessionStatus.IsRead), modifiedAt: this.info.modifiedAt, turns: [],
+      resource: this.chatUri, title: this.#chatTitle, status: SessionStatus.Idle | (this.info.unread ? 0 : SessionStatus.IsRead), modifiedAt: this.info.modifiedAt, turns: [], changesets: [],
     }, onAction, (messageId, index, attachment) => this.host.files.provide(
       `ahp-content:/attachment/${this.info.id}/${messageId}/${index}/${encodeURIComponent(attachment.name)}`, attachment.read), replaying);
   }
@@ -128,12 +135,12 @@ export class Session {
 
   /** Brings the list entry, the chat entry and the open requests of the session in line with the chat. */
   #sync(): void {
-    const chatBefore = this.#chatSummary();
+    const [chatBefore] = this.#state.chats;
     const before = this.#summary;
     this.#summary = this.#currentSummary();
     this.#syncRequests();
     if (isDeepStrictEqual(before, this.#summary)) return;
-    this.#publishSession({ type: ActionType.SessionChatUpdated, chat: this.chatUri, changes: changedKeys(chatBefore, this.#chatSummary()) });
+    this.#publishSession({ type: ActionType.SessionChatUpdated, chat: this.chatUri, changes: changedKeys(chatBefore!, this.#chatSummary()) });
     if (before.title !== this.#summary.title) this.#publishSession({ type: ActionType.SessionTitleChanged, title: this.#summary.title });
     if (before.activity !== this.#summary.activity) this.#publishSession({ type: ActionType.SessionActivityChanged, activity: this.#summary.activity });
     this.host.summaryChanged(this);
@@ -210,8 +217,8 @@ export class Session {
       this.#sync();
       return;
     }
-    if (event.type === "settings" && event.approvalMode && event.approvalMode !== this.#state.config?.values[APPROVAL_MODE]) {
-      this.#publishSession({ type: ActionType.SessionConfigChanged, config: { [APPROVAL_MODE]: event.approvalMode } });
+    if (event.type === "settings" && event.approvalMode && event.approvalMode !== this.#state.config?.values[this.#approvalKey]) {
+      this.#publishSession({ type: ActionType.SessionConfigChanged, config: { [this.#approvalKey]: event.approvalMode } });
     }
     (this.#replay ?? this.#conversation).handle(event);
     if (this.#replay) return;
@@ -299,12 +306,13 @@ export class Session {
         this.#publishSession(action, origin);
         return;
       case ActionType.SessionConfigChanged: {
-        const unknown = Object.keys(action.config).filter((key) => !(key in this.#state.config!.schema.properties));
-        const mode = action.config[APPROVAL_MODE];
-        if (unknown.length > 0) throw new Error(`This agent has no setting ${unknown.join(", ")}.`);
+        // VS Code adds settings of its own that no agent announced.
+        const config = Object.fromEntries(Object.entries(action.config).filter(([key]) => key in this.#state.config!.schema.properties));
+        const mode = config[this.#approvalKey];
+        if (mode === undefined) { this.#publishSession({ ...action, config }, origin); return; }
         if (!this.host.approvalModes.some(({ id }) => id === mode)) throw new Error(`This agent has no approval mode ${String(mode)}.`);
         if (!this.draft) await this.#serial(() => this.#opened().setApprovalMode(mode as string));
-        this.#publishSession(action, origin);
+        this.#publishSession({ ...action, config }, origin);
         return;
       }
       default: throw new Error(`This agent does not support ${action.type} on ${channel}.`);
@@ -325,7 +333,7 @@ export class Session {
     const prompt = await promptOf(id, message, this.host.files);
     if (this.draft) {
       await this.changes.start(this.info.id).catch(() => undefined);
-      const { [APPROVAL_MODE]: approvalMode } = this.#state.config!.values as Record<string, string | undefined>;
+      const { [this.#approvalKey]: approvalMode } = this.#state.config!.values as Record<string, string | undefined>;
       await this.host.backend.createSession({ id: this.info.id, folder: this.info.folder, ...approvalMode ? { approvalMode } : {} });
       this.draft = false;
       this.host.created(this);
@@ -356,7 +364,7 @@ export class Session {
 
   stateOf(channel: string): SessionState | ChatState | ChangesetState | undefined {
     if (channel === this.uri) return this.#current;
-    if (channel === this.chatUri) return { ...this.#conversation.state, title: this.info.title };
+    if (channel === this.chatUri) return { ...this.#conversation.state, title: this.#chatTitle };
     return (Object.keys(CHANGESETS) as ChangesetKind[]).filter((kind) => channel === this.#changesetUri(kind)).map((kind) => this.#changesets[kind])[0];
   }
 

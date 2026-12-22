@@ -7,8 +7,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "start": "node --import tsx src/agent-host/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@ragents/ahp": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

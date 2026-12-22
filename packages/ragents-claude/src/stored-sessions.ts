@@ -205,12 +205,15 @@ const headOf = async (file: string): Promise<readonly JsonObject[]> => {
   return records;
 };
 
-const storedSession = async (file: string, folder: string): Promise<StoredSession | undefined> => {
+/** Without a folder, the one in which the session started. */
+const storedSession = async (file: string, wanted?: string): Promise<StoredSession | undefined> => {
   const entry = await stat(file);
   const head = await headOf(file);
   const tail = await tailOf(file);
   const title = givenTitle(tail) ?? givenTitle(head) ?? firstPrompt(head);
-  if (title === undefined || ![...head, ...tail].some((record) => record.cwd === folder)) return undefined;
+  const folders = [...head, ...tail].flatMap((record) => textFrom(record.cwd) ?? []);
+  const folder = wanted ?? folders[0];
+  if (title === undefined || folder === undefined || !folders.includes(folder)) return undefined;
   const newest = tail.findLast((record) => record.type === "user" || record.type === "assistant");
   return {
     id: path.basename(file, ".jsonl"),
@@ -232,3 +235,29 @@ export const listSessions = async (folder: string, environment: NodeJS.ProcessEn
   const sessions = await Promise.all(files.map((file) => storedSession(file, started)));
   return sessions.filter((session) => session !== undefined).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 };
+
+interface KnownFile {
+  readonly changed: number;
+  readonly session: Promise<StoredSession | undefined>;
+}
+
+/** The newest saved sessions of all folders; reads a file again only after it changed. */
+export class SessionCatalog {
+  #known: ReadonlyMap<string, KnownFile> = new Map();
+
+  constructor(private readonly environment: NodeJS.ProcessEnv, private readonly limit: number) {}
+
+  async list(): Promise<readonly StoredSession[]> {
+    const projects = projectsFolder(this.environment);
+    const files = (await Promise.all((await namesIn(projects)).map(async (project) =>
+      (await namesIn(path.join(projects, project))).filter((file) => file.endsWith(".jsonl")).map((file) => path.join(projects, project, file))))).flat();
+    const dated = await Promise.all(files.map((file) => stat(file).then(({ mtimeMs }) => [{ file, changed: mtimeMs }], () => [])));
+    const newest = dated.flat().sort((left, right) => right.changed - left.changed).slice(0, this.limit);
+    this.#known = new Map(newest.map(({ file, changed }) => {
+      const known = this.#known.get(file);
+      return [file, known?.changed === changed ? known : { changed, session: storedSession(file).catch(() => undefined) }];
+    }));
+    const sessions = await Promise.all([...this.#known.values()].map(({ session }) => session));
+    return sessions.filter((session) => session !== undefined);
+  }
+}

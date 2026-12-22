@@ -11,13 +11,12 @@ export type PermissionDecision =
   | { readonly allow: true; readonly suggestions?: readonly PermissionSuggestion[] }
   | { readonly allow: false; readonly message?: string };
 
-/** Claude Code reports only the current mode; bypassPermissions is missing because it needs a start option of its own. */
+/** Claude Code reports only the current mode. bypassPermissions needs a start option of its own, and dontAsk refuses without a word. */
 const PERMISSION_MODES: readonly PermissionMode[] = [
   { id: "default", name: "Manual" },
   { id: "acceptEdits", name: "Accept edits" },
   { id: "plan", name: "Plan" },
   { id: "auto", name: "Auto" },
-  { id: "dontAsk", name: "Don't ask" },
 ];
 
 export const permissionModesWith = (current: string): readonly PermissionMode[] =>

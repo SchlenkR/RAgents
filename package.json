@@ -38,6 +38,7 @@
     "update:extension-api": "pnpm --filter ragents-vscode exec node --import tsx ../../scripts/maintenance/update-extension-api.ts",
     "driver": "pnpm --filter @ragents/host exec node --import tsx ../../scripts/driver/run-driver.ts",
     "ragents": "pnpm --filter @ragents/host exec node --import tsx ../../scripts/agent/agent-cli.ts",
+    "ragents-claude": "pnpm --silent --filter @ragents/claude start",
     "connect": "pnpm --filter @ragents/host exec node --import tsx ../../scripts/remote/connect.ts",
     "provision": "pnpm --filter @ragents/host exec node --import tsx ../../scripts/provision/run-provision.ts",
     "run-transfer": "pnpm --filter @ragents/host exec node --import tsx ../../scripts/run-transfer/run-transfer.ts",

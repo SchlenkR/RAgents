@@ -331,8 +331,13 @@ JSON line on stdout is meant for a program that starts the process and registers
 
 ## 2026-12-22: A separate package drives the user's own Claude Code
 
-Chapter `spec/claude-code.md` (new). Claude Code is to appear in the Agents window of VS Code.
-`packages/ragents-claude` is the part that knows Claude Code; the connection to the window follows.
+Chapters `spec/claude-code.md` (new), `usage.md` (Show Claude Code in the Agents window). Claude Code
+appears in the Agents window of VS Code through `ragents-claude`.
+
+It is a second small program, not an option of `ragents ahp`. One host for both would start RAgents
+for users who only want Claude Code, and would mix two kinds of sessions with different rights and
+different storage. What both need, the protocol, the stored address, and the end of the process, is in
+the library `packages/ragents-ahp`. The price is a second process and a second entry in the settings.
 
 The package starts the installed `claude` and speaks its JSON lines instead of using the Agent SDK.
 The user keeps the version, the settings, and the login they already have, and the package never
