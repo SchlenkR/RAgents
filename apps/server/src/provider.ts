@@ -46,7 +46,7 @@ import { RunChatSession } from "./ragents/session.js";
 import { globalChatToken, globalRunPolicyOf, type ManagedRunStart, type RunManagement } from "./ragents/global-chat.js";
 import { workspaceRuntimeToken, type SessionWorkspace, type WorkspaceTransfer } from "./ragents/workspace-runtime.js";
 import { settingsResponse, skillDetailResponse, type SettingsResponse, type SettingsSkillDetail } from "./settings.js";
-import { createTitleCompactor, MAX_TITLE_CHARS } from "./title-compactor.js";
+import { createTitleCompactor } from "./title-compactor.js";
 import { ModelRuntime } from "@ragents/agent";
 import { TitleSettingsStore } from "./title-settings.js";
 import { awaitWithSignal, sharedPreparation } from "./plugin-support/await-with-signal.js";
@@ -1157,9 +1157,11 @@ const lockedSession = (failure: JournalLoadFailure, journal: Journal): ListedSes
   };
 };
 
+const MAX_SESSION_TITLE_CHARS = 200;
+
 const sessionTitle = (text: string | undefined): string | undefined => {
   const lines = text?.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) ?? [];
   if (lines.length === 0) return undefined;
   const title = lines[0]?.startsWith("[Test:") && lines[1] ? `${lines[0]} ${lines[1]}` : lines[0] ?? "";
-  return title.length > MAX_TITLE_CHARS ? `${title.slice(0, MAX_TITLE_CHARS - 3)}...` : title;
+  return title.length > MAX_SESSION_TITLE_CHARS ? `${title.slice(0, MAX_SESSION_TITLE_CHARS - 3)}...` : title;
 };

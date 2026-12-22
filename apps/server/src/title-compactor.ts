@@ -5,7 +5,7 @@ import { completionRequestModel } from "./plugin-support/model-completion.js";
 import type { TitleModelSelection } from "./title-settings-contract.js";
 
 const MAX_PROMPT_CHARS = 4_000;
-export const MAX_TITLE_CHARS = 80;
+const MAX_TITLE_CHARS = 80;
 /** Some models still think with reasoning off; the limit leaves them room before the title. */
 const MAX_TOKENS = 2_048;
 const TIMEOUT_MS = 30_000;
