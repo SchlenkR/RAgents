@@ -1,6 +1,6 @@
 # RAgents: overview
 
-The spec describes what is, valid for the current state of the code. It consists of seven chapters
+The spec describes what is, valid for the current state of the code. It consists of eight chapters
 under `docs/spec/`:
 
 - `overview.md`: guiding principle, terms, layers, course, and binding rules.
@@ -12,6 +12,7 @@ under `docs/spec/`:
   language server plugins, skill templates.
 - [interface.md](interface.md) - style guide and recipes for host and plugin views.
 - `profiles.md`: profiles and configuration.
+- `claude-code.md`: the separate package that drives an installed Claude Code.
 
 Every chapter ends with its open limits. What does not exist yet is in `docs/concepts/`. The why of
 every change is a dated entry in `docs/decisions.md`, usage is in `docs/usage.md`, operations in

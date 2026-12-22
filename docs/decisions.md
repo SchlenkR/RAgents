@@ -329,6 +329,21 @@ change; the content of one tool call part per turn can be replaced.
 data folder and reused. An occupied port is an error instead of a silent change to another one. The
 JSON line on stdout is meant for a program that starts the process and registers the address.
 
+## 2026-12-22: A separate package drives the user's own Claude Code
+
+Chapter `spec/claude-code.md` (new). Claude Code is to appear in the Agents window of VS Code.
+`packages/ragents-claude` is the part that knows Claude Code; the connection to the window follows.
+
+The package starts the installed `claude` and speaks its JSON lines instead of using the Agent SDK.
+The user keeps the version, the settings, and the login they already have, and the package never
+touches credentials. The price is a protocol that is only partly documented, so unknown messages are
+skipped and a refused optional request does not end the start.
+
+A reopened session shows its past conversation. Claude Code offers no way to ask for it, so one module
+reads the saved files and turns their records into the messages of a live session; the same reader then
+makes the events for both. It reads line by line and drops image data, because the files of long
+sessions reach several gigabytes. Deleting sessions is left to Claude Code, whose files they are.
+
 ## 2026-12-22: Everyone who reads a copy sees its note, and narrow composers use a second line
 
 Chapters `spec/core.md` (Copying a run on the same server), `spec/plugins.md` (`systemKind`, card

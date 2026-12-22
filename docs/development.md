@@ -126,6 +126,7 @@ from plugins.
 | `packages/workspace-executor` | the workstation executor made of modules: sandbox tools, language server client, files, processes, commands; plugins bring language servers and the browser as a contribution to the executor; with the same contributions in the server as on the workstation |
 | `packages/browser`    | operating a browser through Playwright: actions, pictures, comparison, video; knows nothing of runs and plugins, used by `ragents.browser` and `browser-control` |
 | `packages/ai`         | the LLM integration (OpenRouter, AI SDK packages of profile providers)                               |
+| `packages/ragents-claude` | drives the Claude Code installed on the user's computer; separate from engine, server and plugins, see `docs/spec/claude-code.md` |
 | `apps/server`         | Node backend, plugin discovery, profile composition; `plugin-support/` are host building blocks, not plugins |
 | `apps/web`            | Shared browser and VS Code panel; chat binding to quassel in `src/chat`, navigation in `src/panel`, run UI in `src/run-panel` |
 | `apps/vscode`         | VS Code extension: server selection and connection management, server interface and mini-apps as webviews, workstation for runs |
