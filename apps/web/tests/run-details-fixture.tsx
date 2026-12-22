@@ -97,7 +97,7 @@ const registry = new PluginRegistry({ brand: { title: "Example" }, product: { id
 ] });
 const session: SessionContext = {
   connected: true, pluginEvents: [], messages: [], running: true, send: async () => {}, start: async () => {},
-  session: { id: "example-run", title: "Improve document search", updatedAt: 0, metadata: withBadge ? {} : { [WORKSPACE_METADATA_ID]: { binding, summary: "Project copy on branch feature/example" } } },
+  session: { id: "example-run", title: "Improve document search", updatedAt: 0, metadata: withBadge ? {} : { [WORKSPACE_METADATA_ID]: { binding, summary: "Project copy on branch feature/example", folders: [] } } },
   runView: {
     id: "example-run", ownerId: "owner", primaryActorId: "coordinator", inputs: [], subscriptions: [], actions: [], artifacts: [],
     pluginStates: [{ pluginId: WORKSPACE_GRANTS_STATE_ID, scope: { kind: "run" }, state: [

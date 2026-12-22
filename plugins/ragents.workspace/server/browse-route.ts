@@ -34,7 +34,7 @@ export interface BrowseOptions {
   locationOf: (runId: string, location: string) => string;
 }
 
-const onServer = async <T>(operation: () => Promise<T>): Promise<T> => {
+export const onServer = async <T>(operation: () => Promise<T>): Promise<T> => {
   try {
     return await operation();
   } catch (error) {

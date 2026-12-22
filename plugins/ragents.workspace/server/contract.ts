@@ -19,3 +19,21 @@ export interface ToolCallClearance {
 export type ToolCallCheck = (scope: ToolScope, toolCallId: string, tool: string, input: object) => Promise<ToolCallClearance>;
 
 export const toolCallCheckToken = serviceToken<ToolCallCheck>("ragents.workspace.tool-call-check");
+
+/** A read-only server folder that a plugin adds to the Files view. */
+export interface RunFolder {
+  readonly id: string;
+  readonly label: string;
+  /** Needed besides `runs.read`; without it the folder is missing for the viewer. */
+  readonly readRight: string;
+  /** Undefined leaves the folder out for this run. */
+  readonly directoryFor: (runId: string) => string | undefined;
+  /** The line above the tree, instead of the path on the server. */
+  readonly describe: (runId: string) => string | Promise<string>;
+}
+
+export interface RunFolders {
+  register: (folder: RunFolder) => void;
+}
+
+export const runFoldersToken = serviceToken<RunFolders>("ragents.workspace.run-folders");

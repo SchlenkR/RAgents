@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-22: Plugins add read-only folders to Files, and Files opens beside the chat
+
+Chapters `spec/plugins.md` (Files, windows and `openByDefault`, `available`), `spec/profiles.md`
+(owner-only workspaces), `usage.md` (Views, Files).
+
+A server can hold source code that every run may read. Agents reached it through
+`registerWorkspaceRoot`, but a person could only ask for a file. `runFoldersToken` lets a plugin show
+such a folder in Files under its own name. The folder names its own read right, because the working
+directory and the document store need `runs.inspect`, which also opens journals, models, and prompts;
+that is too much to grant for reading shared source. The folders therefore have their own methods
+with `runs.read` instead of a third value of the browse root, whose contract keeps `runs.inspect`.
+They are not observed: a recursive watch over tens of thousands of files costs more than a directory
+check every 30 seconds.
+
+In the browser, Files is now a window that opens beside the chat, and Agents starts closed. Files
+answers what a run works with; the actor graph matters only once several actors exist, and its header
+button opens it. Saved layouts keep an open Agents window. In VS Code nothing changes, because the
+editor already shows the files.
+
 ## 2026-12-21: The card composer is rounder and flatter, and the host sets no corner radius of its own
 
 Chapters `spec/plugins.md` (Web as plugin host: the card composer, attachments), `usage.md` (Chat

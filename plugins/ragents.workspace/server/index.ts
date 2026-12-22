@@ -25,9 +25,10 @@ import { agentWorkspaceToolNames } from "./workspace-tool-naming.js";
 import { startOptionScope } from "@ragents/host/ragents/start-option-state.js";
 import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_METADATA_ID, WORKSPACE_GRANTS_STATE_ID, storedAccessLevel, type WorkspaceAccessLevel, type WorkspaceBinding, type WorkspaceSessionMetadata } from "../contract.js";
 import { WorkspaceAccessRequests, accessRequestMethods, grantsOf, requestAccessContributor } from "./grants.js";
-import { runSecurityPolicyToken, toolCallCheckToken } from "./contract.js";
+import { runFoldersToken, runSecurityPolicyToken, toolCallCheckToken } from "./contract.js";
 import { bindingOf, currentBindingOf, executorShellChapter, sessionMetadataOf, workspaceBindingOption, workspaceListDetail, workspaceLocation, workspaceOwnerOf, type WorkspaceRunState } from "./binding.js";
 import { createBrowseChannel, createBrowseMethods } from "./browse-route.js";
+import { RunFolderRegistry, runFolderMethods } from "./run-folders.js";
 import { clientMethods, WorkspaceClientRegistry } from "./clients.js";
 import { hostsTool } from "./hosts-tool.js";
 import { createCallCheck } from "./call-check.js";
@@ -208,6 +209,8 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       disabledReason: grantDisabledReason,
       onBindingMachine: (runId, requested) => bindingOf(runState(runId)).machine === "server" || !requested.startsWith("@"),
     });
+    const folders = new RunFolderRegistry();
+    host.provide(runFoldersToken, folders);
     host.provide(workspaceRuntimeToken, runtime);
     host.provide(sandboxServicesToken, runtime.sandbox);
     host.provide(toolCallCheckToken, checkToolCall);
@@ -253,6 +256,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     };
     host.methods(
       ...createBrowseMethods(browseOptions),
+      ...runFolderMethods(folders, host.service(runGuardToken)),
       ...accessRequestMethods(accessRequests, host.service(runGuardToken)),
       ...clientMethods(clients, (signIn) => runtime.resumeBackgroundTasks(orchestration(), signIn)),
     );
@@ -269,7 +273,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     }, platformFor, workstationAccessDefault(), autoAccess !== undefined));
     host.sessionMetadata({
       id: WORKSPACE_METADATA_ID,
-      describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution()),
+      describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution(), folders.foldersOf(runId)),
       // The value is the one describe returned in this process.
       listDetail: (value) => workspaceListDetail(value as WorkspaceSessionMetadata),
     });

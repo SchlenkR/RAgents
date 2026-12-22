@@ -6665,6 +6665,112 @@
       "x-scope": "unrestricted",
       "x-implemented-by": "server",
       "x-timeout-ms": 30000
+    },
+    {
+      "name": "ragents.workspace.folders.list",
+      "description": "List a directory in a read-only server folder that a plugin adds to a run; the folder can require a further right.",
+      "params": [
+        {
+          "name": "input",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "required": [
+              "runId",
+              "folder",
+              "path"
+            ],
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "ID of the run"
+              },
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "ID of the folder, as the run's workspace metadata lists it"
+              },
+              "path": {
+                "type": "string",
+                "description": "Path below the root; empty is the root itself"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "paramStructure": "by-name",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "x-typescript-type": "FolderListing"
+        }
+      },
+      "x-owner": "ragents.workspace",
+      "x-rights": [
+        "runs.read"
+      ],
+      "x-scope": "unrestricted",
+      "x-implemented-by": "server",
+      "x-timeout-ms": 30000
+    },
+    {
+      "name": "ragents.workspace.folders.preview",
+      "description": "Preview a file of such a folder as text; files that are too large or binary state the reason instead.",
+      "params": [
+        {
+          "name": "input",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "required": [
+              "runId",
+              "folder",
+              "path"
+            ],
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "ID of the run"
+              },
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "ID of the folder, as the run's workspace metadata lists it"
+              },
+              "path": {
+                "type": "string",
+                "description": "Path below the root; empty is the root itself"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "paramStructure": "by-name",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "x-typescript-type": "FolderPreview"
+        }
+      },
+      "x-owner": "ragents.workspace",
+      "x-rights": [
+        "runs.read"
+      ],
+      "x-scope": "unrestricted",
+      "x-implemented-by": "server",
+      "x-timeout-ms": 30000
     }
   ],
   "x-channels": [

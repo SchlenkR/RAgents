@@ -18,6 +18,7 @@ import {
   type WorkspaceBinding,
   type WorkspaceBindingPresentation,
   type WorkspaceClientInfo,
+  type RunFolderInfo,
   type WorkspaceSessionMetadata,
 } from "../contract";
 
@@ -110,10 +111,11 @@ export const workspaceFolderChoices = (presentation: WorkspaceBindingPresentatio
 
 export const workspaceMetadataFrom = (value: unknown): WorkspaceSessionMetadata | undefined => {
   const raw = value as Record<string, unknown> | null;
-  if (typeof raw !== "object" || raw === null || typeof raw.summary !== "string" || !isWorkspaceBinding(raw.binding)) {
+  if (typeof raw !== "object" || raw === null || typeof raw.summary !== "string" || !isWorkspaceBinding(raw.binding)
+    || !Array.isArray(raw.folders)) {
     return undefined;
   }
-  return { binding: raw.binding, summary: raw.summary };
+  return { binding: raw.binding, summary: raw.summary, folders: raw.folders as RunFolderInfo[] };
 };
 
 const parse = (option: StartOptionControlContext["option"]) => {

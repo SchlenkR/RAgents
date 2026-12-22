@@ -115,6 +115,8 @@ Ids from results are reused programmatically, not copied by hand.
 | ragents.workspace.clients.list | ragents.workspace | runs.read | unrestricted |
 | ragents.workspace.clients.register | ragents.workspace | runs.write | unrestricted |
 | ragents.workspace.clients.unregister | ragents.workspace | runs.write | unrestricted |
+| ragents.workspace.folders.list | ragents.workspace | runs.read | unrestricted |
+| ragents.workspace.folders.preview | ragents.workspace | runs.read | unrestricted |
 
 ## Channel overview
 
@@ -6412,6 +6414,104 @@ Default client deadline: 30000 ms; callers may override it.
 ```json
 {
   "type": "null"
+}
+```
+
+## ragents.workspace.folders.list
+
+List a directory in a read-only server folder that a plugin adds to a run; the folder can require a further right.
+
+Owner: ragents.workspace. Rights: runs.read. Access scope: unrestricted. Execution: the server.
+Default client deadline: 30000 ms; callers may override it.
+
+### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "runId",
+    "folder",
+    "path"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "ID of the run"
+    },
+    "folder": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "ID of the folder, as the run's workspace metadata lists it"
+    },
+    "path": {
+      "type": "string",
+      "description": "Path below the root; empty is the root itself"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### Result
+
+```json
+{
+  "type": "object",
+  "additionalProperties": true,
+  "x-typescript-type": "FolderListing"
+}
+```
+
+## ragents.workspace.folders.preview
+
+Preview a file of such a folder as text; files that are too large or binary state the reason instead.
+
+Owner: ragents.workspace. Rights: runs.read. Access scope: unrestricted. Execution: the server.
+Default client deadline: 30000 ms; callers may override it.
+
+### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "runId",
+    "folder",
+    "path"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "ID of the run"
+    },
+    "folder": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "ID of the folder, as the run's workspace metadata lists it"
+    },
+    "path": {
+      "type": "string",
+      "description": "Path below the root; empty is the root itself"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### Result
+
+```json
+{
+  "type": "object",
+  "additionalProperties": true,
+  "x-typescript-type": "FolderPreview"
 }
 ```
 

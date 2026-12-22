@@ -21,6 +21,7 @@ import {
   type WorkspaceBinding,
   type WorkspaceBindingPresentation,
   type WorkspaceClientInfo,
+  type RunFolderInfo,
   type WorkspaceSessionMetadata,
 } from "../contract.js";
 import type { WorkspaceClientRegistry } from "./clients.js";
@@ -123,8 +124,8 @@ export const currentBindingOf = (registry: WorkspaceClientRegistry, state: Works
   return binding.machine === "server" ? binding : withCurrentLabel(binding, registry.info(workspaceOwnerOf(state), binding.machine.client)?.label);
 };
 
-export const sessionMetadataOf = (binding: WorkspaceBinding, contribution: WorkspaceResolver | undefined): WorkspaceSessionMetadata =>
-  ({ binding, summary: workspaceBindingSummary(binding, freshLabels(contribution)) });
+export const sessionMetadataOf = (binding: WorkspaceBinding, contribution: WorkspaceResolver | undefined, folders: readonly RunFolderInfo[]): WorkspaceSessionMetadata =>
+  ({ binding, summary: workspaceBindingSummary(binding, freshLabels(contribution)), folders });
 
 /** The run list names the workspace unless the run works in the new folder on the server. */
 export const workspaceListDetail = ({ binding, summary }: WorkspaceSessionMetadata): RunListDetail | undefined =>

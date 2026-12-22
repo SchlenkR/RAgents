@@ -71,6 +71,7 @@ export const isWorkspaceStoppedCall = (value: unknown): value is WorkspaceStoppe
 
 export const BROWSE_ROOTS = ["workspace", "files"] as const;
 export type BrowseRoot = typeof BROWSE_ROOTS[number];
+export const isBrowseRoot = (root: string): root is BrowseRoot => (BROWSE_ROOTS as readonly string[]).includes(root);
 
 export interface BrowseEntry {
   name: string;
@@ -79,8 +80,7 @@ export interface BrowseEntry {
   modifiedAt: string;
 }
 
-export interface BrowseListing {
-  root: BrowseRoot;
+export interface FolderListing {
   /** Where the root is; on a workstation with its label. */
   location: string;
   path: string;
@@ -88,9 +88,20 @@ export interface BrowseListing {
   truncated: boolean;
 }
 
-export type BrowsePreview =
-  | { root: BrowseRoot; path: string; size: number; previewable: true; content: string }
-  | { root: BrowseRoot; path: string; size: number; previewable: false; reason: string };
+export type FolderPreview =
+  | { path: string; size: number; previewable: true; content: string }
+  | { path: string; size: number; previewable: false; reason: string };
+
+export type BrowseListing = FolderListing & { root: BrowseRoot };
+
+export type BrowsePreview = FolderPreview & { root: BrowseRoot };
+
+/** A read-only server folder of a plugin, as the Files view offers it to viewers with its right. */
+export interface RunFolderInfo {
+  id: string;
+  label: string;
+  readRight: string;
+}
 
 export const WORKSPACE_BINDING_OPTION_ID = "ragents.workspace.binding";
 
@@ -164,6 +175,7 @@ export interface WorkspaceBindingPresentation {
 export interface WorkspaceSessionMetadata {
   binding: WorkspaceBinding;
   summary: string;
+  folders: readonly RunFolderInfo[];
 }
 
 const clientId = Type.String({ pattern: "^[A-Za-z0-9_-]{8,64}$", description: "Stable ID of the workstation" });
@@ -257,6 +269,12 @@ const browseTarget = {
   path: Type.String({ description: "Path below the root; empty is the root itself" }),
 };
 
+const folderTarget = {
+  runId: browseTarget.runId,
+  folder: Type.String({ minLength: 1, maxLength: 128, description: "ID of the folder, as the run's workspace metadata lists it" }),
+  path: browseTarget.path,
+};
+
 /** The sign-in of a workstation binds the calling connection; the server calls back through it. */
 export const workspaceContracts = {
   accessRequestAvailability: defineOperation({
@@ -291,6 +309,22 @@ export const workspaceContracts = {
       rights: ["runs.read", "runs.inspect"],
       input: Type.Object(browseTarget, { additionalProperties: false }),
       result: openJson<BrowsePreview>("BrowsePreview"),
+    }),
+  },
+  folders: {
+    list: defineOperation({
+      id: "ragents.workspace.folders.list",
+      description: "List a directory in a read-only server folder that a plugin adds to a run; the folder can require a further right.",
+      rights: ["runs.read"],
+      input: Type.Object(folderTarget, { additionalProperties: false }),
+      result: openJson<FolderListing>("FolderListing"),
+    }),
+    preview: defineOperation({
+      id: "ragents.workspace.folders.preview",
+      description: "Preview a file of such a folder as text; files that are too large or binary state the reason instead.",
+      rights: ["runs.read"],
+      input: Type.Object(folderTarget, { additionalProperties: false }),
+      result: openJson<FolderPreview>("FolderPreview"),
     }),
   },
   channels: {

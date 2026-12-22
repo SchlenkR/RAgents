@@ -1537,7 +1537,8 @@ read right through `readRight`. Technical contributions use `runs.inspect`. Work
 that need the run's workspace declare that with `requiresWorkspace: true`; they are missing
 when the run list reports `workspaceAccessible: false` for the run (`workspaceAccessible` from
 `PluginRegistry`; a run not yet listed counts as reachable). A contribution with mixed
-content queries the same itself, such as the Files tab, which then shows only the document store. Settings contributions can
+content queries the same itself through `available(session, access)`, such as the Files tab, which
+then shows only the document store and the folders of plugins. Settings contributions can
 also require their own read right; without one, the settings read right applies.
 The component checks its write actions as well. Hiding does not replace a server-side
 check: own routes declare their required rights independently of the UI.
@@ -2175,6 +2176,7 @@ Its optional `openByDefault` defaults to true. With false, the window remains av
 header but stays closed on first availability and after "Reset layout". Explicit opening and
 saved places take precedence; changing the default never opens or closes a known window.
 This option has no effect on sidebar contributions or VS Code's views menu.
+Files (`ragents.workspace`) opens by default, Agents (`ragents.orchestration`) stays closed.
 Its panel has the ID `tab:<tab id>` (`workspaceTabPanelId` in `dock-state.ts`; a default sidebar
 tab is `tool:<tab id>`). Moving a button never changes this ID or the plugin contribution.
 `dockButtonPlacement` resolves a user override before the default. Any entry, including Chat,
@@ -5083,7 +5085,7 @@ environment part of `ps -E`, not from command arguments with the same text. The 
 start ID and the signal are separate operating system calls; they form no atomic
 process reference.
 
-`ragents.workspace` also contributes the purely reading tab `Files`: the run's working directory and
+`ragents.workspace` also contributes the purely reading window `Files`: the run's working directory and
 document store as a tree with file previews, without writing and deleting; the methods
 `ragents.workspace.browse.list` and `ragents.workspace.browse.preview` provide tree and preview.
 The tab reads the workspace through the file module of the run's executor, for a workstation
@@ -5103,6 +5105,21 @@ the tree and the selected preview, retaining current preview content until the n
 succeeds. Manual "Refresh files", reconnecting, and returning to a visible page also reload
 both; the 30-second directory check remains. Out-of-order reads cannot replace a newer selection,
 and errors show their cause without clearing a loaded preview.
+
+A plugin that requires `ragents.workspace` adds a read-only server folder to Files with
+`runFoldersToken` from its export `server/contract`: `register({ id, label, readRight, directoryFor,
+describe })`. The ID has the form of a plugin ID with a dot and is unique. `directoryFor(runId)`
+decides per run, undefined leaves the folder out; `describe(runId)` gives the line above the tree
+instead of the path on the server. The run's workspace metadata lists the folders (`folders`: ID,
+label, and `readRight`), and the view shows those whose right the viewer has. The methods
+`ragents.workspace.folders.list` and `ragents.workspace.folders.preview` require `runs.read` and check
+the folder's `readRight` themselves (`access-denied`; an unknown folder or one the run does not have
+is `workspace-folder-not-found`, 404), with the same path rules and limits as above. Unlike the
+workspace, they stay readable where only the owner operates the run, because the folder is not part of
+it. The working directory and the document store keep `runs.inspect`, so a viewer without it sees only
+the folders, and no Files window without one. Such folders are not observed, because shared source
+trees are large: the 30-second directory check and "Refresh files" show changes.
+Registering a folder does not give tools a root; that is `registerWorkspaceRoot`.
 
 Markdown files (`.md`, `.markdown`, case-insensitive) open with quassel's `Markdown` and its
 shared typography scope. The preview header offers "Rendered" and "Source"; the choice defaults to

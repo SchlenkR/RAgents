@@ -149,7 +149,7 @@ button onto the menu button to put it back, or right-click it and choose "Move t
 opens the same choice from the keyboard. Moving a button keeps its panel's open state; "Reset layout" restores the plugin defaults.
 Plugins can keep optional windows closed at first and after reset; their header buttons still
 open them. Every visible window updates live, including while another window has focus.
-"Agents" shows or focuses the live actor graph in its own window. Pick an actor to address its
+In the browser, Files opens beside the chat by default. "Agents" shows or focuses the live actor graph in its own window. Pick an actor to address its
 chat, or drag it onto the docking guides to open a separate chat for that actor.
 
 When step details are enabled, click a thinking or tool step to open its popup. Long traces
@@ -237,14 +237,14 @@ of the input to choose another conversation from the graph of all actors. Visite
 Sending requires write permission and a running actor. A stopped actor shows its reason and
 Restart; TypeScript actors are operated through mini-apps or functions.
 
-"Agents" in the browser run header opens, reveals, or focuses its single graph window. Move,
+"Agents" in the browser run header opens, reveals, or focuses its single graph window; it starts closed. Move,
 dock, resize, or close it like an app; the run remembers its layout. Picking an actor addresses
 the main chat, and dragging an actor onto a docking guide opens its own chat. States update live.
 In VS Code, "Agents" is an entry of the views menu and opens the existing tool popout.
 The small graph opened from the chat input's addressee selector or working-agent count stays there.
 
-The menu at the right end of the run header lists the views of the run: Documents, Files,
-Functions, Executions, To-do, and other plugin contributions when available. With technical read
+The menu at the right end of the run header lists the views of the run: Documents, Functions,
+Executions, To-do, and other plugin contributions when available. With technical read
 permission, Inspection shows details and installed program sources. Choosing an entry opens its
 panel; the same entry, Escape, X, or a click outside closes it. Visited persistent panels keep
 their state.
@@ -269,6 +269,13 @@ that an agent names relative to the working directory or with `@documents/...` o
 way; addresses with a scheme stay as written. Agents put reports and evidence under `@documents` and
 deliverables into the project, and move files between the two with `copy`. Documents lists the
 store by folder; Files shows it as a tree next to the working directory.
+
+In the browser, Files is a window in the run header and opens beside the chat; in VS Code it is an
+entry of the views menu. Next to the working directory and the file storage, a plugin can offer
+further read-only folders of the server, such as shared source code, each under its own name. Such a
+folder can be open to everyone who may read the run; the working directory and the file storage need
+the permission to inspect. "Refresh files" shows its changes at once, otherwise the tree follows
+within 30 seconds.
 
 Files keeps the folder tree above the preview. In a diff, the file path and counts of added and
 removed lines sit above each file's changes.

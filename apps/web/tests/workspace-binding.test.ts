@@ -63,7 +63,7 @@ const session = (binding: WorkspaceBinding, summary: string): SessionInfo => ({
   id: "run-1",
   title: "A run",
   updatedAt: 0,
-  metadata: { [WORKSPACE_METADATA_ID]: { binding, summary } },
+  metadata: { [WORKSPACE_METADATA_ID]: { binding, summary, folders: [] } },
 });
 
 const control = (value: unknown, presentation: unknown, machines: "server" | "all" = "all") => renderToStaticMarkup(createElement(WorkspaceBindingControl, {

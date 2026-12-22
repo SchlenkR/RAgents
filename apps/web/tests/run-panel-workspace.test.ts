@@ -202,6 +202,33 @@ test("the Files tab offers only the file storage without a reachable workspace",
   assert.match(render(true), /Working directory[\s\S]*File storage/);
 });
 
+test("Files opens beside the chat by default and shows a viewer without inspection only the plugin folders with their right", async (context) => {
+  fakeWindow(context);
+  const { PluginRegistry } = await import("../src/PluginRegistry.tsx");
+  const { webPlugin, WORKSPACE_FILES_TAB_ID } = await import("../../../plugins/ragents.workspace/web/index.tsx");
+  const { webPlugin: orchestration } = await import("../../../plugins/ragents.orchestration/web/index.tsx");
+  const { fileRootsOf } = await import("../../../plugins/ragents.workspace/web/file-roots.ts");
+  const { WORKSPACE_METADATA_ID } = await import("../../../plugins/ragents.workspace/contract.ts");
+  const files = webPlugin.workspaceTabs!.find((entry) => entry.id === WORKSPACE_FILES_TAB_ID)!;
+  assert.equal(files.placement, "window");
+  assert.notEqual(files.openByDefault, false);
+  assert.equal(orchestration.workspaceTabs!.find((entry) => entry.label === "Agents")!.openByDefault, false);
+
+  const run = (folders: readonly unknown[]) => ({ id: "run-a", title: "Run", updatedAt: 0,
+    metadata: { [WORKSPACE_METADATA_ID]: { binding: { machine: "server", folder: "fresh" }, summary: "New folder", folders } } });
+  const shared = run([{ id: "example.source", label: "Source", readRight: "runs.read" }, { id: "example.internal", label: "Internal", readRight: "runs.inspect" }]);
+  const withRights = (...rights: string[]) => ({ user: { id: "alice", label: "Alice" }, can: (right: string) => rights.includes(right) }) as never;
+  const ids = (value: ReturnType<typeof run>, access: never) => fileRootsOf(value, access).map(({ id }) => id);
+  assert.deepEqual(ids(shared, withRights("runs.read")), ["example.source"]);
+  assert.deepEqual(ids(shared, withRights("runs.read", "runs.inspect")), ["workspace", "files", "example.source", "example.internal"]);
+
+  const registry = new PluginRegistry({ brand: { title: "Example" }, product: { id: "example", title: "Example" }, startEntries: [], plugins: [webPlugin] });
+  const shown = (value: ReturnType<typeof run>) => registry.availableTabs({ session: value, messages: [] } as unknown as SessionContext, withRights("runs.read"))
+    .some((entry) => entry.id === WORKSPACE_FILES_TAB_ID);
+  assert.equal(shown(shared), true);
+  assert.equal(shown(run([])), false);
+});
+
 test("a tab placed as a window joins the browser's header windows instead of the menu and stays in the VS Code menu", async (context) => {
   fakeWindow(context);
   const { PluginChat } = await import("../src/PluginChat.tsx");

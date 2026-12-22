@@ -247,7 +247,7 @@ export interface WorkspaceTabContribution {
   Panel: ComponentType<WorkspaceTabContext>;
   Header?: ComponentType<WorkspaceTabContext>;
   Badge?: ComponentType<WorkspaceTabContext>;
-  available?: (session: SessionContext) => boolean;
+  available?: (session: SessionContext, access: AccessContext) => boolean;
   /** The tab needs the run's workspace and is missing where the viewer cannot reach it. */
   requiresWorkspace?: boolean;
   keepMounted?: boolean;
@@ -594,7 +594,7 @@ export class PluginRegistry {
 
   availableTabs(session: SessionContext, access: AccessContext = unrestrictedAccess): readonly WorkspaceTabContribution[] {
     return this.registeredTabs(session, access)
-      .filter((tab) => (!tab.requiresWorkspace || workspaceAccessible(session.session)) && (tab.available?.(session) ?? true));
+      .filter((tab) => (!tab.requiresWorkspace || workspaceAccessible(session.session)) && (tab.available?.(session, access) ?? true));
   }
 
   pagesFor(access: AccessContext = unrestrictedAccess): readonly PageContribution[] {

@@ -1,6 +1,7 @@
 import type { WebPlugin } from "@ragents/web/PluginRegistry";
 import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, WORKSPACE_GRANTS_STATE_ID, WORKSPACE_PLUGIN_ID } from "../contract";
 import { FileBrowserPanel } from "./FileBrowser";
+import { fileRootsOf } from "./file-roots";
 import { WorkspaceBindingBadge, WorkspaceBindingControl, WorkspaceMetadata } from "./WorkspaceBinding";
 import { AccessBadge, AccessControl } from "./AccessOption";
 import { AccessRequestView } from "./AccessRequest";
@@ -23,12 +24,13 @@ export const webPlugin: WebPlugin = {
   actionViews: [{ owner: WORKSPACE_PLUGIN_ID, View: AccessRequestView }],
   sessionHeaders: [{ id: WORKSPACE_GRANTS_STATE_ID, order: 95, Header: WorkspaceGrants }],
   workspaceTabs: [{
-    readRight: "runs.inspect",
     id: WORKSPACE_FILES_TAB_ID,
     label: "Files",
+    placement: "window",
     order: 260,
     Icon: IconFiles,
     Panel: FileBrowserPanel,
+    available: (session, access) => fileRootsOf(session.session, access).length > 0,
   }],
   startOptions: [{
     id: WORKSPACE_BINDING_OPTION_ID,

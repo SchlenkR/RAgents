@@ -60,6 +60,7 @@ export const webPlugin: WebPlugin = {
     id: AGENTS_TAB_ID,
     label: "Agents",
     placement: "window",
+    openByDefault: false,
     order: 80,
     Icon: NetworkIcon,
     Panel: AgentsPanel,

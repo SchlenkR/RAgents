@@ -12,11 +12,13 @@ import {
 } from "@ragents/web/ui";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Eye, EyeOff, FolderOpen, RefreshCw } from "lucide-react";
-import { workspaceAccessible, type WorkspaceTabContext } from "@ragents/web/PluginRegistry";
+import type { WorkspaceTabContext } from "@ragents/web/PluginRegistry";
 import { rpc } from "@ragents/web/rpc";
-import { BROWSE_ROOTS, workspaceContracts, type BrowseListing, type BrowsePreview, type BrowseRoot } from "../contract";
+import { useAccess } from "@ragents/web/AccessContext";
+import { isBrowseRoot, workspaceContracts, type FolderListing, type FolderPreview } from "../contract";
 import { fetchBrowseListing, fetchBrowsePreview } from "./api";
 import { fileIconFor, fileToneClass } from "./file-icons";
+import { fileRootsOf, type FileRoot } from "./file-roots";
 import { SourceCode } from "@ragents/web/SourceCode";
 import { Markdown, QuasselProvider } from "@schlenkr/quassel";
 
@@ -25,16 +27,6 @@ const previewSourceClass = "min-w-0 px-2 pt-0 pb-3 whitespace-pre-wrap break-wor
 const indent = (depth: number) => ({ "--row-indent": `min(35%, ${8 + depth * 12}px)` }) as CSSProperties;
 const keepUrl = (url: string): string => url;
 type MarkdownView = "rendered" | "source";
-
-const rootLabels: Readonly<Record<BrowseRoot, string>> = {
-  workspace: "Working directory",
-  files: "File storage",
-};
-
-const emptyHints: Readonly<Record<BrowseRoot, string>> = {
-  workspace: "There is nothing in the run's working directory yet.",
-  files: "There is nothing in the run's file storage yet.",
-};
 
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause);
 
@@ -57,23 +49,24 @@ interface BrowserMemory {
 export function FileBrowserPanel({ active, session }: WorkspaceTabContext) {
   const runId = session.session.id;
   const treeMemory = useRef(new Map<string, BrowserMemory>());
-  const reachable = workspaceAccessible(session.session);
-  const roots: readonly BrowseRoot[] = reachable ? BROWSE_ROOTS : ["files"];
-  const [chosenRoot, setRoot] = useState<BrowseRoot>("workspace");
+  const roots = fileRootsOf(session.session, useAccess());
+  const [chosenRoot, setRoot] = useState<string>();
   const [showHidden, setShowHidden] = useState(false);
   const [markdownView, setMarkdownView] = useState<MarkdownView>("rendered");
-  const root: BrowseRoot = reachable ? chosenRoot : "files";
-  return <RootBrowser key={JSON.stringify([runId, root])} active={active} runId={runId} root={root}
+  const root = roots.find(({ id }) => id === chosenRoot) ?? roots[0];
+  if (!root) return null;
+  return <RootBrowser key={JSON.stringify([runId, root.id])} active={active} runId={runId} root={root.id} emptyHint={root.emptyHint}
     roots={roots} setRoot={setRoot} memory={treeMemory.current} showHidden={showHidden} setShowHidden={setShowHidden}
     markdownView={markdownView} setMarkdownView={setMarkdownView} />;
 }
 
-function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, setShowHidden, markdownView, setMarkdownView }: {
+function RootBrowser({ active, runId, root, emptyHint, roots, setRoot, memory, showHidden, setShowHidden, markdownView, setMarkdownView }: {
   active: boolean;
   runId: string;
-  root: BrowseRoot;
-  roots: readonly BrowseRoot[];
-  setRoot: (root: BrowseRoot) => void;
+  root: string;
+  emptyHint: string;
+  roots: readonly FileRoot[];
+  setRoot: (root: string) => void;
   memory: Map<string, BrowserMemory>;
   showHidden: boolean;
   setShowHidden: (showHidden: boolean) => void;
@@ -82,10 +75,10 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
 }) {
   const stateKey = JSON.stringify([runId, root]);
   const saved = memory.get(stateKey);
-  const [listings, setListings] = useState<ReadonlyMap<string, BrowseListing>>(() => new Map());
+  const [listings, setListings] = useState<ReadonlyMap<string, FolderListing>>(() => new Map());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => saved?.expanded ?? new Set());
   const [selected, setSelected] = useState<string | undefined>(saved?.selected);
-  const [preview, setPreview] = useState<BrowsePreview>();
+  const [preview, setPreview] = useState<FolderPreview>();
   const [listingError, setListingError] = useState<string>();
   const [previewError, setPreviewError] = useState<string>();
   const [listingPending, setListingPending] = useState(false);
@@ -148,7 +141,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
         const gone = results.filter((result) => result.listing === null).map((result) => result.directory);
         setListings(new Map(results
           .filter((result) => result.listing !== null)
-          .map((result) => [result.directory, result.listing as BrowseListing])));
+          .map((result) => [result.directory, result.listing as FolderListing])));
         if (gone.length > 0) {
           setExpanded((current) => new Set([...current].filter((directory) =>
             !gone.some((missing) => directory === missing || directory.startsWith(`${missing}/`)))));
@@ -176,14 +169,14 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
       setPreviewRevision((value) => value + 1);
       void load(false);
     };
-    const unsubscribe = rpc.subscribe(workspaceContracts.channels.browse, { runId, root }, changed, setListingError);
+    const unsubscribe = isBrowseRoot(root) ? rpc.subscribe(workspaceContracts.channels.browse, { runId, root }, changed, setListingError) : undefined;
     const connected = rpc.onConnected(changed);
     document.addEventListener("visibilitychange", changed);
     void load(true);
     return () => {
       alive = false;
       controller.abort();
-      unsubscribe();
+      unsubscribe?.();
       connected();
       document.removeEventListener("visibilitychange", changed);
       if (timer !== undefined) window.clearTimeout(timer);
@@ -252,9 +245,9 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
         <ToggleGroup aria-label="File root" className="mr-auto" size="sm" value={[root]} onValueChange={([value]) => { if (value) setRoot(value); }}>
-          {roots.map((value) => (
-            <ToggleGroupItem key={value} value={value}>
-              {rootLabels[value]}
+          {roots.map(({ id, label }) => (
+            <ToggleGroupItem key={id} value={id}>
+              {label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -284,7 +277,7 @@ function RootBrowser({ active, runId, root, roots, setRoot, memory, showHidden, 
           <EmptyHeader>
             <EmptyMedia><FolderOpen size={15} strokeWidth={1.7} /></EmptyMedia>
             <EmptyTitle>No files</EmptyTitle>
-            <EmptyDescription>{emptyHints[root]}</EmptyDescription>
+            <EmptyDescription>{emptyHint}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
