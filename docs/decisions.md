@@ -325,6 +325,10 @@ repository. The price is that the comparison starts when the host first sees the
 **The to-do list is a tool call.** The protocol has no plan. A text part would repeat with every
 change; the content of one tool call part per turn can be replaced.
 
+**A terminal of the window is the user's own shell.** VS Code opens it on the agent host, never beside
+it. It is not bound to the folders of the sessions: whoever has the token can already let an agent run
+commands. `node-pty` gives it a real terminal and is optional, so a host without it still works.
+
 **Stable address.** VS Code keeps the address and token in its settings, so both are stored in the
 data folder and reused. An occupied port is an error instead of a silent change to another one. The
 JSON line on stdout is meant for a program that starts the process and registers the address.

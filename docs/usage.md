@@ -1800,6 +1800,8 @@ What you find in the Agents window:
   opening here for a run that started elsewhere, and in a Git repository also with the last commit.
   It includes files changed by shell commands and works in folders without a repository. Git must
   be installed.
+- The terminal opens your shell in the session's folder on this machine. It runs with your own
+  rights, not with the access level of the run, and ends five minutes after no window shows it.
 - Deleting a session deletes the run.
 
 `RAGENTS_URL` and `RAGENTS_TOKEN` select an existing server as with `ragents acp`; for a server on

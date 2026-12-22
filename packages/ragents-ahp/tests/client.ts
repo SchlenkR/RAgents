@@ -1,6 +1,6 @@
 import { AhpClient } from "@microsoft/agent-host-protocol/client";
 import { WebSocketTransport } from "@microsoft/agent-host-protocol/ws";
-import { changesetReducer, chatReducer, rootReducer, sessionReducer, SUPPORTED_PROTOCOL_VERSIONS, type ActionEnvelope, type ChangesetState, type ChatState, type ReconnectResult,
+import { changesetReducer, chatReducer, rootReducer, sessionReducer, terminalReducer, SUPPORTED_PROTOCOL_VERSIONS, type ActionEnvelope, type ChangesetState, type ChatState, type ReconnectResult,
   type ResponsePart, type RootState, type SessionState, type Snapshot, type StateAction } from "@microsoft/agent-host-protocol";
 
 export const ROOT = "ahp-root://";
@@ -19,7 +19,7 @@ export const until = async <T>(read: () => T | undefined | false | null, what: s
 
 const reduce = (channel: string, state: Snapshot["state"], action: StateAction): Snapshot["state"] => {
   const reducer = (channel === ROOT ? rootReducer : channel.includes("/changeset/") ? changesetReducer : channel.startsWith("ahp-chat:") ? chatReducer
-    : channel.startsWith("ahp-session:") ? sessionReducer : (value: unknown) => value) as (state: unknown, action: unknown) => Snapshot["state"];
+    : channel.startsWith("ahp-terminal:") ? terminalReducer : channel.startsWith("ahp-session:") ? sessionReducer : (value: unknown) => value) as (state: unknown, action: unknown) => Snapshot["state"];
   return reducer(state, action);
 };
 

@@ -13,7 +13,8 @@ Inbox for everything; the owner and the AI write here. One line per entry, newes
 - Agent host, subagents (22.12.2026): show the other actors of a run as further chats of its session; now only the primary actor's chat appears.
 - Agent host, canvases (22.12.2026): show views and mini-apps of a run in the Agents window.
 - Agent host, automations (22.12.2026): offer triggers and run scripts as automations of the protocol.
-- Agent host, terminals (22.12.2026): show running commands and background processes as terminals; now a command shows its input and its result as text.
+- Agent host, terminals (22.12.2026): show running commands and background processes of the agent as terminals; now a command shows its input and its result as text.
+- Agent host, terminals in the published package (22.12.2026): `node-pty` is an optional dependency of `packages/ragents-ahp` only, so `ragents ahp` from npm or a standalone archive refuses to open a terminal; decide whether its 64 MB go into the package or come with the workstation tools. It has no ready build for Linux.
 - Agent host, access level (22.12.2026): decide whether the access level of a run (strict, auto, full) becomes the approval mode in the Agents window; the interface has the place for it.
 - Independent review (22.12.2026): the agent host (`packages/ragents-ahp`, `scripts/ahp`, the shared `scripts/editor` moved out of `scripts/acp`, tests `packages/ragents-ahp/tests/agent-host.test.ts` and `apps/server/tests/ahp-server.test.ts`) was implemented by an AI; someone who did not write the change tries to reach it without the token or from a web page, to read or write files outside the session folders, and to see tool details as a user without `runs.inspect`, then the line goes.
 - `ragents-claude` (22.12.2026): before publishing it, ask Anthropic whether the use and the name are fine, choose the npm name, and build a package with a `bin`; it runs only from the source now.

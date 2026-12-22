@@ -11,6 +11,7 @@ import type { AgentBackend, Choice, SessionInfo } from "./backend.ts";
 import { invalidParams, messageOf, notFound, ProtocolError } from "./error.ts";
 import { Files, fileUri, pathOf } from "./files.ts";
 import { FolderChanges } from "./folder-changes.ts";
+import { Terminals } from "./terminals.ts";
 import { changedKeys, CHAT_PREFIX, configSchemaOf, configValuesOf, Session, SESSION_PREFIX, type SessionHost } from "./session.ts";
 
 const ROOT = "ahp-root://";
@@ -43,6 +44,16 @@ export class AgentHost implements SessionHost {
   readonly #clients = new Set<Client>();
   readonly #watches = new Map<string, Watch>();
   readonly #idle = new Map<Session, NodeJS.Timeout>();
+  readonly #terminals = new Terminals({
+    publish: (channel, action, origin) => {
+      this.#terminalChanges.set(channel, this.#sequence + 1);
+      this.#deliver({ channel, action, serverSeq: this.#sequence += 1, origin });
+    },
+    listChanged: () => this.publish(ROOT, { type: ActionType.RootTerminalsChanged, terminals: this.#terminals.infos }),
+  });
+  /** Terminal output is not kept for reconnects; a client that missed some gets the state instead. */
+  readonly #terminalChanges = new Map<string, number>();
+  readonly #idleTerminals = new Map<string, NodeJS.Timeout>();
   readonly #announced = new Map<string, SessionSummary>();
   /** Created here and not yet in the backend's list. */
   readonly #unlisted = new Set<string>();
@@ -86,6 +97,8 @@ export class AgentHost implements SessionHost {
     this.#release?.();
     clearTimeout(this.#refreshTimer);
     for (const timer of this.#idle.values()) clearTimeout(timer);
+    for (const timer of this.#idleTerminals.values()) clearTimeout(timer);
+    this.#terminals.close();
     for (const { watcher } of this.#watches.values()) watcher.close();
     for (const session of this.#sessions.values()) session.close();
     await Promise.all([...this.#changes.values()].map((changes) => changes.close()));
@@ -98,6 +111,11 @@ export class AgentHost implements SessionHost {
       this.#replay = this.#replay.slice(-REPLAY_LIMIT);
       this.#replayFrom = this.#replay[0]!.serverSeq - 1;
     }
+    this.#deliver(envelope);
+  }
+
+  #deliver(envelope: ActionEnvelope): void {
+    const { channel, origin, rejectionReason } = envelope;
     for (const client of this.#clients) {
       if ((client.channels.has(channel) || (rejectionReason !== undefined && client.id === origin?.clientId)) && isReadable(envelope, client.version!)) client.notify("action", envelope);
     }
@@ -171,7 +189,7 @@ export class AgentHost implements SessionHost {
 
   #root(): RootState {
     const { name, title, description } = this.backend;
-    return { agents: [{ provider: name, displayName: title, description, models: this.#models.map((model) => ({ id: model.id, provider: name, name: model.title })) }] };
+    return { agents: [{ provider: name, displayName: title, description, models: this.#models.map((model) => ({ id: model.id, provider: name, name: model.title })) }], terminals: this.#terminals.infos };
   }
 
   async #reloadModels(): Promise<void> {
@@ -203,7 +221,7 @@ export class AgentHost implements SessionHost {
 
   /** Loads what the channel shows; afterwards its state can be read without waiting. */
   async #load(channel: string): Promise<void> {
-    if (channel === ROOT || this.#watches.has(channel)) return;
+    if (channel === ROOT || this.#watches.has(channel) || this.#terminals.has(channel)) return;
     if (this.#sessionIdOf(channel) === undefined) throw notFound(`The channel does not exist: ${channel}`);
     const session = this.#sessionOf(channel);
     clearTimeout(this.#idle.get(session));
@@ -214,6 +232,7 @@ export class AgentHost implements SessionHost {
 
   #stateOf(channel: string): Snapshot["state"] | undefined {
     if (channel === ROOT) return this.#root();
+    if (this.#terminals.has(channel)) return this.#terminals.stateOf(channel);
     const watch = this.#watches.get(channel);
     return watch ? watch.state : this.#sessions.get(this.#sessionIdOf(channel) ?? "")?.stateOf(channel);
   }
@@ -223,6 +242,8 @@ export class AgentHost implements SessionHost {
     const state = this.#stateOf(channel);
     if (!state) throw notFound(`The channel does not exist: ${channel}`);
     client.channels.add(channel);
+    clearTimeout(this.#idleTerminals.get(channel));
+    this.#idleTerminals.delete(channel);
     return { resource: channel, state, fromSeq: this.#sequence };
   }
 
@@ -251,6 +272,9 @@ export class AgentHost implements SessionHost {
   #releaseUnused(): void {
     const used = new Set([...this.#clients].flatMap(({ channels }) => [...channels]));
     for (const [channel, { watcher }] of this.#watches) if (!used.has(channel)) { watcher.close(); this.#watches.delete(channel); }
+    for (const channel of this.#terminals.channels) {
+      if (!used.has(channel) && !this.#idleTerminals.has(channel)) this.#idleTerminals.set(channel, setTimeout(() => this.#dropTerminal(channel), IDLE_CLOSE_MS).unref());
+    }
     const sessions = this.#watchedSessions();
     for (const session of this.#sessions.values()) {
       if (session.draft || sessions.has(session.info.id) || this.#idle.has(session)) continue;
@@ -291,7 +315,7 @@ export class AgentHost implements SessionHost {
     const attach = await this.#attachAll(client, params.subscriptions);
     return () => {
       const complete = missed >= this.#replayFrom && missed <= this.#sequence
-        && params.subscriptions.every((channel) => (this.#sessions.get(this.#sessionIdOf(channel) ?? "")?.completeSince ?? 0) <= missed);
+        && params.subscriptions.every((channel) => (this.#sessions.get(this.#sessionIdOf(channel) ?? "")?.completeSince ?? this.#terminalChanges.get(channel) ?? 0) <= missed);
       const snapshots = attach();
       if (!complete) return { type: ReconnectResultType.Snapshot, snapshots };
       const channels = new Set(snapshots.map(({ resource }) => resource));
@@ -302,10 +326,12 @@ export class AgentHost implements SessionHost {
 
   dispatch(client: Client, { channel, clientSeq, action }: DispatchActionParams): void {
     const session = this.#sessions.get(this.#sessionIdOf(channel) ?? "");
-    if (!session && channel !== ROOT) return;
+    const isTerminal = this.#terminals.has(channel);
+    if (!session && !isTerminal && channel !== ROOT) return;
     const origin = { clientId: client.id!, clientSeq };
     const reject = (cause: unknown): void => this.publish(channel, action, origin, messageOf(cause));
     if (session) void session.dispatch(channel, action, origin).catch(reject);
+    else if (isTerminal) try { this.#terminals.dispatch(channel, action, origin); } catch (cause) { reject(cause); }
     else reject(new Error(`This agent does not support ${action.type}.`));
   }
 
@@ -340,6 +366,21 @@ export class AgentHost implements SessionHost {
     if (this.#lost) throw new Error(this.#lost);
     await this.#refresh();
     return { items: [...this.#sessions.values()].filter(({ draft }) => !draft).map(({ summary }) => summary) };
+  }
+
+  createTerminal(params: CommandMap["createTerminal"]["params"]): Promise<null> { return this.#terminals.create(params); }
+
+  async disposeTerminal({ channel }: CommandMap["disposeTerminal"]["params"]): Promise<null> {
+    this.#dropTerminal(channel);
+    return null;
+  }
+
+  #dropTerminal(channel: string): void {
+    clearTimeout(this.#idleTerminals.get(channel));
+    this.#idleTerminals.delete(channel);
+    this.#terminalChanges.delete(channel);
+    this.#terminals.dispose(channel);
+    for (const client of this.#clients) client.channels.delete(channel);
   }
 
   resolveConfig(params: CommandMap["resolveSessionConfig"]["params"]): CommandMap["resolveSessionConfig"]["result"] {

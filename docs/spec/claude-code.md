@@ -47,6 +47,7 @@ Claude Code offers the to-do tools to newer models only on request.
   "Deny". A plan appears as text with the same decision.
 - The task tools appear as the to-do list and `AskUserQuestion` as a form. `ToolSearch` is not shown.
 - Images are passed on as images, text as text, and files as their path.
+- The terminal of the window is a shell on this computer, see `ragents ahp` in `spec/profiles.md`.
 - Deleting a session is refused, because it would also vanish from the terminal.
 - Port and token are kept in `endpoint.json` (mode 0600) of `~/.local/share/ragents-claude`. The
   server listens on 127.0.0.1 only. `SIGINT`, `SIGTERM`, and `SIGHUP` close all sessions.

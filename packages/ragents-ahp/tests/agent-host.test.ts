@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
+import type { TerminalState } from "@microsoft/agent-host-protocol";
 import { WebSocket } from "ws";
 import { startAgentHost, type AgentHostServer } from "../src/index.ts";
 import { chatUri, partText, sessionUri, TestClient, until } from "./client.ts";
@@ -403,4 +404,35 @@ test("files are readable and writable only inside session folders", async (t) =>
   await assert.rejects(client.client.resourceRead({ uri: outside }), { code: -32009 });
   await assert.rejects(client.client.resourceRead({ uri: `${uri()}/../secret.txt` }), { code: -32009 });
   await assert.rejects(client.client.resourceDelete({ uri: uri(), recursive: true }), { code: -32009 });
+});
+
+test("a terminal runs the user's shell in the folder, survives a reconnect and reports its end", { skip: process.platform === "win32" }, async (t) => {
+  const { host, folder, connect } = await start(t);
+  const client = await connect();
+  const channel = "ahp-terminal:/one";
+  const output = (of: TestClient): string => (of.states.get(channel) as TerminalState).content.map((part) => part.type === "command" ? part.output : part.value).join("");
+  const request = { channel, claim: { kind: "client" as never, clientId: client.id }, cols: 100, rows: 30 };
+  await assert.rejects(client.client.request("createTerminal", { ...request, cwd: pathToFileURL(path.join(folder, "missing")).href }), { code: -32602 });
+  await client.client.request("createTerminal", { ...request, cwd: pathToFileURL(folder).href });
+  await client.subscribe(channel);
+  assert.equal(await client.send(channel, { type: "terminal/input", data: "echo \"in $(pwd) $((40+2))\"; stty size\r" }), undefined);
+  await until(() => output(client).includes(`in ${folder} 42`) && output(client).includes("30 100"), "the output of the command");
+  assert.match(String(await client.send(channel, { type: "terminal/resized", cols: 0, rows: 5 })), /size/);
+  assert.equal(await client.send(channel, { type: "terminal/resized", cols: 90, rows: 20 }), undefined);
+
+  await client.close();
+  const watcher = await connect("client-2");
+  await watcher.subscribe(channel);
+  await watcher.send(channel, { type: "terminal/input", data: "stty size; echo 'grün'\r" });
+  await until(() => output(watcher).includes("20 90") && /\ngrün/.test(output(watcher)), "the output after the resize");
+  const again = await TestClient.open(host.url, TOKEN, client.id);
+  t.after(() => again.close());
+  assert.equal((await again.reconnect(client)).type, "snapshot");
+  assert.equal(output(again), output(watcher));
+
+  await watcher.send(channel, { type: "terminal/input", data: "exit 3\r" });
+  await until(() => watcher.root().terminals?.[0]?.lifecycle.status === "exited", "the end of the shell");
+  assert.deepEqual((watcher.states.get(channel) as TerminalState).lifecycle, { status: "exited", exitCode: 3 });
+  await watcher.client.request("disposeTerminal", { channel });
+  await until(() => watcher.root().terminals?.length === 0, "the empty list");
 });

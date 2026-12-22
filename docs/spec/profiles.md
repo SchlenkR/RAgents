@@ -970,6 +970,12 @@ the folder of a listed session; listing and metadata work machine-wide, because 
 picker needs them. Attachments of past messages and earlier file states have their own read-only
 addresses.
 
+**Terminals.** `createTerminal` starts the user's login shell through `node-pty` in the given folder,
+with the user's rights. Output is collected for 8 milliseconds per message, the state keeps the last
+one to two million characters, and nothing goes into the buffer for reconnects: a client that missed output gets
+the state. A terminal that no client shows for five minutes ends. Commands of the agent are not
+terminals of this kind.
+
 **Clients.** Several clients share one state. Every action has a sequence number; a client that
 reconnects receives the missed actions from a bounded buffer, or new snapshots. An offer in
 `subscribe` that the host does not know, such as flow control, is left unanswered, which the
