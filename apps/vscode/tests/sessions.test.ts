@@ -247,14 +247,18 @@ test("a new run gets the workspace only once it is registered and otherwise the 
     await assert.rejects(network.registeredWorkspaceClient(wait), /Workspace not registered: .*loopback/);
     await assert.rejects(failing.registeredWorkspaceClient(wait), /^Error: Workstation not registered: Not right now\.$/);
     assert.deepEqual(waits, [], "a missing folder, a refusal, or a failure does not wait");
+    assert.deepEqual(await Promise.all([empty, network, failing].map((session) => session.registeredWorkstation())), [undefined, undefined, undefined],
+      "a page offers no workstation without a folder or a registration");
 
     const connecting = preparing.connect();
     await waitFor(() => preparing.workspaceClient?.status.kind === "preparing");
+    assert.equal(await preparing.registeredWorkstation(), undefined);
     const workspaceClient = await preparing.registeredWorkspaceClient(wait);
     assert.deepEqual(waits, ["preparing"], "a registration in progress is awaited");
     assert.equal(workspaceClient.status.kind, "registered");
     assert.equal(await preparing.registeredWorkspaceClient(wait), workspaceClient);
     assert.equal(waits.length, 1, "a registered workspace needs no wait");
+    assert.deepEqual(await preparing.registeredWorkstation(), { id: "vscode-test", label: "Notebook", folders: [process.cwd()] });
     await connecting;
   } finally {
     await closeAll([empty, network, failing, preparing], [server, refusing]);
@@ -545,6 +549,8 @@ test("joining and leaving the same workspace preserves the owner's workstation c
     });
     const workstation = await joined.registeredWorkspaceClient(async () => assert.fail());
     assert.equal(workstation.id, id);
+    assert.deepEqual(await joined.registeredWorkstation(), await owner.registeredWorkstation());
+    assert.equal((await joined.registeredWorkstation())?.id, id);
     assert.equal(server.workspaceConnection(id), connection);
     await joined.disconnect();
     assert.equal(server.workspaceConnection(id), connection);

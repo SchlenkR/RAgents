@@ -8,10 +8,10 @@ import { isRunId } from "../domain/portable-id.ts";
 import { syncDirectory } from "./durable-fs.ts";
 import type { CommandRecord, JournalCommand } from "./journal.ts";
 
-/** Rises whenever an older version would reject newly written lines; formats 7 to 20 stay readable. */
-export const journalStorageVersion = 21;
+/** Rises whenever an older version would reject newly written lines; formats 7 to 21 stay readable. */
+export const journalStorageVersion = 22;
 const oldestReadableJournalStorageVersion = 7;
-const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, journalStorageVersion];
+const readableJournalStorageVersions: readonly unknown[] = [oldestReadableJournalStorageVersion, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, journalStorageVersion];
 export const journalPayloadThresholdBytes = 4096;
 
 type PayloadReference = { sha256: string; bytes: number };
@@ -177,6 +177,8 @@ const decodedEventOf = (format: unknown, type: unknown, payload: Record<string, 
     if (typeof format === "number" && format < 21 && type === "model.step.completed" && Array.isArray(payload.content)
         && payload.content.some((block) => block !== null && typeof block === "object" && Object.hasOwn(block, "invalidArguments")))
         throw new Error(`${location} invalidArguments requires journal format 21.`);
+    if (typeof format === "number" && format < 22 && type === "run.forked" && Object.hasOwn(payload, "note"))
+        throw new Error(`${location} note requires journal format 22.`);
     return { type, payload };
 };
 

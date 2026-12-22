@@ -345,7 +345,7 @@ const view = {
     },
     onDidReceiveMessage: (listener) => { receive = listener; return ignore(); },
     postMessage: (message) => {
-      posted.push(message);
+      if (message.type !== "workstation") posted.push(message);
       if (message.type === "ragents.panel.state") localState = message.state;
       return Promise.resolve(true);
     } },
@@ -1151,6 +1151,7 @@ const ignore = () => ({ dispose() {} });
 vscode.window.withProgress = (options, task) => task({ report: (value) => progress.push({ title: options.title, message: value.message }) },
   { isCancellationRequested: false, onCancellationRequested: ignore });
 const newRuns = () => posted.filter((message) => message.type === "newRun");
+const workstations = () => posted.filter((message) => message.type === "workstation").map((message) => message.workstation);
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 const refusedFromPanel = async (text) => {
   posted.length = 0;
@@ -1173,6 +1174,8 @@ const check = async () => {
     show() {},
   });
   receive({ type: "ready" });
+  await waitFor(() => workstations().length > 0);
+  assert.ok(workstations().every((workstation) => workstation === null), "without a folder the page gets no workstation");
 
   const noFolder = "Open a folder in VS Code first; a new run works in a folder of this window.";
   await assert.rejects(api.newRun("open"), (cause) => cause.message === noFolder);
@@ -1199,12 +1202,19 @@ const check = async () => {
   await started;
   await registering;
   assert.equal(api.session("open").workspaceClient.status.kind, "registered");
+  const offered = { id: api.session("open").workspaceClient.id, label: api.session("open").workspaceClient.label, folders: [folder] };
+  await waitFor(() => workstations().length > 0);
+  assert.deepEqual(workstations(), [offered], "the page learns the workstation once it is registered");
   assert.deepEqual(newRuns(), [{ type: "newRun", startOptions: { [binding]: api.session("open").workspaceClient.binding(folder) } }]);
 
   await api.session("refusing").updateFolders([folder]);
   assert.equal(api.session("refusing").workspaceClient.status.kind, "failed");
   await assert.rejects(api.newRun("refusing"), (cause) => cause.message === "Workstation not registered: Not right now.");
+  posted.length = 0;
   await api.selectEnvironment("refusing");
+  receive({ type: "ready" });
+  await waitFor(() => workstations().length > 0);
+  assert.ok(workstations().every((workstation) => workstation === null), "a refused workstation is not offered");
   await refusedFromPanel("Workstation not registered: Not right now.");
   vscode.quickPicks.answers.push((items) => items.find((item) => item.choice && item.choice.entryId === undefined));
   vscode.notifications.length = 0;

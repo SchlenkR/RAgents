@@ -756,7 +756,8 @@ Besides `initialize`, `prepareSession`, the stop phases, `deleteSession`, and `s
 lifecycle (`host.lifecycle`) has the hook `sessionStarted({ runId, startEntry })`. The host calls
 it when a start has provided the workspace and built the first actor, before
 any actor receives input, and names the start's template (`{ id, action }` with `skill` or
-`script`) or `null` for a start without a template. The start waits for it; whatever takes longer,
+`script`, and in `fixedStartOptions` the IDs of the start options it fixes, if any) or `null` for a
+start without a template. The start waits for it; whatever takes longer,
 the plugin continues on its own. After a host restart it does not come again; a start
 repeated after a failure calls it again; whoever may act only once keeps its
 marker in the journal. The global coordinator does not get it. The hook knows no tool; what
@@ -2078,6 +2079,13 @@ is shown. The bar sorts by attention first, then by `order`; equal orders follow
 list. It exists once the actor has a list. Besides, the workspace tab "To-do" holds the lists of
 all actors. It needs no right beyond `runs.read` and is available once a list has an entry. Its
 order places it last, so the other menu entries keep their position when it appears.
+
+`ragents.workspace` contributes "Continue in this folder" (order 200) to the main chat of a server
+run that its owner can continue on this window's workstation (section Workspace, sandbox tools, and
+processes). It reads two optional values: `session.workstation`, the registered workstation of the
+window with its folders, which only VS Code provides and only for the viewer's own run and with
+`runs.create`, and `navigation.openRun`, which shows another run in place of this one and is missing
+where a surface shows only one run. Without either there is no entry.
 
 Every browser window without an existing or remembered place splits the largest visible active
 window by measured area, excluding the main Chat. If Chat is the only visible window, it is
@@ -3901,6 +3909,13 @@ frame; the extension keeps its start options with the selection and sends them a
 `selectRun` when the frame reloads, for example after a server restart, so that the run never falls
 back to a new folder on the server. Every new run in the panel goes through the extension, also a
 sample started from the help.
+
+The extension also tells the run panel which workstation this window has. The host message
+`workstation` carries its ID, label, and open folders, or `null` while it is not registered or no
+folder is open (`ConnectionSession.registeredWorkstation`); a window that joined another window's
+local host names the registration of that window. It is sent when the frame is ready, when the
+shown run changes, and when the registration or the folders change. The run panel offers an
+existing server run in these folders from it (section on `inputBarEntries`).
 The default template comes from `defaultStartEntry` in `ragents.plugins.bootstrap`; `RunStore`
 rejects one absent from the delivered templates. The `ragents.newRun` Quick Pick puts the selected
 server's default first, or "New chat" when none is configured, followed by its other templates.
@@ -4247,6 +4262,22 @@ project; which binding applies is stated as a system note at the start of the ru
 binding as the run metadatum `ragents.workspace` (`binding`, `summary`) for
 the run header, and through `listDetail` the list line "Workspace" with the summary, which stays
 away for the new folder on the server.
+
+The binding of a started run never changes. A run in its new folder on the server can instead be
+continued in a copy on a workstation: `ragents.workspace.continueRun` (`runId`, `commandId`,
+`client`, `path`; rights `runs.read`, `runs.write`, and `runs.create`) copies the run through
+`RunManagement.copy` (`core.md`, Copying a run on the same server) and returns the copy. Only the
+run's owner may call it (`workspace-continue-owner`, 403), and the run must have the new folder on
+the server and no template that fixes the workspace (`workspace-continue-binding`, 409). The hook
+`sessionStarted` records such a template in the run-scoped state `ragents.workspace.fixed`; the
+metadatum `ragents.workspace` names the result as `continuable`. The target passes through `accept`
+of `ragents.workspace.binding`, so only a workstation the owner has signed in and a folder it offers
+are possible, with the same errors as for a new run. The access starts at the default of a new run
+on a workstation, folder grants and allowed calls start empty, and the workstation confirms an access
+level locally as for every run it does not know. The note of the copy names folder and workstation,
+says that earlier statements, server paths, and file findings may no longer hold, and says that the
+files in the original's folder stay there, if it has any. The files are never copied into the
+project folder.
 
 The changeable option `ragents.workspace.access` stores `"strict"`, `"auto"` or `"full"`:
 

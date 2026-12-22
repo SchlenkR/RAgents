@@ -18,6 +18,7 @@ import type { ChatUserLocation } from "../../server/src/chat-context";
 import { CHAT_STEP_SCOPES, type ChatStepScope } from "../../server/src/plugin-support/chat-display-contract";
 import type { StartOptionState } from "../../server/src/plugin-support/start-options-contract";
 import type { OfferedMachines } from "./offered-machines";
+import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
 import {
   type ScriptStartEntry,
   type SkillStartEntry,
@@ -106,6 +107,8 @@ export interface SessionContext {
   session: SessionInfo;
   /** Starts the run through a run script entry, without a message, with the parameters its setup contract declares. */
   start: (entryId: string, parameters: Readonly<Record<string, JsonValue>>) => Promise<void>;
+  /** The registered workstation of the window that shows the run, if the viewer owns the run and may create runs; the browser has none. */
+  workstation?: RunPanelWorkstation;
 }
 
 export interface EntityReference {
@@ -195,6 +198,8 @@ export interface SessionNavigation {
   openTab: (tabId: string, selection?: unknown) => void;
   revealEntity: (entity: EntityReference) => boolean;
   selectionFor: (tabId: string) => unknown;
+  /** Shows another run in place of this one; missing where the surface shows only this run. */
+  openRun?: (runId: string) => void;
 }
 
 export interface CardSectionContext {

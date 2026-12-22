@@ -2,6 +2,7 @@ import path from "node:path";
 import { homedir } from "node:os";
 import { DomainError, type JsonValue, type RAgentsPlugin } from "@ragents/engine";
 import { documentStoreToken } from "@ragents/host/ragents/document-store.js";
+import { runManagementToken } from "@ragents/host/ragents/global-chat.js";
 import { workspaceResolverToken, workspaceRuntimeToken, type WorkspaceResolver } from "@ragents/host/ragents/workspace-runtime.js";
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import {
@@ -23,15 +24,16 @@ import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/pro
 import { shellPlatformPrompt } from "./shell-platform.js";
 import { agentWorkspaceToolNames } from "./workspace-tool-naming.js";
 import { startOptionScope } from "@ragents/host/ragents/start-option-state.js";
-import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_METADATA_ID, WORKSPACE_GRANTS_STATE_ID, storedAccessLevel, type WorkspaceAccessLevel, type WorkspaceBinding, type WorkspaceSessionMetadata } from "../contract.js";
+import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_FIXED_STATE_ID, WORKSPACE_METADATA_ID, WORKSPACE_GRANTS_STATE_ID, storedAccessLevel, type WorkspaceAccessLevel, type WorkspaceBinding, type WorkspaceSessionMetadata } from "../contract.js";
 import { WorkspaceAccessRequests, accessRequestMethods, grantsOf, requestAccessContributor } from "./grants.js";
 import { runFoldersToken, runSecurityPolicyToken, toolCallCheckToken } from "./contract.js";
-import { bindingOf, currentBindingOf, executorShellChapter, sessionMetadataOf, workspaceBindingOption, workspaceListDetail, workspaceLocation, workspaceOwnerOf, type WorkspaceRunState } from "./binding.js";
+import { bindingOf, currentBindingOf, executorShellChapter, isContinuable, sessionMetadataOf, workspaceBindingOption, workspaceListDetail, workspaceLocation, workspaceOwnerOf, type WorkspaceRunState } from "./binding.js";
 import { createBrowseChannel, createBrowseMethods } from "./browse-route.js";
 import { RunFolderRegistry, runFolderMethods } from "./run-folders.js";
 import { clientMethods, WorkspaceClientRegistry } from "./clients.js";
 import { hostsTool } from "./hosts-tool.js";
 import { createCallCheck } from "./call-check.js";
+import { continueRunMethod } from "./continue-run.js";
 import { createCopyTool } from "./copy-tool.js";
 import { autoAccessSetting, bashSetting, bashTimeoutSetting, PROCESS_SANDBOX_OFF, processSandboxSetting, rgSetting, workspaceConfigDescriptors, workstationAccessDefault } from "./config.js";
 import { RunWorkspaceRuntime } from "./runtime.js";
@@ -44,7 +46,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const orchestration = host.service(runtimeProviderToken);
     const runState = (runId: string): WorkspaceRunState | null => {
       try {
-        const options = [WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_GRANTS_STATE_ID, contribution()?.optionId];
+        const options = [WORKSPACE_BINDING_OPTION_ID, WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_GRANTS_STATE_ID, WORKSPACE_FIXED_STATE_ID, contribution()?.optionId];
         return orchestration().select(runId, (state) => ({
           ownerUserId: state.ownerUserId,
           pluginStates: new Map([...state.pluginStates].filter(([, entry]) => entry.scope.kind === "run" && options.includes(entry.pluginId))),
@@ -118,7 +120,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     };
     const initialAccessEvent = (runId: string) => {
       const events = orchestration().events(runId);
-      const created = events.find((event) => event.type === "run.created");
+      const created = events.findLast((event) => event.type === "run.created" || event.type === "run.forked");
       return events.find((event) => event.type === "plugin.state-replaced" && event.payload.pluginId === WORKSPACE_ACCESS_OPTION_ID
         && event.commandId === created?.commandId);
     };
@@ -261,19 +263,28 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
       ...clientMethods(clients, (signIn) => runtime.resumeBackgroundTasks(orchestration(), signIn)),
     );
     host.channels(createBrowseChannel(browseOptions));
-    host.startOptions(workspaceBindingOption(clients, contribution, userAccess, (binding, context) => {
+    const bindingOption = workspaceBindingOption(clients, contribution, userAccess, (binding, context) => {
       const state = runState(context.runId);
       const level = context.values?.[WORKSPACE_ACCESS_OPTION_ID] ?? securityFor(context.runId).level;
       assertAccessBinding(String(level), sandboxSetting.mode === "on", userAccess(state ? state.ownerUserId : context.userId), binding);
-    }), accessStartOption(sandboxSetting.mode === "on", userAccess, runState, async (runId) => {
+    });
+    const accessOption = accessStartOption(sandboxSetting.mode === "on", userAccess, runState, async (runId) => {
       accessRequests.dropAllowed(runId);
       const results = await Promise.allSettled([orchestration().stopNativeProcesses(runId), runtime.accessChanged(runId)]);
       const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failed) throw failed.reason;
-    }, platformFor, workstationAccessDefault(), autoAccess !== undefined));
+    }, platformFor, workstationAccessDefault(), autoAccess !== undefined);
+    host.startOptions(bindingOption, accessOption);
+    host.methods(continueRunMethod({
+      runState,
+      bindingOption,
+      accessOption,
+      serverFolderFor: (runId) => host.storage.session(runId, "workspace"),
+      copy: (runId, copy) => host.service(runManagementToken)().copy(runId, copy),
+    }));
     host.sessionMetadata({
       id: WORKSPACE_METADATA_ID,
-      describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution(), folders.foldersOf(runId)),
+      describe: ({ runId }) => sessionMetadataOf(currentBindingOf(clients, runState(runId)), contribution(), folders.foldersOf(runId), isContinuable(runState(runId))),
       // The value is the one describe returned in this process.
       listDetail: (value) => workspaceListDetail(value as WorkspaceSessionMetadata),
     });
@@ -283,6 +294,12 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
         if (sandboxSetting.enabled) await startSandbox();
       },
       serverReady: () => accessRequests.bind(orchestration()),
+      sessionStarted: ({ runId, startEntry }) => {
+        if (!startEntry?.fixedStartOptions?.includes(WORKSPACE_BINDING_OPTION_ID)) return;
+        const { ownerId } = orchestration().state(runId);
+        orchestration().replacePluginState({ actorId: ownerId, commandId: `workspace-fixed:${runId}` }, runId,
+          { pluginId: WORKSPACE_FIXED_STATE_ID, scope: startOptionScope, state: true });
+      },
       stopSession: async ({ runId }) => {
         accessRequests.withdraw(runId);
         await runtime.stopSession(runId);

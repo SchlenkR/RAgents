@@ -287,7 +287,7 @@ export class RunChatSession implements ChatSessionLike {
       }
       return [optionId, accepted] as const;
     }));
-    return { agent, userId, entry: { id: entry.id, action: entry.action }, fixed };
+    return { agent, userId, entry: { id: entry.id, action: entry.action, ...(fixed.size > 0 ? { fixedStartOptions: [...fixed.keys()] } : {}) }, fixed };
   }
 
   #skillEntry(entryId: string): PublicStartEntry {

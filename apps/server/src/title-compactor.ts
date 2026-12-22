@@ -4,6 +4,9 @@ import type { ModelRuntime } from "@ragents/agent";
 import { completionRequestModel } from "./plugin-support/model-completion.js";
 import type { TitleModelSelection } from "./title-settings-contract.js";
 
+/** Where a run keeps its title in its storage. */
+export const TITLE_FILE = "title.json";
+
 const MAX_PROMPT_CHARS = 4_000;
 const MAX_TITLE_CHARS = 80;
 /** Some models still think with reasoning off; the limit leaves them room before the title. */
@@ -49,7 +52,7 @@ export const createTitleCompactor = (options: TitleCompactorOptions): TitleCompa
 
   const modelRuntime = () => runtime ??= options.modelRuntime();
 
-  const titleFile = (runId: string) => path.join(options.sessionsDir, runId, "title.json");
+  const titleFile = (runId: string) => path.join(options.sessionsDir, runId, TITLE_FILE);
 
   const storedTitle = async (runId: string): Promise<string | undefined> => {
     try {

@@ -43,7 +43,7 @@ test("compact records reconstruct every envelope field without changing inline r
     const record = recordFor({ sha256: "a".repeat(64), bytes: 8000, payloadRefs: { state: "ordinary data" } });
     const line = serializeJournalRecord(record, directory);
     const stored = JSON.parse(line);
-    assert.equal(stored.formatVersion, 21);
+    assert.equal(stored.formatVersion, 22);
     assert.equal(stored.occurredAt, record.events[0]!.occurredAt);
 
     for (const field of ["runId", "commandId", "schemaVersion", "occurredAt", "actorId"])
@@ -53,15 +53,15 @@ test("compact records reconstruct every envelope field without changing inline r
     assert.equal(existsSync(join(directory, "payloads")), false);
 });
 
-test("file formats 7 to 21 are readable, older ones without model context and a newer one are rejected by name", (t) => {
+test("file formats 7 to 22 are readable, older ones without model context and a newer one are rejected by name", (t) => {
     const directory = directoryFor(t);
     const record = recordFor({ value: 1 });
     const stored = JSON.parse(serializeJournalRecord(record, directory));
 
-    assert.equal(stored.formatVersion, 21);
-    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+    assert.equal(stored.formatVersion, 22);
+    for (const version of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
         assert.deepEqual(parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`), record);
-    for (const version of [4, 5, 6, 22]) {
+    for (const version of [4, 5, 6, 23]) {
         const hint = version < 7 ? " Journals before format 7 hold no model context and are not migrated." : "";
         assert.throws(
             () => parseJournalRecord(JSON.stringify({ ...stored, formatVersion: version }), directory, `test:${version}`),
@@ -120,6 +120,19 @@ test("tool calls with invalid arguments need format 21, older steps keep their o
     assert.throws(() => read(20, [broken]), /invalidArguments requires journal format 21/);
     assert.deepEqual(read(21, [broken]), { ...step, content: [broken] });
     assert.throws(() => read(21, [{ ...call, invalidArguments: 1 }]), /invalidArguments/);
+});
+
+test("the note of a copied run needs format 22, older forks keep their original payload", (t) => {
+    const directory = directoryFor(t);
+    const stored = JSON.parse(serializeJournalRecord(recordFor({}), directory));
+    const read = (formatVersion: number, payload: object) => parseJournalRecord(JSON.stringify({
+        ...stored, formatVersion, events: [{ ...stored.events[0], type: "run.forked", payload }],
+    }), directory, "line").events[0]!.payload;
+    const fork = { sourceRunId: "run-source", sourceSequence: 3 };
+    assert.deepEqual(read(21, fork), fork);
+    assert.throws(() => read(21, { ...fork, note: "Copied." }), /note requires journal format 22/);
+    assert.deepEqual(read(22, { ...fork, note: "Copied." }), { ...fork, note: "Copied." });
+    assert.throws(() => read(22, { ...fork, note: "" }), /note/);
 });
 
 test("context masking decodes only from format 19 and needs exact masks", (t) => {

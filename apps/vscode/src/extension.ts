@@ -634,7 +634,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     }
   };
 
+  /** The panel offers to continue a server run in a folder of this window only while its workstation is registered. */
+  const postWorkstation = async (connection: string): Promise<void> => {
+    const session = sessions.get(connection);
+    const workstation = await session?.registeredWorkstation().catch((cause: unknown) => { log(`== Workstation of ${connection}: ${message(cause)}`); return undefined; });
+    if (selection?.connection === connection && sessions.get(connection) === session) panel.post({ type: "workstation", workstation: workstation ?? null });
+  };
+
+  let postedRegistration: string | undefined;
+  const registrationChanged = () => {
+    const session = selection && sessions.get(selection.connection);
+    const registration = session && JSON.stringify([session.name, session.status.kind, session.workspaceClient?.status.kind, session.workspaceClient?.folders]);
+    if (registration === postedRegistration) return;
+    postedRegistration = registration;
+    if (session) void postWorkstation(session.name);
+  };
+
   const sessionChanged = () => {
+    registrationChanged();
     tunnels.retain((name) => sessions.get(name)?.client?.rpc);
     syncContext();
     panel.render();
@@ -994,9 +1011,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
           pendingNewRun.delete(connection);
           panel.post(request);
         }
+        void postWorkstation(connection);
         return;
       }
       case "runChanged":
+        void postWorkstation(connection);
         if (selection?.connection === connection && selection.runId !== (incoming.runId ?? undefined)) {
           const startOptions = incoming.runId === null ? undefined : startingOptions.get(connection);
           clearSelection();

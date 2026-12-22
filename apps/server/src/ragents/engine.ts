@@ -56,6 +56,7 @@ import { skillOfDirectory } from "../plugin-support/skills.js";
 import { selectedSystemPrompts } from "../plugin-support/system-prompts.js";
 import { productAgent, productRuntimeToken, type ActorRole, type ProductActor } from "./product-runtime.js";
 import { storedStartOption, storedSystemPrompt } from "./start-option-state.js";
+import { unreadForkNote } from "./fork-note.js";
 import { restartStartOptionId } from "../plugin-support/start-options-contract.js";
 import { chatAgentSpawnSettings, chatModelSelection, currentAgentEquipment, isChatAgent, selectedAgentTools, storedModelChoice } from "./chat-agent.js";
 import { runtimeBridgeToken } from "./runtime-bridge.js";
@@ -414,7 +415,8 @@ export const createEngine = async (options: EngineOptions): Promise<Engine> => {
     contract: coreContractFor,
     toolChapters: (runId, actor, toolNames, availableTools) => chaptersFor(runId, actor, toolNames, availableTools.map((tool) => tool.name)),
     inputOrientation: (runId, input) => globalChat?.inputOrientation && globalChat.isCoordinator(runId)
-      ? globalChat.inputOrientation(runtime, runId, input) : "",
+      ? globalChat.inputOrientation(runtime, runId, input)
+      : runtime.select(runId, (state) => state.forkedFrom) ? unreadForkNote(runtime.recentEvents(runId), input.actorId) : "",
     onError: (error) => console.error(`Turn failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`),
   };
   const scheduler = new TurnScheduler(runtime, journal, schedulerOptions);

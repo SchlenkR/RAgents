@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createAccessContext } from "../../../packages/ragents/src/access";
-import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
+import { WORKSPACE_BINDING_OPTION_ID, WORKSPACE_METADATA_ID } from "../../../plugins/ragents.workspace/contract";
 import { webPlugin as overseerPlugin } from "../../../plugins/ragents.overseer/web/index";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
+import { continueRunEntry } from "../../../plugins/ragents.workspace/web/ContinueRun";
 import { WorkspaceBindingControl } from "../../../plugins/ragents.workspace/web/WorkspaceBinding";
 import { parseRunPanelLocation } from "../src/run-panel/run-panel-location";
 import { AccessContext } from "../src/AccessContext";
@@ -57,7 +58,8 @@ const registry = new PluginRegistry({
       select: () => ["Notes", "Board", "Plan", "Map", "Log", "Preview"].map((title) => ({ id: title.toLowerCase(), title })),
       Element: () => <p>App content</p>,
     }] }] : []),
-    { id: "ragents.workspace", startOptions: [{ id: WORKSPACE_BINDING_OPTION_ID, Control: WorkspaceBindingControl }] },
+    { id: "ragents.workspace", startOptions: [{ id: WORKSPACE_BINDING_OPTION_ID, Control: WorkspaceBindingControl }],
+      inputBarEntries: [{ id: "ragents.workspace.continue", order: 200, entry: continueRunEntry }] },
   ],
   startEntries,
 });
@@ -82,6 +84,11 @@ const optionsOf = (runId: string) => Object.entries(presentations).filter(([id])
 }));
 const emptyView = (runId: string) => ({ id: runId, revision: 1, title: "Run", ownerId: "tester", primaryActorId: null, createdAt: "2026-09-24T10:00:00.000Z", forkedFrom: null,
   actors: [], inputs: [], turns: [], subscriptions: [], pluginStates: [], actions: [], artifacts: [] });
+const builtView = (runId: string) => ({ ...emptyView(runId), primaryActorId: "coordinator", actors: [{ id: "coordinator", kind: "agent", handle: "coordinator", displayName: "Coordinator",
+  grants: [], createdAt: "2026-09-24T10:00:00.000Z", lifecycle: { kind: "idle", since: "2026-09-24T10:00:00.000Z" } }] });
+const ownedRun = (id: string, ownerLabel: string, continuable: boolean) => ({ id, title: id, updatedAt: Date.now() - 180_000, running: false, state: "idle", pendingActions: 0, workspaceAccessible: true, canShare: true, ownerLabel,
+  metadata: { [WORKSPACE_METADATA_ID]: { binding: { machine: "server", folder: "fresh" }, summary: "Empty folder per run", folders: [], continuable } } });
+const ownedRuns = [ownedRun("server-run", "Tester", true), ownedRun("fixed-run", "Tester", false), ownedRun("shared-run", "Sam", true)];
 const connection: ConnectionView = {
   name: "local", kind: "profile", address: "/home/user/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "connected" },
   runs: [{ id: "existing", title: "Existing run", state: "idle", pendingActions: 0, updatedAt: Date.now() - 180_000 }],
@@ -103,7 +110,8 @@ const fixture = {
     switch (contract.id) {
       case "ragents.overseer.coordinator": return { runId: "global" };
       case "ragents.overseer.settings.read": return { provider: "demo", model: "demo-model", thinking: "off", models: [{ id: "demo-model", provider: "demo", label: "Demo", thinking: ["off"] }] };
-      case "ragents.runs.list": return [{ id: "existing", title: "Existing run", updatedAt: Date.now() - 180_000, running: false, state: "idle", pendingActions: 0, workspaceAccessible: true, canShare: true }];
+      case "ragents.workspace.continueRun": fixture.views.add("copy"); return { runId: "copy" };
+      case "ragents.runs.list": return query.has("owned") ? [...ownedRuns, ...(fixture.views.has("copy") ? [ownedRun("copy", "Tester", false)] : [])] : [{ id: "existing", title: "Existing run", updatedAt: Date.now() - 180_000, running: false, state: "idle", pendingActions: 0, workspaceAccessible: true, canShare: true }];
       case "ragents.runs.markViewed": return null;
       case "ragents.startOptions.list": return optionsOf(runId);
       case "ragents.startOptions.select": {
@@ -111,7 +119,7 @@ const fixture = {
         chosen.set(`${runId}:${String(params.optionId)}`, params.value);
         return optionsOf(runId).find((option) => option.id === params.optionId);
       }
-      case "ragents.runs.view": return fixture.views.has(runId) ? emptyView(runId) : null;
+      case "ragents.runs.view": return fixture.views.has(runId) ? query.has("owned") ? builtView(runId) : emptyView(runId) : null;
       case "ragents.chat.actorHistory": return { actors: {} };
       case "ragents.chat.capabilities": return { input: ["text", "image", "file"], model: "z-ai/glm-5.3-flash" };
       case "ragents.runs.scriptParameters": return { type: "object", properties: {}, required: [], additionalProperties: false };

@@ -107,6 +107,9 @@ export const WORKSPACE_BINDING_OPTION_ID = "ragents.workspace.binding";
 
 export const WORKSPACE_METADATA_ID = "ragents.workspace";
 
+/** Set for a run whose template fixes the workspace; such a run does not continue in another folder. */
+export const WORKSPACE_FIXED_STATE_ID = "ragents.workspace.fixed";
+
 /** On which machine the workspace of a run is: the server or a workstation whose label the binding records. */
 export type WorkspaceMachine = "server" | { client: string; label: string };
 
@@ -176,6 +179,8 @@ export interface WorkspaceSessionMetadata {
   binding: WorkspaceBinding;
   summary: string;
   folders: readonly RunFolderInfo[];
+  /** Whether the run works in its new folder on the server and its owner may continue it as a copy in a folder of a workstation. */
+  continuable: boolean;
 }
 
 const clientId = Type.String({ pattern: "^[A-Za-z0-9_-]{8,64}$", description: "Stable ID of the workstation" });
@@ -277,6 +282,18 @@ const folderTarget = {
 
 /** The sign-in of a workstation binds the calling connection; the server calls back through it. */
 export const workspaceContracts = {
+  continueRun: defineOperation({
+    id: "ragents.workspace.continueRun",
+    description: "Copy an idle run from its new folder on the server into a folder of one of the owner's workstations. The copy has the whole history and the access of a new run there and starts no turn; the original stays unchanged. Only the run's owner may do it, and repeating the command returns the same copy.",
+    rights: ["runs.read", "runs.write", "runs.create"],
+    input: Type.Object({
+      runId: Type.String({ minLength: 1, maxLength: 64, description: "ID of the run on the server" }),
+      commandId: Type.String({ minLength: 1, maxLength: 200, description: "ID of this request; repeating it creates no second copy" }),
+      client: clientId,
+      path: Type.String({ minLength: 1, description: "Absolute path of a folder the workstation offers" }),
+    }, { additionalProperties: false }),
+    result: Type.Object({ runId: Type.String({ description: "ID of the copy" }) }, { additionalProperties: false }),
+  }),
   accessRequestAvailability: defineOperation({
     id: "ragents.workspace.accessRequest.availability",
     description: "Whether the caller may answer access requests and stopped calls of this run, with the reason when unavailable.",

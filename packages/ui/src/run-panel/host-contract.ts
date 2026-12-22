@@ -46,6 +46,13 @@ export interface RunService {
   tunnel: string;
 }
 
+/** The workstation of the host's window, registered at the run's server, with the folders it offers. */
+export interface RunPanelWorkstation {
+  id: string;
+  label: string;
+  folders: readonly string[];
+}
+
 /** With connect false the tunnel method only checks that a process of the run still listens on the port. */
 export interface ServiceTunnelInput {
   runId: string;
@@ -116,6 +123,8 @@ export type HostRunPanelMessage =
   | { type: "showPage"; page: "start" | "runs"; notice?: string }
   | { type: "newRun"; startOptions?: Record<string, unknown>; entryId?: string }
   | { type: "theme"; theme: RunPanelTheme }
+  /** null while the window has no registered workstation or no open folder. */
+  | { type: "workstation"; workstation: RunPanelWorkstation | null }
   /** The settings of the host; theme is the editor's current scheme that "auto" follows. */
   | ({ type: "appearance"; scheme: RunPanelScheme; theme: RunPanelTheme } & RunPanelLooks & Required<Pick<RunPanelLooks, "palette" | "codeStyle" | "corners" | "density">>);
 
@@ -123,6 +132,9 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isPort = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535;
 const isStartOptions = (value: unknown): boolean => value === undefined || (isObject(value) && !Array.isArray(value));
+
+const isWorkstation = (value: unknown): value is RunPanelWorkstation =>
+  isObject(value) && isText(value.id) && isText(value.label) && Array.isArray(value.folders) && value.folders.length > 0 && value.folders.every(isText);
 
 export const isRunPanelTheme = (value: unknown): value is RunPanelTheme => value === "light" || value === "dark";
 export const isRunPanelScheme = (value: unknown): value is RunPanelScheme => value === "auto" || isRunPanelTheme(value);
@@ -183,6 +195,8 @@ export const isHostRunPanelMessage = (value: unknown): value is HostRunPanelMess
       return isStartOptions(value.startOptions) && (value.entryId === undefined || isText(value.entryId));
     case "theme":
       return isRunPanelTheme(value.theme);
+    case "workstation":
+      return value.workstation === null || isWorkstation(value.workstation);
     case "appearance":
       return isRunPanelScheme(value.scheme) && isRunPanelTheme(value.theme) && isLooks(value, true);
     default:

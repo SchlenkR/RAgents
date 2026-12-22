@@ -27,6 +27,7 @@ const eventPayloads = {
     "run.forked": payloadOf<"run.forked">({
         sourceRunId: Type.String({ description: "ID of the source run" }),
         sourceSequence: Type.Integer(),
+        note: Type.Optional(Type.String({ description: "What changed for the copy" })),
     }),
     "run.primary-actor-selected": payloadOf<"run.primary-actor-selected">({
         actorId: Type.String({ description: "ID of the primary actor" }),

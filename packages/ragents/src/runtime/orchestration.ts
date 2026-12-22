@@ -17,7 +17,7 @@ import type {
     RunView,
     TurnUsage,
 } from "../domain/model.ts";
-import { isShared, sameSharing } from "../domain/model.ts";
+import { isShared, notShared, sameSharing } from "../domain/model.ts";
 import { addressFrom } from "../domain/actor-reference.ts";
 import { project, viewOf } from "../domain/projection.ts";
 import { capabilityNames } from "../domain/vocabulary.ts";
@@ -286,9 +286,20 @@ export class Orchestration {
         return this.view(runId);
     }
 
-    forkRun(context: Omit<CommandContext, "actorId">, sourceRunId: string, sequence: number) {
+    /** The copy starts unshared; the given plugin states replace inherited run states in the same command. */
+    forkRun(
+        context: Omit<CommandContext, "actorId">,
+        sourceRunId: string,
+        sequence: number,
+        input: {
+            runId?: string;
+            note?: string;
+            pluginStates?: readonly { pluginId: string; state: JsonValue }[];
+        } = {},
+    ) {
         const source = this.state(sourceRunId);
-        const command = journalCommand(context.commandId, "run.fork", source.ownerId, { sourceRunId, sequence });
+        const { runId: requestedRunId, ...changes } = input;
+        const command = journalCommand(context.commandId, "run.fork", source.ownerId, { sourceRunId, sequence, ...changes });
         const existingRunId = this.#journal.findCommandRun(context.commandId);
 
         if (existingRunId) {
@@ -313,6 +324,9 @@ export class Orchestration {
                 400,
             );
 
+        if (requestedRunId !== undefined && this.#journal.hasRun(requestedRunId))
+            throw new DomainError("run-exists", `Run ${requestedRunId} already exists.`, 409);
+
         const kept = records.slice(0, boundaryIndex + 1);
         const boundaryState = project(kept.flatMap((record) => record.events));
         const runningActor = [...(boundaryState?.actors.values() ?? [])]
@@ -325,7 +339,7 @@ export class Orchestration {
                 400,
             );
 
-        const runId = this.#services.newId("run");
+        const runId = requestedRunId ?? this.#services.newId("run");
         const eventIds = new Map(
             kept.flatMap((record) => record.events.map((entry) => [entry.eventId, this.#services.newId("event")])),
         );
@@ -412,10 +426,26 @@ export class Orchestration {
             events: record.events.map(rewriteEvent),
         }));
         const lastSequence = rewritten.at(-1)?.events.at(-1)?.sequence ?? 0;
-        const marker = event(
-            { ...context, actorId: source.ownerId },
-            { type: "run.forked" as const, payload: { sourceRunId, sourceSequence: sequence } },
-        );
+        const forkContext = { ...context, actorId: source.ownerId };
+        const occurredAt = this.#services.now();
+        const forkEvents: UncommittedEvent[] = [
+            event(forkContext, {
+                type: "run.forked" as const,
+                payload: { sourceRunId, sourceSequence: sequence, ...(input.note === undefined ? {} : { note: clean(input.note, "note") }) },
+            }),
+            ...(input.pluginStates ?? []).map((entry) => {
+                assertJsonValue(entry.state, "plugin state");
+
+                return event(forkContext, {
+                    type: "plugin.state-replaced" as const,
+                    payload: { pluginId: clean(entry.pluginId, "pluginId"), scope: { kind: "run" as const }, state: entry.state },
+                });
+            }),
+            ...(boundaryState?.ownerUserId && isShared(boundaryState.sharing) ? [event(forkContext, {
+                type: "run.sharing-changed" as const,
+                payload: { ...notShared(), changedBy: boundaryState.ownerUserId },
+            })] : []),
+        ];
 
         this.#suppressedSubscriptionRuns.add(runId);
 
@@ -426,19 +456,17 @@ export class Orchestration {
                     formatVersion: journalFormatVersion,
                     runId,
                     command,
-                    events: [
-                        {
-                            ...marker,
-                            eventId: this.#services.newId("event"),
-                            runId,
-                            sequence: lastSequence + 1,
-                            schemaVersion: journalFormatVersion,
-                            occurredAt: this.#services.now(),
-                            commandId: context.commandId,
-                        },
-                    ],
+                    events: forkEvents.map((entry, index) => ({
+                        ...entry,
+                        eventId: this.#services.newId("event"),
+                        runId,
+                        sequence: lastSequence + 1 + index,
+                        schemaVersion: journalFormatVersion,
+                        occurredAt,
+                        commandId: context.commandId,
+                    })),
                 },
-            ]);
+            ], rewritten.length);
         } finally {
             this.#suppressedSubscriptionRuns.delete(runId);
         }

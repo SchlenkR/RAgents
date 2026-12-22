@@ -115,6 +115,7 @@ Ids from results are reused programmatically, not copied by hand.
 | ragents.workspace.clients.list | ragents.workspace | runs.read | unrestricted |
 | ragents.workspace.clients.register | ragents.workspace | runs.write | unrestricted |
 | ragents.workspace.clients.unregister | ragents.workspace | runs.write | unrestricted |
+| ragents.workspace.continueRun | ragents.workspace | runs.read, runs.write, runs.create | unrestricted |
 | ragents.workspace.folders.list | ragents.workspace | runs.read | unrestricted |
 | ragents.workspace.folders.preview | ragents.workspace | runs.read | unrestricted |
 
@@ -6414,6 +6415,70 @@ Default client deadline: 30000 ms; callers may override it.
 ```json
 {
   "type": "null"
+}
+```
+
+## ragents.workspace.continueRun
+
+Copy an idle run from its new folder on the server into a folder of one of the owner's workstations. The copy has the whole history and the access of a new run there and starts no turn; the original stays unchanged. Only the run's owner may do it, and repeating the command returns the same copy.
+
+Owner: ragents.workspace. Rights: runs.read, runs.write, runs.create. Access scope: unrestricted. Execution: the server.
+Default client deadline: 30000 ms; callers may override it.
+
+### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "runId",
+    "commandId",
+    "client",
+    "path"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "ID of the run on the server"
+    },
+    "commandId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "ID of this request; repeating it creates no second copy"
+    },
+    "client": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$",
+      "description": "Stable ID of the workstation"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Absolute path of a folder the workstation offers"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "runId"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "description": "ID of the copy"
+    }
+  },
+  "additionalProperties": false
 }
 ```
 

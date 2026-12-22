@@ -1,5 +1,37 @@
 # Decisions
 
+## 2026-12-22: A server run continues on a workstation in a copy
+
+Chapters `spec/core.md` (Projection; File format, write boundaries, and replay; Copying a run on the
+same server; Open limits), `spec/plugins.md` (`sessionStarted`, `inputBarEntries`, New runs in VS
+Code, Workspace, sandbox tools, and processes), `spec/overview.md` (Glossary), `usage.md` (new runs in
+VS Code), `concepts/run-fork.md`.
+
+Someone who asked questions in the browser and then opened the run in VS Code could not let the agent
+change the project: the binding is fixed at the start, and the agent kept repeating that it cannot
+change code. Unlocking the binding was rejected. The run would change its machine under the feet of
+its services, its shared readers, and its journal, and the way back would need the same again. A copy
+leaves the original as it was, and the existing fork already carries the model contexts.
+
+The target goes through the start options of a new run instead of a check of its own, so workstation,
+folder, access level, and the local confirmation cannot differ from a new run. Grants and allowed
+calls were given for the server and start empty.
+
+The model gets the change as text before its next input. A changed system prompt alone does not
+outweigh a conversation full of statements about the server. The text is part of `run.forked`, so the
+chat and the model read the same sentence from one place. A plugin event or a queued input was
+rejected: the first is not in the model context, the second starts a turn. Older versions check
+`run.forked` with fixed keys, so the journal format rises to 22. The record of the
+`ragents.runs.events` contract and of the frame protocol is refreshed with `EXTENSION_API_VERSION`
+unchanged at 4: the extension only takes that channel as a signal to reload, and an older run panel
+ignores the new host message.
+
+A run with an app, a script, an external agent, or an open question is refused. Programs and external
+sessions live outside the journal, so a copy without them would look complete and fail later, and an
+open question would wait in two runs. Files in the server folder stay there, because writing them into a project is the owner's
+decision; the text says so. A template that fixes the workspace is recorded at the start from now on;
+a run started before has no such record and is offered like any other.
+
 ## 2026-12-22: The box of a user message is always 80 percent wide
 
 Chapter `spec/plugins.md` (Web as plugin host: `bubbleOptions`). quassel 0.19.0 accepts a width in

@@ -423,8 +423,8 @@ export interface SessionStopContext extends SessionLifecycleContext {
 }
 
 export interface SessionStartedContext extends SessionLifecycleContext {
-  /** The template the run was started from; null for a start without one. */
-  startEntry: { id: string; action: StartEntryAction } | null;
+  /** The template the run was started from, with the IDs of the start options it fixes; null for a start without one. */
+  startEntry: { id: string; action: StartEntryAction; fixedStartOptions?: readonly string[] } | null;
 }
 
 export interface SessionLifecycleContribution {

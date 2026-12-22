@@ -14,11 +14,12 @@ taking over a run that has actually been built up.
 
 ## Foundation and missing steps
 
-The engine has `Orchestration.forkRun` for a fork at a command boundary. An operator interface
-and a method of the messaging layer that connects the fork with the remaining data of the run
-are missing. The fork of the journal already brings along the agents' model contexts; it is still
-not enough for a usable copy: working files as well as sources and builds of the actor programs
-additionally live in the run's storage.
+The engine has `Orchestration.forkRun` for a fork at a command boundary, and the host has
+`RunManagement.copy`, which copies an idle run with its conversation, attachments, and documents
+(`docs/spec/core.md`, Copying a run on the same server). Its only use is continuing a server run on
+a workstation. It refuses a run with actor programs, running scripts, or external agents and leaves
+the working files behind, so it cannot reproduce a built-up run. Missing are the sources and builds
+of the actor programs, the working files, and an operator interface for a fork that keeps its place.
 
 An implementation must take over journal and storage together and keep all run and actor
 references bound in them consistent. Sources and the installed program state belong together; a
@@ -26,10 +27,9 @@ source text alone must not become an unverified replacement for an activated pro
 processes are not cloned. A new run starts its instances from the verified state it took over and
 its journaled actor state.
 
-One possible way is an explicit fork method that creates a new run ID, takes over an idle run,
-and lets the responsible plugins copy their data of the run. That would require a new lifecycle
-step per run. Its exact form should only be decided with two real data owners: actor programs
-and file storage.
+One possible way is to let the responsible plugins copy their data of the run within
+`RunManagement.copy`. That would require a new lifecycle step per run. Its exact form should only be
+decided with two real data owners: actor programs and working files.
 
 The source run remains a run. A marker should prevent it from being confused with a freshly
 started fork. With an exact fork, the setup history belongs to the copy; a new clean history can
@@ -38,8 +38,9 @@ contract is not planned for this.
 
 ## Open decisions
 
-- Take over model contexts from the journal or restart with an explicit setup summary.
-- Take over the file storage completely or copy a clearly selected subset.
+- Take over model contexts from the journal, as the existing copy does, or restart with an explicit
+  setup summary.
+- Take over the working files completely or copy a clearly selected subset.
 - Take over sources, builds, and private working files without references to the original run.
 - Leave the source run editable or protect it against unintended use.
 - Clearly reject schema or capability changes; migrations are not planned.

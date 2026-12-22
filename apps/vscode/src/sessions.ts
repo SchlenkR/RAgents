@@ -5,6 +5,7 @@ import { missingEnvironmentOf, type MissingEnvironment } from "../../server/src/
 import type { ListedSession } from "../../web/src/api";
 import { connectionSecretKey, credentialsSecretKey, type Connection } from "./connections";
 import type { RunningHost } from "./host-process";
+import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
 import { ServerClient } from "@ragents/rpc-client/server-client";
 import { RunStore, type ConnectionStatus, type Release, type ServerRelease, type StartEntrySummary } from "./store";
 import { workspaceRegistrationRefusal } from "./workspace-identity";
@@ -326,6 +327,17 @@ export class ConnectionSession {
     const status = workspaceClient.status;
     if (status.kind === "registered") return workspaceClient;
     throw new Error(`Workstation not registered: ${status.kind === "failed" ? status.message : "the registration did not complete."}`);
+  }
+
+  /** What a page of this window may offer as its workstation: only a registered one with an open folder; a window on a shared host uses the registration of the window that owns it. */
+  async registeredWorkstation(): Promise<RunPanelWorkstation | undefined> {
+    const parts = this.#parts;
+    if (!parts || parts.store.status.kind !== "connected") return undefined;
+    const { workspaceClient } = parts;
+    const registered = parts.host?.joined
+      ? (await parts.client.rpc.call(workspaceContracts.clients.list, {})).find(({ id }) => id === workspaceClient.id)
+      : workspaceClient.status.kind === "registered" ? workspaceClient : undefined;
+    return registered && registered.folders.length > 0 ? { id: registered.id, label: registered.label, folders: [...registered.folders] } : undefined;
   }
 
   async updateFolders(folders: readonly string[]): Promise<void> {

@@ -70,6 +70,8 @@ export type EventPayloads = {
     "run.forked": {
         sourceRunId: RunId;
         sourceSequence: number;
+        /** What changed for the copy; the chat shows it, and every agent with inherited context reads it with its next input. */
+        note?: string;
     };
     "run.primary-actor-selected": {
         actorId: ActorId;

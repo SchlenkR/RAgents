@@ -341,7 +341,7 @@ used for it. Code terms appear in names, methods, and contracts.
 | shared chat and mini-app interface of a run | run panel | `RunPanelApp` | |
 | a visible mini-app contributed by a plugin | app | `SurfaceElement` | |
 | entry of the start page, of kind skill or script | template | `StartEntry` | entry, start template, skill entry, start card, tile |
-| copy of a run up to a point in time (concept) | run fork | `forkRun` | run template |
+| copy of a run up to a point in time | run fork | `forkRun` | run template |
 | files and executor of a run | workspace | `workspace` | working folder, workspace for panels |
 | signed-in machine or VS Code window | workstation | `WorkspaceClient` | workspace for the machine |
 | menu with the views of a run at the right end of its header | views menu | `workspaceTabs` | inspection rail, tab bar, right workspace, right panel |

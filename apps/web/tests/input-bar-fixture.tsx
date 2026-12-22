@@ -5,6 +5,8 @@ import { createAccessContext } from "../../../packages/ragents/src/access";
 import { askTitleOf, type AskPayload, type QuestionAnswer } from "../../../plugins/ragents.ask/ask-payload";
 import { webPlugin as askWebPlugin } from "../../../plugins/ragents.ask/web/index";
 import { webPlugin as todoWebPlugin } from "../../../plugins/ragents.todo/web/index";
+import { WORKSPACE_METADATA_ID } from "../../../plugins/ragents.workspace/contract";
+import { webPlugin as workspaceWebPlugin } from "../../../plugins/ragents.workspace/web/index";
 import { ActorRunPanelChat } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
 import { AccessContext } from "../src/AccessContext";
@@ -16,7 +18,7 @@ import "../src/ui/tailwind.css";
 
 declare global {
   interface Window {
-    barFixture: { calls: Array<[string, Record<string, unknown>]>; resolve: () => void };
+    barFixture: { calls: Array<[string, Record<string, unknown>]>; resolve: () => void; answers: Record<string, unknown[]> };
   }
 }
 
@@ -58,8 +60,10 @@ const extraEntries = (): WebPlugin[] => params.get("entries") === "many" ? [{
     { id: "fixture.checks", order: 400, entry: () => ({ label: "Checks", count: 1, summary: "Link check running", content: <p>One check is running.</p> }) },
   ],
 }] : [];
-const registry = new PluginRegistry({ brand: { title: "Bar" }, product: { id: "bar", title: "Bar" }, startEntries: [], plugins: [askWebPlugin, todoWebPlugin, ...extraEntries()] }, new Map());
-const navigation = { activeTabId: "", openTab() {}, revealEntity: () => false, selectionFor: () => undefined };
+const registry = new PluginRegistry({ brand: { title: "Bar" }, product: { id: "bar", title: "Bar" }, startEntries: [], plugins: [askWebPlugin, todoWebPlugin, ...(params.has("folders") ? [workspaceWebPlugin] : []), ...extraEntries()] }, new Map());
+const navigation = { activeTabId: "", openTab() {}, revealEntity: () => false, selectionFor: () => undefined, openRun: (id: string) => { window.barFixture.calls.push(["open", { runId: id }]); } };
+const workstation = params.has("folders") ? { id: "vscode-1", label: "Notebook", folders: params.get("folders")!.split(",") } : undefined;
+const metadata = { [WORKSPACE_METADATA_ID]: { binding: { machine: "server", folder: "fresh" }, summary: "New folder", folders: [], continuable: true } };
 const access = createAccessContext({ enabled: true, user: { id: "operator", label: "Operator", rights: params.get("access") === "read" ? ["runs.read", "runs.inspect"] : ["runs.read", "runs.write", "runs.inspect"] } });
 const host = createBrowserHost(window);
 
@@ -80,8 +84,8 @@ const sessionFor = (answered: boolean): SessionContext => {
   } };
   const conversation = [...history, action];
   return {
-    connected: true, pluginEvents: [], runView: view, running: true, messages: conversation, actorConversations: { worker: conversation },
-    session: { id: runId, title: "Bar", updatedAt: 0 }, send: async () => {}, start: async () => {},
+    connected: true, pluginEvents: [], runView: view, running: params.get("idle") !== "1", messages: conversation, actorConversations: { worker: conversation }, workstation,
+    session: { id: runId, title: "Bar", updatedAt: 0, metadata }, send: async () => {}, start: async () => {},
   };
 };
 
@@ -95,7 +99,7 @@ function Chat({ options, session }: { options: ChatDisplayOptions; session: Sess
       messages={session.messages}
       onDismissAction={(actionId) => window.barFixture.calls.push(["dismiss", { actionId }])}
       renderAction={renderAction}
-      running
+      running={session.running}
       scrollerRef={options.chatScrollerRef}
     />
   </ChatPanel>;
@@ -108,7 +112,7 @@ function Fixture() {
   const view = session.runView as RunView;
   return <AccessContext.Provider value={{ ...access, logout: async () => {} }}><QuasselHost><ChatStepsProvider policy={defaultChatDisplayPolicy}>
     <PluginSessionProviders navigation={navigation} registry={registry} session={session}><RunPanelHostProvider value={host}>
-      {params.get("scene") === "actor"
+      {params.get("scene") === "chat" ? <section aria-label="Chat" className="flex min-h-0 min-w-0 flex-1 flex-col"><Chat options={{}} session={session} /></section> : params.get("scene") === "actor"
         ? <div className="flex min-h-0 flex-1 flex-col" data-fixture="actor">
           <ActorRunPanelChat actor={view.actors[2]} cardSections={registry.cardSections} inputBarEntries={registry.inputBarEntries} navigation={navigation} onNavigate={() => {}} session={session} view={view} />
         </div>
@@ -121,5 +125,5 @@ function Fixture() {
   </ChatStepsProvider></QuasselHost></AccessContext.Provider>;
 }
 
-window.barFixture = { calls: [], resolve: () => {} };
+window.barFixture = { calls: [], resolve: () => {}, answers: {} };
 createRoot(document.getElementById("root")!).render(<Fixture />);

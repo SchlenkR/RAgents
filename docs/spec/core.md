@@ -451,7 +451,10 @@ The identifier of a model context (`ToolScope.modelContext`, basis of the seen f
 `plugins.md`) is the run's `run.created` plus the actor's last compaction or masking; it changes
 with every compaction and every masking, so a file whose read result was masked is read in full
 again. A run fork (`forkRun`) takes over the model contexts of its agents together with the
-journal.
+journal. With `note`, `run.forked` carries a text for the copy: the chat shows it as a system
+message, and the host puts it before the next input of every agent that inherited context
+(`unreadForkNote`), so it enters `model.input.presented` exactly once per agent. No turn starts
+for it.
 
 ### Held context
 
@@ -1679,7 +1682,7 @@ and actions once before traversing events.
 
 ### File format, write boundaries, and replay
 
-Every run has a readable `journal.jsonl` in file format 21 and, for large contents, a neighboring
+Every run has a readable `journal.jsonl` in file format 22 and, for large contents, a neighboring
 folder `payloads/`. A line contains one command with all the events that resulted from it. Format
 version, run ID, command, and timestamp are stored once in the shared envelope; actor and command
 ID as well as the internal event schema version are added when reading. The command holds
@@ -1722,7 +1725,7 @@ already have been written. The restart reads complete lines and discards an inco
 Other runs stay writable. Errors when preparing a content file before the journal append, in
 contrast, allow an immediate retry.
 
-The journal writes file format 21 and reads formats 7 to 21, all with internal event schema 3. Format
+The journal writes file format 22 and reads formats 7 to 22, all with internal event schema 3. Format
 7 brings the model context (`model.input.presented`, `model.step.completed`,
 `model.tool-result.presented`, `context.compacted`); older journals carry none and are rejected with
 this cause, without migration, for the affected run. Format 8 brings `origin` on
@@ -1740,12 +1743,13 @@ adds `newestOnly` on `model.tool-result.presented` (section Projection), format 
 `context.masked` (section Retries and compaction). Format 20 permits `isError` on
 `runtime.output.recorded` and `cause: "error"` on `turn.interrupted` or `actor.stopped`, format 21
 `invalidArguments` on the tool call blocks of `model.step.completed` (section Empty responses,
-malformed tool calls, and toolset). The reader normalizes legacy pause events to `run.stopped` and
+malformed tool calls, and toolset), format 22 `note` on `run.forked` (section
+Projection). The reader normalizes legacy pause events to `run.stopped` and
 `run.continued` and maps the legacy restart-recovery outcome `paused` to `stopped`, without
 rewriting files. Legacy
 actor stops from the old run stop keep their recorded meaning; replay never revives those actors
 or runs cleanup again. A line of an older format never carries the respective addition and
-therefore stays readable; a format after 21 is rejected. The encoding has been unchanged since
+therefore stays readable; a format after 22 is rejected. The encoding has been unchanged since
 4; the number increases as soon as an older version would reject newly written lines, so that it
 fails at the first such line with the format version instead of at a semantic contradiction. Every
 run is first completely checked and projected before its events, identifiers, and states are taken
@@ -1868,6 +1872,35 @@ registers with the target, namely as the user who owns the run (without an owner
 Running processes, language server sessions, and browsers do not move along; they are created anew
 at the next tool call.
 
+## Copying a run on the same server
+
+`RunManagement.copy(runId, { commandId, note, pluginStates })` copies an idle run under a new
+identifier and returns it. It is a service for plugins without a method of its own; the plugin that
+offers a copy checks who may copy and decides what differs. The only user is the continuation of a
+server run on a workstation (`plugins.md`, Workspace, sandbox tools, and processes).
+
+`Orchestration.forkRun` writes the inherited history and then one command `run.fork` with
+`run.forked` including the note, the given run-scoped plugin states in place of the inherited ones,
+and, for a shared run, `run.sharing-changed` back to unshared. Journal listeners hear only of this
+command, so nothing reacts to the inherited history again. The system prompt and the tools follow
+the new states, because both are composed for each turn.
+
+Of the run's storage, the copy takes what the history refers to: `attachments/` with the full
+oversized tool results, the document store, and the title. The run's folders on the server,
+background commands, services, language server sessions, browsers, and every other plugin storage
+stay with the original. The copy is refused with a reason
+
+- while an actor or the session works or an input waits (`run-copy-running`),
+- for an open action, an actor with a program, a running script, or an active external agent
+  (`run-copy-unsupported`), because those depend on storage or sessions that do not come along,
+- if the run changed while its storage was copied (`run-copy-changed`),
+- for the global coordinator (`global-chat-protected`).
+
+Copies of one run run one after another. The storage is copied first and the journal is written
+last; if a step fails, including opening the workspace of the copy, run and storage of the copy are
+removed again. A repeated command ID returns the copy it created, also when the original has moved
+on since; with another source or other plugin states it is refused with `command-id-collision`.
+
 ## Open limits
 
 1. External tool effects and the RAgents journal do not form an atomic transaction. Restart
@@ -1906,3 +1939,6 @@ at the next tool call.
     server rejected for a malformed tool call. A server that reports this otherwise ends the turn
     with its error or goes through the provider retry, and a server that silently drops a broken
     call cannot be told apart from a response without it.
+11. If the server process dies between copying the storage of a run and writing the journal of the
+    copy, the copied storage stays behind without a run. No run refers to it, and the repeated
+    command creates a complete copy under another identifier.

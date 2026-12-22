@@ -26,6 +26,7 @@ import { WorkspaceModalContext } from "../ui/dialog";
 import { SettingsModal } from "../SettingsModal";
 import { Alert, Button, HeaderLabel, RunStateIcon, StartupNotice, StopButton, type StartupNoticeState } from "../ui";
 import type { RunPanelLocation } from "./run-panel-location";
+import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
 import { RunSwitcher } from "./RunSwitcher";
 import { RunPanelActions } from "./RunPanelActions";
 import { SERVER_SHARING } from "./RunShareButton";
@@ -98,6 +99,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
   const [statusContainer, setStatusContainer] = useState<HTMLElement | null>(null);
   const [menuContainer, setMenuContainer] = useState<HTMLElement | null>(null);
   const [runTitle, setRunTitle] = useState<string>();
+  const [workstation, setWorkstation] = useState<RunPanelWorkstation>();
   const [focusRunId, setFocusRunId] = useState(initialRunId);
   const settleAutoFocus = useCallback(() => setFocusRunId((pending) => pending === runId ? undefined : pending), [runId]);
   const [runStartOptions, setRunStartOptions] = useState<Readonly<Record<string, unknown>>>();
@@ -205,6 +207,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
   }, [draft, focusRunId, settingsOpen, settleAutoFocus]);
 
   useEffect(() => host.onCommand((message) => {
+    if (message.type === "workstation") setWorkstation(message.workstation ?? undefined);
     if (message.type === "selectRun" || message.type === "showPage") {
       const selectedRun = message.type === "selectRun" ? message.runId ?? undefined : undefined;
       setFocusRunId(selectedRun);
@@ -255,6 +258,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
   const runs = useMemo(() => readRuns ? sessions.map(connectionRunOf) : [], [readRuns, sessions]);
   const listed = sessions.find((entry) => entry.id === runId);
   const session = useRetainedSession(sessions, runId);
+  const ownsRun = session !== undefined && session.ownerLabel === access.user?.label;
   const shareableBeforeStart = access.enabled && access.user !== null && writeRuns && runId !== undefined && runId === freshRunId;
   const pendingSession = useMemo(() => runId === undefined ? undefined
     : { ...placeholderSession(runId, runTitle), ...(shareableBeforeStart ? { canShare: true as const } : {}) }, [runId, runTitle, shareableBeforeStart]);
@@ -355,10 +359,12 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
                 onLocationChange={setRunLocation}
                 statusContainer={statusContainer}
                 menuContainer={menuContainer}
+                onOpenRun={openPageRun}
                 onViewed={reportViewed}
                 registry={registry}
                 session={session ?? pendingSession!}
                 viewing={!draft && !settingsOpen && !helpOpen && !viewingPage}
+                workstation={ownsRun && canCreateFree ? workstation : undefined}
               />
             </main>
             {host.kind === "browser" && <footer aria-label="Run status bar" className={statusBarClass} ref={setStatusContainer} />}

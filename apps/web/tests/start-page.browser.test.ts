@@ -771,3 +771,41 @@ test("a narrow VS Code panel keeps more than five mini-app buttons direct and op
       ["notes", "board", "plan", "map", "log", "preview", "notes", "board", "plan", "map", "log", "preview"], "every direct button requests its editor tab");
   });
 });
+
+test("the VS Code panel offers to continue the owner's server run in the window's folder and opens the copy", browserOnly, async () => {
+  await withPage("view=panel&host=vscode&windows=1&owned=1", 520, async (page) => {
+    await templateTrigger(page).waitFor();
+    const entry = page.locator("[data-bar=entry]:visible").filter({ hasText: "Continue in this folder" });
+    const select = (runId: string) => page.evaluate((id) => {
+      window.startPageFixture.views.add(id);
+      window.startPageFixture.command({ type: "selectRun", runId: id });
+    }, runId);
+    const offer = (folders: string[] | null) => page.evaluate((offered) => window.startPageFixture.command({
+      type: "workstation", workstation: offered && { id: "laptop-01", label: "Notebook", folders: offered },
+    }), folders);
+    const input = page.locator("[data-chat=composer] textarea:visible");
+    await select("server-run");
+    await input.waitFor();
+    assert.equal(await entry.count(), 0, "Without a registered workstation there is no entry.");
+    await offer(["/home/user/project"]);
+    await entry.waitFor();
+    assert.match(await entry.textContent() ?? "", /project on Notebook/);
+    for (const other of ["fixed-run", "shared-run"]) {
+      await select(other);
+      await entry.waitFor({ state: "detached" });
+      await input.waitFor();
+      assert.equal(await entry.count(), 0, `${other} is not offered.`);
+      await select("server-run");
+      await entry.waitFor();
+    }
+    await offer(null);
+    await entry.waitFor({ state: "detached" });
+    await offer(["/home/user/project"]);
+    await entry.click();
+    await page.getByRole("button", { name: "Continue in a copy" }).click();
+    await page.waitForFunction(() => window.startPageFixture.notifications.some((message) => message.type === "runChanged" && message.runId === "copy"));
+    await entry.waitFor({ state: "detached" });
+    const requests = await page.evaluate(() => window.startPageFixture.calls.filter(({ id }) => id === "ragents.workspace.continueRun").map(({ params }) => params));
+    assert.deepEqual(requests.map(({ runId, client, path }) => ({ runId, client, path })), [{ runId: "server-run", client: "laptop-01", path: "/home/user/project" }]);
+  });
+});

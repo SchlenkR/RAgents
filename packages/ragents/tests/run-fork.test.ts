@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { DomainError } from "../src/runtime/domain-error.ts";
@@ -219,5 +222,48 @@ test("forking rejects a boundary with an open turn", () => {
     );
     const fork = runtime.forkRun({ commandId: "fork-interrupted" }, source.id, source.revision);
     assert.equal(fork.turns.at(-1)?.status, "interrupted");
+    journal.close();
+});
+
+test("a copy records its note and replaced run states in the fork command, starts unshared and announces only that command", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "ragents-run-copy-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const services = testServices();
+    const journal = new Journal(directory, services);
+    const runtime = new Orchestration(journal, services);
+    let source = runtime.createRun(
+        { commandId: "create-source" },
+        { title: "Source", ownerHandle: "owner", ownerDisplayName: "Owner", ownerUserId: "alice" },
+    );
+    source = runtime.replacePluginState({ actorId: source.ownerId, commandId: "place" }, source.id,
+        { pluginId: "example.place", scope: { kind: "run" }, state: "server" });
+    source = runtime.replacePluginState({ actorId: source.ownerId, commandId: "color" }, source.id,
+        { pluginId: "example.color", scope: { kind: "run" }, state: "blue" });
+    source = runtime.shareRun({ actorId: source.ownerId, commandId: "share" }, source.id,
+        { sharing: { everyone: "read", users: [] }, changedBy: "alice" });
+    const heard: string[] = [];
+    journal.subscribe((events) => heard.push(...events.map((event) => event.type)));
+
+    const fork = runtime.forkRun({ commandId: "fork" }, source.id, source.revision, {
+        runId: "copy", note: "Works elsewhere.", pluginStates: [{ pluginId: "example.place", state: "laptop" }],
+    });
+
+    assert.equal(fork.id, "copy");
+    assert.deepEqual(heard, ["run.forked", "plugin.state-replaced", "run.sharing-changed"]);
+    assert.deepEqual(fork.pluginStates.map((entry) => [entry.pluginId, entry.state]).sort(), [["example.color", "blue"], ["example.place", "laptop"]]);
+    assert.deepEqual(runtime.state("copy").sharing, { everyone: null, users: [] });
+    assert.equal(runtime.state("copy").ownerUserId, "alice");
+    assert.deepEqual(runtime.state(source.id).sharing, { everyone: "read", users: [] });
+    assert.equal(runtime.view(source.id).pluginStates.find((entry) => entry.pluginId === "example.place")?.state, "server");
+    const forked = runtime.events("copy").find((event) => event.type === "run.forked");
+    assert.equal(forked?.payload.note, "Works elsewhere.");
+    assert.throws(
+        () => runtime.forkRun({ commandId: "fork-again" }, source.id, source.revision, { runId: "copy" }),
+        (error) => error instanceof DomainError && error.code === "run-exists",
+    );
+    assert.throws(
+        () => runtime.forkRun({ commandId: "fork" }, source.id, source.revision, { note: "Another note." }),
+        (error) => error instanceof DomainError && error.code === "command-id-collision",
+    );
     journal.close();
 });

@@ -4,8 +4,10 @@ import { existsSync, statSync } from "node:fs";
 import { chmod, mkdir, open, readFile, readdir, realpath, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Duplex } from "node:stream";
+import { isDeepStrictEqual } from "node:util";
 import type { ChatSessionLike, ChatSessionProvider, ListedSession, RunListScope } from "./chat-handler.js";
 import { canStartEntry, createAccessContext, DomainError, isRunId, notShared, unrestrictedAccess, type AccessContext, type HttpRouteContribution, type Journal, type JournalLoadFailure, type MethodContribution, type PluginHost, type RunSharing, type ServiceToken, type SessionStartedContext } from "@ragents/engine";
+import { KeyedSerialQueue } from "@ragents/engine/src/runtime/serial-queue";
 import { WORKSPACE_EXECUTOR_VERSION } from "@ragents/workspace-executor";
 import { excludeProcessEnvironment } from "@ragents/workspace-executor/src/safe-environment.ts";
 import { assertRunOperable, assertRunRights, assertRunWorkspaceAccess, runIdInPath, runListScope, runReachable, sharingUnavailable, type GlobalRunPolicy, type RunAccessPolicy } from "./api/rights.js";
@@ -32,6 +34,7 @@ import {
   type RunTransferManifest,
   type RunTransferPlaces,
 } from "./run-transfer.js";
+import { assertRunCopyable, copyRunStorage, removeRunStorage } from "./run-copy.js";
 import type { StartOptionState } from "./plugin-support/start-options-contract.js";
 import { ALIAS_PROVIDER, validatedModelAliases } from "./plugin-support/model-aliases.js";
 import { configuredModelProviders, modelProviderRegistration } from "./plugin-support/model-providers.js";
@@ -43,7 +46,8 @@ import { actorProgramsToken } from "./plugin-support/actor-programs/service.js";
 import { productRuntimeToken } from "./ragents/product-runtime.js";
 import { runOwnerOf, runOwnerOnly, runSharingOf } from "./ragents/run-owner.js";
 import { RunChatSession } from "./ragents/session.js";
-import { globalChatToken, globalRunPolicyOf, type ManagedRunStart, type RunManagement } from "./ragents/global-chat.js";
+import { documentStoreToken } from "./ragents/document-store.js";
+import { globalChatToken, globalRunPolicyOf, type ManagedRunCopy, type ManagedRunStart, type RunManagement } from "./ragents/global-chat.js";
 import { workspaceRuntimeToken, type SessionWorkspace, type WorkspaceTransfer } from "./ragents/workspace-runtime.js";
 import { settingsResponse, skillDetailResponse, type SettingsResponse, type SettingsSkillDetail } from "./settings.js";
 import { createTitleCompactor } from "./title-compactor.js";
@@ -102,6 +106,7 @@ export class RunSessionProvider implements ChatSessionProvider {
   private readonly globalResets = new Map<string, Promise<void>>();
   private readonly globalResetsRequested = new Set<string>();
   private transferring = false;
+  private readonly copies = new KeyedSerialQueue();
   /** The address at which this server offers its API; none without HTTP (stdio only). */
   private readonly apiBaseUrl: string | undefined;
 
@@ -422,6 +427,7 @@ export class RunSessionProvider implements ChatSessionProvider {
         return this.requireEngine().runtime.publicEvents(runId);
       },
       create: (start, signal) => this.createManagedRun(start, signal),
+      copy: (runId, copy) => this.copies.run(runId, () => this.copyRun(runId, copy)),
       globalSpace: async (access, signal) => {
         const policy = this.plugins.optionalService(globalChatToken);
         if (!policy) throw new DomainError("global-space-unavailable", "This profile has no global space.", 404);
@@ -487,6 +493,55 @@ export class RunSessionProvider implements ChatSessionProvider {
       await session.sendAndWait(start.message, user, signal, start.agent);
     }
     return id;
+  }
+
+  private async copyRun(id: string, { commandId, note, pluginStates }: ManagedRunCopy): Promise<string> {
+    const engine = this.requireEngine();
+    this.ensureUsable(id);
+    if (this.plugins.optionalService(globalChatToken)?.isCoordinator(id)) {
+      throw new DomainError("global-chat-protected", "The global coordinator cannot be copied.", 409);
+    }
+    const existing = engine.journal.findCommandRun(commandId);
+    if (existing !== null) {
+      this.assertSameCopy(existing, id, commandId, pluginStates);
+      return existing;
+    }
+    const assertCopyable = (): void => {
+      this.ensureUsable(id);
+      assertRunCopyable({
+        runId: id,
+        state: engine.runtime.state(id),
+        isRunning: (actorId) => engine.scheduler.isRunning(id, actorId),
+        sessionRunning: this.sessions.get(id)?.running ?? false,
+      });
+    };
+    assertCopyable();
+    const { revision } = engine.runtime.state(id);
+    const documents = this.plugins.optionalService(documentStoreToken);
+    const copyId = randomUUID();
+    try {
+      await copyRunStorage(id, copyId, documents);
+      assertCopyable();
+      if (engine.runtime.state(id).revision !== revision) throw new DomainError("run-copy-changed", "The run changed during the copy. Try again.", 409);
+      engine.runtime.forkRun({ commandId }, id, revision, { runId: copyId, note, pluginStates });
+      await this.sessionWorkspace(copyId, () => undefined);
+    } catch (error) {
+      if (engine.journal.hasRun(copyId)) await this.beginDelete(copyId).done;
+      await removeRunStorage(copyId, documents);
+      throw error;
+    }
+    this.openSession(copyId);
+    this.notifyList();
+    return copyId;
+  }
+
+  private assertSameCopy(copyId: string, sourceRunId: string, commandId: string, pluginStates: ManagedRunCopy["pluginStates"]): void {
+    const { journal } = this.requireEngine();
+    const changed = journal.load(copyId).flatMap((event) => event.commandId === commandId && event.type === "plugin.state-replaced"
+      ? [{ pluginId: event.payload.pluginId, state: event.payload.state }] : []);
+    if (journal.commandFor(copyId, commandId)?.type === "run.fork"
+      && journal.select(copyId, (state) => state.forkedFrom?.runId) === sourceRunId && isDeepStrictEqual(changed, pluginStates)) return;
+    throw new DomainError("command-id-collision", `Command ID ${commandId} was already used for another command.`, 409);
   }
 
   engineMethods(): readonly MethodContribution[] {

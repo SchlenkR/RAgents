@@ -115,7 +115,7 @@ export const workspaceMetadataFrom = (value: unknown): WorkspaceSessionMetadata 
     || !Array.isArray(raw.folders)) {
     return undefined;
   }
-  return { binding: raw.binding, summary: raw.summary, folders: raw.folders as RunFolderInfo[] };
+  return { binding: raw.binding, summary: raw.summary, folders: raw.folders as RunFolderInfo[], continuable: raw.continuable === true };
 };
 
 const parse = (option: StartOptionControlContext["option"]) => {

@@ -9,7 +9,7 @@
     "ragents.runs.revoke": "147a52bf24d23f38439265e751a953f66ed03f412167f6be2986fdcaca1ce8b2",
     "ragents.runs": "01725d466922dd53dc1a36392f4206e741571caae0c851e6eb495417339b6668",
     "ragents.run": "229556caa73a6d99292ee8849d99df89d56cd7ed644095c1d97bac17291f97b0",
-    "ragents.runs.events": "0f5583046c4a695de8b9f73fc98ccc7d761d87160703d6467d17e93f714e4428",
+    "ragents.runs.events": "f18fd73725106f9e8353bee4c0b3d22ab8294e1738b259828a28475cd9822e39",
     "ragents.profile.describe": "7001d8acbd71ad00f563179c5d8261c4a53e167642fb77c35b74e26df56c9963",
     "ragents.processes.tunnel": "ab163e605f58bb485705df86a9bf63cf652834ce470cb0ee24b19bc1593ef80d",
     "ragents.workspace.clients.list": "6503d1f3f415b672bc9febf8e58c58ad5e4efaf031a904da5db6c29da52ad1c7",
@@ -19,7 +19,7 @@
     "ragents.workspace.client.execute": "0c703fdd396e18d3a3ee6c6d05825488008a286230947783867953f67406e2c4"
   },
   "files": {
-    "packages/ui/src/run-panel/host-contract.ts": "56686c2b8efdf8c83931258b88c962764e5c6c641b29554dd88136a36f3360d0",
+    "packages/ui/src/run-panel/host-contract.ts": "6f363d41638bc5de053e94cd8ad0957aa1a1efc4fa26c8649e9754fbb1103c7d",
     "packages/ragents/src/rpc/protocol.ts": "82bbcb8181a2f90708dc607922fef4a9d472cd82d6dede09324df778773699a6",
     "apps/server/src/rpc/http-transport.ts": "bb49490ba9e731f13ce8ce57cc3f83fde8f9cae371dda140c859129d480c8544",
     "apps/server/src/access-session.ts": "2b0eabe506d84b50929951c7ffd83a11b018707745139bbb9925bbf2c913fedf",

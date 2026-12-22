@@ -176,6 +176,12 @@ test("host messages are validated before they cross the bridge", () => {
   assert.equal(isRunPanelHostMessage({ type: "openPage", title: "Test bench" }), false);
   assert.equal(isRunPanelHostMessage({ type: "evil" }), false);
   assert.equal(isHostRunPanelMessage({ type: "theme", theme: "blue" }), false);
+  const workstation = { id: "vscode-1", label: "Notebook", folders: ["/home/user/project"] };
+  assert.equal(isHostRunPanelMessage({ type: "workstation", workstation }), true);
+  assert.equal(isHostRunPanelMessage({ type: "workstation", workstation: null }), true);
+  assert.equal(isHostRunPanelMessage({ type: "workstation" }), false);
+  assert.equal(isHostRunPanelMessage({ type: "workstation", workstation: { ...workstation, folders: [] } }), false);
+  assert.equal(isHostRunPanelMessage({ type: "workstation", workstation: { ...workstation, id: "" } }), false);
 });
 
 test("the panel and the host exchange the scheme and looks in checked messages", () => {

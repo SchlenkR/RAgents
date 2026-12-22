@@ -64,24 +64,27 @@ const assertRunId = (runId: string): string => {
   return runId;
 };
 
-/** The export needs an idle run: otherwise the archive would be a snapshot in the middle of a turn. */
-export const assertRunStopped = (options: {
+export interface RunActivityOptions {
   runId: string;
   state: RunState;
   isRunning: (actorId: string) => boolean;
   sessionRunning: boolean;
-}): void => {
+}
+
+/** Archive and copy need an idle run: otherwise they would be a snapshot in the middle of a turn. */
+export const assertRunStopped = (options: RunActivityOptions, before: "move" | "copy" = "move"): void => {
   const { runId, state } = options;
+  const code = before === "move" ? "run-transfer-running" : "run-copy-running";
   const working = [...state.actors.values()].find((actor) => actor.kind !== "human"
     && (actor.lifecycle.kind === "running" || options.isRunning(actor.id)));
-  if (working) throw new DomainError("run-transfer-running", `The run ${runId} is working right now (@${addressOf(working)}); stop it before the move.`, 409);
+  if (working) throw new DomainError(code, `The run ${runId} is working right now (@${addressOf(working)}); stop it before the ${before}.`, 409);
   const pending = [...state.inputs.values()].find(isPendingActorInput);
   if (pending) {
     const holder = state.actors.get(pending.actorId);
     const target = holder ? addressOf(holder) : pending.actorId;
-    throw new DomainError("run-transfer-running", `The run ${runId} has a pending input for @${target}; wait for it or stop the run.`, 409);
+    throw new DomainError(code, `The run ${runId} has a pending input for @${target}; wait for it or stop the run.`, 409);
   }
-  if (options.sessionRunning) throw new DomainError("run-transfer-running", `The run ${runId} is working right now; stop it before the move.`, 409);
+  if (options.sessionRunning) throw new DomainError(code, `The run ${runId} is working right now; stop it before the ${before}.`, 409);
 };
 
 /** A run bound to a project folder of the source needs a replacement folder on the target. */

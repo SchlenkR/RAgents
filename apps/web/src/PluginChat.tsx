@@ -41,6 +41,7 @@ import { DockToolsContext, DockWorkspace, type DockPanelDrag, type DockPanelOpen
 import { activeDockTool, transitionDockSide, workspaceTabPanelId } from "./run-panel/dock-state";
 import { useDockStorage } from "./run-panel/dock-storage";
 import { useRunPanelHost } from "./run-panel/host";
+import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
 import { RunPanelMenu } from "./run-panel/RunPanelMenu";
 import { RunPanelWorkspace } from "./run-panel/RunPanelWorkspace";
 import { activeWorkspaceTab, saveRunPanelWorkspaceState, useRunPanelWorkspaceState } from "./run-panel/workspace-state";
@@ -90,9 +91,11 @@ interface PluginChatProps {
   onStarted?: () => void;
   onLocationChange?: (location: ChatRunLocation) => void;
   onViewed?: (runId: string, revision: number) => void;
+  onOpenRun?: (runId: string) => void;
   viewing?: boolean;
   registry: PluginRegistry;
   session: SessionInfo;
+  workstation?: RunPanelWorkstation;
 }
 
 interface ChatWorkspaceProps {
@@ -118,7 +121,7 @@ interface ChatWorkspaceProps {
   tabs: readonly WorkspaceTabContribution[];
 }
 
-export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusChatSettled, layout = "panel", headerContainer, toolbarContainer, statusContainer, menuContainer, initialStartOptions, onStarted, onLocationChange, onViewed, viewing = false, registry, session, startDialog }: PluginChatProps) {
+export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusChatSettled, layout = "panel", headerContainer, toolbarContainer, statusContainer, menuContainer, initialStartOptions, onStarted, onLocationChange, onViewed, onOpenRun, viewing = false, registry, session, startDialog, workstation }: PluginChatProps) {
   const access = useAccess();
   const host = useRunPanelHost();
   const startOnly = startDialog !== undefined;
@@ -181,7 +184,8 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     send,
     session,
     start,
-  }), [connected, pluginEvents, messages, suggestions, runStore.view, actorConversations, runStore.error, running, startup, send, session, start]);
+    workstation,
+  }), [connected, pluginEvents, messages, suggestions, runStore.view, actorConversations, runStore.error, running, startup, send, session, start, workstation]);
 
   const registeredTabs = useMemo(() => registry.registeredTabs(sessionContext, access).filter((tab) => !tab.hosts || tab.hosts.includes(host.kind)), [access, host.kind, registry, sessionContext]);
   const availableTabs = useMemo(() => registry.availableTabs(sessionContext, access).filter((tab) => !tab.hosts || tab.hosts.includes(host.kind)), [access, host.kind, registry, sessionContext]);
@@ -211,7 +215,8 @@ export const PluginChat = memo(function PluginChat({ autoFocusChat, onAutoFocusC
     openTab,
     revealEntity,
     selectionFor,
-  }), [activeTabId, openTab, revealEntity, selectionFor]);
+    openRun: onOpenRun,
+  }), [activeTabId, openTab, revealEntity, selectionFor, onOpenRun]);
 
   useEffect(() => {
     const targets: Array<{ callId: string; tabId: string }> = [];

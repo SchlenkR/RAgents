@@ -1449,6 +1449,16 @@ notification shows the current step. A refused registration leaves an error mess
 such as "Workstation not registered:" followed by the reason. A folder refused when the run opens
 shows "The run cannot start as prepared:" in chat and sends no message.
 
+A run you started in the browser works in its own folder on the server, and its agent cannot reach
+your project. Open that run in VS Code with the project folder open, and the bar above the chat input
+shows "Continue in this folder" with the folder and your workstation. Open the entry, choose a folder
+if several are open, and click "Continue in a copy". The copy opens with the whole conversation and
+works in that folder; the original stays unchanged on the server. A message in the copy says what
+changed, and the agent reads it with your next message. Attachments and documents come along; files in
+the original's server folder, running commands and access permissions do not. The entry appears only
+for your own runs without a template that fixes the workspace. It waits while the run is working. A
+run with an open question, a running script, an app or an external agent is refused with the reason.
+
 Until content appears, the panel shows startup progress. A startup or setup error stays in the
 same place while chat remains usable; an empty chat without a template has no loading state. If a
 run cannot be started, the panel explains why and offers "Back to home". New and existing runs focus the

@@ -5,6 +5,7 @@ import { fileRootsOf } from "./file-roots";
 import { WorkspaceBindingBadge, WorkspaceBindingControl, WorkspaceMetadata } from "./WorkspaceBinding";
 import { AccessBadge, AccessControl } from "./AccessOption";
 import { AccessRequestView } from "./AccessRequest";
+import { continueRunEntry } from "./ContinueRun";
 import { WorkspaceGrants } from "./WorkspaceGrants";
 
 export const WORKSPACE_FILES_TAB_ID = "ragents.workspace.files";
@@ -22,6 +23,7 @@ export const webPlugin: WebPlugin = {
   id: WORKSPACE_PLUGIN_ID,
   needsRunView: true,
   actionViews: [{ owner: WORKSPACE_PLUGIN_ID, View: AccessRequestView }],
+  inputBarEntries: [{ id: "ragents.workspace.continue", order: 200, entry: continueRunEntry }],
   sessionHeaders: [{ id: WORKSPACE_GRANTS_STATE_ID, order: 95, Header: WorkspaceGrants }],
   workspaceTabs: [{
     id: WORKSPACE_FILES_TAB_ID,

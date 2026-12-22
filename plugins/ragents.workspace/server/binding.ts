@@ -13,6 +13,7 @@ import {
   isWorkspaceBinding,
   storedWorkspaceBinding,
   WORKSPACE_BINDING_OPTION_ID,
+  WORKSPACE_FIXED_STATE_ID,
   workspaceBindingSummary,
   withCurrentLabel,
   type ExistingWorkspaceFolder,
@@ -124,8 +125,14 @@ export const currentBindingOf = (registry: WorkspaceClientRegistry, state: Works
   return binding.machine === "server" ? binding : withCurrentLabel(binding, registry.info(workspaceOwnerOf(state), binding.machine.client)?.label);
 };
 
-export const sessionMetadataOf = (binding: WorkspaceBinding, contribution: WorkspaceResolver | undefined, folders: readonly RunFolderInfo[]): WorkspaceSessionMetadata =>
-  ({ binding, summary: workspaceBindingSummary(binding, freshLabels(contribution)), folders });
+/** A run in its new folder on the server, unless its template fixes the workspace. */
+export const isContinuable = (state: WorkspaceRunState | null): boolean => {
+  const { machine, folder } = bindingOf(state);
+  return state !== null && machine === "server" && folder === "fresh" && storedStartOption(state, WORKSPACE_FIXED_STATE_ID) === undefined;
+};
+
+export const sessionMetadataOf = (binding: WorkspaceBinding, contribution: WorkspaceResolver | undefined, folders: readonly RunFolderInfo[], continuable: boolean): WorkspaceSessionMetadata =>
+  ({ binding, summary: workspaceBindingSummary(binding, freshLabels(contribution)), folders, continuable });
 
 /** The run list names the workspace unless the run works in the new folder on the server. */
 export const workspaceListDetail = ({ binding, summary }: WorkspaceSessionMetadata): RunListDetail | undefined =>

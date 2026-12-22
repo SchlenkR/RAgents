@@ -280,7 +280,7 @@ test("a skill template that fixes the model starts its run through the chat HTTP
       { pluginId: modelStartOptionId, state: { model: "other-first", thinking: "high" } },
     ]);
     assert.equal(fixture.journal.stateOf(runId)?.ownerUserId, "operator");
-    assert.deepEqual(fixture.starts, [{ id: entry.id, action: "skill" }]);
+    assert.deepEqual(fixture.starts, [{ id: entry.id, action: "skill", fixedStartOptions: ["ragents.model"] }]);
   } finally {
     fixture.journal.close();
   }

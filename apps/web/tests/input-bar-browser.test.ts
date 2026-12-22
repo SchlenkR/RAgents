@@ -3,7 +3,7 @@ import test, { type TestContext } from "node:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { chromium, type Browser, type Locator, type Page } from "playwright-core";
+import { chromium, webkit, type Browser, type Locator, type Page } from "playwright-core";
 import { tailwindPlugin } from "./tailwind-plugin";
 import type {} from "./input-bar-fixture";
 
@@ -19,17 +19,18 @@ const buildFixture = async (): Promise<string> => {
     define: { "process.env.NODE_ENV": '"production"' },
     plugins: [
       { name: "input-bar-rpc", setup(builder) {
-        builder.onLoad({ filter: /\/src\/rpc\.ts$/ }, () => ({ contents: "export const rpc = { call: async (contract, input) => { if (contract.id !== 'ragents.chat.contextUsage') window.barFixture.calls.push([contract.id, input]); return null; }, subscribe: () => () => {} };" }));
+        builder.onLoad({ filter: /\/src\/rpc\.ts$/ }, () => ({ contents: "export const rpc = { call: async (contract, input) => { if (contract.id !== 'ragents.chat.contextUsage') window.barFixture.calls.push([contract.id, input]); const answer = window.barFixture.answers[contract.id]?.shift(); if (typeof answer === 'string') throw new Error(answer); return answer ?? null; }, subscribe: () => () => {} };" }));
       } },
-      tailwindPlugin([`${root}apps/web/src`, `${root}plugins/ragents.orchestration/web`, `${root}plugins/ragents.ask/web`, `${root}plugins/ragents.todo/web`]),
+      tailwindPlugin([`${root}apps/web/src`, `${root}plugins/ragents.orchestration/web`, `${root}plugins/ragents.ask/web`, `${root}plugins/ragents.todo/web`, `${root}plugins/ragents.workspace/web`]),
     ], logLevel: "silent",
   });
   await writeFile(`${directory}/index.html`, '<!doctype html><html><head><link rel="stylesheet" href="fixture.css"><style>html,body{height:100%;margin:0}#root{height:calc(100% - 40px);display:flex}#outside{height:40px}</style></head><body><button id="outside">Outside</button><div id="root"></div><script src="fixture.js"></script></body></html>');
   return `file://${directory}/index.html`;
 };
 
-const launch = async (context: TestContext): Promise<Browser> => {
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" });
+const launch = async (context: TestContext, engine: "chromium" | "webkit" = "chromium"): Promise<Browser> => {
+  const browser = await (engine === "webkit" ? webkit.launch({ headless: true })
+    : chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" }));
   context.after(() => browser.close());
   return browser;
 };
@@ -273,4 +274,85 @@ test("the primary chat dismisses a waiting question through the X of its entry",
   await bar.getByRole("button", { name: "Dismiss" }).click();
   assert.deepEqual(await calls(page), [["dismiss", { actionId: "review-window" }]]);
   assert.deepEqual(errors, []);
+});
+
+test("the owner continues the run in a folder of the window: one folder is named, several are chosen, an error stays and a retry repeats the command", browserOnly, async (context) => {
+  const url = await buildFixture();
+  const single = "/home/user/projects/invoice-service";
+  const folders = [single, "/home/user/projects/customer-portal-frontend/packages/accounting", "/home/user/projects/shared"];
+  const screenshots = process.env.RAGENTS_SCREENSHOT_DIR;
+  const method = "ragents.workspace.continueRun";
+  for (const engine of ["chromium", "webkit"] as const) {
+    const browser = await launch(context, engine);
+    for (const width of [360, 760]) {
+      const scene = async (query: string) => {
+        const { page, errors } = await open(browser, `${url}?scene=chat&status=approved&${query}`, { width, height: 640 });
+        const bar = page.locator("section[aria-label=Chat] [data-chat=bar]:visible");
+        await bar.locator("[data-bar=entry]").first().waitFor();
+        const shoot = async (name: string) => {
+          if (!screenshots) return;
+          for (const theme of ["dark", "light"]) {
+            await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+            await page.waitForTimeout(400);
+            await page.screenshot({ path: `${screenshots}/${engine}-${width}-${name}-${theme}.png` });
+          }
+        };
+        const label = "Continue in this folder";
+        const entry = bar.locator("[data-bar=entry]").filter({ hasText: label });
+        await shoot(`closed-${!query.startsWith("idle") ? "working" : query.includes(",") ? "several" : "one"}`);
+        if (!await entry.count()) await bar.locator("[data-bar=more]").click();
+        await (await entry.count() ? entry : bar.locator("[data-bar=list-entry]").filter({ hasText: label })).click();
+        const confirm = bar.getByRole("button", { name: "Continue in a copy" });
+        await confirm.waitFor();
+        const contained = () => bar.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          return [...element.querySelectorAll("[data-bar=panel]:not([hidden]) :not([aria-hidden=true])")].filter((child) => {
+            const box = child.getBoundingClientRect();
+            return box.width > 0 && (box.left < bounds.left - 1 || box.right > bounds.right + 1);
+          }).map((child) => child.outerHTML.slice(0, 200));
+        });
+        assert.deepEqual(await contained(), [], `The content stays inside the bar at ${width} px in ${engine}.`);
+        return { page, errors, bar, confirm, shoot };
+      };
+
+      const one = await scene(`idle=1&folders=${single}`);
+      await one.bar.getByText(single, { exact: true }).waitFor();
+      assert.equal(await one.bar.getByRole("combobox").count(), 0, "One folder needs no choice.");
+      await one.shoot("one-folder");
+      await one.page.evaluate(([id]) => { window.barFixture.answers[id] = ["The workstation Notebook is not connected.", { runId: "copy" }]; }, [method] as const);
+      await one.confirm.click();
+      await one.bar.getByRole("alert").getByText("The workstation Notebook is not connected.").waitFor();
+      await one.shoot("error");
+      await one.confirm.click();
+      await one.page.waitForFunction(() => window.barFixture.calls.some(([name]) => name === "open"));
+      const requests = await calls(one.page) as Array<[string, Record<string, unknown>]>;
+      assert.deepEqual(requests.map(([name]) => name), [method, method, "open"]);
+      assert.deepEqual(requests[0][1], { runId: "bar", commandId: requests[0][1].commandId, client: "vscode-1", path: single });
+      assert.deepEqual(requests[1][1], requests[0][1], "The retry repeats the same command.");
+      assert.deepEqual(requests[2][1], { runId: "copy" });
+      assert.deepEqual(one.errors, []);
+
+      const several = await scene(`idle=1&folders=${folders.join(",")}`);
+      await several.shoot("several-folders");
+      await several.bar.getByRole("combobox", { name: "Folder" }).click();
+      const option = several.page.getByRole("option", { name: folders[1] });
+      await option.waitFor();
+      assert.ok(await option.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), "A long path wraps instead of losing its end.");
+      await several.shoot("choice");
+      await option.click();
+      await several.bar.getByText(folders[1], { exact: true }).waitFor();
+      await several.page.evaluate(([id]) => { window.barFixture.answers[id] = [{ runId: "copy" }]; }, [method] as const);
+      await several.confirm.click();
+      await several.page.waitForFunction(() => window.barFixture.calls.length > 1);
+      assert.equal((await calls(several.page) as Array<[string, Record<string, unknown>]>)[0][1].path, folders[1]);
+      assert.deepEqual(several.errors, []);
+
+      const busy = await scene(`folders=${single}`);
+      assert.equal(await busy.confirm.isDisabled(), true);
+      await busy.bar.getByText("The run is working. Wait until it is idle or stop it.").waitFor();
+      await busy.shoot("working");
+      assert.deepEqual(busy.errors, []);
+      await Promise.all([one, several, busy].map(({ page }) => page.close()));
+    }
+  }
 });

@@ -430,7 +430,8 @@ export class Journal {
         return [...committed];
     }
 
-    adopt(records: readonly CommandRecord[]) {
+    /** Listeners hear of the records from publishFrom on; an inherited history before it is not news to them. */
+    adopt(records: readonly CommandRecord[], publishFrom = 0) {
         if (this.#closed)
             throw new Error("The journal is closed.");
 
@@ -451,6 +452,7 @@ export class Journal {
         if (first && !adoptedRun)
             throw new Error(`Run ${first.runId} was not projected before adoption.`);
 
+        const published = adopted.slice(publishFrom).flatMap((record) => record.events);
         let committed = false;
 
         try {
@@ -462,12 +464,12 @@ export class Journal {
             });
         } catch (error) {
             if (committed)
-                this.#publish(adopted.flatMap((record) => record.events));
+                this.#publish(published);
 
             throw error;
         }
 
-        this.#publish(adopted.flatMap((record) => record.events));
+        this.#publish(published);
     }
 
     #preflightRecords(records: readonly CommandRecord[]) {

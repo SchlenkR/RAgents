@@ -44,12 +44,23 @@ export type ManagedRunStart = {
     owner: string;
   });
 
+export interface ManagedRunCopy {
+  /** Repeating it returns the same copy; with another source or other plugin states it is refused. */
+  commandId: string;
+  /** What is different in the copy, for the chat and for every agent that reads on. */
+  note: string;
+  /** Run states of the copy in place of the inherited ones. */
+  pluginStates: readonly { pluginId: string; state: JsonValue }[];
+}
+
 export interface RunManagement {
   /** With an access, the run list as its interface shows it, newest first; without one it is the server's list. */
   list: (access?: AccessContext) => Promise<ListedSession[]>;
   view: (runId: string) => RunView;
   events: (runId: string) => readonly JournalEvent[];
   create: (start: ManagedRunStart, signal?: AbortSignal) => Promise<string>;
+  /** Copies an idle run with its history, attachments and file store and returns the copy's id; what cannot be copied refuses it. */
+  copy: (runId: string, copy: ManagedRunCopy) => Promise<string>;
   globalSpace: (access: AccessContext, signal?: AbortSignal) => Promise<string>;
   /** A message operates the run; the host checks the same access for it as for the chat. */
   send: (runId: string, message: string, access: AccessContext, signal?: AbortSignal) => Promise<void>;

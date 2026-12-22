@@ -408,9 +408,10 @@ const payloadOf = (type: EventType, value: unknown, path: string) => {
         }
 
         case "run.forked": {
-            const payload = exactObject(value, path, ["sourceRunId", "sourceSequence"]);
+            const payload = exactObject(value, path, ["sourceRunId", "sourceSequence"], ["note"]);
             runIdOf(payload.sourceRunId, `${path}.sourceRunId`);
             positiveIntegerOf(payload.sourceSequence, `${path}.sourceSequence`);
+            if (payload.note !== undefined) nonEmptyStringOf(payload.note, `${path}.note`);
             return;
         }
 
