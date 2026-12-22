@@ -2721,7 +2721,8 @@ The host retains the chat's text size, portal target and positioning.
 The host uses quassel's default assistant layout and card composer. The composer keeps quassel's
 corners (`--qsl-input-card-radius`, `--qsl-input-control-radius`); the host sets no radius on it and
 only scopes `--spacing-control-sm` and `--radius` inside the control row, so its switches and pickers
-match the 26 pixel controls. The bar above the composer reads its text at 0.93 of the chat text
+match the 26 pixel controls. A card below 440 pixels moves the right group, with the send button at its
+end, to a second line when the controls do not fit on one. The bar above the composer reads its text at 0.93 of the chat text
 through `--qsl-small-scale`. Consecutive assistant
 text parts with no visible step between them share one timestamp and one set of copy actions.
 Each part retains its own text cursor. Pill composition,
@@ -2776,7 +2777,7 @@ placement in regular and compact views.
 - A system line without `tone` is neutral. Producers set `tone: "error"` for session errors,
   marked runtime failures, error stops, failed interruptions and unavailable restart recovery. A failed
   turn already has its runtime output. The projection emits no duplicate line at turn end.
-  The server supplies `systemKind` for stops, continuations and triggers. The chat reducer
+  The server supplies `systemKind` for stops, continuations, triggers and the note of a copy. The chat reducer
   preserves this field for `renderSystemIcon`. Other symbols come from Quassel. Neither
   replay nor the UI infers severity or symbols from the message text.
 - `codeBlockOptions` controls wrapping, maximum height, and an optional copy button for

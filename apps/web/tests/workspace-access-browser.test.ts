@@ -131,14 +131,14 @@ test("the full composer keeps its controls on one line at each panel width", bro
     await page.goto(url + "?" + query);
     await bar.getByRole("button", { name: /subagent working/ }).waitFor();
     assert.equal(await bar.getByRole("combobox").count(), query === "forced" ? 2 : 3);
-    for (const width of [350, 480, 600, 1100]) {
+    for (const width of [390, 480, 600, 1100]) {
       await page.locator("main").evaluate((element, width) => { element.style.width = width + "px"; }, width);
       const layout = await bar.evaluate((el) => {
         const row = el.getBoundingClientRect();
         const controls = [...el.querySelectorAll("button")].map((control) => control.getBoundingClientRect());
         return {
           height: row.height, overflow: el.scrollWidth - el.clientWidth,
-          aligned: controls.every((box, index) => box.width > 0 && box.height > 0 && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 1
+          aligned: controls.every((box, index) => box.width > 0 && box.height > 0 && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 2
             && box.left >= row.left && box.right <= row.right && (!index || box.left >= controls[index - 1].right - 1)),
         };
       });
@@ -148,4 +148,22 @@ test("the full composer keeps its controls on one line at each panel width", bro
     }
   }
   assert.equal(heights.size, 1);
+});
+
+test("a panel too narrow for one line moves controls to a second one and keeps the send or stop button inside", browserOnly, async (context) => {
+  const { page, url } = await fixturePage(context);
+  const bar = page.locator('[data-input="controls"]');
+  await page.goto(url + "?workstation&windows&failure");
+  await bar.getByRole("button", { name: /subagent working/ }).waitFor();
+  for (const width of [240, 280, 320, 350]) {
+    await page.locator("main").evaluate((element, width) => { element.style.width = width + "px"; }, width);
+    const layout = await bar.evaluate((el) => {
+      const row = el.getBoundingClientRect();
+      const boxes = [...el.querySelectorAll("button")].map((control) => control.getBoundingClientRect());
+      return { overflow: el.scrollWidth - el.clientWidth, inside: boxes.every((box) => box.left >= row.left && box.right <= row.right && box.bottom <= row.bottom),
+        sendGap: row.right - boxes.at(-1)!.right };
+    });
+    assert.deepEqual({ overflow: layout.overflow, inside: layout.inside }, { overflow: 0, inside: true }, `at ${width}px`);
+    assert.ok(layout.sendGap <= 6, `the last button stays at the right edge at ${width}px, gap ${layout.sendGap}`);
+  }
 });

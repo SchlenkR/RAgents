@@ -49,6 +49,7 @@ export const accessibleChatEvent = (event: ChatEvent, access: AccessContext, plu
   if (event.kind === "thinking") return trace ? event : { kind: "thinking", delta: "", at: event.at };
   if (event.kind === "tool") return trace ? event : { kind: "tool", id: event.id, name: stepNameOf(event.name, access, plugins), arguments: "", at: event.at };
   if (event.kind === "tool-result") return trace ? event : { kind: "tool-result", id: event.id, result: "", isError: event.isError };
+  if (event.kind === "system" && event.systemKind === "copied") return event;
   if (event.kind === "system") return { ...event, text: "Processing notice. If you have questions, contact the responsible agent." };
   return event;
 };

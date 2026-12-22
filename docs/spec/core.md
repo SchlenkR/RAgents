@@ -454,7 +454,8 @@ again. A run fork (`forkRun`) takes over the model contexts of its agents togeth
 journal. With `note`, `run.forked` carries a text for the copy: the chat shows it as a system
 message, and the host puts it before the next input of every agent that inherited context
 (`unreadForkNote`), so it enters `model.input.presented` exactly once per agent. No turn starts
-for it.
+for it. The note is written for the user as well: everyone who reads the run sees its text, while other
+system messages reach an access without `runs.inspect` only as a neutral notice.
 
 ### Held context
 

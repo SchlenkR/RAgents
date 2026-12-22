@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after, type TestContext } from "node:test";
 import { fauxAssistantMessage, fauxToolCall, registerFauxProvider, type Context, type FauxResponseStep } from "@ragents/ai";
-import type { PluginRegistration } from "@ragents/engine";
+import { createAccessContext, type PluginRegistration } from "@ragents/engine";
 import { RpcError } from "@ragents/rpc-client";
 import { askContracts } from "../../../plugins/ragents.ask/contract.ts";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../../../plugins/ragents.workspace/contract.ts";
 import { workspaceClientTransport } from "../../../plugins/ragents.workspace/client/transport.ts";
 import { WorkspaceClient } from "../../../plugins/ragents.workspace/client/workspace-client.ts";
+import type { RunChatEvent } from "../src/chat-context.ts";
 import type { Engine } from "../src/ragents/engine.ts";
 import { chatProduct } from "./fixtures/chat-product.ts";
 
@@ -52,6 +53,7 @@ const { registerPluginFolder } = await import("../src/plugin-support/plugins-roo
 const { hostRoot } = await import("../src/host-version.ts");
 const { productRuntimeToken } = await import("../src/ragents/product-runtime.ts");
 const { profileAccessFor } = await import("../src/ragents/profile-access.ts");
+const { chatEventProjection } = await import("../src/access-projection.ts");
 const { assertRunAccess } = await import("../src/api/rights.ts");
 const { RpcDispatcher } = await import("../src/rpc/dispatcher.ts");
 const { RpcHttpTransport } = await import("../src/rpc/http-transport.ts");
@@ -236,6 +238,9 @@ test("the owner continues a server run in a folder of the own workstation: the c
   const note = chat.filter((event) => event.kind === "system").at(-1)?.text ?? "";
   assert.match(note, new RegExp(`now works in the folder ${folder} on the workstation Laptop`));
   assert.match(note, /files in the original run's folder on the server were not copied/);
+  const colleague = createAccessContext({ enabled: true, user: { id: "alice", label: "Alice", rights: ["runs.read", "runs.write", "runs.create"] } });
+  const shown = chat.map((event) => chatEventProjection(colleague, host.provider.plugins)(event as RunChatEvent)).filter((event) => event?.kind === "system");
+  assert.ok(shown.some((event) => event?.kind === "system" && event.text === note), "the owner reads the note without runs.inspect");
   assert.ok(chat.some((event) => JSON.stringify(event).includes("How does the shop work?")), "the chat of the copy shows the history");
   const attachment = host.engine.runtime.view(copyId).artifacts[0]!;
   assert.equal(Buffer.from((await host.provider.get(copyId)).attachment(attachment.id).content).toString("base64"), PNG);

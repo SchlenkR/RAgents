@@ -1,5 +1,20 @@
 # Decisions
 
+## 2026-12-22: Everyone who reads a copy sees its note, and narrow composers use a second line
+
+Chapters `spec/core.md` (Copying a run on the same server), `spec/plugins.md` (`systemKind`, card
+composer).
+
+An access without `runs.inspect` got the neutral processing notice in place of the note, so the owner
+of a copy could not read what had changed. System messages stay masked because they can carry technical
+output. The note is text written for the user, and folder and workstation are already part of the run's
+visible workspace details. It now has its own `systemKind`, which the access projection lets through.
+
+The control row of the composer could scroll sideways without a visible scroll bar, so a panel below
+about 320 pixels hid the send button. Below 440 pixels every picker is an icon and has a fixed width, so
+the row wraps exactly when the controls do not fit. Wrapping at every width was rejected: a long model
+name would move the group instead of being shortened.
+
 ## 2026-12-22: A server run continues on a workstation in a copy
 
 Chapters `spec/core.md` (Projection; File format, write boundaries, and replay; Copying a run on the

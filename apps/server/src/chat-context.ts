@@ -1,7 +1,7 @@
 import type { ChatEvent, Message } from "@schlenkr/quassel/events";
 
 interface SystemMarker {
-  systemKind?: "stopped" | "continued" | "trigger";
+  systemKind?: "stopped" | "continued" | "trigger" | "copied";
 }
 
 export type RunChatEvent = ChatEvent & SystemMarker;

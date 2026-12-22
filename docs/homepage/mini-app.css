@@ -6463,6 +6463,12 @@
   }
 }
 @container composer (width < 440px) {
+  [data-layout="card"] > [data-input="controls"] {
+    flex-wrap: wrap;
+    & > div:last-child {
+      margin-inline-start: auto;
+    }
+  }
   [data-input="controls"] [data-composer-picker="model"] {
     flex: none;
     justify-content: center;

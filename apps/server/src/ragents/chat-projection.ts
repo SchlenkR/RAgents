@@ -76,7 +76,7 @@ export const chatEventsOf = (event: JournalEvent, scope: ChatProjectionScope, cu
   if (event.type === "turn.interrupted" || event.type === "turn.restart-recovered")
     return scope.turnOf(event.payload.turnId).actorId === scope.primaryActorId ? journalChatEventsOf(event, cursor, interruptedIn(scope)) : [];
 
-  if (event.type === "run.forked") return event.payload.note === undefined ? [] : [{ kind: "system", text: event.payload.note, at }];
+  if (event.type === "run.forked") return event.payload.note === undefined ? [] : [{ kind: "system", systemKind: "copied", text: event.payload.note, at }];
 
   if (event.type === "run.stopped") return [{ kind: "system", systemKind: "stopped", text: `Run stopped${byUser(event.payload.userId)}`, at }];
 
