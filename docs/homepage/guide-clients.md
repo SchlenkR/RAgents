@@ -1,6 +1,6 @@
 # Web and editors
 
-Use the same runs in the browser, VS Code, and ACP editors; automate them through the API and command-line tools.
+Use the same runs in the browser, VS Code and its Agents window, and ACP editors; automate them through the API and command-line tools.
 
 ## MCP server status
 
@@ -788,6 +788,66 @@ folder. Their connection definitions and secrets stay outside the journal and mo
 the profile must include `ragents.mcp`. The protocol is stable ACP v1 over stdin and stdout,
 with all command logs on stderr. This command's stdio protocol is distinct from the host's
 JSON-RPC API described below.
+
+## Show RAgents in the Agents window of VS Code
+
+`ragents ahp` makes RAgents an agent host for the Agents window of VS Code. The window lists your
+runs of this machine's folders beside other agents, and you work with them there. The command uses
+the Agent Host Protocol over a WebSocket that only this machine reaches. Start it and leave it
+running:
+
+```sh
+ragents ahp
+```
+
+It finds or starts the host like `ragents run`, with the `developer` profile by default;
+`--profile`, `RAGENTS_PROFILE`, `--data-dir` and `DATA_DIR` select another one. Once it is ready it
+prints one line with its address and connection token:
+
+```json
+{"url":"ws://127.0.0.1:52100","token":"<connection token>"}
+```
+
+Enter both in the user settings of VS Code, the address without `ws://`:
+
+```json
+{
+  "chat.remoteAgentHosts": [
+    { "address": "127.0.0.1:52100", "name": "RAgents", "connectionToken": "<connection token>" }
+  ]
+}
+```
+
+Port and token stay the same on every later start with the same data folder. `--port <n>` chooses
+another port and keeps it. `RAGENTS_AHP_TOKEN` sets your own token of at least 16 characters
+instead of the generated one. Whoever has the token works with your runs and reads the files in
+their folders, so treat it like a password.
+
+What you find in the Agents window:
+
+- The list shows every run bound to a folder on this machine with title, state, time and folder,
+  also while it changes in the browser or in the RAgents panel. Opening a run shows its history.
+- A new session becomes a run with its first prompt. Choosing a folder alone creates nothing.
+- Replies and visible thinking stream in; tool calls show their input, state and result. The to-do
+  list of the agent is one entry of the turn that updates in place.
+- A question of the agent appears as a form with its options, with a free answer, and with several
+  questions at once. An answer given in the browser closes the form, and the other way round.
+  Requests for access to a path and stopped tool calls appear the same way with "Allow" and "Deny".
+- You choose the model per message, attach files, selections and images, and start skills as slash
+  commands, under the same rule of at most 20 skill templates as over ACP.
+- A message sent during a turn either steers it or waits for its end, as you choose in VS Code.
+  Cancel ends the turn; the next message continues the run.
+- The changes view compares the folder with its state at the start of the session, or at its first
+  opening here for a run that started elsewhere, and in a Git repository also with the last commit.
+  It includes files changed by shell commands and works in folders without a repository. Git must
+  be installed.
+- Deleting a session deletes the run.
+
+`RAGENTS_URL` and `RAGENTS_TOKEN` select an existing server as with `ragents acp`; for a server on
+another machine this process offers the session's folder as a workstation, so file and shell tools
+run here while `ragents ahp` runs. If the connection to the server breaks, the chat says so and
+continues after it is back. Archiving, renaming, marking as unread and restoring a checkpoint are
+refused with a message.
 
 ## Run external ACP actors
 

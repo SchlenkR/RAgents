@@ -603,6 +603,8 @@ Node.js 22.19 or newer is required, without Git, pnpm, or a source build. The su
 - `ragents run <folder> "<task>"`, `send`, `journal`, and `stop` let an agent work on a project.
 - `ragents acp` serves stable Agent Client Protocol v1 over stdio for editors; see
   [Connect an editor over ACP](homepage/guide-clients.html#connect-an-editor-over-acp).
+- `ragents ahp [--port <n>]` serves the Agent Host Protocol on 127.0.0.1 for the Agents window of
+  VS Code; see [Show RAgents in the Agents window of VS Code](homepage/guide-clients.html#show-ragents-in-the-agents-window-of-vs-code).
 - `ragents connect <server-url>` fetches a client profile with its plugin bundles, provisions
   tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`,
   `--no-start`, and `--set`, like `pnpm connect`.

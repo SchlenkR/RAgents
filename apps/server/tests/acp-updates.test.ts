@@ -5,9 +5,10 @@ import { RequestError, type AgentSideConnection } from "@agentclientprotocol/sdk
 import type { RpcClient } from "@ragents/rpc-client";
 import { acpArguments } from "../../../scripts/acp/acp-cli.ts";
 import { ChatStream } from "../../../scripts/acp/chat-stream.ts";
-import { boundedText, DISPLAY_TEXT_LIMIT, promptMessage, sessionMcpServers } from "../../../scripts/acp/content.ts";
-import { chatUpdates, toolKind } from "../../../scripts/acp/updates.ts";
-import { localHostAddress } from "../../../scripts/acp/workspaces.ts";
+import { promptMessage, sessionMcpServers } from "../../../scripts/acp/content.ts";
+import { chatUpdates } from "../../../scripts/acp/updates.ts";
+import { boundedText, DISPLAY_TEXT_LIMIT, toolKind } from "../../../scripts/editor/messages.ts";
+import { localHostAddress } from "../../../scripts/editor/workspaces.ts";
 
 const cwd = path.resolve("/home/user/project");
 const textEvent = { kind: "text" as const, delta: "Hello", cursor: { conversationId: "chat", sequence: 1, offset: 5 } };

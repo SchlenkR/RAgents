@@ -4,9 +4,8 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { AgentSideConnection, ndJsonStream } from "@agentclientprotocol/sdk";
-import { applySettings, distinctSettings, parseSetting, setLaunchValue, type ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
-import { callerDirectory } from "../../apps/server/src/profile-target.ts";
-import { defaultProfile } from "../agent/host.ts";
+import { applySettings, setLaunchValue } from "../../apps/server/src/configuration-variables.ts";
+import { editorArguments, type EditorArguments } from "../editor/editor-host.ts";
 import { EditorAgent } from "./agent.ts";
 
 const usage = "Usage: ragents acp [--profile <profile|file>] [--data-dir <folder>] [--set <plugin>.<KEY>=<value>]...\n"
@@ -14,28 +13,7 @@ const usage = "Usage: ragents acp [--profile <profile|file>] [--data-dir <folder
   + "DATA_DIR overrides the profile data folder. --set gives one profile value for the host this command starts;\n"
   + "it fails when a host already runs. Every log goes to stderr; stdout is reserved for ACP.";
 
-export const acpArguments = (argv: readonly string[]): { profile: string; dataDirectory?: string; settings: readonly ConfigurationSetting[]; help: boolean } => {
-  const values = new Map<string, string>();
-  const settings: ConfigurationSetting[] = [];
-  for (let index = 0; index < argv.length; index += 1) {
-    const flag = argv[index]!;
-    if (flag === "--help" || flag === "help") return { profile: defaultProfile(), settings: [], help: true };
-    if (flag === "--set") {
-      settings.push(parseSetting(argv[index + 1]));
-      index += 1;
-      continue;
-    }
-    if (flag !== "--profile" && flag !== "--data-dir") throw new Error(`Unknown argument: ${flag}\n${usage}`);
-    const value = argv[index + 1];
-    if (!value || value.startsWith("--")) throw new Error(`${flag} needs a value.`);
-    if (values.has(flag)) throw new Error(`${flag} was given twice.`);
-    values.set(flag, value);
-    index += 1;
-  }
-  return { profile: values.get("--profile") ?? defaultProfile(), help: false,
-    settings: distinctSettings(settings, { DATA_DIR: values.get("--data-dir") }),
-    ...values.has("--data-dir") ? { dataDirectory: path.resolve(callerDirectory(), values.get("--data-dir")!) } : {} };
-};
+export const acpArguments = (argv: readonly string[]): EditorArguments => editorArguments(argv, [], usage);
 
 export const main = async (argv = process.argv.slice(2)): Promise<void> => {
   globalThis.console = new Console({ stdout: process.stderr, stderr: process.stderr });

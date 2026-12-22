@@ -199,7 +199,7 @@ of that machine. `browser-control` belongs to no profile and keeps the names wit
 ### Values from the command line
 
 Every command that can start a host takes the same values as `--set <plugin>.<KEY>=<value>`: `ragents start`,
-`run`, `connect`, and `acp`, and the server itself (`apps/server/src/main.ts`).
+`run`, `connect`, `acp`, and `ahp`, and the server itself (`apps/server/src/main.ts`).
 
 ```sh
 ragents start developer --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln --set host.PORT=4725
@@ -219,8 +219,8 @@ names the `--set` spelling.
 - A secret is refused, because every process list shows the command line; the message names the
   variable to use. A key that ends like a secret is refused before anything starts, any other key that
   the plugin declares as a secret when the host checks its configuration.
-- The values take effect only when a host starts. If `ragents run` or `ragents acp` finds a running host,
-  it fails before it creates a run and names the command that stops the host. `connect --no-start`
+- The values take effect only when a host starts. If `ragents run`, `ragents acp`, or `ragents ahp` finds a running
+  host, it fails before it creates a run and names the command that stops the host. `connect --no-start`
   refuses the option.
 
 ### The core profile
@@ -850,7 +850,8 @@ they come from the developer's environment.
 `ragents acp` implements stable Agent Client Protocol v1 with `AgentSideConnection` and
 `ndJsonStream` from `@agentclientprotocol/sdk`. The checkout command is `pnpm ragents acp`, with
 `--silent` before `ragents` when a stdio client launches pnpm to suppress its script banner;
-the package includes the same entry point under `scripts/acp/`. stdin and stdout carry only
+the package includes the same entry point under `scripts/acp/`; what it shares with `ragents ahp`
+(host connection, folder binding, message limits, skill commands) is in `scripts/editor/`. stdin and stdout carry only
 newline-delimited protocol messages; diagnostics go to stderr. This adapter calls the ordinary
 HTTP messaging layer and introduces no separate engine runtime. Usage and an editor settings
 example are in [usage.md](../usage.md#connect-an-editor-over-acp).
@@ -904,6 +905,76 @@ passes `entry` to `ragents.chat.send`, matching web startup. Larger skill catalo
 Closing the ACP connection cancels active prompts, closes each remote session's MCP connections
 through `ragents.mcp.connections.close`, and unregisters its workstations. The host, runs, and
 private MCP definitions remain available for a later connection.
+
+## Agent host for VS Code
+
+`ragents ahp` serves the Agent Host Protocol (AHP) over WebSocket, so the Agents window of VS Code
+shows the runs as sessions of an agent. It has two parts with one direction of dependency:
+
+- `packages/ragents-ahp` (`@ragents/ahp`) is a generic agent host: WebSocket server, token and
+  origin check, handshake, subscriptions, session and chat state, order and replay of actions,
+  changes and files. It uses the types and reducers of `@microsoft/agent-host-protocol` and imports
+  nothing from the rest of the repository; `import-boundary.test.ts` checks this.
+- `scripts/ahp` implements its interface `AgentBackend` (`src/backend.ts`) with the ordinary RPC
+  contracts of a RAgents host, and holds the command. It contains no protocol messages.
+
+A backend lists, creates, opens and deletes sessions, names models, approval modes and the commands
+of a folder, and reports each open session as events: messages, text, reasoning, tool calls,
+approvals, questions, the to-do list and the end of a turn. `reset` to `ready` replaces the whole
+conversation, on opening and after a lost connection.
+
+**Address and token.** The server binds 127.0.0.1 only. The upgrade request needs the token as the
+query parameter `tkn` (compared in constant time, otherwise 401) and either no `Origin` or
+`vscode-file://vscode-app` (otherwise 403). `RAGENTS_AHP_TOKEN` supplies the token; without it the
+first start generates one. Port and generated token are stored in `ahp/endpoint.json` of the
+profile's data folder with file mode 0600. The first start takes a free port and later ones reuse
+it; an occupied port is an error. When the server listens, stdout carries one JSON line with `url`
+and `token`; logs go to stderr. SIGINT and SIGTERM end the process.
+
+**Sessions.** The session identifier is the run identifier. The list holds the runs the server
+returns to this user whose workspace is bound to a folder on this machine; with a remote server
+these are the runs of workstations with this host name. It is read again on every notice of the
+`ragents.runs` channel. `createSession` only reserves an identifier: the run and its workspace
+binding come with the first prompt, so a draft that VS Code creates and drops leaves nothing.
+Reading a session sets the run's viewed revision and never changes the modification time.
+
+**Turns.** A question, an access request and a stopped call end a turn of the engine, and the
+answer starts the next one. The host shows this as one turn that waits for input; the answer itself
+is not repeated as a message. Turns that start elsewhere, trigger inputs and messages waiting in the
+engine appear live. A prompt during a turn is either sent at once and marked as taken when the
+engine reports it as steered, or held by the host until the turn ends.
+
+| In RAgents | In AHP |
+| --- | --- |
+| run state running, waiting, idle | session status in progress, input needed, idle |
+| text, visible reasoning | markdown and reasoning parts with deltas |
+| tool call and result | tool call part; command calls as terminal-style input and output text |
+| `ask_user`, access request, stopped call | input request with single choice, multiple choice or text questions |
+| another open action | notice that names the run in RAgents as the place to decide |
+| `ragents.todo` | one tool call part per turn whose content is replaced |
+| model start option | model of the message |
+| skill templates | completions for `/` |
+| failed turn, lost connection | error of the turn; while disconnected also the activity line of the chat |
+
+**Rights.** The adapter has no access of its own: every call carries `RAGENTS_TOKEN`, and it shows
+only what the chat channel and the run view send to this user. Without `runs.inspect` there is no
+reasoning and no tool detail to pass on. A refused model list leaves the model choice out.
+
+**Changes.** The host compares the session folder with Git trees that it writes into its own object
+store under `ahp/` of the data folder, also for folders without a repository; the user's repository
+and index stay untouched. It offers the changes since the session started, or since the first opening
+here, and in a repository the changes since the last commit. A folder watch refreshes them.
+
+**Files.** `resourceRead` and the writing methods accept only paths whose real location is inside
+the folder of a listed session; listing and metadata work machine-wide, because VS Code's folder
+picker needs them. Attachments of past messages and earlier file states have their own read-only
+addresses.
+
+**Clients.** Several clients share one state. Every action has a sequence number; a client that
+reconnects receives the missed actions from a bounded buffer, or new snapshots. An offer in
+`subscribe` that the host does not know, such as flow control, is left unanswered, which the
+protocol defines as ordinary delivery; an error would stop the client. Unsupported actions are
+echoed with a rejection reason, and unknown methods get the JSON-RPC error for them.
 
 ## Editable model defaults
 
@@ -1330,6 +1401,10 @@ use the set allowed for this actor.
 
 ## Open limits
 
+- `ragents ahp`: Git compares at most 50,000 files of a folder, untracked files up to 5 MB, and stops
+  after 30 seconds. An earlier change of a run that started elsewhere is only visible against the
+  last commit. The list shows no error state for a run that is not open here. A user without
+  administrator rights cannot bind a new run to a folder of the server machine.
 - Users are maintained in the profile file; there is neither OAuth nor user management or password
   change in the interface.
 - User permissions apply to the entire profile, not per run or agent tool. A share widens only

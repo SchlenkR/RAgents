@@ -120,6 +120,7 @@ from plugins.
 | `packages/ragents`    | the engine: journal, actors, turns, events, scheduler, TypeScript platform                           |
 | `packages/rpc-client` | RPC, event streams and sessions for the web, command line tools, workstation and extension |
 | `packages/ui`         | controls, chat integration, theme, mini-app SDK views, frame layout and input bridge |
+| `packages/ragents-ahp` | generic agent host for the Agents window of VS Code (Agent Host Protocol), with an interface for the agent behind it; imports nothing from the repository |
 | `packages/workflow`   | workflow definitions and validation for server code and views |
 | `packages/agent`      | the agent runtime: agent loop, compaction, tools (read, write, edit, bash)                           |
 | `packages/workspace-executor` | the workstation executor made of modules: sandbox tools, language server client, files, processes, commands; plugins bring language servers and the browser as a contribution to the executor; with the same contributions in the server as on the workstation |
@@ -258,7 +259,8 @@ the workstations.
 `apps/server/tests/import-boundary.test.ts` checks import direction in packages, the server,
 plugin halves, contracts, executors and the scripts reached from the `ragents` command table.
 It resolves type imports, re-exports, dynamic imports and literal paths, including module URLs.
-Only `packages/ui` may depend on UI libraries. Package tests can use plugin servers as
+Only `packages/ui` may depend on UI libraries. `packages/ragents-ahp` imports nothing from the
+repository, and only `scripts/ahp` uses it. Package tests can use plugin servers as
 fixtures. The server uses the shared UI only in the mini-app compiler and stylesheet
 build. The test lists the precise paths for these builds, plugin web builds
 and serving the finished web. A plugin web half can use shared contracts listed in the web
@@ -536,7 +538,9 @@ installation scripts and update checks),
 `scripts/run-transfer/` (`pnpm run-transfer`: move a run to another server),
 `scripts/workspace-client/` (`pnpm workspace-client`: a workstation without VS Code),
 `scripts/remote-workspace/` (`pnpm check:remote-workspace`: the workspace on another
-machine, with Docker), and `scripts/maintenance/` (concept audit).
+machine, with Docker), `scripts/agent/`, `scripts/acp/` and `scripts/ahp/` (the package's `ragents run`,
+`ragents acp` and `ragents ahp`, with the common part of the last two in `scripts/editor/`), and
+`scripts/maintenance/` (concept audit).
 
 ### Developing quassel and RAgents together
 

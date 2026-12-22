@@ -96,6 +96,10 @@ and logs go to stderr. The editor supplies the project folder, prompts, and opti
 MCP servers; the same run appears in the browser and VS Code. Editor setup is in
 `docs/usage.md`, section Connect an editor over ACP.
 
+For the Agents window of VS Code, `ragents ahp [--profile <profile|path>] [--data-dir <folder>]
+[--port <n>]` keeps running and prints one JSON line with `url` and `token` on stdout. Setup is in
+`docs/usage.md`, section Show RAgents in the Agents window of VS Code.
+
 ## Reading output and exit code
 
 stdout shows the tool calls with name and duration, as far as the server shows them to your user

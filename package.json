@@ -51,6 +51,7 @@
     "@agentclientprotocol/sdk": "^1.7.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@ragents/agent": "workspace:*",
+    "@ragents/ahp": "workspace:*",
     "@ragents/ai": "workspace:*",
     "@ragents/browser": "workspace:*",
     "@ragents/engine": "workspace:*",

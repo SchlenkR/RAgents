@@ -10,6 +10,7 @@ const AGENT_CLI = "scripts/agent/agent-cli.ts";
 
 export const commands = {
   acp: "scripts/acp/acp-cli.ts",
+  ahp: "scripts/ahp/ahp-cli.ts",
   connect: "scripts/remote/connect.ts",
   start: "scripts/remote/start.ts",
   provision: "scripts/provision/run-provision.ts",
@@ -28,6 +29,8 @@ export const commands = {
 const usage = `Usage: ragents <command> [arguments]
 
   acp [--profile <p>]             serve Agent Client Protocol v1 over stdio for an editor
+  ahp [--profile <p>] [--port <n>] serve the Agent Host Protocol for the Agents window of VS Code;
+                                   prints one JSON line with url and token
   hosts [--json]                   list local RAgents hosts
   run <folder> "<task>"            start the host if needed, create a run and wait for the end
                                    (--entry <template> [--parameters <json>],
@@ -46,7 +49,7 @@ const usage = `Usage: ragents <command> [arguments]
   start <profile|path> [--no-web]  start a built-in, custom or fetched profile
                                    (--no-web serves the API without the web interface;
                                    --set <plugin>.<KEY>=<value> gives one profile value for
-                                   this start, also with run, connect and acp)
+                                   this start, also with run, connect, acp and ahp)
   provision [<profile>|--workspace] fetch the plugins' tools
   workspace-client <server-url>    register this machine as a workspace (--allow-full-access)
   plugin build <folder...>         build plugin source folders into bundles (--out, --watch)

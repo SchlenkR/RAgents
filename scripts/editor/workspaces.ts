@@ -20,10 +20,15 @@ export const localHostAddress = async (address: string): Promise<boolean> => {
   return addresses.length > 0 && addresses.every(({ address }) => loopback(address) || own.has(address));
 };
 
+/** The protocol an editor speaks; its workstations and their folder carry the name. */
+export type EditorProtocol = "acp" | "ahp";
+
 export class EditorWorkspaces {
   readonly #clients = new Map<string, Promise<{ client: WorkspaceClient; rpc: RpcClient }>>();
 
-  constructor(readonly address: string, readonly remote: boolean, readonly dataDirectory: string) {}
+  constructor(readonly protocol: EditorProtocol, readonly address: string, readonly remote: boolean, readonly dataDirectory: string) {}
+
+  clientId(folder: string): string { return workspaceClientId(hostname(), [folder]).replace(/^cli-/, `${this.protocol}-`); }
 
   async binding(cwd: string): Promise<WorkspaceBinding> {
     if (!path.isAbsolute(cwd)) throw new Error("The session cwd must be an absolute path.");
@@ -43,8 +48,8 @@ export class EditorWorkspaces {
     const tools = resolveBundledTools({ root: isCheckout(root) ? path.join(root, "apps/vscode") : root, distribution: isCheckout(root) ? "extension" : "package" });
     const rpc = hostClient(this.address);
     const client = new WorkspaceClient({ origin: this.address, rpc }, {
-      id: workspaceClientId(machine, [folder]).replace(/^cli-/, "acp-"), label: `ACP (${machine})`, hostname: machine,
-      platform: process.platform, folders: [folder], runsDirectory: path.join(this.dataDirectory, "acp-workspaces"),
+      id: this.clientId(folder), label: `${this.protocol.toUpperCase()} (${machine})`, hostname: machine,
+      platform: process.platform, folders: [folder], runsDirectory: path.join(this.dataDirectory, `${this.protocol}-workspaces`),
     }, { hostRoot, ...tools });
     try {
       await client.register();

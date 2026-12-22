@@ -753,6 +753,8 @@ RAGENTS_TOKEN=&lt;token&gt; ragents connect https://ragents.example.com
 <li><code>ragents run &lt;folder&gt; &quot;&lt;task&gt;&quot;</code>, <code>send</code>, <code>journal</code>, and <code>stop</code> let an agent work on a project.</li>
 <li><code>ragents acp</code> serves stable Agent Client Protocol v1 over stdio for editors; see
 <a href="guide-clients.html#connect-an-editor-over-acp">Connect an editor over ACP</a>.</li>
+<li><code>ragents ahp [--port &lt;n&gt;]</code> serves the Agent Host Protocol on 127.0.0.1 for the Agents window of
+VS Code; see <a href="guide-clients.html#show-ragents-in-the-agents-window-of-vs-code">Show RAgents in the Agents window of VS Code</a>.</li>
 <li><code>ragents connect &lt;server-url&gt;</code> fetches a client profile with its plugin bundles, provisions
 tools, and starts a server. It supports <code>--port &lt;n&gt;</code>, <code>--bind-address &lt;address&gt;</code>, <code>--clean</code>,
 <code>--no-start</code>, and <code>--set</code>, like <code>pnpm connect</code>.</li>

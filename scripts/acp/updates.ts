@@ -1,31 +1,8 @@
-import path from "node:path";
-import type { SessionUpdate, ToolCallContent, ToolKind } from "@agentclientprotocol/sdk";
+import type { SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
 import type { ChatEvent } from "@schlenkr/quassel/events";
 import { ASK_PLUGIN_ID, askPayloadOf } from "../../plugins/ragents.ask/ask-payload.ts";
 import { TODO_PLUGIN_ID, todoStateOf } from "../../plugins/ragents.todo/contract.ts";
-import { boundedText, DISPLAY_TEXT_LIMIT } from "./content.ts";
-
-export const toolKind = (name: string): ToolKind => {
-  if (name === "read" || name.endsWith("_read")) return "read";
-  if (name === "write" || name === "edit" || name.endsWith("_edit")) return "edit";
-  if (/^(bash|typescript_eval|actor_program_.*|script_tool_.*)$/.test(name)) return "execute";
-  if (/search|grep|glob|find/.test(name)) return "search";
-  if (/fetch|browse|navigate/.test(name)) return "fetch";
-  if (name === "todo_write") return "think";
-  return "other";
-};
-
-const toolInput = (text: string): Record<string, unknown> => {
-  try {
-    const value: unknown = JSON.parse(text);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  } catch { return {}; }
-};
-
-const filePath = (cwd: string, input: Record<string, unknown>): string | undefined => {
-  const file = input.file_path ?? input.path;
-  return typeof file === "string" && !file.startsWith("@") ? path.resolve(cwd, file) : undefined;
-};
+import { boundedText, DISPLAY_TEXT_LIMIT, filePath, toolInput, toolKind } from "../editor/messages.ts";
 
 const toolContent = (name: string, input: Record<string, unknown>, file: string | undefined): ToolCallContent[] => {
   if (!file) return [];

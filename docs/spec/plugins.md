@@ -1673,7 +1673,7 @@ OpenRPC includes channels in `x-channels` and metadata in `x-owner`, `x-rights`,
 pretty by default or compact with `--raw`; `call --list` lists server methods from OpenRPC.
 The agent CLI sets its exit code and lets pending stdout and stderr writes finish before it exits,
 including when results or journals larger than the pipe buffer are piped into another process.
-The web, VS Code extension, CLI, ACP, run transfer and workstation client use
+The web, VS Code extension, CLI, ACP, agent host, run transfer and workstation client use
 `@ragents/rpc-client`. It depends only on the engine. Each caller supplies its transport
 and authentication.
 

@@ -41,6 +41,15 @@ Install only one globally because both provide the same commands.
   ragents acp --profile developer
   ```
 
+- `ahp [--profile <profile|path>] [--data-dir <folder>] [--port <n>]` - serve the Agent Host
+  Protocol on 127.0.0.1 for the Agents window of VS Code. Prints one JSON line with the address and
+  the connection token for the setting `chat.remoteAgentHosts`; both stay the same across starts.
+  `RAGENTS_AHP_TOKEN` sets the token. Profile, host, and server selection match `acp`.
+
+  ```sh
+  ragents ahp --profile developer
+  ```
+
 - `connect <server-url>` - fetch the client profile of a RAgents server together with the plugin
   bundles it names and start the local server with it; the models come over the server's relay.
   The local host needs the same host API as the server; nothing is built or installed.

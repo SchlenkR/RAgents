@@ -294,6 +294,41 @@ One entry remains: `@anthropic-ai/sandbox-runtime` requires zod 3, for which no 
 package uses it to check its own sandbox configuration, which the host writes. The pinned version of the
 sandbox stays, because a newer one brings the same zod.
 
+## 2026-12-22: RAgents is an agent host for the Agents window of VS Code
+
+Chapters `spec/profiles.md` (Agent host for VS Code, ACP editor agent), `usage.md` (Show RAgents in
+the Agents window of VS Code), `operations.md` (subcommands), the development guide (packages,
+scripts).
+
+The Agents window lists sessions of different agents side by side and speaks the Agent Host Protocol
+to them. ACP does not fill that place: it starts one process per editor, has no live session list and
+no changes view. `ragents ahp` therefore serves AHP beside `ragents acp`. Both only translate the
+host's ordinary RPC contracts and get no rights of their own.
+
+**A package and an adapter.** Most of an agent host has nothing to do with RAgents: handshake,
+snapshots, action order, reconnects, changes, files. That part is `packages/ragents-ahp`, with one
+interface for the agent behind it, and imports nothing from the repository. The interface includes
+approvals of single tool calls and approval modes, which the protocol shows natively. RAgents does
+not use them: its engine asks through actions that end the turn, so they appear as questions.
+
+**One turn for the user.** A question ends the engine's turn and the answer starts another. Shown
+as it is, every answer would close the turn in the client and add a message nobody typed. The
+adapter counts the engine's turns and keeps the client's turn open while a question is.
+
+**The run comes with the first prompt.** VS Code creates a session as soon as a folder is chosen and
+drops it again. Reserving only the identifier keeps empty runs out of every other client.
+
+**Changes from the folder, not from tool calls.** Shell commands change files without naming them. The
+host snapshots the folder into Git trees in its own store, which covers commands and folders without a
+repository. The price is that the comparison starts when the host first sees the session.
+
+**The to-do list is a tool call.** The protocol has no plan. A text part would repeat with every
+change; the content of one tool call part per turn can be replaced.
+
+**Stable address.** VS Code keeps the address and token in its settings, so both are stored in the
+data folder and reused. An occupied port is an error instead of a silent change to another one. The
+JSON line on stdout is meant for a program that starts the process and registers the address.
+
 ## 2026-12-22: Everyone who reads a copy sees its note, and narrow composers use a second line
 
 Chapters `spec/core.md` (Copying a run on the same server), `spec/plugins.md` (`systemKind`, card
@@ -2130,7 +2165,6 @@ Failed compaction diagnostics now reach the server log with run and actor, and f
 short cause without provider JSON. A failed summary blocks requests that still lack output room.
 Tests reproduce reasoning exhausting the old budget, recover overfull history and split turns,
 enforce request and output limits, and verify startup errors and server logging.
-
 
 ## 2026-10-12: Run details use labelled rows and explicit explanations
 

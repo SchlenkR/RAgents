@@ -2,7 +2,7 @@ export const guideChapters = [
   { id: "ideas", title: "Core ideas", description: "How AI, TypeScript, and interactive interfaces work together.", sources: ["docs/spec/overview.md"], next: "guide-runtime.html", nextLabel: "Understand actors and messages" },
   { id: "runtime", title: "Actors and messages", description: "Runs, actors, messages, turns, and the journal form the shared runtime.", sources: ["docs/spec/core.md"], next: "guide-getting-started.html", nextLabel: "Get started" },
   { id: "getting-started", title: "Get started", description: "Install RAgents, start a profile, and create your first run.", sources: ["docs/operations.md", "docs/usage.md"], next: "guide-clients.html", nextLabel: "Use Web and editors" },
-  { id: "clients", title: "Web and editors", description: "Use the same runs in the browser, VS Code, and ACP editors; automate them through the API and command-line tools.", sources: ["docs/usage.md"], next: "guide-global-apps.html", nextLabel: "Create global mini-apps" },
+  { id: "clients", title: "Web and editors", description: "Use the same runs in the browser, VS Code and its Agents window, and ACP editors; automate them through the API and command-line tools.", sources: ["docs/usage.md"], next: "guide-global-apps.html", nextLabel: "Create global mini-apps" },
   {
     id: "global-apps",
     title: "Global mini-apps",

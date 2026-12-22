@@ -1,143 +1,25 @@
-import { modelProviderEnvironment } from "./fixtures/profile-composition/profiles.ts";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
-import test, { after, type TestContext } from "node:test";
+import test, { type TestContext } from "node:test";
 import { ClientSideConnection, ndJsonStream, PROTOCOL_VERSION, type Client, type SessionNotification, type SessionUpdate } from "@agentclientprotocol/sdk";
-import { fauxAssistantMessage, fauxThinking, fauxToolCall, registerFauxProvider, type Context } from "@ragents/ai";
-import { createAccessContext, type PluginRegistration } from "@ragents/engine";
-import { EXECUTOR_CONTRIBUTION_FILE, loadExecutorContribution } from "@ragents/workspace-executor";
-import { coreChannels, coreMethods } from "../src/api/core-methods.ts";
+import { fauxAssistantMessage, fauxThinking, fauxToolCall, type Context } from "@ragents/ai";
+import { createAccessContext } from "@ragents/engine";
 import { coreContracts } from "../src/api/contracts.ts";
 import { runContracts } from "../../../packages/ragents/src/http/contracts.ts";
-import { attachmentContentRoute } from "../src/api/delivery.ts";
-import { assertRunAccess } from "../src/api/rights.ts";
-import { RpcDispatcher } from "../src/rpc/dispatcher.ts";
-import { RpcHttpTransport } from "../src/rpc/http-transport.ts";
 import type { RunMcp } from "../../../plugins/ragents.mcp/server/runtime.ts";
 import { mcpRunServersToken } from "../../../plugins/ragents.mcp/server/service.ts";
 import { mcpContracts } from "../../../plugins/ragents.mcp/contract.ts";
 import { WORKSPACE_BINDING_OPTION_ID, workspaceContracts } from "../../../plugins/ragents.workspace/contract.ts";
 import { hostClient } from "../../../scripts/agent/host.ts";
-import { EditorWorkspaces } from "../../../scripts/acp/workspaces.ts";
+import { EditorWorkspaces } from "../../../scripts/editor/workspaces.ts";
 import { httpFixture } from "./fixtures/mcp/http.mjs";
-import { chatProduct } from "./fixtures/chat-product.ts";
+import { directory, editorHost, environment, root, until } from "./fixtures/editor-host.ts";
 
-const root = path.resolve(import.meta.dirname, "../../..");
-const directory = await mkdtemp(path.join(tmpdir(), "ragents-acp-server-"));
-const fixtureUsers = [
-  { id: "alice", label: "User", rights: ["*"] },
-  { id: "bob", label: "Other user", rights: ["runs.read", "runs.write", "runs.create", "runs.inspect", "ragents.workspace.read", "ragents.workspace.write", "ragents.mcp.read"] },
-];
-const environment = { DATA_DIR: path.join(directory, "data"), PRODUCT_PROFILE: "core", PRODUCT_ID: "test-acp", PRODUCT_TITLE: "ACP fixture",
-  PRODUCT_PROFILE_FILE: path.join(directory, "ragents.config.core.ts"),
-  RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off", RAGENTS__HOST__MODEL_ALIASES: undefined, ...modelProviderEnvironment, RAGENTS__MCP__MCP_SERVERS: undefined, ACCESS_TOKEN: undefined };
-const previous = new Map(Object.keys(environment).map((key) => [key, process.env[key]]));
-for (const [key, value] of Object.entries(environment)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
-after(async () => {
-  for (const [key, value] of previous) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
-  await rm(directory, { recursive: true, force: true });
-});
-await writeFile(environment.PRODUCT_PROFILE_FILE, `export const config = {};\nexport const users = ${JSON.stringify(fixtureUsers.map((user) => ({ ...user, password: "fixture-password" })))};\n`);
-const { loadConfigFile } = await import("../src/config-file.ts");
-await loadConfigFile(directory);
-
-const until = async (test: () => boolean | Promise<boolean>, label: string): Promise<void> => {
-  const deadline = Date.now() + 15_000;
-  while (!await test()) {
-    if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label}`);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-};
-
-const fixture = async (t: TestContext) => {
-  const { RunSessionProvider } = await import("../src/provider.ts");
-  const { composeProfile } = await import("../src/profile/compose.ts");
-  const { registerPluginFolder } = await import("../src/plugin-support/plugins-root.ts");
-  const { productRuntimeToken } = await import("../src/ragents/product-runtime.ts");
-  const { productStartOptions } = await import("../src/plugin-support/product-start-options.ts");
-  const { plugin: workspace } = await import("../../../plugins/ragents.workspace/server/index.ts");
-  const { plugin: mcp } = await import("../../../plugins/ragents.mcp/server/index.ts");
-  const { plugin: todo } = await import("../../../plugins/ragents.todo/server/index.ts");
-  const { plugin: ask } = await import("../../../plugins/ragents.ask/server/index.ts");
-  const faux = registerFauxProvider({ provider: "acp-fixture", models: [{ id: "acp-fast", reasoning: true }, { id: "acp-deep", reasoning: true }], tokensPerSecond: 100_000 });
-  const model = faux.getModel();
-  const productDirectory = path.join(directory, "test.product");
-  await mkdir(productDirectory, { recursive: true });
-  const skillDirectory = path.join(productDirectory, "skills", "review");
-  await mkdir(skillDirectory, { recursive: true });
-  await writeFile(path.join(skillDirectory, "SKILL.md"), '---\nname: review\ndescription: Review the project\ncategory: Project\ndisable-model-invocation: true\n---\n\nReview the project.\n');
-  registerPluginFolder("test.product", productDirectory);
-  const product = { create: () => ({ manifest: { id: "test.product" }, register: (host: PluginRegistration) => {
-    host.provide(productRuntimeToken, {
-      ...chatProduct("coordinator"),
-      roleFor: (view, actor) => view.primaryActorId === actor.id ? "primary" : "worker", contract: () => "", promptComposition: "test",
-      systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }),
-    });
-    host.profiles({ id: "test.models", models: () => faux.models.map((model) => ({ driver: "agent", provider: model.provider, model: model.id, label: model.id, thinking: ["off"] })),
-      providers: () => [{ id: model.provider, config: { api: faux.api, baseUrl: model.baseUrl, apiKey: "faux-only-key", models: faux.models } }],
-      profiles: () => [{ name: "coordinator", description: "Coordinator", driver: "agent", provider: model.provider, model: model.id, thinking: "off", turnTimeoutMs: null, isolateWorkspace: false }] });
-    host.startOptions(...productStartOptions({ modelChoice: { options: faux.models.map(({ id }) => id), defaultModel: model.id, provider: model.provider, selectable: true, thinkingOptionsFor: () => ["off"] },
-      preferredThinking: "off", systemPrompts: () => ({ mode: "fixed", options: [], defaultIds: [], shareDefault: false }) }));
-    host.startEntries({ id: "test.product.review", title: "Review", description: "Review the project", action: "skill", skill: "review", category: "Project", prompt: "Review the project." });
-    for (let index = 0; index < 21; index++) host.startEntries({ id: `test.product.internal-${index}`, title: "Internal review", description: "A row action", listed: false,
-      action: "skill", skill: "review", category: "Project", prompt: "Review the project." });
-  } }) };
-  const modules = new Map([["ragents.workspace", workspace], ["test.product", product], ["ragents.mcp", mcp], ["ragents.todo", todo], ["ragents.ask", ask]]);
-  const contribution = await loadExecutorContribution("ragents.mcp", path.join(root, "bundles/ragents.mcp", EXECUTOR_CONTRIBUTION_FILE));
-  const provider = new RunSessionProvider((bridges) => composeProfile({ product: { id: "test-acp", title: "ACP fixture" }, pluginIds: [...modules.keys()], modules, web: new Map(), executor: [contribution] }, bridges), undefined);
-  await provider.init();
-  const policy = provider.runAccess();
-  const sources = { sessions: provider, plugins: provider.plugins, version: "1.0.0", global: undefined,
-    runOwner: (runId: string) => provider.runOwner(runId), runOwnerOnly: (runId: string) => provider.runOwnerOnly(runId), runSharing: (runId: string) => provider.runSharing(runId),
-    settingsGuarded: () => false, external: { open: () => false, set: async () => undefined } };
-  provider.plugins.methods.register("host", [...provider.engineMethods(), ...coreMethods(sources)]);
-  provider.plugins.channels.register("host", coreChannels(sources));
-  const transport = new RpcHttpTransport({ dispatcher: new RpcDispatcher({ methods: provider.plugins.methods, channels: provider.plugins.channels,
-    assertRunReachable: (access, runId, operates) => assertRunAccess(access, runId, operates, policy) }) });
-  const access = createAccessContext({ enabled: true, user: fixtureUsers[0]! });
-  const otherAccess = createAccessContext({ enabled: true, user: fixtureUsers[1]! });
-  const attachments = attachmentContentRoute(provider, policy);
-  const server = createServer((request, response) => {
-    void (async () => {
-      const url = new URL(request.url ?? "/", "http://localhost");
-      if (url.pathname === "/health") { response.writeHead(200).end(JSON.stringify({ ok: true, pid: process.pid })); return; }
-      const user = request.headers.authorization === "Bearer test-user-token" ? access
-        : request.headers.authorization === "Bearer fixture-other-user-token" ? otherAccess : undefined;
-      if (!user) { response.writeHead(401).end("Sign-in required"); return; }
-      if (await transport.handle(request, response, url, user, true)) return;
-      if (attachments.matches(request, url)) { await attachments.handle({ request, response, url, access: user }); return; }
-      response.writeHead(404).end();
-    })().catch((cause) => { response.writeHead(500).end(String(cause)); });
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  const url = `http://127.0.0.1:${address.port}`;
-  const folder = path.join(directory, "project");
-  await mkdir(folder, { recursive: true });
-  const profile = path.join(directory, "ragents.config.fixture.ts");
-  await writeFile(profile, 'console.log("ACP fixture profile loaded");\nexport const config = { host: { PORT: 4710 } };\n');
-  t.after(async () => {
-    try { await provider.shutdown(); }
-    finally {
-      faux.unregister();
-      transport.close();
-      const closed = new Promise<void>((resolve) => server.close(() => resolve()));
-      server.closeAllConnections();
-      await closed;
-    }
-  });
-  return { provider, faux, url, folder, profile };
-};
-
-const clientProcess = async (t: TestContext, host: Awaited<ReturnType<typeof fixture>>, options: {
+const clientProcess = async (t: TestContext, host: Awaited<ReturnType<typeof editorHost>>, options: {
   token?: string; client?: Partial<Client>; checkout?: boolean; address?: string;
 } = {}) => {
   const entry = options.checkout ? ["--import", "tsx", "../../scripts/agent/agent-cli.ts", "acp"] : ["../../scripts/package/ragents.mjs", "acp"];
@@ -172,7 +54,7 @@ const chunks = (updates: readonly SessionNotification[], kind: SessionUpdate["se
 ).join("");
 
 test("ragents acp serves editor sessions, streams real native/MCP tools, plans, cancel, and history over clean stdio", { timeout: 60_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const mcp = await httpFixture("modern", { authorization: "Bearer fixture-mcp-private" });
   t.after(() => mcp.close());
   const editor = await clientProcess(t, host);
@@ -186,13 +68,13 @@ test("ragents acp serves editor sessions, streams real native/MCP tools, plans, 
     { name: "process", command: process.execPath, args: [path.join(root, "apps/server/tests/fixtures/mcp/stdio.mjs"), "legacy-strict", path.join(host.folder, "stdio.log")], env: [{ name: "MCP_TEST_VALUE", value: "fixture-env-private" }] }];
   const session = await editor.connection.newSession({ cwd: host.folder, mcpServers: definitions });
   assert.ok(session.sessionId);
-  assert.equal(session.configOptions?.[0]?.currentValue, "acp-fast");
+  assert.equal(session.configOptions?.[0]?.currentValue, "editor-fast");
   assert.ok(editor.updates.some(({ update }) => update.sessionUpdate === "available_commands_update" && update.availableCommands[0]?.name === "test.product.review"));
   for (const { update } of editor.updates) if (update.sessionUpdate === "available_commands_update") {
     assert.deepEqual(update.availableCommands.map((command) => command.name), ["test.product.review"]);
   }
-  const config = await editor.connection.setSessionConfigOption({ sessionId: session.sessionId, configId: "ragents.model", value: "acp-deep" });
-  assert.equal(config.configOptions[0]?.currentValue, "acp-deep");
+  const config = await editor.connection.setSessionConfigOption({ sessionId: session.sessionId, configId: "ragents.model", value: "editor-deep" });
+  assert.equal(config.configOptions[0]?.currentValue, "editor-deep");
   const contexts: Context[] = [];
   host.faux.setResponses([
     (context) => { contexts.push({ systemPrompt: context.systemPrompt, messages: structuredClone(context.messages) }); return fauxAssistantMessage([fauxThinking("Checking tools."),
@@ -258,11 +140,11 @@ test("ragents acp serves editor sessions, streams real native/MCP tools, plans, 
   other.messages();
   await editor.close();
   assert.ok(editor.messages().length > 15);
-  assert.match(editor.stderr.join(""), /ACP fixture profile loaded/);
+  assert.match(editor.stderr.join(""), /Editor fixture profile loaded/);
 });
 
 test("ACP uses declared stable forms for questions and continues the run after the answer", { timeout: 30_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const forms: unknown[] = [];
   const editor = await clientProcess(t, host, { checkout: true, client: { createElicitation: async (request) => {
     forms.push(request); return { action: "accept", content: { answer_1: "Blue" } };
@@ -282,7 +164,7 @@ test("ACP uses declared stable forms for questions and continues the run after t
 });
 
 test("ACP returns clear errors for missing auth, folders, sessions, and incompatible protocol versions", { timeout: 30_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const noAuth = await clientProcess(t, host, { token: "" });
   await assert.rejects(noAuth.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), /RAGENTS_TOKEN/);
   const missingHost = await clientProcess(t, host, { address: `${host.url}/missing-host` });
@@ -308,7 +190,7 @@ test("ACP returns clear errors for missing auth, folders, sessions, and incompat
 });
 
 test("ACP falls back to question text, replays authenticated images, and loads history after reconnect", { timeout: 30_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const editor = await clientProcess(t, host);
   await editor.connection.initialize({ protocolVersion: 1, clientCapabilities: {} });
   const session = await editor.connection.newSession({ cwd: host.folder, mcpServers: [] });
@@ -341,7 +223,7 @@ test("ACP falls back to question text, replays authenticated images, and loads h
 });
 
 test("ACP cancels a pending question form without leaving its prompt open", { timeout: 30_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const form = Promise.withResolvers<void>();
   const editor = await clientProcess(t, host, { client: { createElicitation: async () => { form.resolve(); return new Promise(() => undefined); } } });
   await editor.connection.initialize({ protocolVersion: 1, clientCapabilities: { elicitation: { form: {} } } });
@@ -357,11 +239,11 @@ test("ACP cancels a pending question form without leaving its prompt open", { ti
 });
 
 test("ACP workstations offer independent folders, execute MCP on their machine, and reconnect with the same binding", { timeout: 30_000 }, async (t) => {
-  const host = await fixture(t);
+  const host = await editorHost(t);
   const token = process.env.RAGENTS_TOKEN;
   process.env.RAGENTS_TOKEN = "test-user-token";
   const rpc = hostClient(host.url);
-  const workspaces = new EditorWorkspaces(host.url, true, path.join(directory, "workstation-data"));
+  const workspaces = new EditorWorkspaces("acp", host.url, true, path.join(directory, "workstation-data"));
   t.after(async () => { await workspaces.close(); rpc.close(); if (token === undefined) delete process.env.RAGENTS_TOKEN; else process.env.RAGENTS_TOKEN = token; });
   const other = path.join(directory, "other-project");
   await mkdir(other, { recursive: true });
@@ -390,7 +272,7 @@ test("ACP workstations offer independent folders, execute MCP on their machine, 
   await rpc.call(mcpContracts.closeConnections, { runId });
   assert.match(await readFile(path.join(environment.DATA_DIR, "sessions", runId, "plugins/ragents.mcp/servers.json"), "utf8"), /remote-stdio/);
   await workspaces.close();
-  const reconnected = new EditorWorkspaces(host.url, true, path.join(directory, "workstation-data"));
+  const reconnected = new EditorWorkspaces("acp", host.url, true, path.join(directory, "workstation-data"));
   try { assert.deepEqual(await reconnected.binding(host.folder), first); }
   finally { await reconnected.close(); }
 });

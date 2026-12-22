@@ -67,7 +67,8 @@ Source, documentation, and issue tracking are in this repository. The host is al
 
 Other editors can start `ragents acp` for Agent Client Protocol v1 chat in their project folder;
 the [editor guide](https://schlenkr.github.io/RAgents/guide-clients.html#connect-an-editor-over-acp)
-includes a Zed settings example.
+includes a Zed settings example. `ragents ahp` shows your runs in the Agents window of VS Code
+([setup](https://schlenkr.github.io/RAgents/guide-clients.html#show-ragents-in-the-agents-window-of-vs-code)).
 
 ## Standalone host
 

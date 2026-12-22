@@ -1,14 +1,9 @@
 import { createHash } from "node:crypto";
 import type { ContentBlock, McpServer } from "@agentclientprotocol/sdk";
 import { RequestError } from "@agentclientprotocol/sdk";
-import { parseChatAttachments, type ChatAttachmentInput } from "@schlenkr/quassel/events";
+import type { ChatAttachmentInput } from "@schlenkr/quassel/events";
 import { parseMcpServers, type McpServers } from "../../plugins/ragents.mcp/config.ts";
-
-export const DISPLAY_TEXT_LIMIT = 16_384;
-const PROMPT_TEXT_LIMIT = 65_536;
-
-export const boundedText = (text: string, limit = DISPLAY_TEXT_LIMIT): string =>
-  text.length <= limit ? text : `${text.slice(0, limit - 16)}\n[... truncated]`;
+import { boundedText, checkedMessage, quotedResource } from "../editor/messages.ts";
 
 export const promptMessage = (blocks: readonly ContentBlock[]): { text: string; attachments: ChatAttachmentInput[] } => {
   const attachments: ChatAttachmentInput[] = [];
@@ -21,22 +16,14 @@ export const promptMessage = (blocks: readonly ContentBlock[]): { text: string; 
     }
     if (block.type === "resource") {
       const resource = block.resource;
-      if ("text" in resource) {
-        const text = boundedText(resource.text);
-        const ticks = Math.max(3, ...Array.from(text.matchAll(/`+/g), (match) => match[0].length + 1));
-        const fence = "`".repeat(ticks);
-        return `Resource ${JSON.stringify(resource.uri)}:\n${fence}\n${text}\n${fence}`;
-      }
+      if ("text" in resource) return quotedResource(resource.uri, resource.text);
       if (!resource.mimeType) throw RequestError.invalidParams(undefined, "An embedded binary resource needs a MIME type.");
       attachments.push({ name: `resource-${index + 1}`, mediaType: resource.mimeType, data: resource.blob });
       return `Resource: ${resource.uri}`;
     }
     throw RequestError.invalidParams(undefined, `Unsupported prompt content: ${block.type}.`);
   });
-  const text = parts.filter(Boolean).join("\n\n");
-  if (text.length > PROMPT_TEXT_LIMIT) throw RequestError.invalidParams(undefined, `Prompt text exceeds ${PROMPT_TEXT_LIMIT} characters.`);
-  if (!text.trim() && attachments.length === 0) throw RequestError.invalidParams(undefined, "The prompt needs text or an attachment.");
-  try { return { text, attachments: parseChatAttachments(attachments) }; }
+  try { return checkedMessage(parts, attachments); }
   catch (cause) { throw RequestError.invalidParams(undefined, cause instanceof Error ? cause.message : String(cause)); }
 };
 

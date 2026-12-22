@@ -35,6 +35,9 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       List the host's methods with their one-line descriptions (runs.read and runs.inspect).
   acp [--profile <p>] [--data-dir <folder>] [--set <plugin>.<KEY>=<value>]...
       Serve Agent Client Protocol v1 over stdio for an editor. Logs go to stderr.
+  ahp [--profile <p>] [--data-dir <folder>] [--port <port>] [--set <plugin>.<KEY>=<value>]...
+      Serve the Agent Host Protocol over WebSocket on 127.0.0.1 for the Agents window of VS Code.
+      Print one JSON line with url and token once it is ready. Logs go to stderr.
   run [<folder>] "<task>" [--profile <p>] [--agent <name>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <strict|auto|full>] [--json]
       [--set <plugin>.<KEY>=<value>]... [--share <user>[:read|:write]]... [--share-all <read|write>]
       Starts the profile's host if none is running, creates a run with a path binding to the
@@ -708,6 +711,7 @@ const main = async (): Promise<number> => {
     return 0;
   }
   if (argv[0] === "acp") { await (await import("../acp/acp-cli.ts")).main(argv.slice(1)); return 0; }
+  if (argv[0] === "ahp") { await (await import("../ahp/ahp-cli.ts")).main(argv.slice(1)); return 0; }
   if (argv[0] === "plugin") return (await import("../plugin/plugin-cli.ts")).main(argv.slice(1));
   return execute(parseArguments(argv));
 };

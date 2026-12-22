@@ -56,7 +56,11 @@ const web = /^apps\/web(\/|$)/;
 const pluginServer = /^plugins\/[^/]+\/(server\/|executor\/|contract\.ts$|executor\.ts$)/;
 const pluginWeb = /^plugins\/[^/]+\/web(\/|$)/;
 
+const agentHost = /^packages\/ragents-ahp\//;
+
 const forbidden = (file: string, target: string): boolean => {
+  // The agent host package serves any backend, so it knows nothing else of this repository.
+  if (agentHost.test(file) && (/^@ragents\//.test(target) || (/^(apps|packages|plugins|scripts)\//.test(target) && !agentHost.test(target)))) return true;
   if (file.startsWith("packages/")) {
     if (/^packages\/[^/]+\/tests\//.test(file) && /^plugins\/[^/]+\/server\//.test(target)) return false;
     return /^(apps|plugins)(\/|$)/.test(target) || (!sharedUi.test(file) && (ui.test(target) || sharedUi.test(target)));
@@ -151,6 +155,9 @@ test("paths are relative to the importer, including URL paths and dependencies o
   writeFiles(root, {
     "apps/web/src/view.ts": "",
     "packages/ui/src/control.tsx": 'import "react"; import "../../../apps/web/src/view";',
+    "packages/ragents-ahp/src/index.ts": 'import "ws"; import "./host.ts"; import "@ragents/engine"; import type { Run } from "../../core/src/index";',
+    "packages/ragents-ahp/src/host.ts": "",
+    "packages/ragents-ahp/tests/host.ts": 'import "../src/index.ts"; import "../../../scripts/cli";',
     "packages/core/src/index.ts": 'import "@ragents/ui"; export * from "../../ui/src/control.js";',
     "apps/server/src/control.ts": 'import "@ragents/ui/control.tsx";',
     "packages/demo/tests/check.ts": 'import "react"; import "../../../plugins/demo/server/main.js"; import "../../../apps/web/src/view.js";',
@@ -178,6 +185,9 @@ test("paths are relative to the importer, including URL paths and dependencies o
     "packages/demo/src/index.ts: plugins/demo/contract.ts",
     "packages/demo/tests/check.ts: apps/web/src/view.ts",
     "packages/demo/tests/check.ts: react",
+    "packages/ragents-ahp/src/index.ts: @ragents/engine",
+    "packages/ragents-ahp/src/index.ts: packages/core/src/index.ts",
+    "packages/ragents-ahp/tests/host.ts: scripts/cli.ts",
     "packages/ui/src/control.tsx: apps/web/src/view.ts",
     "plugins/demo/contract.ts: react",
     "plugins/demo/executor.ts: plugins/demo/web/ui.tsx",
