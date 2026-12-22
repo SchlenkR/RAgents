@@ -76,7 +76,7 @@ const entryTitleClass = "font-semibold text-foreground";
 const entryNoteClass = "text-base text-muted-foreground";
 const statusListClass = "flex flex-wrap items-center gap-3";
 const summaryClass = `cursor-pointer text-foreground ${focusRing} focus-visible:ring-inset`;
-const preClass = "m-0 max-h-[520px] overflow-auto font-mono whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]";
+const preClass = "m-0 max-h-[520px] overflow-auto type-code whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]";
 const valueClass = "grid min-w-0 grid-cols-[176px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 max-sm:grid-cols-[minmax(0,1fr)_auto]";
 const compactListClass = "grid gap-1 max-sm:entry-list max-sm:gap-0";
 const runtimeFactClass = "grid min-w-0 grid-cols-[176px_minmax(0,1fr)_30%] items-start gap-x-3 gap-y-1 max-sm:grid-cols-1";
@@ -515,7 +515,7 @@ function PluginPage({ group, settings, onOpenPlugin }: {
                   ))}
                 </span>
                 <span className="grid min-w-0 gap-1">
-                  {skill.paths.map((path) => <code className="whitespace-normal wrap-anywhere font-mono text-base text-muted-foreground" key={path} aria-label={path}>{path}</code>)}
+                  {skill.paths.map((path) => <span className="whitespace-normal wrap-anywhere text-muted-foreground" key={path} aria-label={path}>{path}</span>)}
                 </span>
                 <span aria-hidden className="absolute top-1/2 right-3 flex -translate-y-1/2 text-muted-foreground group-hover:text-primary group-focus-visible:text-primary"><ChevronRightIcon size={13} /></span>
               </button>
@@ -544,7 +544,7 @@ function PluginPage({ group, settings, onOpenPlugin }: {
               <div className="flex flex-wrap gap-1">
                 {group.configuration.map((entry) => (
                   <Badge className="max-w-full gap-2" key={entry.key} tone="neutral">
-                    <code className="min-w-0 whitespace-normal wrap-anywhere font-mono text-foreground" aria-label={entry.key}>{entry.key}</code>
+                    <code className="min-w-0 whitespace-normal wrap-anywhere text-foreground" aria-label={entry.key}>{entry.key}</code>
                     <small className="text-base">{entry.secret ? `${entry.source} (secret)` : entry.source}</small>
                   </Badge>
                 ))}

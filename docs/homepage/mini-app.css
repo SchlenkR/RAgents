@@ -1357,11 +1357,13 @@
   .align-middle {
     vertical-align: middle;
   }
+  .type-code {
+    font-family: var(--font-mono);
+    font-size: calc(var(--text-base) * var(--code-scale));
+    line-height: var(--text-base--line-height);
+  }
   .font-\[inherit\] {
     font-family: inherit;
-  }
-  .font-mono {
-    font-family: var(--host-mono-family, ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, "Cascadia Mono", Consolas, "Liberation Mono", monospace);
   }
   .type-label {
     font-size: var(--text-sm);
@@ -1495,6 +1497,10 @@
   }
   .shadow-bar {
     --tw-shadow: var(--bar-shadow);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .ring {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .ring-0 {
@@ -2207,6 +2213,20 @@
   .has-\[\>img\:first-child\]\:pt-0:has( > img:first-child) {
     padding-top: 0px;
   }
+  .has-\[\>input\:focus-visible\]\:ring-2:has( > input:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .has-\[\>input\:focus-visible\]\:ring-ring:has( > input:focus-visible) {
+    --tw-ring-color: var(--ring);
+  }
+  .has-\[\>input\:focus-visible\]\:ring-offset-1:has( > input:focus-visible) {
+    --tw-ring-offset-width: 1px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  }
+  .has-\[\>input\:focus-visible\]\:ring-offset-background:has( > input:focus-visible) {
+    --tw-ring-offset-color: var(--background);
+  }
   .has-\[\>svg\]\:grid-cols-\[auto_1fr\]:has( > svg) {
     grid-template-columns: auto 1fr;
   }
@@ -2678,6 +2698,9 @@
     color: var(--selected-foreground);
   }
   .selected\:not-focus-visible\:\[box-shadow\:none\]:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="true"], [data-state="on"], [data-state="active"], [data-state="selected"], [data-active]:not([data-active="false"]), [data-selected]:not([data-selected="false"]), [data-checked]:not([data-checked="false"])):not(:focus-visible) {
+    box-shadow: none;
+  }
+  .selected\:not-focus-visible\:not-has-\[\>input\:focus-visible\]\:\[box-shadow\:none\]:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="true"], [data-state="on"], [data-state="active"], [data-state="selected"], [data-active]:not([data-active="false"]), [data-selected]:not([data-selected="false"]), [data-checked]:not([data-checked="false"])):not(:focus-visible):not(:has( > input:focus-visible)) {
     box-shadow: none;
   }
   @media (hover: hover) {
@@ -3667,6 +3690,7 @@
   --surface-light: #9ac0c11f;
 }
 :root {
+  --code-scale: 0.9;
   --control-line-height: calc(var(--text-base) * var(--text-base--line-height));
   --chat-max-width: var(--container-page);
   --radius: 4px;
@@ -3718,6 +3742,16 @@
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
   }
+  code, kbd, samp, pre {
+    font-size: calc(var(--code-scale) * 1em);
+  }
+  pre code {
+    font-size: inherit;
+  }
+  :where(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
   html[data-mini-app-frame] {
     --diff-surface: var(--card);
   }
@@ -3726,7 +3760,7 @@
   }
 }
 .diff {
-  font-size: var(--text-base);
+  font-size: calc(var(--text-base) * var(--code-scale));
 }
 .diff-line, .diff-decoration {
   line-height: var(--text-base--line-height);

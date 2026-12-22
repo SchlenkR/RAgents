@@ -37,7 +37,7 @@ const cardClass = cn(cardFrame, "pointer-events-none absolute");
 const tabClass = "relative flex min-w-0 flex-1 items-center";
 const tabLineClass = "pointer-events-none absolute inset-x-0 bottom-0 h-0.5";
 const gripClass = "group/grip flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground focus-visible:text-primary data-[dragging=true]:text-primary";
-const resizeClass = `absolute z-30 touch-none outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-ring ${gripClass}`;
+const resizeClass = `absolute z-30 touch-none -outline-offset-2 ${gripClass}`;
 function DockGrip({ horizontal = false }: { horizontal?: boolean }) {
   return <span aria-hidden data-dock-grip className={cn("pointer-events-none flex gap-0.5 group-active/grip:text-primary", !horizontal && "flex-col")}>
     {[0, 1, 2].map((dot) => <span className="size-[2px] rounded-full bg-current" key={dot} />)}

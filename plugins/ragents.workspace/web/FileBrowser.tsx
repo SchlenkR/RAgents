@@ -223,7 +223,7 @@ function RootBrowser({ active, runId, root, emptyHint, roots, setRoot, memory, s
                   {entry.kind === "directory" ? <ChevronRight size={11} strokeWidth={2} /> : null}
                 </span>
                 <Icon aria-hidden className={`flex-none ${fileToneClass[tone]}`} size={14} strokeWidth={1.7} />
-                <span className="min-w-0 flex-1 whitespace-normal wrap-anywhere text-left font-mono">{entry.name}</span>
+                <span className="min-w-0 flex-1 whitespace-normal wrap-anywhere text-left">{entry.name}</span>
                 {entry.kind === "file" && <span className="flex-none text-sm text-muted-foreground tabular-nums">{sizeLabel(entry.size)}</span>}
               </Button>
               {entry.kind === "directory" && open && renderLevel(full, depth + 1)}
@@ -271,7 +271,7 @@ function RootBrowser({ active, runId, root, emptyHint, roots, setRoot, memory, s
           {error}
         </Alert>
       )}
-      {rootListing && <div className="whitespace-normal wrap-anywhere px-2 py-1 font-mono text-base text-muted-foreground" aria-label={rootListing.location}>{rootListing.location}</div>}
+      {rootListing && <div className="whitespace-normal wrap-anywhere px-2 py-1 text-base text-muted-foreground" aria-label={rootListing.location}>{rootListing.location}</div>}
       {rootListing && rootListing.entries.length === 0 && (
         <Empty className="min-h-30 flex-none gap-2 p-6">
           <EmptyHeader>
@@ -285,7 +285,7 @@ function RootBrowser({ active, runId, root, emptyHint, roots, setRoot, memory, s
       {selected && (
         <div className="flex min-h-0 flex-1 flex-col border-t border-border-soft">
           <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1">
-            <span className="whitespace-normal wrap-anywhere font-mono text-sm text-muted-foreground" aria-label={selected}>{selected}</span>
+            <span className="whitespace-normal wrap-anywhere text-sm text-muted-foreground" aria-label={selected}>{selected}</span>
             {/\.(md|markdown)$/i.test(selected) && (
               <ToggleGroup aria-label="Markdown view" size="sm" value={[markdownView]} onValueChange={([value]) => { if (value) setMarkdownView(value); }}>
                 <ToggleGroupItem value="rendered">Rendered</ToggleGroupItem>

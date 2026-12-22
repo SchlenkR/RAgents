@@ -1,5 +1,30 @@
 # Decisions
 
+## 2026-12-22: Focus is one ring from the shared controls, and code text is one size
+
+Chapters `spec/interface.md` (Type, color and state; Open limits), `spec/plugins.md` (the question
+flow of `ragents.ask`, `InteractiveItem`, type roles), `usage.md` (Text size and zoom).
+
+The question card had given up the shared text field for a bare input inside a rounded row, which
+showed focus as a 2 pixel shadow along its lower edge. The shadow followed the corners and bent
+upwards, the shape that the interface rules had already excluded for borders. The rule and its lint
+check named only `border-b`, and the chapter on the question card described the new line as intended,
+so two chapters contradicted each other and nothing failed.
+
+The card now uses `Input`, `InteractiveItem` and `Tabs`. `InteractiveItem` draws the ring for a hidden
+native input inside it, which was the only gap that had made a private row necessary. A base style
+gives the same ring to elements without a shared control; until now they showed the browser's own
+outline or a color chosen in the view. Lint reports native text fields, hand-built tabs, focus colors,
+borders and shadows in views, and inset lines on rounded elements, because a written rule alone did
+not hold.
+
+Files, paths and counters were set in monospace at the full base size in several views. At equal font
+size monospace letters are about 4 to 8 percent taller and a line is more than a third wider, so
+those views looked larger than the lists beside them. Names, paths and numbers use the UI font now.
+Code keeps monospace at 0.9 of the base, the size that code in answers already had; `--code-scale`
+holds it for `type-code`, `code`, `pre`, source views and diffs. A smaller size only in Files was
+rejected, because the other views had the same cause.
+
 ## 2026-12-22: Plugins add read-only folders to Files, and Files opens beside the chat
 
 Chapters `spec/plugins.md` (Files, windows and `openByDefault`, `available`), `spec/profiles.md`

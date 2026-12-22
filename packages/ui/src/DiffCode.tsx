@@ -26,7 +26,7 @@ export function DiffCode({ content, emptyText = "No textual diff available.", la
 
   if (!entries.some((entry) => entry.file.hunks.length > 0 || noteOf(entry))) {
     return content
-      ? <pre className="m-0 min-h-full min-w-max bg-transparent px-3 py-3 font-mono text-base text-foreground [tab-size:4]">{content}</pre>
+      ? <pre className="m-0 min-h-full min-w-max bg-transparent px-3 py-3 type-code text-foreground [tab-size:4]">{content}</pre>
       : <Empty className="min-h-[100px] p-4 text-base text-muted-foreground">{emptyText}</Empty>;
   }
 
@@ -124,7 +124,7 @@ function FileHeader({ entry }: { entry: DiffEntry }) {
 
 function FilePath({ muted = false, path }: { muted?: boolean; path: string }) {
   return (
-    <span className={`min-w-0 font-mono wrap-anywhere ${muted ? "text-muted-foreground" : "font-semibold"}`} aria-label={path}>
+    <span className={`min-w-0 wrap-anywhere ${muted ? "text-muted-foreground" : "font-semibold"}`} aria-label={path}>
       {path}
     </span>
   );

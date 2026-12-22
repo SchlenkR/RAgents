@@ -261,7 +261,7 @@ function LanguageServerInstanceView({ instance }: { instance: LanguageServerInst
   return (
     <section className="border-b border-border-soft last:border-b-0">
       <div className="flex items-baseline gap-2 px-3 pt-2 pb-1">
-        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-sm text-muted-foreground" aria-label={instance.root}>{instance.root}</span>
+        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground" aria-label={instance.root}>{instance.root}</span>
         <span className="flex-none text-sm uppercase text-muted-foreground">{stateLabel(instance.state)}</span>
       </div>
       {instance.state === "opening" && (
@@ -298,7 +298,7 @@ function LanguageServerInstanceView({ instance }: { instance: LanguageServerInst
             {rows.map((row, index) => (
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border-soft px-2 py-2 text-sm"
                 data-severity={row.entry.severity} key={`${row.file}:${row.entry.line}:${row.entry.character}:${index}`}>
-                <span className="overflow-hidden text-ellipsis whitespace-nowrap font-mono text-muted-foreground">{`${row.file}:${row.entry.line}`}</span>
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground">{`${row.file}:${row.entry.line}`}</span>
                 <span className={severityClass}>
                   {row.entry.code ? `${severityLabels[row.entry.severity]} ${row.entry.code}` : severityLabels[row.entry.severity]}
                 </span>

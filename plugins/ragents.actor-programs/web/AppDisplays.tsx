@@ -5,7 +5,7 @@ import { RenderBoundary } from "@ragents/web/RenderBoundary";
 import { isRecord } from "@ragents/web/lib/guards";
 import { rpc } from "@ragents/web/rpc";
 import { runViewFrom } from "@ragents/web/run-view";
-import { Badge, Button, Dialog, DialogBody, DialogContent, DialogDescription, Spinner } from "@ragents/web/ui";
+import { Badge, Button, Dialog, DialogBody, DialogContent, DialogDescription, InteractiveItem, Spinner } from "@ragents/web/ui";
 import type { SessionContext, SurfaceElementAdditionContext, SurfaceElementContext, SurfaceElementDefinition } from "@ragents/web/PluginRegistry";
 import { APP_DISPLAYS_STATE_ID, appDisplayContracts, appDisplayElementId, type AppDisplayChoice, type AppDisplayGroup, type AppDisplaySnapshot } from "../contract";
 import { ActorViewFrame } from "./ActorViewFrame";
@@ -101,15 +101,14 @@ export function AppDisplayChoices({ groups, pending, onChoose }: { groups: reado
       <h3 className="type-meta text-muted-foreground [overflow-wrap:anywhere]">{group.label}</h3>
       <ul className="entry-list">
         {group.apps.map((choice) => <li key={`${choice.runId}:${choice.view}`}>
-          <button aria-label={choice.shown ? `${choice.title} is shown` : `Show ${choice.title}`} disabled={pending || choice.shown}
-            className="group/choice grid w-full gap-0.5 text-left outline-none enabled:hover:bg-[color-mix(in_srgb,var(--card),var(--foreground)_6%)] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-            onClick={() => onChoose(choice)} type="button">
+          <InteractiveItem aria-label={choice.shown ? `${choice.title} is shown` : `Show ${choice.title}`} disabled={pending || choice.shown}
+            className="grid w-full gap-0.5 text-left" onClick={() => onChoose(choice)}>
             <span className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 flex-1 type-item [overflow-wrap:anywhere]">{choice.title}</span>
-              {choice.shown ? <Badge tone="neutral">Shown</Badge> : <PlusIcon aria-hidden className="size-3.5 flex-none text-muted-foreground group-hover/choice:text-primary group-focus-visible/choice:text-primary" />}
+              {choice.shown ? <Badge tone="neutral">Shown</Badge> : <PlusIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />}
             </span>
             {choice.detail !== null && <span className="type-meta text-muted-foreground [overflow-wrap:anywhere]">{choice.detail}</span>}
-          </button>
+          </InteractiveItem>
         </li>)}
       </ul>
     </section>)}

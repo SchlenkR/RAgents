@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAccess } from "@ragents/web/AccessContext";
-import { Badge, Button, cn, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from "@ragents/web/ui";
+import { Badge, Button, Checkbox, cn, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from "@ragents/web/ui";
 import type { SessionContext } from "@ragents/web/PluginRegistry";
 import type { RunAppInvocation, RunScriptTool } from "./api";
 import { HostConfirmation, pendingConfirmationFor, useActorPrograms } from "./AppsPanel";
@@ -62,7 +62,7 @@ export function FunctionForm({ session, tool, detail = false }: {
           <label className={cn("grid gap-1 font-[650] text-foreground [&_small]:text-sm [&_small]:font-normal [&_small]:text-muted-foreground",
             detail ? "text-base" : "text-sm",
             parameter.type === "boolean" && parameter.required && "grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 [&_small]:col-start-2")} key={parameter.name}>
-            {parameter.type === "boolean" && parameter.required && <input aria-description={parameter.description} className="m-0 accent-primary" disabled={!writable || busy} name={parameter.name} type="checkbox" />}
+            {parameter.type === "boolean" && parameter.required && <Checkbox aria-description={parameter.description} disabled={!writable || busy} name={parameter.name} />}
             <span>{parameter.name}{parameter.required ? " *" : ""}{detail && <small className="ml-2">{parameter.type}{parameter.required ? "" : " (optional)"}</small>}</span>
             {parameter.type === "boolean"
               ? !parameter.required && <Select defaultValue="" disabled={!writable || busy} items={optionalBoolean} name={parameter.name}>
@@ -97,7 +97,7 @@ export function FunctionForm({ session, tool, detail = false }: {
       {invocation?.status === "succeeded" && !error && (
         <section aria-label="Result" className="grid min-w-0 gap-2">
           <h3>Result</h3>
-          <pre className="max-h-[320px] overflow-auto rounded-md bg-code p-3 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{typeof invocation.result === "string" ? invocation.result : JSON.stringify(invocation.result, null, 2)}</pre>
+          <pre className="max-h-[320px] overflow-auto rounded-md bg-code p-3 type-code whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{typeof invocation.result === "string" ? invocation.result : JSON.stringify(invocation.result, null, 2)}</pre>
         </section>
       )}
     </div>

@@ -107,7 +107,7 @@ export function ConnectionDialog({ state, connection, onClose, send }: {
         : <div className="form-row">
           <Label htmlFor="connection-profile-file">Profile file</Label>
           <div className="flex min-w-0 items-center gap-1">
-            <Input aria-label="Profile file" className="min-w-0 flex-1 font-mono text-sm" id="connection-profile-file" onChange={(event) => setProfileFile(event.target.value)} placeholder="/home/user/project/ragents.config.core.ts" aria-description={profileFile} value={profileFile} />
+            <Input aria-label="Profile file" className="min-w-0 flex-1" id="connection-profile-file" onChange={(event) => setProfileFile(event.target.value)} placeholder="/home/user/project/ragents.config.core.ts" aria-description={profileFile} value={profileFile} />
             <Button className="flex-none" onClick={() => send({ action: "pickProfile" })} aria-label="Choose file ..." size="icon-sm" type="button" variant="ghost"><FolderOpenIcon /></Button>
           </div>
         </div>}
@@ -117,7 +117,7 @@ export function ConnectionDialog({ state, connection, onClose, send }: {
           {state.profileSuggestions.map((file) => <li className="min-w-0" key={file}>
             <InteractiveItem aria-pressed={profileFile === file} className="flex w-full min-w-0 items-center gap-2 rounded-md p-1 text-left" onClick={() => takeProfile(file)} type="button">
               <CheckIcon aria-hidden className={profileFile === file ? "size-4 shrink-0" : "invisible size-4 shrink-0"} />
-              <span className="min-w-0 font-mono [overflow-wrap:anywhere]" aria-label={file}>{fileNameOf(file)}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]" aria-label={file}>{fileNameOf(file)}</span>
             </InteractiveItem>
           </li>)}
         </ul>

@@ -73,13 +73,13 @@ const statusTones: Readonly<Record<ExecutionStatus, BadgeTone>> = {
   interrupted: "warning",
 };
 
-const summaryClass = "relative grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-1 pl-4 focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden before:absolute before:top-2 before:left-1 before:size-[5px] before:rotate-[-45deg] before:border-r-[1.5px] before:border-b-[1.5px] before:border-solid before:border-current before:content-['']";
+const summaryClass = "relative grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-1 pl-4 [&::-webkit-details-marker]:hidden before:absolute before:top-2 before:left-1 before:size-[5px] before:rotate-[-45deg] before:border-r-[1.5px] before:border-b-[1.5px] before:border-solid before:border-current before:content-['']";
 
 const contentClass = "min-w-0 [&>h3]:mt-3 [&>h3]:mb-1 [&>h3]:font-semibold";
 
 const sourceClass = "m-0 max-h-[28rem] overflow-auto";
 
-const logClass = "m-0 max-h-[24rem] overflow-auto rounded-sm border border-code-border bg-code p-2 font-mono text-sm whitespace-pre-wrap [overflow-wrap:anywhere]";
+const logClass = "m-0 max-h-[24rem] overflow-auto rounded-sm border border-code-border bg-code p-2 type-code whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 function ExecutionEntry({ execution, now }: { execution: TypeScriptExecution; now: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -88,11 +88,11 @@ function ExecutionEntry({ execution, now }: { execution: TypeScriptExecution; no
     <summary className={summaryClass}>
       <span className="truncate font-[650]" aria-label={`${execution.actorName} (${execution.actorId})`}>@{execution.actorHandle}</span>
       <Badge tone={statusTones[execution.status]}>{executionStatusLabel(execution.status)}</Badge>
-      <span className="col-span-full truncate font-mono text-sm" aria-label={preview}>{preview}</span>
+      <span className="col-span-full truncate type-code" aria-label={preview}>{preview}</span>
       <span className="col-span-full flex flex-wrap justify-between gap-x-3 gap-y-2 text-sm tabular-nums text-muted-foreground"><time dateTime={execution.startedAt} aria-label={new Date(execution.startedAt).toLocaleString()}>{new Date(execution.startedAt).toLocaleString(undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><span>{executionDuration(execution, now)}</span></span>
     </summary>
     {expanded && <div className={contentClass}>
-      {execution.path && <p className="mt-3 grid gap-1 text-sm text-muted-foreground"><span>Path</span><code className="[overflow-wrap:anywhere]">{execution.path}</code></p>}
+      {execution.path && <p className="mt-3 grid gap-1 text-sm text-muted-foreground"><span>Path</span><span className="[overflow-wrap:anywhere]">{execution.path}</span></p>}
       <h3>Code</h3>
       {execution.code !== null ? <SourceCode className={sourceClass} content={execution.code} language="typescript" path={execution.path ?? "snippet.ts"} /> : <p className="text-sm text-muted-foreground">{execution.path ? "No historical code is stored for this path call." : "No historical code is stored for this call."}</p>}
       {execution.logs.length > 0 && <><h3>Logs</h3><pre className={logClass}>{execution.logs.join("\n")}</pre></>}

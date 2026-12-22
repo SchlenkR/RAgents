@@ -31,7 +31,7 @@ export function DocumentViewer({ title, content, format = "text", language, file
     {(title || filename) && <h3 className="mb-2 text-lg font-semibold">{title ?? filename}</h3>}
     {format === "markdown" ? <QuasselHost><div><Markdown text={content} /></div></QuasselHost>
       : format === "code" ? <div className={`max-w-full overflow-auto rounded-lg border border-border bg-background ${codeScrollbarClass}`}><SourceCode content={content} language={language} path={filename ?? ""} /></div>
-        : <pre className="m-0 font-[inherit] break-words whitespace-pre-wrap">{content}</pre>}
+        : <pre className="m-0 font-[inherit] text-base break-words whitespace-pre-wrap">{content}</pre>}
   </section>;
 }
 

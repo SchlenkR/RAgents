@@ -68,7 +68,7 @@ const errorClass = "my-2 text-sm text-destructive";
 
 const propertiesClass = "my-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm [&_dt]:text-muted-foreground [&_dd]:[overflow-wrap:anywhere]";
 
-const textBlockClass = "my-2 rounded-lg bg-foreground/4 p-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]";
+const textBlockClass = "my-2 rounded-lg bg-foreground/4 p-2 type-code whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 const linkClass = "cursor-pointer text-sm text-primary underline";
 
@@ -846,7 +846,7 @@ function ArtifactDiff({ artifact, index }: { artifact: RunArtifact; index: RunIn
   if (rows === "too large") return <p className={mutedClass}>Too large for the line comparison (more than {DIFF_LINE_LIMIT} lines).</p>;
   if (rows.every((entry) => entry.kind === "same")) return <p className={mutedClass}>Both versions have the same text.</p>;
   const marks = { same: " ", added: "+", removed: "-" };
-  return <pre className="my-2 overflow-x-auto rounded-lg bg-foreground/4 p-2 text-sm [&>span]:block [&>span]:whitespace-pre [&>span[data-diff=added]]:bg-success-soft [&>span[data-diff=removed]]:bg-destructive-soft">{rows.map((entry, position) => <span data-diff={entry.kind} key={position}>{marks[entry.kind]} {entry.text}{"\n"}</span>)}</pre>;
+  return <pre className="my-2 overflow-x-auto rounded-lg bg-foreground/4 p-2 type-code [&>span]:block [&>span]:whitespace-pre [&>span[data-diff=added]]:bg-success-soft [&>span[data-diff=removed]]:bg-destructive-soft">{rows.map((entry, position) => <span data-diff={entry.kind} key={position}>{marks[entry.kind]} {entry.text}{"\n"}</span>)}</pre>;
 }
 
 function ArtifactView({ artifact, index, ...props }: FlowInspectorProps & { artifact: RunArtifact; index: RunIndex }) {

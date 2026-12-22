@@ -218,7 +218,7 @@ function ActorCard({ actor, current, onDragStart, onPick, summary, view }: {
       <span className="min-w-0 flex-1 truncate font-semibold" data-actor-name aria-label={script ? actor.displayName : undefined}>{script ? actor.displayName : `@${actorAddress(actor)}`}</span>
     </span>
     {script ? <>
-      {program && <span className="min-w-0 truncate font-mono text-sm text-muted-foreground" data-actor-program aria-label={program.name}>{program.name}</span>}
+      {program && <span className="min-w-0 truncate text-sm text-muted-foreground" data-actor-program aria-label={program.name}>{program.name}</span>}
       <span className="min-w-0 truncate text-sm text-muted-foreground" data-actor-description aria-label={facts}>{facts}</span>
     </> : summary && <span className="line-clamp-3 min-w-0 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground" data-actor-description aria-label={summary}>{summary}</span>}
   </InteractiveItem>;

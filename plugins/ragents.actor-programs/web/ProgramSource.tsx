@@ -64,7 +64,7 @@ export function ProgramSource({ api, moduleId, runId, revision, expandedByDefaul
               {state.files.map((file) => (
                 <InteractiveItem
                   aria-current={file.path === active?.path || undefined}
-                  className="max-w-full rounded-sm px-2 py-1 text-left font-mono wrap-anywhere text-muted-foreground"
+                  className="max-w-full rounded-sm px-2 py-1 text-left wrap-anywhere text-muted-foreground"
                   key={file.path}
                   onClick={() => setActivePath(file.path)}
                   type="button"

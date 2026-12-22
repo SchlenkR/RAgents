@@ -41,6 +41,10 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 - Use `type-title` for a title, `type-label` for a group, `type-item` for a name, `type-body`
   for text, `type-meta` with `text-muted-foreground` for secondary facts and `type-caption`
   for a short caption. Weight and tone preserve the hierarchy at larger host sizes.
+- Names, files, folders, paths, addresses and numbers use the UI font. `type-code` is for code,
+  logs, environment variables and other identifiers. It is monospace at 0.9 of the base, because
+  monospace letters look larger and run a third wider. `code` and `pre` have the same size without
+  a class. Never use `font-mono` in a view.
 - Use `app` for the workspace, `shell` for bars, `background` for pages, `card` for panels
   and `popover` for floating content. Use `foreground` for text, `primary` for emphasis,
   `border` for dividers and `code` with `code-border` for source blocks.
@@ -48,6 +52,11 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 - Use `InteractiveItem` for clickable rows and navigation. Set `aria-current`, `aria-pressed`
   or `aria-selected` as appropriate. Shared controls supply subtle `hover` and a 2 px `ring` on
   keyboard focus. Disabled actions stay visibly unavailable.
+- Focus has one look: the ring follows the whole outline of the control. `Input` and `Textarea`
+  draw it as their edge, a row around a hidden native radio or checkbox draws it on the row, and
+  an element without a shared control gets it from the base styles. Never show focus as a line at one
+  edge; only menu rows use a fill instead. A view writes no focus colors, borders or shadows. It
+  may only move the ring inside where a scroll area would cut it off.
 - Every control rests on one quiet surface instead of a frame: `fill` for buttons, inputs,
   selects and the track of a `ToggleGroup`, `fill-hover` under the pointer and `fill-strong`
   for a pressed button, toggle or segment. A chosen row, navigation entry or answer card
@@ -307,4 +316,6 @@ export const webPlugin = {
 ## Open limits
 
 Static examples show layout. Portal positioning, focus, scrolling and host navigation
-require a live host. Source checks cover literal styles and labels only.
+require a live host. `pnpm lint` reports native text fields and hand-built tabs, focus styles,
+`font-mono`, and lines around rounded corners in host and plugin views. Source checks cover
+literal styles and labels only.

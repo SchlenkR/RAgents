@@ -63,12 +63,29 @@ test("a full-size dialog names its width limit", async () => {
   assert.deepEqual(errors.map((error) => error.messageId), ["width", "width"]);
 });
 
+test("views take text fields, tabs, focus and code text from the library", async () => {
+  const view = `export const view = <>
+      <input className="bg-transparent outline-none" /><input type="checkbox" className="m-0" /><textarea /><select /><button role="tab" type="button" />
+      <input type={several ? "checkbox" : "radio"} className="absolute inset-0 opacity-0" /><input type="hidden" /><Button role="tab" />
+      <label className="has-[:focus-visible]:shadow-[inset_0_-2px_0_var(--muted-foreground)]" />
+      <summary className="focus-visible:outline-2 focus-visible:outline-primary" /><div className="focus-within:border-primary" />
+      <button className="outline-none focus-visible:ring-inset group-focus-visible:text-primary focus-within:bg-hover focus-visible:ring-0" />
+      <span className="font-mono text-sm" /><span className="type-code" />
+    </>;`;
+  const expected = ["field", "field", "field", "field", "field", "focus", "focus", "focus", "mono"];
+  for (const path of ["apps/web/src/example.tsx", "plugins/example/web/index.tsx"]) {
+    assert.deepEqual((await messages(view, path)).map((error) => error.messageId), expected);
+  }
+  assert.deepEqual(await messages(view, "packages/ui/src/ui/example.tsx"), []);
+  assert.deepEqual((await messages(`export const row = "rounded-[6px] selected:shadow-[inset_0_-2px_0_var(--primary)]";`, "packages/ui/src/ui/example.tsx")).map((error) => error.messageId), ["edge"]);
+});
+
 test("host and plugin views use shared controls without native titles or tooltips", async () => {
   const files = globSync(["apps/web/src/**/*.tsx", "packages/ui/src/**/*.tsx", "plugins/*/{web,client}/**/*.tsx"], { cwd: root });
   assert.ok(files.length > 100 && files.some((path) => path.startsWith("plugins")));
   for (const path of files) {
     const source = readFileSync(join(root, path), "utf8");
     assert.doesNotMatch(source, /\bTooltip\w*|\/tooltip\b|role=["']tooltip["']/, path);
-    if (/\btitle\b|rounded|Cancel|size="full"/.test(source)) assert.deepEqual(await messages(source, path), [], path);
+    if (/\btitle\b|rounded|Cancel|size="full"|focus|font-mono|role="tab"|<(input|textarea|select)\b/.test(source)) assert.deepEqual(await messages(source, path), [], path);
   }
 });

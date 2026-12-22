@@ -58,7 +58,7 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
         <strong className="min-w-0 font-semibold">{connection.name}</strong>
         <span className="flex-none type-meta text-muted-foreground">{kindLabel(connection)}</span>
       </span>
-      <span className="block font-mono type-meta text-muted-foreground" aria-label={connection.address}>{profile ? fileNameOf(connection.address) : connection.address}</span>
+      <span className="block type-meta text-muted-foreground" aria-label={connection.address}>{profile ? fileNameOf(connection.address) : connection.address}</span>
     </span>
     <span className="col-start-3 row-start-1 flex @[480px]/panel:col-start-4"><ConnectionStateIcon state={connectionState(connection)} /></span>
     <span className="col-[2/-1] row-start-2 flex flex-wrap items-center justify-end gap-1 empty:hidden @[480px]/panel:col-[3/4] @[480px]/panel:row-start-1">
@@ -89,7 +89,7 @@ function MissingSecrets({ names, send }: { names: readonly string[]; send: (acti
     <ul className="grid grid-cols-1">
       {names.map((name) => <li className="flex items-center gap-2 border-b border-border-soft px-1 py-3 last:border-b-0" key={name}>
         <KeyIcon aria-hidden className="size-4 flex-none text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate font-mono type-body" aria-label={name}>{name}</span>
+        <span className="min-w-0 flex-1 truncate type-code" aria-label={name}>{name}</span>
         <Button aria-label={`Set value for ${name}`} onClick={() => send({ action: "setSecret", name })} size="xs" variant="secondary">Set value</Button>
       </li>)}
     </ul>

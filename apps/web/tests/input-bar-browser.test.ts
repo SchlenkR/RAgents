@@ -170,6 +170,7 @@ test("several questions of one call share one submit with tabs, descriptions, mu
   assert.equal(await bar.getByRole("button", { name: "Submit" }).isDisabled(), true, "Submit waits for an answer to every question.");
   await bar.getByRole("radio", { name: "Domain lead" }).click();
   await bar.getByRole("textbox", { name: "Free answer: Reviewer" }).fill("Someone from QA");
+  assert.equal(await bar.getByRole("textbox", { name: "Free answer: Reviewer" }).getAttribute("data-slot"), "input", "The free answer is the shared text field.");
   assert.equal(await bar.getByRole("radio", { checked: true }).count(), 0, "A free answer replaces the chosen option.");
   assert.deepEqual(await calls(page), [], "Choosing does not answer yet.");
   await bar.getByRole("textbox", { name: "Free answer: Reviewer" }).press("Enter");

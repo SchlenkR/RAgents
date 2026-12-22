@@ -164,7 +164,8 @@ Older messages show theirs when you point at them; the space is always reserved.
 ### Text size and zoom
 
 The browser uses a 14-pixel base. In VS Code, RAgents follows the chat font size and family;
-monospace text follows the editor font family. Changes to those VS Code settings take effect
+monospace text follows the editor font family. Code is one step smaller than the surrounding
+text, because monospace letters look larger. Changes to those VS Code settings take effect
 in open views. RAgents keeps its selected palette. The transcript, steps, times, questions and chat
 input share the base size and line height of 1.4 with menus, dialogs and settings.
 Secondary information uses a quieter color.

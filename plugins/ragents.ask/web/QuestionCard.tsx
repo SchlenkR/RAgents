@@ -1,7 +1,7 @@
 import { useChatBarEntry } from "@schlenkr/quassel";
 import { CheckIcon, CircleCheckIcon, CircleIcon, XIcon } from "lucide-react";
-import { Button } from "@ragents/web/ui";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Button, Input, InteractiveItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@ragents/web/ui";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AskQuestion, QuestionAnswer } from "../ask-payload";
 
 export type QuestionRecord = { readonly answers: readonly QuestionAnswer[] } | { readonly closed: string };
@@ -13,8 +13,8 @@ interface Draft {
 
 const stack = "flex min-w-0 flex-col gap-2";
 const questionClasses = "min-w-0 qsl:text-body wrap-anywhere [--spacing:4px]";
-const rowClasses = "relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-2 rounded-[6px] border border-transparent px-3 py-1 hover:bg-secondary has-[:focus-visible]:bg-secondary has-[:focus-visible]:shadow-[inset_0_-2px_0_var(--muted-foreground)] data-[selected=true]:border-selected-border data-[selected=true]:bg-selected data-[selected=true]:text-selected-foreground";
-const tabClasses = "flex h-7 min-w-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:bg-secondary aria-selected:border-primary aria-selected:text-foreground";
+const rowClasses = "grid grid-cols-[20px_minmax(0,1fr)] gap-x-2 border border-transparent px-3";
+const numberClasses = "text-right tabular-nums text-muted-foreground in-data-[selected=true]:text-inherit";
 
 const answerOf = (draft: Draft): QuestionAnswer | undefined =>
   draft.text.trim() !== "" ? { text: draft.text.trim() } : draft.selected.length > 0 ? { selected: draft.selected } : undefined;
@@ -120,83 +120,60 @@ function Form({
     return () => document.removeEventListener("keydown", pick);
   }, [open, pickable, at]);
 
-  const moveTab = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = (index + step + questions.length) % questions.length;
-    setAt(next);
-    root.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  const panel = (question: AskQuestion, index: number) => {
+    const draft = drafts[index]!;
+    return <>
+      <div className="font-semibold">{!several && <span className="mr-2 font-normal text-muted-foreground">{question.header}</span>}<span>{question.question}</span></div>
+      <div aria-label={question.multiSelect ? undefined : question.question} className="grid gap-1" role={question.multiSelect ? undefined : "radiogroup"}>
+        {question.options.map(({ label, description }, position) => {
+          const selected = draft.selected.includes(label);
+          const choose = () => update(index, { selected: question.multiSelect ? toggled(draft.selected, label) : [label], text: "" });
+          return <InteractiveItem className={`${rowClasses} relative rounded-lg py-1`} data-question="option" data-selected={selected} key={label} render={<label />}>
+            <input
+              aria-label={description ? `${label} ${description}` : label}
+              checked={selected}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              name={`${groupId}-${index}`}
+              onChange={choose}
+              type={question.multiSelect ? "checkbox" : "radio"}
+              value={label}
+            />
+            <span aria-hidden className={numberClasses}>{position + 1}</span>
+            <span className="min-w-0 font-semibold">{label}</span>
+            {description && <span className="col-start-2 text-muted-foreground in-data-[selected=true]:text-inherit">{description}</span>}
+          </InteractiveItem>;
+        })}
+        <label className={`${rowClasses} items-center`} data-question="free">
+          <span aria-hidden className={numberClasses}>{question.options.length + 1}</span>
+          <Input
+            aria-label={`Free answer: ${question.header}`}
+            onChange={(event) => update(index, { selected: [], text: event.target.value })}
+            onKeyDown={(event) => { if (event.key === "Enter") advance(); }}
+            placeholder="Other answer ..."
+            value={draft.text}
+          />
+        </label>
+      </div>
+    </>;
   };
 
   return <div className={`${questionClasses} ${stack}`} data-quassel="" data-question="form" ref={root}>
     {asker && <span className="text-muted-foreground">{asker}</span>}
-    {several && <div aria-label="Questions" className="-mt-1 flex gap-0.5 border-b border-border-soft" role="tablist">
-      {questions.map((question, index) => (
-        <button
-          aria-controls={`${groupId}-panel-${index}`}
-          aria-selected={index === at}
-          className={tabClasses}
-          data-tab={index}
-          id={`${groupId}-tab-${index}`}
-          key={index}
-          onClick={() => setAt(index)}
-          onKeyDown={(event) => moveTab(event, index)}
-          role="tab"
-          tabIndex={index === at ? 0 : -1}
-          type="button"
-        >
-          {answers[index] === undefined ? <CircleIcon aria-label="Open" className="size-3.5 flex-none" role="img" /> : <CircleCheckIcon aria-label="Answered" className="size-3.5 flex-none text-success" role="img" />}
-          <span className="truncate">{question.header}</span>
-        </button>
-      ))}
-    </div>}
-    {questions.map((question, index) => {
-      const draft = drafts[index]!;
-      const name = `${groupId}-${index}`;
-      return <div
-        aria-label={several ? undefined : question.header}
-        aria-labelledby={several ? `${groupId}-tab-${index}` : undefined}
-        className={stack}
-        hidden={index !== at}
-        id={`${groupId}-panel-${index}`}
-        key={index}
-        role={several ? "tabpanel" : "group"}
-      >
-        <div className="font-semibold">{!several && <span className="mr-2 font-normal text-muted-foreground">{question.header}</span>}<span>{question.question}</span></div>
-        <div aria-label={question.multiSelect ? undefined : question.question} className="grid gap-1" role={question.multiSelect ? undefined : "radiogroup"}>
-          {question.options.map(({ label, description }, position) => {
-            const selected = draft.selected.includes(label);
-            const choose = () => update(index, { selected: question.multiSelect ? toggled(draft.selected, label) : [label], text: "" });
-            return <label className={`${rowClasses} cursor-pointer`} data-question="option" data-selected={selected} key={label}>
-              <input
-                aria-label={description ? `${label} ${description}` : label}
-                checked={selected}
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
-                name={name}
-                onChange={choose}
-                type={question.multiSelect ? "checkbox" : "radio"}
-                value={label}
-              />
-              <span aria-hidden className="text-right tabular-nums text-muted-foreground in-data-[selected=true]:text-inherit">{position + 1}</span>
-              <span className="min-w-0 font-semibold">{label}</span>
-              {description && <span className="col-start-2 text-muted-foreground in-data-[selected=true]:text-inherit">{description}</span>}
-            </label>;
-          })}
-          <label className={rowClasses} data-question="free" data-selected={draft.text.trim() !== ""}>
-            <span aria-hidden className="text-right tabular-nums text-muted-foreground in-data-[selected=true]:text-inherit">{question.options.length + 1}</span>
-            <input
-              aria-label={`Free answer: ${question.header}`}
-              className="min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
-              onChange={(event) => update(index, { selected: [], text: event.target.value })}
-              onKeyDown={(event) => { if (event.key === "Enter") advance(); }}
-              placeholder="Other answer ..."
-              value={draft.text}
-            />
-          </label>
-        </div>
-      </div>;
-    })}
+    {several
+      ? <Tabs onValueChange={(value) => setAt(Number(value))} value={at}>
+          <div className="-mt-1 border-b border-border-soft">
+            <TabsList activateOnFocus aria-label="Questions" className="max-w-full">
+              {questions.map((question, index) => (
+                <TabsTrigger className="min-w-0" key={index} value={index}>
+                  {answers[index] === undefined ? <CircleIcon aria-label="Open" className="size-3.5 flex-none" role="img" /> : <CircleCheckIcon aria-label="Answered" className="size-3.5 flex-none text-success" role="img" />}
+                  <span className="truncate">{question.header}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {questions.map((question, index) => <TabsContent className={stack} keepMounted key={index} tabIndex={-1} value={index}>{panel(question, index)}</TabsContent>)}
+        </Tabs>
+      : <div aria-label={questions[0]!.header} className={stack} role="group">{panel(questions[0]!, 0)}</div>}
     {error && <p className="text-destructive" role="alert">{error}</p>}
     <div className="flex justify-end">
       <Button disabled={last ? !complete : answers[at] === undefined} onClick={advance} size="sm">{last ? "Submit" : "Next"}</Button>

@@ -339,7 +339,7 @@ export function ToolsPanel({ active, navigation, selection, session }: Workspace
               { label: "Source hash", value: selected.sourceHash }].map((fact) => (
               <div className="grid gap-1 rounded-lg bg-foreground/4 px-3 py-2" key={fact.label}>
                 <dt className="text-sm text-muted-foreground uppercase">{fact.label}</dt>
-                <dd className="whitespace-normal wrap-anywhere font-mono text-sm text-foreground">{fact.value}</dd>
+                <dd className="whitespace-normal wrap-anywhere type-code text-foreground">{fact.value}</dd>
               </div>
             ))}
           </dl>

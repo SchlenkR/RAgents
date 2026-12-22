@@ -2524,7 +2524,9 @@ classes. `theme.css` maps Tailwind utilities to tokens, with `data-theme` and
 `data-palette` selecting the palette. The `selected:` variant covers pressed,
 selected, current and checked states. The `open:` variant covers native open states
 and popup triggers (`data-popup-open` or `aria-haspopup` with `aria-expanded`).
-`InteractiveItem` accepts a `render` element like other Base UI composites.
+`InteractiveItem` accepts a `render` element like other Base UI composites. Rendered as a `label`
+around a hidden native input it shows the focus ring of that input on the row. The base styles give
+every other focused element the same ring, so no browser outline appears.
 `BadgeDisplayProvider` can reduce badges to dots on a button while retaining their
 accessible text.
 
@@ -2539,7 +2541,8 @@ the `active` tone its own hue when its accent is close to `info` (Midnight does,
 
 The root stays at 16 px. `text-sm`, `text-lg` and `text-xl` share the dimensions of
 `text-base`. The `type-*` names survive alongside color utilities, which `cn` otherwise
-treats as conflicting with an unknown `text-<name>`. Other text sizes and the
+treats as conflicting with an unknown `text-<name>`. `type-code`, source views and diffs use
+`--code-scale` (0.9) of the base. Other text sizes and the
 `leading-*` and `tracking-*` scales generate no CSS. The web tests check
 [typography](../../apps/web/tests/typography-scale.test.ts) and
 [spacing](../../apps/web/tests/spacing-scale.test.ts).
@@ -2548,7 +2551,7 @@ Answers, documents, file previews, Settings previews, and mini-app Markdown all 
 quassel's `Markdown` component and its own scope. There is no separate `type-prose` or `.prose`
 stylesheet. Quassel sets Markdown h1/h2/h3 at 1.65/1.35/1.15 of the base.
 Heading line height is 1.35. H2 uses the accent color without a rule. H4-H6 use muted base text.
-Code uses 0.9 of the surrounding size. Compact tables keep their own horizontal scroll area.
+Code uses 0.9 of the surrounding size, as `code` and `pre` do in the rest of the host. Compact tables keep their own horizontal scroll area.
 `tailwind.css` is the host entry point with preflight; `frame.css` the entry point of the mini-app frames.
 The frame puts preflight in a lower base sublayer and restores semantic HTML defaults with
 zero-specificity `:where(...)` selectors: shared heading roles, related block spacing (2 units),
@@ -2851,10 +2854,10 @@ of the input bar (`describe` of the action view: label "Question", a question ma
 number of questions as count; the row shows the question text). A call with several questions
 has a tab per question, marked with a ring until the question has an answer and with a check
 afterwards; a call with one question shows its muted topic before the semibold prompt. Options
-are numbered rows with the semibold title and the muted description below it; the last row takes
-a free answer ("Other answer ..."). Rows use a 1px border, 6px corners and a selection
-background and border when chosen; focus shows as a surface and a line at the bottom of the row,
-never as a ring. Read access shows "View only" and the options without controls.
+are numbered rows with the semibold title and the muted description below it; the last number takes
+a free answer in a shared `Input` ("Other answer ..."). Options are `InteractiveItem` rows around a
+hidden native radio or checkbox and the questions are shared `Tabs`, so selection and focus look as
+in the [interface rules](interface.md#type-color-and-state). Read access shows "View only" and the options without controls.
 
 A radio group takes one answer, checkboxes take several. Free text and choices replace each
 other. "Next" opens the following question once the current one has an answer; "Submit" on the

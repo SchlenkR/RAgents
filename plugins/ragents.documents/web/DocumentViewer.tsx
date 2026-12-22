@@ -367,11 +367,10 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
           const open = !collapsed.has(section.id);
           return (
             <section key={section.id}>
-              <button
+              <InteractiveItem
                 aria-expanded={open}
-                className="grid w-full grid-cols-[14px_26px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-hover"
+                className="grid w-full grid-cols-[14px_26px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1 text-left"
                 onClick={() => toggle(section.id)}
-                type="button"
               >
                 <span aria-hidden className={`flex text-muted-foreground transition-transform duration-150${open ? " rotate-90" : ""}`}>
                   <IconChevron />
@@ -381,7 +380,7 @@ export function DocumentPanel({ activeId, sections, truncated, unlisted, onSelec
                 {section.kind === "chat" && <span aria-hidden className={`${groupBadgeClass} bg-[color-mix(in_srgb,var(--foreground)_9%,var(--background))] text-muted-foreground`}><IconChat /></span>}
                 <span className="whitespace-normal wrap-anywhere text-base font-semibold" aria-label={section.label}>{section.label}</span>
                 <Badge className="tabular-nums" variant="secondary">{section.documents.length}</Badge>
-              </button>
+              </InteractiveItem>
               {open && (
                 <div className="ml-2 border-l border-border-soft pl-2">
                   <ul className="entry-list list-none">

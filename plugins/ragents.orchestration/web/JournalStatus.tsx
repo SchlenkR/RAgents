@@ -88,7 +88,7 @@ function JournalEntry({ actor, event }: { actor: string | undefined; event: Jour
     <InteractiveItem aria-expanded={expanded} render={<summary />}
       className="grid min-h-7 list-none grid-cols-[16px_minmax(0,1fr)_92px_114px_5ch] items-center gap-x-2 gap-y-0.5 text-left wrap-anywhere tabular-nums focus-visible:ring-inset @max-[520px]:grid-cols-[16px_minmax(0,1fr)_auto_5ch] [&::-webkit-details-marker]:hidden">
       <ChevronRight aria-hidden className={expanded ? "rotate-90 text-muted-foreground" : "text-muted-foreground"} size={14} />
-      <span className="font-mono @max-[520px]:col-span-3">{event.type}</span>
+      <span className="type-code @max-[520px]:col-span-3">{event.type}</span>
       <span className="@max-[520px]:col-start-2" aria-label={event.actorId}>{actor ? `@${actor}` : event.actorId}</span>
       <time className="text-right text-muted-foreground" dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleTimeString()}</time>
       <span className="text-right text-muted-foreground">#{event.sequence}</span>
