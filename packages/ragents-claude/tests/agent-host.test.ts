@@ -13,15 +13,16 @@ const TOKEN = "test-connection-token";
 const start = async (t: TestContext, scenario: Scenario = {}, prepare?: (fake: Fake) => void) => {
   const fake = setup(t, scenario);
   prepare?.(fake);
-  const backend = await ClaudeBackend.start({ homeFolder: fake.folder, environment: fake.environment });
-  const host = await startAgentHost({ backend, dataDirectory: path.join(path.dirname(fake.folder), "data"), port: 0, token: TOKEN });
+  const dataDirectory = path.join(path.dirname(fake.folder), "data");
+  const backend = await ClaudeBackend.start({ homeFolder: fake.folder, dataDirectory, environment: fake.environment });
+  const host = await startAgentHost({ backend, dataDirectory, port: 0, token: TOKEN });
   const client = await TestClient.connect(host.url, TOKEN);
   t.after(async () => {
     await client.close();
     await host.close();
     await backend.close();
   });
-  return { fake, client };
+  return { fake, client, dataDirectory };
 };
 
 const prompt = async (client: TestClient, id: string, turnId: string, text: string): Promise<void> => {
@@ -92,6 +93,30 @@ test("a saved session shows its past without starting Claude Code and continues 
   await turnCount(client, id, 2);
   assert.equal(starts()[1]?.args[starts()[1]!.args.indexOf("--resume") + 1], id);
   await assert.rejects(client.client.request("disposeSession", { channel: sessionUri(id) } as never), /not deleted here/);
+});
+
+test("the list leaves out sessions of scripts but keeps those started in the window, also after a restart", async (t) => {
+  const saved = (folder: string, entrypoint: string | undefined, text: string) => [
+    { type: "user", uuid: "prompt-1", parentUuid: null, cwd: folder, timestamp: "2030-01-01T10:00:00.000Z", message: { role: "user", content: text }, ...entrypoint === undefined ? {} : { entrypoint } },
+  ];
+  const continued = randomUUID();
+  const { client, fake, dataDirectory } = await start(t, { turns: [[assistant([{ type: "text", text: "Hello." }]), done]] }, (prepared) => {
+    for (const [entrypoint, text] of [["cli", "Terminal"], ["claude-vscode", "Editor"], [undefined, "Old version"], ["sdk-cli", "Script"], ["sdk-ts", "Program"]] as const)
+      prepared.store(randomUUID(), saved(prepared.folder, entrypoint, text));
+    prepared.store(continued, [...saved(prepared.folder, "sdk-cli", "Continued"),
+      { type: "user", uuid: "prompt-2", parentUuid: "prompt-1", cwd: prepared.folder, timestamp: "2030-01-01T11:00:00.000Z", entrypoint: "cli", message: { role: "user", content: "Go on" } }]);
+  });
+  const { items } = await client.client.request("listSessions", { channel: "ahp-root://" } as never) as { items: { title: string }[] };
+  assert.deepEqual(items.map(({ title }) => title).sort(), ["Continued", "Editor", "Old version", "Terminal"]);
+
+  const id = randomUUID();
+  await client.createSession(id, fake.folder);
+  await prompt(client, id, "turn-1", "Window");
+  await turnCount(client, id, 1);
+  fake.store(id, saved(fake.folder, "sdk-cli", "Window"));
+  const restarted = await ClaudeBackend.start({ homeFolder: fake.folder, dataDirectory, environment: fake.environment });
+  t.after(() => restarted.close());
+  assert.deepEqual((await restarted.listSessions()).map(({ title }) => title).sort(), ["Continued", "Editor", "Old version", "Terminal", "Window"]);
 });
 
 test("cancelling ends the turn and keeps the session usable", async (t) => {

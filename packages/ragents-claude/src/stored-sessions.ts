@@ -15,6 +15,8 @@ const CHUNK_BYTES = 1024 * 1024;
 /** Image data, which makes files too large for the memory and is not shown. */
 const IMAGE_DATA = /("type":"base64","media_type":"[^"]*","data":|"base64":)"[^"]*"/g;
 const FOLDER_NAME_LENGTH = 200;
+/** How Claude Code marks sessions that a program drives: sdk-cli, sdk-ts, sdk-py. */
+const SCRIPT_ENTRY = "sdk-";
 
 export interface StoredSession {
   readonly id: string;
@@ -22,6 +24,8 @@ export interface StoredSession {
   readonly folder: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Only ever driven by a program such as `claude -p`, never in the terminal or an editor. */
+  readonly isScripted: boolean;
 }
 
 /** A prompt or a background event and everything that followed until the next one; previous leads back through the conversation. */
@@ -214,6 +218,7 @@ const storedSession = async (file: string, wanted?: string): Promise<StoredSessi
   const folders = [...head, ...tail].flatMap((record) => textFrom(record.cwd) ?? []);
   const folder = wanted ?? folders[0];
   if (title === undefined || folder === undefined || !folders.includes(folder)) return undefined;
+  const entries = [...head, ...tail].flatMap((record) => textFrom(record.entrypoint) ?? []);
   const newest = tail.findLast((record) => record.type === "user" || record.type === "assistant");
   return {
     id: path.basename(file, ".jsonl"),
@@ -221,6 +226,7 @@ const storedSession = async (file: string, wanted?: string): Promise<StoredSessi
     folder,
     createdAt: textFrom(head.find((record) => record.timestamp !== undefined)?.timestamp) ?? entry.birthtime.toISOString(),
     updatedAt: textFrom(newest?.timestamp) ?? entry.mtime.toISOString(),
+    isScripted: entries.length > 0 && entries.every((name) => name.startsWith(SCRIPT_ENTRY)),
   };
 };
 
@@ -241,23 +247,33 @@ interface KnownFile {
   readonly session: Promise<StoredSession | undefined>;
 }
 
-/** The newest saved sessions of all folders; reads a file again only after it changed. */
+/** The newest wanted sessions of all folders; reads a file again only after it changed. */
 export class SessionCatalog {
-  #known: ReadonlyMap<string, KnownFile> = new Map();
+  readonly #known = new Map<string, KnownFile>();
 
-  constructor(private readonly environment: NodeJS.ProcessEnv, private readonly limit: number) {}
+  constructor(private readonly environment: NodeJS.ProcessEnv, private readonly limit: number, private readonly isWanted: (session: StoredSession) => boolean) {}
 
   async list(): Promise<readonly StoredSession[]> {
     const projects = projectsFolder(this.environment);
     const files = (await Promise.all((await namesIn(projects)).map(async (project) =>
       (await namesIn(path.join(projects, project))).filter((file) => file.endsWith(".jsonl")).map((file) => path.join(projects, project, file))))).flat();
     const dated = await Promise.all(files.map((file) => stat(file).then(({ mtimeMs }) => [{ file, changed: mtimeMs }], () => [])));
-    const newest = dated.flat().sort((left, right) => right.changed - left.changed).slice(0, this.limit);
-    this.#known = new Map(newest.map(({ file, changed }) => {
-      const known = this.#known.get(file);
-      return [file, known?.changed === changed ? known : { changed, session: storedSession(file).catch(() => undefined) }];
-    }));
-    const sessions = await Promise.all([...this.#known.values()].map(({ session }) => session));
-    return sessions.filter((session) => session !== undefined);
+    const newest = dated.flat().sort((left, right) => right.changed - left.changed);
+    const present = new Set(newest.map(({ file }) => file));
+    for (const file of this.#known.keys()) if (!present.has(file)) this.#known.delete(file);
+    const wanted: StoredSession[] = [];
+    for (let start = 0; start < newest.length && wanted.length < this.limit; start += this.limit) {
+      const sessions = await Promise.all(newest.slice(start, start + this.limit).map((entry) => this.#read(entry)));
+      wanted.push(...sessions.filter((session) => session !== undefined).filter(this.isWanted));
+    }
+    return wanted.slice(0, this.limit);
+  }
+
+  #read({ file, changed }: { readonly file: string; readonly changed: number }): Promise<StoredSession | undefined> {
+    const known = this.#known.get(file);
+    if (known?.changed === changed) return known.session;
+    const session = storedSession(file).catch(() => undefined);
+    this.#known.set(file, { changed, session });
+    return session;
   }
 }

@@ -38,8 +38,13 @@ Claude Code offers the to-do tools to newer models only on request.
 
 ## In the Agents window
 
-- The list shows the 100 most recently used sessions of all folders that still exist, those from the
-  terminal included. It is read again every 15 seconds.
+- The list shows the 100 most recently used sessions of a person, from the terminal, an editor, and
+  the window, in all folders that still exist. It is read again every 15 seconds.
+- Sessions that only a program drove, such as `claude -p` in a script, are left out; Claude Code marks
+  them with an `entrypoint` that starts with `sdk-`. A session continued in the terminal or an editor
+  is listed. Subagents have no entry of their own.
+- Sessions started in the window carry the same mark, so their ids are kept in `sessions.json` of the
+  data folder. Without that file they vanish from the list but stay in Claude Code.
 - Opening a session only reads its file. `claude` starts with the first prompt and continues it.
 - Models, permission modes, and slash commands are the ones Claude Code reports; the mode set by the
   user's own settings comes first.

@@ -120,8 +120,8 @@ test("the sessions of a folder are listed with title and time, newest first", as
   fake.store("elsewhere", chain(other, [prompt("Another folder")]));
 
   assert.deepEqual(await listSessions(fake.folder, fake.environment), [
-    { id: "new", title: "Door painting", folder: fake.folder, createdAt: at(20), updatedAt: at(30) },
-    { id: "old", title: "Describe the picture", folder: fake.folder, createdAt: at(0), updatedAt: at(1) },
+    { id: "new", title: "Door painting", folder: fake.folder, createdAt: at(20), updatedAt: at(30), isScripted: false },
+    { id: "old", title: "Describe the picture", folder: fake.folder, createdAt: at(0), updatedAt: at(1), isScripted: false },
   ]);
   const [, , message] = await readConversation("old", fake.environment);
   assert.ok(message?.type === "userMessage" && message.text === "Describe the picture");

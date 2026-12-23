@@ -353,6 +353,10 @@ reads the saved files and turns their records into the messages of a live sessio
 makes the events for both. It reads line by line and drops image data, because the files of long
 sessions reach several gigabytes. Deleting sessions is left to Claude Code, whose files they are.
 
+The list holds what a person works on. Scripts that call `claude -p` leave a saved session per call and
+would push real work out of it. Claude Code gives the sessions of the window the same mark as those of
+a script, so the program keeps the ids of its own sessions instead of claiming to be another client.
+
 ## 2026-12-22: Everyone who reads a copy sees its note, and narrow composers use a second line
 
 Chapters `spec/core.md` (Copying a run on the same server), `spec/plugins.md` (`systemKind`, card

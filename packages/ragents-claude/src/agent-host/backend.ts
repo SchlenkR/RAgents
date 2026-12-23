@@ -6,6 +6,7 @@ import type { Capabilities } from "../capabilities.ts";
 import { readCapabilities, type ClaudeOptions } from "../session.ts";
 import { readConversation, SessionCatalog } from "../stored-sessions.ts";
 import { ClaudeChat } from "./chat.ts";
+import { OwnSessions } from "./own-sessions.ts";
 
 const LISTED_SESSIONS = 100;
 const REFRESH_MS = 15_000;
@@ -23,22 +24,26 @@ interface KnownSession {
 export interface BackendOptions extends Omit<ClaudeOptions, "folder"> {
   /** Where models and modes are asked before a session has a folder. */
   readonly homeFolder: string;
+  /** Keeps which sessions were started in the window. */
+  readonly dataDirectory: string;
 }
 
 const isFolder = (folder: string): Promise<boolean> => stat(folder).then((entry) => entry.isDirectory(), () => false);
 
-/** The sessions of the installed Claude Code, those of the terminal included. */
+/** The sessions a person works on with the installed Claude Code, in the terminal, an editor or the window. */
 export class ClaudeBackend implements AgentBackend {
   readonly name = "claude";
   readonly title = "RAgents Claude";
   readonly description = "The Claude Code installed on this computer";
   readonly #catalog: SessionCatalog;
+  readonly #own: OwnSessions;
   readonly #known = new Map<string, KnownSession>();
   readonly #capabilities = new Map<string, Promise<Capabilities>>();
   readonly #listeners = new Set<BackendListener>();
 
   private constructor(private readonly options: BackendOptions, readonly version: string) {
-    this.#catalog = new SessionCatalog(options.environment ?? process.env, LISTED_SESSIONS);
+    this.#own = new OwnSessions(options.dataDirectory);
+    this.#catalog = new SessionCatalog(options.environment ?? process.env, LISTED_SESSIONS, ({ id, isScripted }) => !isScripted || this.#own.has(id));
   }
 
   static async start(options: BackendOptions): Promise<ClaudeBackend> {
@@ -109,11 +114,15 @@ export class ClaudeBackend implements AgentBackend {
       report,
       onTitle: (title) => this.#change(id, { title }),
       onActivity: (activity) => this.#setActivity(id, activity),
-      onReplaced: (replacement) => this.#update(id, { claudeId: replacement }),
+      onReplaced: (replacement) => {
+        this.#own.add(replacement);
+        this.#update(id, { claudeId: replacement });
+      },
     });
     this.#update(id, { chat });
     return {
       sendPrompt: async (prompt) => {
+        if (isNew) this.#own.add(claudeId);
         await chat.sendPrompt(prompt);
         this.#update(id, { isNew: false });
       },

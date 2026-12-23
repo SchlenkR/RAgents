@@ -801,8 +801,9 @@ ragents ahp
 ```
 
 It finds or starts the host like `ragents run`, with the `developer` profile by default;
-`--profile`, `RAGENTS_PROFILE`, `--data-dir` and `DATA_DIR` select another one. Once it is ready it
-prints one line with its address and connection token:
+`--profile`, `RAGENTS_PROFILE`, `--data-dir` and `DATA_DIR` select another one, and `--set` gives one
+profile value for a host it starts, as with `ragents acp`. Once it is ready it prints one line with its
+address and connection token:
 
 ```json
 {"url":"ws://127.0.0.1:52100","token":"<connection token>"}
@@ -866,8 +867,8 @@ terminal first. The command prints one line with address and token; enter them i
 with `ragents ahp`, `--claude` names another `claude` program, and `RAGENTS_CLAUDE_TOKEN` sets your own
 token.
 
-The window lists your recent sessions from all folders, those from the terminal included, and
-continues them. You choose the model and the permission mode, answer questions, and allow or deny tool
+The window lists your recent sessions from all folders, those from the terminal and editors included,
+and continues them. Sessions that a script started with `claude -p` are left out. You choose the model and the permission mode, answer questions, and allow or deny tool
 calls. Do not work on the same session in the terminal at the same time. Deleting sessions is refused.
 
 ## Run external ACP actors

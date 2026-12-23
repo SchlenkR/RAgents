@@ -15,11 +15,11 @@ const main = async (): Promise<void> => {
   const { values } = parseArgs({ options: { claude: { type: "string" }, "data-dir": { type: "string" }, port: { type: "string" }, help: { type: "boolean", short: "h" } } });
   if (values.help) { console.error(usage); return; }
   const port = portFrom(values.port);
-  const dataDirectory = values["data-dir"] ?? path.join(process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"), "ragents-claude");
+  const dataDirectory = path.resolve(values["data-dir"] ?? path.join(process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"), "ragents-claude"));
   const token = process.env.RAGENTS_CLAUDE_TOKEN;
-  const backend = await ClaudeBackend.start({ homeFolder: homedir(), ...values.claude === undefined ? {} : { claudePath: values.claude } });
+  const backend = await ClaudeBackend.start({ homeFolder: homedir(), dataDirectory, ...values.claude === undefined ? {} : { claudePath: values.claude } });
   try {
-    await runAgentHost({ backend, dataDirectory: path.resolve(dataDirectory), ...port === undefined ? {} : { port }, ...token ? { token } : {} });
+    await runAgentHost({ backend, dataDirectory, ...port === undefined ? {} : { port }, ...token ? { token } : {} });
   } finally { await backend.close(); }
 };
 
