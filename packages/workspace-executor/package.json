@@ -17,7 +17,7 @@
     "@ragents/agent": "workspace:*",
     "typescript": "^5.9.0",
     "vscode-jsonrpc": "^9.0.2",
-    "ws": "^8.22.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readlinkSync, Stats } from "node:fs";
+import { existsSync, readlinkSync } from "node:fs";
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { create as createTar, extract as extractTar, type ReadEntry } from "tar";
+import { create as createTar, extract as extractTar, type CreateStats, type ReadEntry } from "tar";
 import { addressOf, DomainError, isPendingActorInput, isRunId, type CommandRecord, type JournalEvent, type RunState } from "@ragents/engine";
 import { parseJournalRecord } from "@ragents/engine/src/runtime/journal-storage";
 
@@ -155,22 +155,17 @@ export const packRunArchive = async (options: {
       return `artifacts/${hash}`;
     }),
   ];
-  const chunks: Buffer[] = [];
   const refused: string[] = [];
-  const portable = (entry: string, stat: Stats | ReadEntry): boolean => {
+  const portable = (entry: string, stat: CreateStats | ReadEntry): boolean => {
     if (temporary(entry)) return false;
-    if (!(stat instanceof Stats) || !stat.isSymbolicLink()) return true;
+    if (!("isSymbolicLink" in stat) || !stat.isSymbolicLink()) return true;
     const decision = linkDecision(dataDirectory, entry);
     if (decision === "refuse") refused.push(entry);
     return decision === "keep";
   };
-  try {
-    for await (const chunk of createTar({ gzip: true, cwd: dataDirectory, portable: true, filter: portable }, entries)) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-  } finally {
-    await rm(manifestFile, { force: true });
-  }
+  const packed = await new Response(createTar({ gzip: true, cwd: dataDirectory, portable: true, filter: portable }, entries))
+    .arrayBuffer()
+    .finally(() => rm(manifestFile, { force: true }));
   if (refused.length > 0) {
     throw new DomainError(
       "run-transfer-link",
@@ -178,7 +173,7 @@ export const packRunArchive = async (options: {
       409,
     );
   }
-  const archive = Buffer.concat(chunks);
+  const archive = Buffer.from(packed);
   if (archive.byteLength > RUN_TRANSFER_MAX_ARCHIVE_BYTES) {
     throw new DomainError(
       "run-transfer-too-large",

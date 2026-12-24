@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
-import { list as listTar } from "tar";
+import { listSync } from "tar";
 import { readZipEntries } from "../../apps/server/src/plugin-support/zip.ts";
 import { cachedArchive, megabytes } from "./bundle-bash.ts";
 
@@ -59,15 +59,11 @@ licenses/. Source code: https://github.com/BurntSushi/ripgrep/tree/${RIPGREP_VER
 /** The files of a tar.gz archive that `keep` names, with their content. */
 const tarEntries = (archive: string, keep: (name: string) => boolean): ReadonlyMap<string, Buffer> => {
   const found = new Map<string, Buffer>();
-  listTar({
+  listSync({
     file: archive,
-    sync: true,
     strict: true,
-    onReadEntry: (entry) => {
-      if (!keep(entry.path)) return;
-      const chunks: Buffer[] = [];
-      entry.on("data", (chunk: Buffer) => chunks.push(chunk));
-      entry.on("end", () => found.set(entry.path, Buffer.concat(chunks)));
+    onEntry: (entry) => {
+      if (keep(entry.path)) found.set(entry.path, Buffer.from(entry.bytes()));
     },
   });
   return found;

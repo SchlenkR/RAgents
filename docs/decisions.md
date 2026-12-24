@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-24: Dependencies without known vulnerabilities, and tar 8 in the host API
+
+Chapter `spec/plugins.md` (version contract).
+
+`pnpm audit` reported 102 entries, 4 of them critical. Most were fixed by newer versions within the same
+major version. The entries for `tar` are fixed only in version 8, whose streams and entries have a
+different interface. `tar` is part of the host API as a whole library, so `HOST_API_VERSION` rises from
+24 to 25 and plugin bundles must be rebuilt. Keeping version 7 for plugins next to version 8 was
+rejected: the vulnerable code would stay in every installation.
+
+One entry remains: `@anthropic-ai/sandbox-runtime` requires zod 3, for which no fixed version exists. The
+package uses it to check its own sandbox configuration, which the host writes. The pinned version of the
+sandbox stays, because a newer one brings the same zod.
+
 ## 2026-12-22: Everyone who reads a copy sees its note, and narrow composers use a second line
 
 Chapters `spec/core.md` (Copying a run on the same server), `spec/plugins.md` (`systemKind`, card

@@ -1354,7 +1354,8 @@ module at startup through `hostNames`.
    module.
 5. Entries and names without users are removed with a version jump in the cleanup that owns them.
 
-**Version contract.** `HOST_API_VERSION` is 24. Tool outcomes carry `args` and `content`,
+**Version contract.** `HOST_API_VERSION` is 25. The shared library `tar` is version 8, which
+reads and writes web streams instead of Node.js streams. Tool outcomes carry `args` and `content`,
 and initial model prompts can use the current turn. Rebuild bundles made for earlier APIs.
 The host also requires contract access scopes, profile-owned model definitions and completion services.
 `providerCatalog` replaces the built-in
