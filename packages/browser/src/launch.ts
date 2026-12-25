@@ -4,7 +4,6 @@ import { access, chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "./contract.js";
 import { directRouting, policyRouting, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "./network.js";
 import type { BrowserWording } from "./wording.js";
 
@@ -93,26 +92,26 @@ export interface LaunchedBrowser extends Browser {
   readonly openDisconnectable: (options: BrowserContextOptions) => Promise<DisconnectableContext>;
 }
 
-export const executableFile = async (candidate: string, configured: boolean, wording: Pick<BrowserWording, "executable">): Promise<string> => {
+export const executableFile = async (candidate: string, configured: boolean, wording: Pick<BrowserWording, "executable" | "executableVariable">): Promise<string> => {
   if (await access(candidate, constants.X_OK).then(() => true, () => false)) return candidate;
   throw new Error((configured
-    ? `${BROWSER_EXECUTABLE_VARIABLE} names ${candidate}; there is no executable browser there on this machine. `
-    : `There is no executable browser on this machine: ${BROWSER_EXECUTABLE_VARIABLE} is not set and Chromium is missing at ${candidate}. `)
+    ? `${wording.executableVariable} names ${candidate}; there is no executable browser there on this machine. `
+    : `There is no executable browser on this machine: ${wording.executableVariable} is not set and Chromium is missing at ${candidate}. `)
     + wording.executable);
 };
 
 /** This machine's Chrome: the one from its environment, otherwise the Chromium that playwright-core installs. */
-export const browserExecutable = async (playwright: Playwright, wording: Pick<BrowserWording, "executable">, environment: NodeJS.ProcessEnv = process.env): Promise<string> => {
-  const configured = environment[BROWSER_EXECUTABLE_VARIABLE];
+export const browserExecutable = async (playwright: Playwright, wording: Pick<BrowserWording, "executable" | "executableVariable">, environment: NodeJS.ProcessEnv = process.env): Promise<string> => {
+  const configured = environment[wording.executableVariable];
   return executableFile(configured ? configured : playwright.chromium.executablePath(), Boolean(configured), wording);
 };
 
 /** Chromium's own sandbox stays on unless this machine's environment turns it off with "0". */
-export const chromiumSandboxOf = (wording: Pick<BrowserWording, "sandboxValues">, environment: NodeJS.ProcessEnv = process.env): boolean => {
-  const configured = environment[BROWSER_CHROMIUM_SANDBOX_VARIABLE];
+export const chromiumSandboxOf = (wording: Pick<BrowserWording, "sandboxName" | "sandboxValues" | "sandboxVariable">, environment: NodeJS.ProcessEnv = process.env): boolean => {
+  const configured = environment[wording.sandboxVariable];
   if (configured === undefined || configured === "" || configured === "1") return true;
   if (configured === "0") return false;
-  throw new Error(`${BROWSER_CHROMIUM_SANDBOX_VARIABLE} is ${wording.sandboxValues}, not "${configured}".`);
+  throw new Error(`${wording.sandboxName} is ${wording.sandboxValues}, not "${configured}".`);
 };
 
 /** A launch that aborts in Chromium's sandbox setup names the cause and the setting; it stays an error and never retries. */
@@ -120,7 +119,7 @@ const sandboxFailure = (error: unknown, wording: BrowserWording): unknown => {
   const line = (error instanceof Error ? error.message : String(error)).split("\n").find((entry) => SANDBOX_FAILURE.test(entry));
   if (line === undefined) return error;
   return new Error(`Chromium's sandbox cannot start on this machine (${line.trim().replace(/^\[pid=\d+\]\[\w+\]\s*/, "").slice(0, 200)}). `
-    + `Set ${BROWSER_CHROMIUM_SANDBOX_VARIABLE} to false only when this machine runs in an isolated container: `
+    + `Set ${wording.sandboxName} to false only when this machine runs in an isolated container: `
     + wording.sandboxSetting, { cause: error });
 };
 

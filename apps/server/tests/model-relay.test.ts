@@ -71,12 +71,12 @@ const relayServer = async (t: TestContext, upstreamUrl: string, access: (request
   t.after(() => rm(directory, { recursive: true, force: true }));
   const host = new PluginHost({ product: { id: "test", title: "Test" }, dataDirectory: directory });
   const environment = {
-    MODEL_PROVIDERS: JSON.stringify([{ id: target.provider, baseUrl: `${upstreamUrl}/api/v1`, apiKey: { kind: "environment", name: "TEST_RELAY_UPSTREAM_KEY" },
+    RAGENTS__HOST__MODEL_PROVIDERS: JSON.stringify([{ id: target.provider, baseUrl: `${upstreamUrl}/api/v1`, apiKey: { kind: "environment", name: "TEST_RELAY_UPSTREAM_KEY" },
       ...(target.sdk ? { sdk: target.sdk } : {}), compat: target.sdk === "openai-compatible" ? target.compat : undefined, models: [{
         id: target.id, contextWindow: target.contextWindow, maxTokens: target.maxTokens, reasoning: target.reasoning,
         input: target.input, thinkingLevelMap: target.thinkingLevelMap, cost: target.cost,
       }] }]),
-    MODEL_ALIASES: JSON.stringify([aliasEntry("workshop-coordinator", `${target.provider}/${target.id}`, extra)]),
+    RAGENTS__HOST__MODEL_ALIASES: JSON.stringify([aliasEntry("workshop-coordinator", `${target.provider}/${target.id}`, extra)]),
     TEST_RELAY_UPSTREAM_KEY: "sk-upstream-secret",
   };
   const previous = new Map(Object.keys(environment).map((key) => [key, process.env[key]]));

@@ -107,9 +107,9 @@ const fixture = async (t: TestContext, level: WorkspaceAccessLevel = "auto") => 
   host.provideHost(workspaceGuardToken, () => undefined);
   host.provideHost(skillFoldersToken, () => Promise.resolve([]));
   withEnvironment({
-    MODEL_PROVIDERS: providers(model.baseUrl), TEST_MODEL_KEY: "test-key", AUTO_ACCESS_MODEL: "acme/guard",
-    AUTO_ACCESS_ENVIRONMENT: JSON.stringify(["Development machine.", "Remote git is shared."]),
-    PROCESS_SANDBOX: undefined, WORKSTATION_ACCESS_DEFAULT: undefined,
+    RAGENTS__HOST__MODEL_PROVIDERS: providers(model.baseUrl), TEST_MODEL_KEY: "test-key", RAGENTS__WORKSPACE__AUTO_ACCESS_MODEL: "acme/guard",
+    RAGENTS__WORKSPACE__AUTO_ACCESS_ENVIRONMENT: JSON.stringify(["Development machine.", "Remote git is shared."]),
+    RAGENTS__WORKSPACE__PROCESS_SANDBOX: undefined, RAGENTS__WORKSPACE__WORKSTATION_ACCESS_DEFAULT: undefined,
   }, () => host.register(workspacePlugin.create(host)));
   host.seal();
   runtime = host.service(workspaceRuntimeToken) as RunWorkspaceRuntime;
@@ -496,7 +496,7 @@ test("a run with auto access on a server without a check model runs nothing", as
   host.provideHost(runGuardToken, () => undefined);
   host.provideHost(workspaceGuardToken, () => undefined);
   host.provideHost(skillFoldersToken, () => Promise.resolve([]));
-  withEnvironment({ AUTO_ACCESS_MODEL: undefined, AUTO_ACCESS_ENVIRONMENT: undefined, WORKSTATION_ACCESS_DEFAULT: undefined, PROCESS_SANDBOX: undefined },
+  withEnvironment({ RAGENTS__WORKSPACE__AUTO_ACCESS_MODEL: undefined, RAGENTS__WORKSPACE__AUTO_ACCESS_ENVIRONMENT: undefined, RAGENTS__WORKSPACE__WORKSTATION_ACCESS_DEFAULT: undefined, RAGENTS__WORKSPACE__PROCESS_SANDBOX: undefined },
     () => host.register(workspacePlugin.create(host)));
   host.seal();
   await assert.rejects(host.service(toolCallCheckToken)(f.scope, "one", "bash", { command: "ls" }), /AUTO_ACCESS_MODEL.*Switch the run to Strict or Full access/);
@@ -506,7 +506,7 @@ test("a run with auto access on a server without a check model runs nothing", as
 test("AUTO_ACCESS_MODEL names a model of a configured provider or an alias", () => {
   const aliases = JSON.stringify([{ alias: "main", model: "acme/org/large", compaction: { threshold: 50_000, keepRecentTokens: 10_000, summaryTokens: 4_000 } }]);
   const parse = (model: string | undefined, environment?: string, level?: string, limits?: string) => withEnvironment({
-    MODEL_PROVIDERS: providers("http://models.invalid/v1"), TEST_MODEL_KEY: "test-key", MODEL_ALIASES: aliases, AUTO_ACCESS_MODEL: model, AUTO_ACCESS_ENVIRONMENT: environment, WORKSTATION_ACCESS_DEFAULT: level, AUTO_ACCESS_LIMITS: limits,
+    RAGENTS__HOST__MODEL_PROVIDERS: providers("http://models.invalid/v1"), TEST_MODEL_KEY: "test-key", RAGENTS__HOST__MODEL_ALIASES: aliases, RAGENTS__WORKSPACE__AUTO_ACCESS_MODEL: model, RAGENTS__WORKSPACE__AUTO_ACCESS_ENVIRONMENT: environment, RAGENTS__WORKSPACE__WORKSTATION_ACCESS_DEFAULT: level, RAGENTS__WORKSPACE__AUTO_ACCESS_LIMITS: limits,
   }, () => ({ setting: autoAccessSetting(), level: workstationAccessDefault() }));
   assert.deepEqual(parse(undefined), { setting: undefined, level: "strict" });
   const { setting } = parse("acme/org/guard");

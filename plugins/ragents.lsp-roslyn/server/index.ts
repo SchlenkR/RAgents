@@ -5,7 +5,7 @@ import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
 import { askServiceToken } from "@ragents/plugins/ragents.ask/server/contract.js";
-import { roslynLanguageServer, ROSLYN_SERVER_VARIABLE } from "../executor.js";
+import { roslynLanguageServer, ROSLYN_SERVER_KEY } from "../executor.js";
 import {
   createSolutionOnStart,
   SOLUTION_ON_START_VARIABLE,
@@ -14,14 +14,14 @@ import {
 } from "./solution-on-start.js";
 
 export const roslynConfigDescriptors = [
-  { key: ROSLYN_SERVER_VARIABLE, source: "environment" },
+  { key: ROSLYN_SERVER_KEY, source: "environment" },
   { key: SOLUTION_ON_START_VARIABLE, source: "environment" },
   { key: SOLUTION_PREFERRED_VARIABLE, source: "environment" },
 ] as const;
 
 const PLUGIN_ID = "ragents.lsp-roslyn";
 
-const env = declaredEnvironment(roslynConfigDescriptors);
+const env = declaredEnvironment(PLUGIN_ID, roslynConfigDescriptors);
 
 /** If unset, a new run loads nothing by itself; it can only be switched on explicitly with "on". */
 export const solutionOnStart = (): boolean => {

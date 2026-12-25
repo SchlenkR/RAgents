@@ -13,8 +13,8 @@ import { coreMethods } from "../src/api/core-methods.ts";
 import { coreSources, dispatchMethod } from "./rpc-fixture.ts";
 
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-run-deletion-"));
-for (const [key, value] of Object.entries({ ...compositionEnvironment, DATA_DIR: directory, PROCESS_SANDBOX: "off",
-  MCP_SERVERS: "{}", ACP_AGENTS: JSON.stringify({ fixture: { command: "fixture-agent" } }) })) {
+for (const [key, value] of Object.entries({ ...compositionEnvironment, DATA_DIR: directory, RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off",
+  RAGENTS__MCP__MCP_SERVERS: "{}", RAGENTS__ACP__ACP_AGENTS: JSON.stringify({ fixture: { command: "fixture-agent" } }) })) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
 }

@@ -41,10 +41,10 @@ export const config = {
 `);
   const env: NodeJS.ProcessEnv = { ...process.env, RAGENTS_DEV: "1", PRODUCT_PROFILE: "model-check", PRODUCT_PROFILE_FILE: profile,
     DATA_DIR: path.join(directory, "data"), TEST_MODEL_KEY: "test-key", PORT: undefined, BIND_ADDRESS: undefined,
-    MODEL_PROVIDERS: undefined, MODEL_ALIASES: undefined, TITLE_MODEL: undefined,
-    AGENT_PROVIDER: undefined, AGENTS: undefined, DEFAULT_AGENT: undefined, AGENT_MODELS: undefined,
-    AGENT_MODEL_REASONING: undefined, MODEL_SELECTABLE: undefined,
-    RELAY_URL: undefined, RELAY_TOKEN: undefined, TEST_RELAY_TOKEN: "test-relay-token" };
+    RAGENTS__HOST__MODEL_PROVIDERS: undefined, RAGENTS__HOST__MODEL_ALIASES: undefined, RAGENTS__HOST__TITLE_MODEL: undefined,
+    RAGENTS__PRODUCT__AGENT_PROVIDER: undefined, RAGENTS__PRODUCT__AGENTS: undefined, RAGENTS__PRODUCT__DEFAULT_AGENT: undefined, RAGENTS__PRODUCT__AGENT_MODELS: undefined,
+    RAGENTS__PRODUCT__AGENT_MODEL_REASONING: undefined, RAGENTS__PRODUCT__MODEL_SELECTABLE: undefined,
+    RAGENTS__PRODUCT__RELAY_URL: undefined, RAGENTS__PRODUCT__RELAY_TOKEN: undefined, TEST_RELAY_TOKEN: "test-relay-token" };
   return { directory, options: { cwd: path.join(root, "apps/server"), env } };
 };
 

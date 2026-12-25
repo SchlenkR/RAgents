@@ -13,8 +13,8 @@ import { RpcDispatcher } from "./rpc/dispatcher.js";
 import { RpcHttpTransport } from "./rpc/http-transport.js";
 import { startStdioTransport } from "./rpc/stdio-transport.js";
 import { localHttpUrl } from "./bind-address.js";
-import { config, HOST_SECRET_ENV_NAMES, hostConfigKeys } from "./config.js";
-import { configuredAnonymousUser, configuredDefaultStartEntry, configuredUsers, validateConfigFileSections } from "./config-file.js";
+import { config, hostConfigDescriptors } from "./config.js";
+import { configuredAnonymousUser, configuredDefaultStartEntry, configuredUsers, validateConfiguration, validateConfigurationVariables } from "./config-file.js";
 import { createAccessSessionManager } from "./access-session.js";
 import { isSameOriginRequest } from "./request-origin.js";
 import { coordinatorRequestUser, profileAccessCookieName } from "./access-service.js";
@@ -171,6 +171,7 @@ if (!devMode) {
   if (stale.length > 0) throw new Error(`Built-in bundles no longer match their sources under plugins/: ${stale.join(", ")}; ${rebuild("pnpm build:plugins")}`);
 }
 const loaded = await loadPlugins(config.plugins);
+validateConfigurationVariables(loaded.known);
 const stylesheet = withoutWeb ? undefined : await createStylesheet({ root, bundles: loaded.bundles, dev: devMode });
 const bundleFolders: ReadonlyMap<string, string> = new Map(loaded.bundles.map((plugin) => [plugin.id, plugin.folder]));
 const defaultStartEntry = configuredDefaultStartEntry();
@@ -201,12 +202,11 @@ server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => { v
 const bound = withoutHttp ? undefined : await listenOn(server, config.port, config.bindAddress ?? (announce ? "127.0.0.1" : undefined));
 const apiAddress = bound === undefined ? undefined : localHttpUrl(bound.address, bound.port, "127.0.0.1");
 const provider = new RunSessionProvider((bridges) => composeProfile(composition, bridges), apiAddress);
-validateConfigFileSections({
-  hostKeys: hostConfigKeys,
+validateConfiguration({
+  hostDescriptors: hostConfigDescriptors,
   knownPluginIds: loaded.known,
   activePluginIds: composition.pluginIds,
-  declaredKeysFor: (pluginId) => provider.plugins.config.publicEntries(pluginId).map((descriptor) => descriptor.key),
-  secretKeys: [...HOST_SECRET_ENV_NAMES, ...provider.plugins.config.secretKeys()],
+  declaredFor: (pluginId) => provider.plugins.config.publicEntries(pluginId),
 });
 const product = provider.plugins.publicProfile().product;
 const productTitle = product.title;

@@ -6,6 +6,7 @@ import { PROTOCOL_VERSION, RequestError, type Agent, type AgentSideConnection, t
   type SetSessionConfigOptionRequest, type SetSessionConfigOptionResponse } from "@agentclientprotocol/sdk";
 import { MAX_CHAT_ATTACHMENT_BYTES, type ChatEvent } from "@schlenkr/quassel/events";
 import { coreContracts, type HostBootstrap } from "../../apps/server/src/api/contracts.ts";
+import type { ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
 import { readPackageVersion } from "../../apps/server/src/host-version.ts";
 import { modelStartOptionId, type StartOptionState } from "../../apps/server/src/plugin-support/start-options-contract.ts";
 import type { ProfileTarget } from "../../apps/server/src/profile-target.ts";
@@ -70,11 +71,11 @@ export class EditorAgent implements Agent {
   #initialized = false;
   #elicit = false;
 
-  constructor(readonly connection: AgentSideConnection, readonly profile: string) {}
+  constructor(readonly connection: AgentSideConnection, readonly profile: string, readonly settings: readonly ConfigurationSetting[] = []) {}
 
   async #connect(): Promise<Host> {
     const target = await loadProfile(this.profile);
-    const address = await ensureHost(target);
+    const address = await ensureHost(target, this.settings);
     const rpc = hostClient(address);
     try {
       const bootstrap = await rpc.call(coreContracts.plugins.bootstrap, {});

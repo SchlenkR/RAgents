@@ -1,5 +1,6 @@
 import type { PluginConfigDescriptor } from "@ragents/engine";
 import { listFromEnvironmentValue } from "../config-file.js";
+import { configurationVariable, environmentValue } from "../configuration-variables.js";
 
 export interface DeclaredEnvironment<Key extends string> {
   descriptors: readonly PluginConfigDescriptor[];
@@ -11,18 +12,14 @@ export interface DeclaredEnvironment<Key extends string> {
   positiveNumber: (key: Key, fallback: string) => number;
 }
 
-type EnvironmentKeyOf<T extends readonly PluginConfigDescriptor[]> =
-  Extract<T[number], { source: "environment" }>["key"];
-
 export const declaredEnvironment = <const T extends readonly PluginConfigDescriptor[]>(
+  section: string,
   descriptors: T,
-): DeclaredEnvironment<EnvironmentKeyOf<T>> => {
-  const declared = new Set(
-    descriptors.filter((descriptor) => descriptor.source === "environment").map((descriptor) => descriptor.key),
-  );
+): DeclaredEnvironment<T[number]["key"]> => {
+  const declared = new Set<string>(descriptors.map((descriptor) => descriptor.key));
   const read = (key: string): string | undefined => {
-    if (!declared.has(key)) throw new Error(`Environment variable ${key} is not declared for this plugin`);
-    return process.env[key];
+    if (!declared.has(key)) throw new Error(`${section}.${key} is not declared for this plugin`);
+    return environmentValue(section, key);
   };
   return {
     descriptors,
@@ -30,7 +27,7 @@ export const declaredEnvironment = <const T extends readonly PluginConfigDescrip
     optional: (key) => read(key),
     required: (key) => {
       const value = read(key);
-      if (!value) throw new Error(`Environment variable ${key} is missing`);
+      if (!value) throw new Error(`${section}.${key} is missing in the profile file; the environment variable ${configurationVariable(section, key)} sets it too`);
       return value;
     },
     list: (key) => {

@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { isEnvironmentReference } from "./config-definition.js";
+import { launchValue } from "./configuration-variables.js";
 
 const isWildcard = (address: string): boolean => address === "0.0.0.0" || (isIP(address) === 6 && /^[0:]+$/.test(address));
 
@@ -18,7 +19,8 @@ export const configuredBindAddress = (
   environment: Readonly<Record<string, string | undefined>> = process.env,
   signIn = false,
 ): string | undefined => {
-  if (environment.BIND_ADDRESS !== undefined) return parseBindAddress(environment.BIND_ADDRESS, "BIND_ADDRESS");
+  const given = launchValue("BIND_ADDRESS", environment);
+  if (given !== undefined) return parseBindAddress(given, "BIND_ADDRESS");
   if (profileValue === undefined) return signIn ? undefined : "127.0.0.1";
   if (!isEnvironmentReference(profileValue)) return parseBindAddress(profileValue, "host.BIND_ADDRESS");
   const referenced = environment[profileValue.name];

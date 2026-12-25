@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const startHost = (directory: string, profile: string) => spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], {
   cwd: path.join(root, "apps/server"),
   env: { ...process.env, PRODUCT_PROFILE: "security-check", PRODUCT_PROFILE_FILE: profile, DATA_DIR: path.join(directory, "data"),
-    ACME_MODEL_KEY: "not-a-real-key", RAGENTS_DEV: "1", ACCESS_TOKEN: undefined, BIND_ADDRESS: undefined, ALLOWED_ORIGINS: undefined, LOGIN_SESSION_DAYS: undefined, PLUGINS: undefined },
+    ACME_MODEL_KEY: "not-a-real-key", RAGENTS_DEV: "1", ACCESS_TOKEN: undefined, BIND_ADDRESS: undefined, ALLOWED_ORIGINS: undefined, RAGENTS__HOST__LOGIN_SESSION_DAYS: undefined, PLUGINS: undefined },
   stdio: ["ignore", "pipe", "pipe"],
 });
 

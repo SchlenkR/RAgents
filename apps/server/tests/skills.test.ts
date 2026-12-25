@@ -220,9 +220,9 @@ test("a skill reaches the tools as @skills/<name>, whatever machine the run work
 });
 
 test("external skills register runtime paths and templates from the same directory", () => {
-  const environment = { ...declaredEnvironment(skillEnvDescriptors), optional: () => fixture("markdown-body") };
+  const environment = { ...declaredEnvironment("test.skills", skillEnvDescriptors), optional: () => fixture("markdown-body") };
   assert.deepEqual(skillsFromEnvironment(environment, "external"), skillsFromDirectory(fixture("markdown-body"), "external"));
-  assert.deepEqual(skillsFromEnvironment({ ...declaredEnvironment(skillEnvDescriptors), optional: () => undefined }, "external"), { paths: [], startEntries: [] });
+  assert.deepEqual(skillsFromEnvironment({ ...declaredEnvironment("test.skills", skillEnvDescriptors), optional: () => undefined }, "external"), { paths: [], startEntries: [] });
 });
 
 test("a linked skill folder counts as a skill folder, a linked file does not", () => {

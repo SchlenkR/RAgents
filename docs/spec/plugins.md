@@ -1356,7 +1356,8 @@ module at startup through `hostNames`.
    module.
 5. Entries and names without users are removed with a version jump in the cleanup that owns them.
 
-**Version contract.** `HOST_API_VERSION` is 25. The shared library `tar` is version 8, which
+**Version contract.** `HOST_API_VERSION` is 26. `declaredEnvironment` takes the plugin ID first and
+reads only that plugin's values. The shared library `tar` is version 8, which
 reads and writes web streams instead of Node.js streams. Tool outcomes carry `args` and `content`,
 and initial model prompts can use the current turn. Rebuild bundles made for earlier APIs.
 The host also requires contract access scopes, profile-owned model definitions and completion services.
@@ -4645,7 +4646,7 @@ and the variables of its roots. The caller chooses the base explicitly
 (`safe-environment.ts`) and applies without a value, that is, in the server's executor, whose environment
 carries secrets of other users. `"inherited"` is the whole environment of the process without
 `VSCODE_*`, `ELECTRON_*`, `BASH_ENV`, and `ENV` (`inheritedProcessEnvironment`); auto and full workstation
-access use this base. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
+access use this base. No base contains a `RAGENTS__` variable. After local approval, `WorkspaceClient` calls its optional `secretEnvironment`
 provider for each operation with auto or full access. VS Code reads the workstation secrets saved for
 that client's connection, including names the user added, skipping `RAGENTS_TOKEN` and
 `RAGENTS_RELAY_TOKEN`. Stored values override inherited variables before the usual command
@@ -4721,7 +4722,7 @@ also applies on a workstation, and the footprint knows it as `durationMs`.
 `RAGENTS_BASH_TIMEOUT_SECONDS` (section `ragents.workspace`) changes the default for all runs of the
 server, also on workstations, not the upper limit; the operator names seconds, the server passes the
 tool milliseconds. Allowed are more than 0 up to 3600 seconds;
-another value aborts the start; a workstation does not read the variable. The standard has no
+another value aborts the start; a workstation does not read the value. The standard has no
 field for the folder, because its shell keeps the folder of the last `cd`; here every call starts
 anew, and an alias root lies on the server, so the folder decides the machine before the command
 starts and a `cd` in the command could not. The folder of a
@@ -4745,7 +4746,7 @@ search with `rg` and list files with `rg --files`, because it skips everything `
 excludes (`node_modules`, `bin`, `obj`), and apply `grep` only to individual files or in pipes;
 otherwise the sentence names the absence and requires excluding the
 dependency and build folders for `grep -r` (`--exclude-dir`). The platform and `rg` named are those of the executor
-that runs the run: on the server those of the server (`rg` from `RAGENTS_RG` or the `PATH`, determined at
+that runs the run: on the server those of the server (`rg` from the key `RAGENTS_RG` or the `PATH`, determined at
 startup), on a workstation those it reported on sign-in. For this a prompt contribution may bring a `renderForRun(runId)`; the server
 uses it to replace the once-rendered text per run; an empty text leaves the contribution out there,
 and `undefined` keeps the rendered one (`PromptContribution`,
@@ -5006,8 +5007,9 @@ are a startup error with reinstall instructions. Both distributions use the same
 checksums, extraction code, and license files in `scripts/vscode/bundle-rg.ts` and `bundle-bash.ts`.
 VSIX contents stay unchanged. The universal extension and both launchers in a checkout without
 built tools retain system-PATH discovery; `pnpm bundle:rg` supplies the checkout's shared binaries.
-The extension passes its selection to its local host as `RAGENTS_RG`. A standalone server still
-reads `RAGENTS_RG`; a configured missing file aborts startup.
+The extension passes its selection to its local host as `RAGENTS__WORKSPACE__RAGENTS_RG`, to a host older
+than host API 26 as `RAGENTS_RG` ([profiles.md](profiles.md#values-from-the-environment)). A standalone
+server still reads the key `RAGENTS_RG` of `ragents.workspace`; a configured missing file aborts startup.
 
 On Windows the executor runs with the same Node standard APIs and without its own
 platform layer. The bash there is exclusively the one RAgents brings along: an extract from
@@ -5021,7 +5023,7 @@ RAgents never takes a Git Bash installation of the user or a `bash.exe` from the
 the bash is missing from the context or is not at the named location, the call fails with that
 cause. The path is set by whoever builds the executor: the extension for its workstation from
 `<extension>/dist/bash/<platform>-<arch>/usr/bin/bash.exe` and for its local host as the
-environment variable `RAGENTS_BASH` (section `ragents.workspace`, in the server's executor as `bash`
+environment variable `RAGENTS__WORKSPACE__RAGENTS_BASH` (`RAGENTS_BASH` for a host older than host API 26; in the server's executor as `bash`
 of `WorkspaceSandboxHost`); the CLI workstation resolves the identical layout in its platform
 package (or the extension build in a checkout), without requiring `RAGENTS_BASH`. `bashLaunch`
 puts the bash's `usr/bin` before the process's `PATH`, otherwise `find.exe` and
@@ -5607,7 +5609,8 @@ server root through `root` or `paths` with an alias. The adapter takes the path 
 server from its plugin's tools folder on this machine
 (the machine's `toolsDirectory`, `<data folder>/tools/<plugin-id>/`, see Provisioning per
 plugin); in the server, the plugin's profile section sets it to the same place with `provisioned(...)`.
-The environment variables `ROSLYN_LANGUAGE_SERVER` and `FSHARP_LANGUAGE_SERVER` override it, for example
+The environment variables `RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER` and
+`RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER` override it on every machine, for example
 for a self-installed server; if both are missing, the error names the expected path and the
 command. A `.dll` starts through `dotnet`, an executable file directly. The adapter checks the root
 with the machine's root resolution (`resolveRootFile` with the extensions of its
@@ -6171,8 +6174,8 @@ contribution nor the VS Code extension's bundle contains it. If playwright-core 
 `browser_navigate` fails with exactly this cause. It reports input errors with the machine's `operationError`
 as `browser-input-invalid` (400); Chrome starts with the run's `WorkspaceProcessContext.env`,
 the safe server environment or the workstation environment for its level. Server, Auto, Full-access,
-and Windows launches retain Chromium's sandbox unless this machine's `BROWSER_CHROMIUM_SANDBOX`
-setting disables it.
+and Windows launches retain Chromium's sandbox unless this machine's
+`RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX` disables it.
 With strict access on a macOS or Linux workstation, Chromium's parent and children run inside the mandatory
 run OS sandbox. Chromium's inner OS sandbox is disabled at this first launch because the macOS
 sandbox does not support nesting it; no launch retries without the enclosing run sandbox.
@@ -6200,13 +6203,13 @@ disconnect, or failed startup removes the directory, including its profile. The 
 runs outside the server's process filesystem sandbox; this directory adds no filesystem
 grant, and other sandboxed run processes cannot see it. General run processes keep their own
 `sessions/<run-id>/tmp` environment as described under Server process sandbox.
-Chrome is the browser from `BROWSER_EXECUTABLE_PATH` in the environment of this machine, otherwise the Chromium that
+Chrome is the browser from `RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH` in the environment of this machine, otherwise the Chromium that
 provisioning puts into Playwright's browser cache for the pinned playwright-core version;
 if both are missing, the error names the expected path and the command. On the server, the
 profile section `ragents.browser` sets the value in its environment. It does not travel to a workstation:
 there its own environment applies or the Chromium from `pnpm provision --workspace`.
 
-`BROWSER_CHROMIUM_SANDBOX` comes the same way from the environment of this machine, on the server
+`RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX` comes the same way from the environment of this machine, on the server
 from the profile section `ragents.browser`. It controls the inner Chromium sandbox for server,
 Auto, Full-access, and Windows launches; macOS and Linux workstations with strict access use the mandatory outer
 run sandbox and the fixed launch mode described above. Unset, empty, or `1` (`true` in the profile) keeps
@@ -6223,8 +6226,8 @@ behavior; Auto, Full-access and Windows launches use that workstation's own sett
 macOS and Linux launches keep the enclosing run sandbox.
 
 The browser always accepts invalid certificates of this machine's loopback addresses (`localhost`,
-`*.localhost`, `127.0.0.0/8`, `::1`). `BROWSER_INSECURE_HOSTS` comes from the environment of this
-machine like the settings above and adds hosts: exact names, `*.example.com` for the subdomains of a
+`*.localhost`, `127.0.0.0/8`, `::1`). `RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS` comes from the environment
+of this machine like the settings above and adds hosts: exact names, `*.example.com` for the subdomains of a
 domain, or `*` for every host. A scheme, port or path is an error, on the server already at startup,
 which also logs a line for `*`. Listed hosts are decided per certificate error through the DevTools
 protocol, `*` through Playwright's `ignoreHTTPSErrors`. A page whose certificate is not accepted
@@ -6913,7 +6916,7 @@ last activity. A null list means unavailable. The result omits credentials and R
   safe named sysctl queries remain allowed. There is no unrestricted retry.
 - On Windows, `scripts/start.sh` and the repository's other shell scripts need the developer's
   own bash (such as Git Bash); the bundled bash applies only to the runs' tool
-  `bash`. A standalone server (`ragents start`) still needs `RAGENTS_BASH` pointing to
+  `bash`. A standalone server (`ragents start`) still needs the key `RAGENTS_BASH` of `ragents.workspace` pointing to
   such a `bash.exe`; both workstation launchers select their bundled Bash automatically. The bundled
   bash for win32-arm64 consists of the same x64 programs as for win32-x64, because MSYS2 has no
   native ARM64 userland; it runs in Windows emulation. The platform is checked only

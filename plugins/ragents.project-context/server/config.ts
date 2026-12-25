@@ -10,7 +10,7 @@ const keys = [
 type Key = typeof keys[number];
 export const descriptors = keys.map((key) => ({ key: `PROJECT_CONTEXT_${key}`, source: "environment" } as const));
 
-export const settingsFrom = (env = declaredEnvironment(descriptors)): Settings => {
+export const settingsFrom = (env = declaredEnvironment("ragents.project-context", descriptors)): Settings => {
   const value = (key: Key) => env.optional(`PROJECT_CONTEXT_${key}`);
   const invalid = (key: Key, reason: string): never => { throw new Error(`PROJECT_CONTEXT_${key} ${reason}`); };
   const enabled = (key: Key) => {

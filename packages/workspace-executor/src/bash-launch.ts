@@ -19,11 +19,11 @@ export interface BashPrograms {
 const missingWindowsBash = (): Error => new Error(
   "On Windows the bash tool only works with the bash that RAgents bundles, and none is named for this executor. "
   + "The VS Code extension bundles it in its Windows build (win32-x64, win32-arm64) under dist/bash/<platform>/usr/bin/bash.exe "
-  + "and passes it on to the workspace and the local host; a host or workspace without the extension needs RAGENTS_BASH with the path of this bash.exe.",
+  + "and passes it on to the workspace and the local host; a host or workspace without the extension needs RAGENTS__WORKSPACE__RAGENTS_BASH with the path of this bash.exe.",
 );
 
 const missingRipgrep = (rg: string): Error =>
-  new Error(`The rg of this executor is missing: ${rg}. It belongs to the extension (dist/rg/<platform>) or is set in RAGENTS_RG.`);
+  new Error(`The rg of this executor is missing: ${rg}. It belongs to the extension (dist/rg/<platform>) or is set in RAGENTS__WORKSPACE__RAGENTS_RG.`);
 
 const pathModule = (platform: NodeJS.Platform): path.PlatformPath => platform === "win32" ? path.win32 : path.posix;
 
@@ -73,7 +73,7 @@ export const bashLaunch = (
 ): BashLaunch => {
   if (platform === "win32" && bash === undefined) throw missingWindowsBash();
   if (bash !== undefined && !existsSync(bash)) {
-    throw new Error(`The bash of this executor is missing: ${bash}. On Windows it belongs to the extension (dist/bash/<platform>) or is set in RAGENTS_BASH.`);
+    throw new Error(`The bash of this executor is missing: ${bash}. On Windows it belongs to the extension (dist/bash/<platform>) or is set in RAGENTS__WORKSPACE__RAGENTS_BASH.`);
   }
   if (rg !== undefined && !existsSync(rg)) throw missingRipgrep(rg);
   const shell = getShellConfig(bash, platform);

@@ -41,14 +41,14 @@ const bashOf = async (host: WorkspaceSandboxHost) => {
 };
 
 const withBashTimeoutVariable = <T>(value: string | undefined, read: () => T): T => {
-  const previous = process.env.RAGENTS_BASH_TIMEOUT_SECONDS;
-  if (value === undefined) delete process.env.RAGENTS_BASH_TIMEOUT_SECONDS;
-  else process.env.RAGENTS_BASH_TIMEOUT_SECONDS = value;
+  const previous = process.env.RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS;
+  if (value === undefined) delete process.env.RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS;
+  else process.env.RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS = value;
   try {
     return read();
   } finally {
-    if (previous === undefined) delete process.env.RAGENTS_BASH_TIMEOUT_SECONDS;
-    else process.env.RAGENTS_BASH_TIMEOUT_SECONDS = previous;
+    if (previous === undefined) delete process.env.RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS;
+    else process.env.RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS = previous;
   }
 };
 

@@ -7,7 +7,7 @@ export const profileDistributionConfigDescriptors = [
   { key: "HOST_VERSION", source: "environment" },
 ] as const;
 
-const env = declaredEnvironment(profileDistributionConfigDescriptors);
+const env = declaredEnvironment("ragents.profile-distribution", profileDistributionConfigDescriptors);
 
 /** The path is relative to the server profile file so both files can sit next to each other. */
 const resolveClientProfileFile = (): string | undefined => {

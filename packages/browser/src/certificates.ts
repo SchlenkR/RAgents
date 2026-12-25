@@ -1,5 +1,4 @@
 import type { Page } from "playwright-core";
-import { BROWSER_INSECURE_HOSTS_VARIABLE } from "./contract.js";
 import type { BrowserWording } from "./wording.js";
 
 export interface InsecureHosts {
@@ -20,10 +19,10 @@ const hostPattern = (entry: unknown): string | undefined => {
 };
 
 /** Hosts whose invalid certificates the browser accepts besides this machine's own loopback addresses. */
-export const insecureHostsOf = (wording: Pick<BrowserWording, "insecureHostsSetting">, environment: NodeJS.ProcessEnv = process.env): InsecureHosts => {
-  const configured = environment[BROWSER_INSECURE_HOSTS_VARIABLE];
+export const insecureHostsOf = (wording: Pick<BrowserWording, "insecureHostsName" | "insecureHostsSetting" | "insecureHostsVariable">, environment: NodeJS.ProcessEnv = process.env): InsecureHosts => {
+  const configured = environment[wording.insecureHostsVariable];
   if (configured === undefined || configured === "") return { all: false, patterns: [] };
-  const invalid = (): Error => new Error(`${BROWSER_INSECURE_HOSTS_VARIABLE} is a list of host names without scheme or port, such as ["test.example.com", "*.example.com"], or ["*"] for every host; `
+  const invalid = (): Error => new Error(`${wording.insecureHostsName} is a list of host names without scheme or port, such as ["test.example.com", "*.example.com"], or ["*"] for every host; `
     + wording.insecureHostsSetting);
   const entries: unknown = (() => {
     try { return JSON.parse(configured); }
@@ -55,6 +54,6 @@ export const acceptListedCertificates = async (page: Page, hosts: InsecureHosts,
   await session.send("Security.setOverrideCertificateErrors", { override: true });
 };
 
-export const certificateFailure = (host: string, wording: Pick<BrowserWording, "insecureHostsPlace">, cause: unknown): Error => new Error(`The certificate of ${host} is not trusted. `
-  + `The person who runs this machine can allow the host with ${BROWSER_INSECURE_HOSTS_VARIABLE} ${wording.insecureHostsPlace}. `
+export const certificateFailure = (host: string, wording: Pick<BrowserWording, "insecureHostsName" | "insecureHostsPlace">, cause: unknown): Error => new Error(`The certificate of ${host} is not trusted. `
+  + `The person who runs this machine can allow the host with ${wording.insecureHostsName} ${wording.insecureHostsPlace}. `
   + "Do not change the certificate trust of this machine.", { cause });

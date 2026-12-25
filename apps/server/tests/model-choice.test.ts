@@ -125,16 +125,16 @@ test("GLM start options accept max and reject medium before creating a run", () 
 });
 
 test("direct provider names offer configured models and AGENT_MODELS restricts that selection", (t) => {
-  const previous = process.env.MODEL_PROVIDERS;
+  const previous = process.env.RAGENTS__HOST__MODEL_PROVIDERS;
   const previousKey = process.env.DIRECT_MODEL_KEY;
   t.after(() => {
-    if (previous === undefined) delete process.env.MODEL_PROVIDERS;
-    else process.env.MODEL_PROVIDERS = previous;
+    if (previous === undefined) delete process.env.RAGENTS__HOST__MODEL_PROVIDERS;
+    else process.env.RAGENTS__HOST__MODEL_PROVIDERS = previous;
     if (previousKey === undefined) delete process.env.DIRECT_MODEL_KEY;
     else process.env.DIRECT_MODEL_KEY = previousKey;
   });
   process.env.DIRECT_MODEL_KEY = "test-only";
-  process.env.MODEL_PROVIDERS = JSON.stringify([{
+  process.env.RAGENTS__HOST__MODEL_PROVIDERS = JSON.stringify([{
     id: "direct", baseUrl: "https://models.example.invalid/v1", apiKey: { kind: "environment", name: "DIRECT_MODEL_KEY" },
     models: [
       { id: "first", contextWindow: 131_072, maxTokens: 16_384, reasoning: false, input: ["text"] },

@@ -148,6 +148,40 @@ trusted and would open the user's files to it. The setting belongs to the profil
 not to a tool parameter, so a model cannot switch the check off.
 The description of `visible` now says to use it only when the user has asked to watch.
 
+## 2026-12-25: The environment and the command line override a profile value by its path
+
+Chapters `spec/profiles.md` (Values from the environment, Values from the command line),
+`spec/plugins.md` (version contract, tools of a machine), `operations.md`, `development.md`, and
+`usage.md` (Control RAgents as an agent, Connect an editor over ACP).
+
+A plugin key could be overridden only under its bare name. A misspelled one was ignored in silence,
+nobody saw which plugin a name such as `PROCESS_SANDBOX` belonged to, and two plugins could not use the
+same key with different values. The variable now spells the path, `RAGENTS__<PLUGIN>__<KEY>`, a name
+that matches nothing stops the start with the nearest valid spelling, and each section of a profile is
+a namespace of its own. Commands that can start a host take the same path as `--set <plugin>.<KEY>=<value>`.
+
+- The bare name of a plugin key stops the start and names the new variable. Ignoring it would silently
+  drop the override of an existing deployment.
+- A name the profile file reads itself with `env("NAME")` stays allowed, because `KEY: env("KEY")` is
+  the usual way to hand in a secret.
+- Ten host keys that launchers, containers, and the VS Code extension set before a profile is known
+  keep their bare names, among them `PORT` and `DATA_DIR`. The other host keys follow the rule.
+- No process of a run receives a `RAGENTS__` variable, so a new key cannot leak by its name.
+- `declaredEnvironment` takes the plugin ID, which raises `HOST_API_VERSION` to 26: third-party
+  bundles must be rebuilt, and a plugin that read `process.env` itself must use this function.
+- The tools of a workstation, which has no profile, read the same path names. There the old bare names
+  are no longer read, without a message.
+- `browser-control` runs without a host and a profile, so it keeps `BROWSER_EXECUTABLE_PATH` and the other bare
+  names. The browser core therefore names no variables; the program around it brings them.
+- The VS Code extension chooses the names of its three workspace settings by the host API number of the
+  host it starts. A server that distributes a profile can require an older host, which ignores the new
+  names, while a new host refuses the old ones, so sending both is not possible. The host itself knows
+  nothing of old names; the switch is one file in the extension and goes once no older host is started.
+- `--set` only puts its value in the place of the variable with the same path, so there is one
+  resolution and one check. It wins over the environment, because it is typed for exactly one start.
+- `--set` refuses secrets, which every process list would show, and a host that already runs, which
+  would ignore the value. `--port`, `--bind-address`, `--data-dir`, and `--no-web` stay as they are.
+
 ## 2026-12-25: npm releases are confirmed in the browser instead of with a token
 
 Chapter `development.md` (Releasing all channels).

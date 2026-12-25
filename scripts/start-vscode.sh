@@ -21,8 +21,9 @@ if [ -n "$profile" ]; then
     port="$(cd "$root/apps/server" && node --import tsx --input-type=module -e '
 import "./src/host-resolution.ts";
 import { pathToFileURL } from "node:url";
+import { launchValue } from "./src/configuration-variables.ts";
 const { config } = await import(pathToFileURL(process.argv[1]).href);
-console.log(Number(process.env.PORT || config.host.PORT));
+console.log(Number(launchValue("PORT") || config.host.PORT));
 ' "$config_file")"
     url="http://localhost:$port"
 fi

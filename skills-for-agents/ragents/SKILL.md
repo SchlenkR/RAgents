@@ -22,7 +22,13 @@ side, for example two solutions, and `<language>_close` shuts one of them down a
   `~/.local/share/ragents/developer/tools/`. A second call downloads nothing more.
 
 The `developer` profile runs without sign-in on loopback port 4715, with data under
-`~/.local/share/ragents/developer`. `PORT` and `DATA_DIR` override both.
+`~/.local/share/ragents/developer`. `PORT` and `DATA_DIR` override both. Any profile value can
+be given for one host start: `ragents run ... --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln`
+(repeatable, `host.<KEY>` for the host section), or in the environment as
+`RAGENTS__LSP_ROSLYN__ROSLYN_SOLUTION_PREFERRED=src/Main.sln`. `--set` wins over the environment, and a name
+that matches no plugin or key stops the start with the nearest valid one. Secrets go only into the
+environment. `run --set` fails without creating a run while a host is running; stop it with
+`ragents stop --host` only if no other run needs it, then repeat the command.
 
 An application that carries RAgents sets `RAGENTS_HOME=<absolute path>` for all its RAgents commands.
 Its data, tools and running hosts then lie in that folder and stay out of the user's VS Code and

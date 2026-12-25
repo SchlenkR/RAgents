@@ -9,16 +9,16 @@ import { declaredEnvironment } from "../src/plugin-support/plugin-config.ts";
 import { roleThinkingLevel } from "../src/plugin-support/thinking-level.ts";
 import { configuredModelProviders } from "../src/plugin-support/model-providers.ts";
 
-const originalProviders = process.env.MODEL_PROVIDERS;
+const originalProviders = process.env.RAGENTS__HOST__MODEL_PROVIDERS;
 const originalKey = process.env.ALIAS_MODEL_KEY;
 after(() => {
-  if (originalProviders === undefined) delete process.env.MODEL_PROVIDERS;
-  else process.env.MODEL_PROVIDERS = originalProviders;
+  if (originalProviders === undefined) delete process.env.RAGENTS__HOST__MODEL_PROVIDERS;
+  else process.env.RAGENTS__HOST__MODEL_PROVIDERS = originalProviders;
   if (originalKey === undefined) delete process.env.ALIAS_MODEL_KEY;
   else process.env.ALIAS_MODEL_KEY = originalKey;
 });
 process.env.ALIAS_MODEL_KEY = "test-only";
-process.env.MODEL_PROVIDERS = JSON.stringify([{
+process.env.RAGENTS__HOST__MODEL_PROVIDERS = JSON.stringify([{
   id: "openrouter",
   baseUrl: "https://openrouter.ai/api/v1",
   apiKey: { kind: "environment", name: "ALIAS_MODEL_KEY" },
@@ -183,10 +183,10 @@ test("MODEL_ALIASES maps aliases to models of configured providers and shows no 
 
 test("the model choice of the alias provider offers all aliases with the levels and thinking depth of their target model", (t) => {
   const withThinking: Record<string, string> = { standard: "medium", strong: "high", fast: "low" };
-  process.env.MODEL_ALIASES = JSON.stringify(aliases.map((entry) => aliasEntry(entry.alias, `${entry.upstream}/${entry.model}`,
+  process.env.RAGENTS__HOST__MODEL_ALIASES = JSON.stringify(aliases.map((entry) => aliasEntry(entry.alias, `${entry.upstream}/${entry.model}`,
     withThinking[entry.alias] ? { thinking: withThinking[entry.alias] } : {})));
-  t.after(() => { delete process.env.MODEL_ALIASES; });
-  const choice = modelChoiceFromEnvironment(declaredEnvironment(modelChoiceEnvDescriptors), {
+  t.after(() => { delete process.env.RAGENTS__HOST__MODEL_ALIASES; });
+  const choice = modelChoiceFromEnvironment(declaredEnvironment("test.product", modelChoiceEnvDescriptors), {
     selectable: true,
     provider: ALIAS_PROVIDER,
     defaultModel: () => "standard",

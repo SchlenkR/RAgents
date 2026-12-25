@@ -91,7 +91,7 @@ const chatHost = (thinkingVisible?: string) => {
     product: { id: "test", title: "Test" }, dataDirectory: tmpdir(), storageModes: { sessionsRoot: 0o700, session: 0o700 },
   });
   const chatSteps = chatDisplayPolicyFromEnvironment({
-    ...declaredEnvironment(chatDisplayEnvDescriptors),
+    ...declaredEnvironment("test.product", chatDisplayEnvDescriptors),
     optional: (key) => key === "CHAT_THINKING_VISIBLE" ? thinkingVisible : undefined,
   }, { selectable: true });
   return plugins.register({ manifest: { id: "test.product" }, register: (host) => host.clientConfig({ chatSteps }) });

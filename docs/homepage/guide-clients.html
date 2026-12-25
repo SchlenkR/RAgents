@@ -1438,7 +1438,10 @@ inherited by the editor and provision the profile&#39;s tools once with <code>ra
 For a different profile, add <code>&quot;--profile&quot;, &quot;/path/to/ragents.config.custom.ts&quot;</code> to <code>args</code>;
 <code>RAGENTS_PROFILE</code> selects it through the environment. In a checkout, <code>pnpm ragents acp</code> is
 available; stdio clients must launch <code>pnpm --silent ragents acp</code> so pnpm&#39;s script banner does not
-enter the protocol stream. <code>--data-dir &lt;folder&gt;</code> or <code>DATA_DIR</code> selects a separate host data folder.</p>
+enter the protocol stream. <code>--data-dir &lt;folder&gt;</code> or <code>DATA_DIR</code> selects a separate host data folder.
+<code>--set &lt;plugin&gt;.&lt;KEY&gt;=&lt;value&gt;</code> gives one profile value for the host the command starts. The host stays
+when the editor closes, and the command then refuses to start with <code>--set</code> until you stop it; put lasting values in
+the profile.</p>
 <p>The editor receives streamed replies, visible thinking, tool progress, file changes, and the agent&#39;s
 plan. Cancel interrupts the primary actor&#39;s current turn; the next prompt can continue the run.
 Supported editors can list runs for the project folder, load their history, and change the
@@ -1510,6 +1513,7 @@ ragents stop &lt;runId&gt; --turn                                  # interrupt o
 ragents stop --host                                          # stop the remembered host
 ragents script &lt;runId&gt;                                       # list the run scripts and whether each can join the run
 ragents script &lt;runId&gt; &lt;entry&gt; --input &#39;{&quot;topic&quot;:&quot;Launch&quot;}&#39;  # start one inside the running run
+ragents run . &quot;Fix the build&quot; --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln   # one profile value for the host it starts
 ragents run &quot;Review the change&quot; --share bob --share carol:write   # share the new run before the task goes out
 ragents share &lt;runId&gt;                                        # whom the run is shared with
 ragents share &lt;runId&gt; bob:write --all read                   # replace the sharing; --none shares with nobody
@@ -1608,6 +1612,12 @@ ragents run ~/projects/example &quot;Implement work item 1234&quot; \
   --entry custom.tickets.implement-task
 ragents stop --host --profile ~/profiles/ragents.config.custom.ts
 </code></pre>
+<p><code>--set &lt;plugin&gt;.&lt;KEY&gt;=&lt;value&gt;</code> gives one profile value for the host that <code>run</code> starts, and beats the
+environment and the profile file. It is repeatable; <code>host.&lt;KEY&gt;</code> names the host section, and built-in plugins
+may drop <code>ragents.</code>. A host reads its values only at startup: if one already runs, <code>run</code> creates no run
+and names the <code>ragents stop --host</code> command to use first. Secrets are refused there and belong in the
+environment as <code>RAGENTS__&lt;PLUGIN&gt;__&lt;KEY&gt;</code>. The rules are in
+<a href="../spec/profiles.md#values-from-the-command-line">profiles.md</a>.</p>
 <p>If the profile requires sign-in through <code>users</code>, <code>RAGENTS_TOKEN</code> must contain the personal token
 declared for that user as <code>token: env(&quot;...&quot;)</code> (see <code>docs/spec/profiles.md</code>). A password alone is
 not enough because the command has no sign-in dialog. If the token is missing, the command says

@@ -3,7 +3,7 @@ import { readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostDataDirectory } from "@ragents/workspace-executor/src/tools.ts";
-import { loadConfigFile, profileFileName } from "../../apps/server/src/config-file.ts";
+import { loadConfigFile, profileFileName, setLaunchValue } from "../../apps/server/src/config-file.ts";
 import { callerDirectory, localProfile } from "../../apps/server/src/profile-target.ts";
 import { reportMissingEnvironment } from "../../apps/server/src/missing-environment.ts";
 import { resolvePluginEntries } from "../../apps/server/src/profile/plugin-discovery.ts";
@@ -37,7 +37,7 @@ export const selectedProfile = (selection: string, root = repositoryRoot, caller
 
 const forProfile = async (selection: string): Promise<readonly PluginProvisionReport[]> => {
   const { profile, file } = selectedProfile(selection);
-  process.env.PRODUCT_PROFILE = profile;
+  setLaunchValue("PRODUCT_PROFILE", profile);
   process.env.PRODUCT_PROFILE_FILE = file;
   await loadConfigFile();
   const { config } = await import("../../apps/server/src/config.ts");

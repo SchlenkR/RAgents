@@ -22,7 +22,7 @@ process.env.DATA_DIR = directory;
 process.env.PRODUCT_PROFILE = "core";
 process.env.PRODUCT_ID = "test";
 process.env.PRODUCT_TITLE = "Test";
-process.env.RESUME_AFTER_RESTART = "true";
+process.env.RAGENTS__HOST__RESUME_AFTER_RESTART = "true";
 const { createEngine, SessionWorkspaces } = await import("../src/ragents/engine.ts");
 after(() => rm(directory, { recursive: true, force: true }));
 

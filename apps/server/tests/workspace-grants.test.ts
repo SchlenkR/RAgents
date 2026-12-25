@@ -403,12 +403,12 @@ const pluginFixture = async (t: TestContext, mode = "auto", mockSandbox = true) 
   host.provideHost(runGuardToken, (runId) => { orchestration.state(runId); });
   host.provideHost(workspaceGuardToken, () => undefined);
   host.provideHost(skillFoldersToken, () => Promise.resolve([]));
-  const previous = process.env.PROCESS_SANDBOX;
-  process.env.PROCESS_SANDBOX = mode;
+  const previous = process.env.RAGENTS__WORKSPACE__PROCESS_SANDBOX;
+  process.env.RAGENTS__WORKSPACE__PROCESS_SANDBOX = mode;
   try { host.register(workspacePlugin.create(host)); }
   finally {
-    if (previous === undefined) delete process.env.PROCESS_SANDBOX;
-    else process.env.PROCESS_SANDBOX = previous;
+    if (previous === undefined) delete process.env.RAGENTS__WORKSPACE__PROCESS_SANDBOX;
+    else process.env.RAGENTS__WORKSPACE__PROCESS_SANDBOX = previous;
   }
   host.seal();
   runtime = host.service(workspaceRuntimeToken) as RunWorkspaceRuntime;

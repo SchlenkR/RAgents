@@ -279,7 +279,11 @@ scripts/start.sh core
 The script builds the plugins, builds the web application and help if they are missing or
 outdated, then starts the server. The interface is
 available at `http://localhost:4710`; runtime data is stored in
-`~/.local/share/ragents/core`. `PORT` and `DATA_DIR` can override these defaults.
+`~/.local/share/ragents/core`. `PORT` and `DATA_DIR` can override these defaults. Any other profile
+value can be overridden for one start through its path, in the environment with
+`RAGENTS__PRODUCT__CHAT_THINKING_VISIBLE=0` or on the command line of `ragents start` with
+`--set product.CHAT_THINKING_VISIBLE=0`; the rules are in
+[profiles.md](../spec/profiles.md#values-from-the-environment).
 `scripts/start.sh showcase` starts the same profile with examples on port 4713 and stores data
 in `~/.local/share/ragents/showcase`; both can run side by side. Without a user list, sign-in is
 disabled. [Users and permissions](guide-access.html) explains how to configure access.
@@ -316,8 +320,8 @@ keep their order. User stops, failures, timeouts, stopped runs, and deleted runs
 automatically. A stopped run waits for the next human message.
 External runtime actors stay interrupted; TypeScript actors re-evaluate from journaled state.
 
-Set `host.RESUME_AFTER_RESTART: false` in the profile, or `RESUME_AFTER_RESTART=false` in the
-environment, to disable continuation for every run. The default is `true`; environment values
+Set `host.RESUME_AFTER_RESTART: false` in the profile, or `RAGENTS__HOST__RESUME_AFTER_RESTART=false`
+in the environment, to disable continuation for every run. The default is `true`; environment values
 must be exactly `true` or `false`. A run started with "After restart" set to "Stay interrupted"
 also remains interrupted. Changing either setting later does not revive a turn already
 processed by recovery.

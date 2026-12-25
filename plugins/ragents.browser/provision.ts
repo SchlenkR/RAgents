@@ -8,9 +8,9 @@ import {
   provisionReady,
   type PluginProvision,
 } from "@ragents/host/plugin-support/provision.js";
-import { BROWSER_EXECUTABLE_VARIABLE } from "@ragents/browser/contract";
 import { headlessShellPath, type PlaywrightBundle } from "@ragents/browser/headless-shell";
 import { installChromium } from "@ragents/browser/install";
+import { BROWSER_EXECUTABLE_VARIABLE } from "./executor/settings.js";
 
 const executable = async (file: string): Promise<boolean> => access(file, constants.X_OK).then(() => true, () => false);
 
@@ -36,9 +36,9 @@ export const createBrowserProvision = (): PluginProvision => ({
     const missing = found.find((entry) => !entry.present)?.file;
     return missing === undefined
       ? provisionReady
-      : provisionGap("chromium", `Chromium is missing at ${missing}; either set ${BROWSER_EXECUTABLE_VARIABLE} to an existing Chrome `
-        + "(on a server in the profile section ragents.browser, on a workspace in its environment) or let "
-        + "provisioning download the browser", true);
+      : provisionGap("chromium", `Chromium is missing at ${missing}; either name an existing Chrome `
+        + `(on a server with BROWSER_EXECUTABLE_PATH in the profile section ragents.browser, on a workspace with ${BROWSER_EXECUTABLE_VARIABLE} in its environment) `
+        + "or let provisioning download the browser", true);
   },
   apply: async (_target, log) => {
     const state = await createBrowserProvision().check("");

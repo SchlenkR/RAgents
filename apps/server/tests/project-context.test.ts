@@ -516,13 +516,14 @@ test("invalid settings fail by key, and a disabled user directory removes defaul
     INSTRUCTION_FILES: '["../file"]', IMPORT_ROOTS: '[42]', FILE_CHARS: "0", START_CHARS: "none",
   })) {
     const setting = "PROJECT_CONTEXT_" + key;
-    process.env[setting] = value;
+    const variable = `RAGENTS__PROJECT_CONTEXT__${setting}`;
+    process.env[variable] = value;
     try { assert.throws(() => settingsFrom(), new RegExp(setting)); }
-    finally { delete process.env[setting]; }
+    finally { delete process.env[variable]; }
   }
   for (const value of ["", "null"]) {
-    process.env.PROJECT_CONTEXT_USER_DIRECTORY = value;
+    process.env.RAGENTS__PROJECT_CONTEXT__PROJECT_CONTEXT_USER_DIRECTORY = value;
     try { assert.deepEqual(memoryTools(settingsFrom(), async () => ""), []); }
-    finally { delete process.env.PROJECT_CONTEXT_USER_DIRECTORY; }
+    finally { delete process.env.RAGENTS__PROJECT_CONTEXT__PROJECT_CONTEXT_USER_DIRECTORY; }
   }
 });

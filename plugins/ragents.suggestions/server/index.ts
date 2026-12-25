@@ -8,7 +8,7 @@ import { MAX_SUGGESTIONS, suggestionsContracts } from "../contract.js";
 import { currentSuggestions } from "./current.js";
 import { createSuggestTool, SUGGEST_REPLIES } from "./suggest-tool.js";
 
-const config = declaredEnvironment([{ key: "SUGGESTIONS_MAX_COUNT", source: "environment" }]);
+const config = declaredEnvironment("ragents.suggestions", [{ key: "SUGGESTIONS_MAX_COUNT", source: "environment" }]);
 
 const suggestionsPlugin: RAgentsPlugin = {
   manifest: { id: "ragents.suggestions" },

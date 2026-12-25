@@ -22,12 +22,16 @@ export const ragentsProductConfigDescriptors = [
   ...systemPromptEnvDescriptors,
 ] as const;
 
-const env = declaredEnvironment(ragentsProductConfigDescriptors);
+const env = declaredEnvironment("ragents.product", ragentsProductConfigDescriptors);
+const removedKeys = ["SYSTEM_PROMPT_PATH", "SYSTEM_PROMPT_SUFFIX_PATH", "AGENT_TOOLS", "AGENT_MODEL", "AGENT_THINKING", "AGENT_COORDINATOR_MODEL", "AGENT_COORDINATOR_THINKING", "CHAT_STEPS_MODE_COORDINATOR"] as const;
+const removedDescriptors = removedKeys.map((key) => ({ key, source: "environment" }) as const);
+const removedSections = ["ragents.product", "host"].map((section) => declaredEnvironment(section, removedDescriptors));
+const isSet = (key: typeof removedKeys[number]): boolean => removedSections.some((section) => section.optional(key) !== undefined);
 
-for (const key of ["SYSTEM_PROMPT_PATH", "SYSTEM_PROMPT_SUFFIX_PATH", "AGENT_TOOLS", "AGENT_MODEL", "AGENT_THINKING", "AGENT_COORDINATOR_MODEL", "AGENT_COORDINATOR_THINKING"]) {
-  if (process.env[key] !== undefined) throw new Error(`${key} was removed; declare AGENTS and DEFAULT_AGENT in the product section`);
+for (const key of removedKeys.filter((name) => name !== "CHAT_STEPS_MODE_COORDINATOR")) {
+  if (isSet(key)) throw new Error(`${key} was removed; declare AGENTS and DEFAULT_AGENT in the product section`);
 }
-if (process.env.CHAT_STEPS_MODE_COORDINATOR !== undefined)
+if (isSet("CHAT_STEPS_MODE_COORDINATOR"))
   throw new Error("CHAT_STEPS_MODE_COORDINATOR was removed; use CHAT_STEPS_MODE_PRIMARY for the primary chat display");
 
 const readDefinitions = () => {

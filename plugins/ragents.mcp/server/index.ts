@@ -1,4 +1,5 @@
 import { DomainError, implement, implementChannel, type RAgentsPlugin } from "@ragents/engine";
+import { declaredEnvironment } from "@ragents/host/plugin-support/plugin-config.js";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { runtimeProviderToken, workspaceGuardToken } from "@ragents/host/ragents/host-services.js";
@@ -14,7 +15,7 @@ const mcpPlugin: RAgentsPlugin = {
   manifest: { id: MCP_PLUGIN_ID },
   register: (host) => {
     host.config(...mcpConfigDescriptors);
-    const configured = process.env.MCP_SERVERS;
+    const configured = declaredEnvironment(MCP_PLUGIN_ID, mcpConfigDescriptors).optional("MCP_SERVERS");
     const servers = parseMcpServers((() => {
       if (configured === undefined) return undefined;
       try { return JSON.parse(configured); }

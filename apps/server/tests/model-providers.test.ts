@@ -29,9 +29,9 @@ const mistralAlias = { alias: "team-mistral", model: "example-mistral/zai-glm-5-
   compaction: { threshold: 400_000, keepRecentTokens: 32_000, summaryTokens: 16_000 } };
 
 const withProfile = (t: TestContext, providers: unknown[] = [provider()], aliases: unknown[] = [alias]): void => {
-  const previous = { MODEL_PROVIDERS: process.env.MODEL_PROVIDERS, MODEL_ALIASES: process.env.MODEL_ALIASES, EXAMPLE_API_KEY: process.env.EXAMPLE_API_KEY };
-  process.env.MODEL_PROVIDERS = JSON.stringify(providers);
-  process.env.MODEL_ALIASES = JSON.stringify(aliases);
+  const previous = { RAGENTS__HOST__MODEL_PROVIDERS: process.env.RAGENTS__HOST__MODEL_PROVIDERS, RAGENTS__HOST__MODEL_ALIASES: process.env.RAGENTS__HOST__MODEL_ALIASES, EXAMPLE_API_KEY: process.env.EXAMPLE_API_KEY };
+  process.env.RAGENTS__HOST__MODEL_PROVIDERS = JSON.stringify(providers);
+  process.env.RAGENTS__HOST__MODEL_ALIASES = JSON.stringify(aliases);
   process.env.EXAMPLE_API_KEY = environment.EXAMPLE_API_KEY;
   t.after(() => {
     for (const [key, value] of Object.entries(previous)) {

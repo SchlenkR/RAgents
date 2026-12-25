@@ -1,6 +1,7 @@
 import { PluginHost, type PluginWebAddresses } from "@ragents/engine";
 import { pluginToolsDirectory, prepareExecutorContribution, type LoadedExecutorContribution } from "@ragents/workspace-executor";
 import { config, HOST_SECRET_ENV_NAMES } from "../config.js";
+import { configurationVariable } from "../configuration-variables.js";
 import { SESSION_MODE, SESSIONS_MODE } from "../layout.js";
 import { aliasCompletionModel, aliasCompletionModelToken, completionModelToken, runtimeCompletionModel } from "../plugin-support/model-completion.js";
 import { withFolderAssets } from "../plugin-support/plugin-folder.js";
@@ -82,7 +83,8 @@ export const composeProfile = (options: ProfileComposition, bridges: HostBridges
     return bridges.skillFolders(reader);
   });
   host.provideHost(secretEnvNamesToken, () =>
-    [...new Set([...HOST_SECRET_ENV_NAMES, ...host.config.secretKeys()])]);
+    [...new Set([...HOST_SECRET_ENV_NAMES, ...host.config.secretEntries()
+      .flatMap(({ owner, key }) => [key, configurationVariable(owner, key)])])]);
   for (const id of options.pluginIds) {
     const module = options.modules.get(id);
     if (!module) throw new Error(`The plugin ${id} was not loaded`);

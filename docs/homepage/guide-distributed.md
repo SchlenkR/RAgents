@@ -25,9 +25,9 @@ Node.js 22.19 or newer is required, without Git, pnpm, or a source build. The su
 - `ragents acp` serves stable Agent Client Protocol v1 over stdio for editors; see
   [Connect an editor over ACP](guide-clients.html#connect-an-editor-over-acp).
 - `ragents connect <server-url>` fetches a client profile with its plugin bundles, provisions
-  tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`, and
-  `--no-start`, like `pnpm connect`.
-- `ragents start <profile|path> [--no-web]` starts an included profile (`core`, `developer`, or `showcase`),
+  tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`,
+  `--no-start`, and `--set`, like `pnpm connect`.
+- `ragents start <profile|path> [--no-web] [--set <plugin>.<KEY>=<value>]` starts an included profile (`core`, `developer`, or `showcase`),
   a custom `ragents.config.<profile>.ts` anywhere on disk, or a previously fetched version.
 - `ragents provision [<profile>|--workspace]` installs only the required tools.
 - `ragents workspace-client <server-url> [folders ...]` registers this machine as a workspace.
@@ -380,7 +380,9 @@ The local host and workspace also run on Windows. Requirements are:
   extension. npm installs only the optional tools package for this machine; keep optional
   dependencies enabled. A checkout uses the extension build from `pnpm bundle:rg` and
   `pnpm bundle:bash`. A standalone server (`ragents start`) still takes `RAGENTS_BASH` and
-  `RAGENTS_RG` from its environment; these variables do not override workstation bundles.
+  `RAGENTS_RG` from the profile's `ragents.workspace` section or from
+  `RAGENTS__WORKSPACE__RAGENTS_BASH` and `RAGENTS__WORKSPACE__RAGENTS_RG` in its environment;
+  neither overrides workstation bundles.
 - **Node.js** is not needed by the VS Code extension: it fetches its host as the standalone
   release archive with Node.js included and unpacks the ZIP without external tools. Only a server
   deployed from a local build makes it install the host with npm, which needs Node.js 22 with npm.

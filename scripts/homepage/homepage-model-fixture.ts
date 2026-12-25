@@ -11,13 +11,13 @@ const providers = [{
 }] as const satisfies readonly ProfileModelProvider[];
 
 export const referenceModelEnvironment = {
-  AGENT_PROVIDER: "reference",
-  DEFAULT_AGENT: "coordinator",
-  AGENTS: JSON.stringify({
+  RAGENTS__PRODUCT__AGENT_PROVIDER: "reference",
+  RAGENTS__PRODUCT__DEFAULT_AGENT: "coordinator",
+  RAGENTS__PRODUCT__AGENTS: JSON.stringify({
     coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "reference-coordinator", capabilities: "*" },
     relay: { label: "Relay", prompt: "", tools: null, model: "reference-coordinator", capabilities: "*" },
     standard: { label: "Standard", prompt: "", tools: null, model: "reference-agent", capabilities: "*" },
   }),
-  MODEL_PROVIDERS: JSON.stringify(providers),
+  RAGENTS__HOST__MODEL_PROVIDERS: JSON.stringify(providers),
   REFERENCE_MODEL_KEY: "documentation-only",
 } as const;

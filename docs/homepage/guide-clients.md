@@ -760,6 +760,9 @@ For a different profile, add `"--profile", "/path/to/ragents.config.custom.ts"` 
 `RAGENTS_PROFILE` selects it through the environment. In a checkout, `pnpm ragents acp` is
 available; stdio clients must launch `pnpm --silent ragents acp` so pnpm's script banner does not
 enter the protocol stream. `--data-dir <folder>` or `DATA_DIR` selects a separate host data folder.
+`--set <plugin>.<KEY>=<value>` gives one profile value for the host the command starts. The host stays
+when the editor closes, and the command then refuses to start with `--set` until you stop it; put lasting values in
+the profile.
 
 The editor receives streamed replies, visible thinking, tool progress, file changes, and the agent's
 plan. Cancel interrupts the primary actor's current turn; the next prompt can continue the run.
@@ -846,6 +849,7 @@ ragents stop <runId> --turn                                  # interrupt only th
 ragents stop --host                                          # stop the remembered host
 ragents script <runId>                                       # list the run scripts and whether each can join the run
 ragents script <runId> <entry> --input '{"topic":"Launch"}'  # start one inside the running run
+ragents run . "Fix the build" --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln   # one profile value for the host it starts
 ragents run "Review the change" --share bob --share carol:write   # share the new run before the task goes out
 ragents share <runId>                                        # whom the run is shared with
 ragents share <runId> bob:write --all read                   # replace the sharing; --none shares with nobody
@@ -960,6 +964,13 @@ ragents run ~/projects/example "Implement work item 1234" \
   --entry custom.tickets.implement-task
 ragents stop --host --profile ~/profiles/ragents.config.custom.ts
 ```
+
+`--set <plugin>.<KEY>=<value>` gives one profile value for the host that `run` starts, and beats the
+environment and the profile file. It is repeatable; `host.<KEY>` names the host section, and built-in plugins
+may drop `ragents.`. A host reads its values only at startup: if one already runs, `run` creates no run
+and names the `ragents stop --host` command to use first. Secrets are refused there and belong in the
+environment as `RAGENTS__<PLUGIN>__<KEY>`. The rules are in
+[profiles.md](../spec/profiles.md#values-from-the-command-line).
 
 If the profile requires sign-in through `users`, `RAGENTS_TOKEN` must contain the personal token
 declared for that user as `token: env("...")` (see `docs/spec/profiles.md`). A password alone is

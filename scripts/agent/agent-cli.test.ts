@@ -247,6 +247,20 @@ test("run and send follow a server with another data folder through RAGENTS_URL,
   assert.equal(existsSync(path.join(elsewhere, "runs")), false);
 });
 
+test("run --set refuses a running host before it creates a run and says how to stop it", { timeout: 20_000 }, async (t) => {
+  const context = await harness(t, "completed");
+  const variable = "RAGENTS__PRODUCT__CHAT_THINKING_VISIBLE";
+  t.after(() => { delete process.env[variable]; });
+  const command = parseArguments(["run", context.directory, "Build", "--profile", context.profileFile, "--set", "product.CHAT_THINKING_VISIBLE=0"]);
+  const refusal = await execute(command, collect(context.lines)).then(() => undefined, (error: Error) => error.message);
+  assert.equal(refusal, `--set takes effect only when a host starts, and one already runs at ${context.server.url}; `
+    + `stop it with DATA_DIR=${context.directory} ragents stop --host --profile ${context.profileFile} and repeat the command.`);
+  removeHostRecord(context.directory, process.pid);
+  process.env.RAGENTS_URL = context.server.url;
+  await assert.rejects(execute(command, collect(context.lines)), /RAGENTS_URL selects it, so set the value where that server starts/);
+  assert.deepEqual([context.selections, context.messages, context.lines], [[], [], []]);
+});
+
 test("if the connection breaks, run ends with the cause instead of waiting", { timeout: 20_000 }, async (t) => {
   const context = await harness(t, "completed", { hold: true });
   const pending = execute({ kind: "run", profile: "developer", folder: context.directory, text: "Build", entry: undefined, json: false }, collect(context.lines));
@@ -536,6 +550,9 @@ test("the command line names command, folder, task and switches", () => {
   assert.deepEqual(parseArguments(["run", "/work", "Build", "--profile", "core", "--entry", "ragents.reference.word-game", "--json"]), {
     kind: "run", profile: "core", folder: "/work", text: "Build", entry: "ragents.reference.word-game", json: true,
   });
+  assert.deepEqual((parseArguments(["run", "Build", "--set", "acme.tickets.LABEL=a=b", "--set", "host.TITLE_MODEL="]) as { settings: readonly { path: string; value: string }[] })
+    .settings.map(({ path, value }) => [path, value]), [["acme.tickets.LABEL", "a=b"], ["host.TITLE_MODEL", ""]]);
+  assert.throws(() => parseArguments(["send", "7f3c1e64-9a2b-4d11-8c30-1f5e9a77c001", "Build", "--set", "host.TITLE_MODEL=small"]), /Unknown argument: --set/);
   assert.deepEqual(parseArguments(["run", "/work", "Build", "--workstation", "laptop-0001"]), {
     kind: "run", profile: "developer", folder: "/work", text: "Build", entry: undefined, json: false, workstation: "laptop-0001",
   });

@@ -29,8 +29,8 @@ test("the shipped core coordinator and relay use supported model reasoning capab
   const directory = await mkdtemp(path.join(tmpdir(), "ragents-overseer-core-default-"));
   const product = coreConfig["ragents.product"];
   const environment = Object.fromEntries(Object.entries(product)
-    .map(([key, value]) => [key, typeof value === "string" ? value : JSON.stringify(value)]));
-  const configured = { ...environment, MODEL_PROVIDERS: JSON.stringify(coreConfig.host.MODEL_PROVIDERS), OPENROUTER_API_KEY: "test-key" };
+    .map(([key, value]) => [`RAGENTS__PRODUCT__${key}`, typeof value === "string" ? value : JSON.stringify(value)]));
+  const configured = { ...environment, RAGENTS__HOST__MODEL_PROVIDERS: JSON.stringify(coreConfig.host.MODEL_PROVIDERS), OPENROUTER_API_KEY: "test-key" };
   const previous = new Map(Object.keys(configured).map((key) => [key, process.env[key]]));
   Object.assign(process.env, configured);
   try {

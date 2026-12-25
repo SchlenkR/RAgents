@@ -12,7 +12,7 @@ Object.assign(process.env, {
   PRODUCT_PROFILE: profile,
   PRODUCT_PROFILE_FILE: path.join(root, profile === "remote-check" ? "scripts/remote-workspace" : "", `ragents.config.${profile}.ts`),
   OPENROUTER_API_KEY: "test-key",
-  ROSLYN_SOLUTION_ON_START: "off",
+  RAGENTS__LSP_ROSLYN__ROSLYN_SOLUTION_ON_START: "off",
   REMOTE_CHECK_MODEL_URL: "https://relay.invalid",
   REMOTE_CHECK_MODEL_TOKEN: "test-relay",
 });

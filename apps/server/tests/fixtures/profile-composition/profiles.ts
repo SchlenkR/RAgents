@@ -19,13 +19,13 @@ export const minimalFixture: CompositionFixture = {
 };
 
 export const modelProviderEnvironment: Readonly<Record<string, string>> = {
-  MODEL_PROVIDERS: JSON.stringify([{ id: "openrouter", baseUrl: "https://models.invalid/v1", apiKey: { kind: "environment", name: "TEST_MODEL_KEY" },
+  RAGENTS__HOST__MODEL_PROVIDERS: JSON.stringify([{ id: "openrouter", baseUrl: "https://models.invalid/v1", apiKey: { kind: "environment", name: "TEST_MODEL_KEY" },
     models: [
       { id: "z-ai/glm-5.3", contextWindow: 1_048_576, maxTokens: 131_072, reasoning: true, input: ["text", "image"], thinkingLevelMap: { off: null, minimal: null, medium: null } },
       { id: "z-ai/glm-5.3-flash", contextWindow: 1_048_576, maxTokens: 131_072, reasoning: true, input: ["text"], thinkingLevelMap: { off: null, minimal: null, medium: null } },
     ] }]),
   TEST_MODEL_KEY: "test-key",
-  TITLE_MODEL: "",
+  RAGENTS__HOST__TITLE_MODEL: "",
 };
 
 export const compositionEnvironment: Readonly<Record<string, string | undefined>> = {
@@ -33,22 +33,22 @@ export const compositionEnvironment: Readonly<Record<string, string | undefined>
   PRODUCT_PROFILE: "test-composition",
   PRODUCT_ID: "test-composition",
   PRODUCT_TITLE: "Composition fixture",
-  AGENT_PROVIDER: "openrouter",
-  DEFAULT_AGENT: "coordinator",
-  AGENTS: JSON.stringify({
+  RAGENTS__PRODUCT__AGENT_PROVIDER: "openrouter",
+  RAGENTS__PRODUCT__DEFAULT_AGENT: "coordinator",
+  RAGENTS__PRODUCT__AGENTS: JSON.stringify({
     coordinator: { label: "Coordinator", promptPath: "plugin:ragents.product/preamble.hbs", tools: null, model: "z-ai/glm-5.3-flash", thinking: "low", capabilities: "*" },
     relay: { label: "Relay", prompt: "", tools: null, model: "z-ai/glm-5.3-flash", thinking: "low", capabilities: "*" },
     standard: { label: "Standard", prompt: "", tools: null, model: "z-ai/glm-5.3", thinking: "high", capabilities: "*" },
   }),
-  AGENT_MODELS: undefined,
-  AGENT_MODEL_REASONING: undefined,
-  MODEL_SELECTABLE: undefined,
+  RAGENTS__PRODUCT__AGENT_MODELS: undefined,
+  RAGENTS__PRODUCT__AGENT_MODEL_REASONING: undefined,
+  RAGENTS__PRODUCT__MODEL_SELECTABLE: undefined,
   ACCESS_TOKEN: undefined,
-  SYSTEM_PROMPTS_DIR: undefined,
-  SYSTEM_PROMPT_MODE: undefined,
-  SYSTEM_PROMPT_DEFAULT: undefined,
-  SYSTEM_PROMPT_SHARE_DEFAULT: undefined,
-  SKILLS_DIR: undefined,
-  DOCUMENTS_DIR: undefined,
-  BROWSER_EXECUTABLE_PATH: undefined,
+  RAGENTS__PRODUCT__SYSTEM_PROMPTS_DIR: undefined,
+  RAGENTS__PRODUCT__SYSTEM_PROMPT_MODE: undefined,
+  RAGENTS__PRODUCT__SYSTEM_PROMPT_DEFAULT: undefined,
+  RAGENTS__PRODUCT__SYSTEM_PROMPT_SHARE_DEFAULT: undefined,
+  RAGENTS__PRODUCT__SKILLS_DIR: undefined,
+  RAGENTS__DOCUMENTS__DOCUMENTS_DIR: undefined,
+  RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH: undefined,
 };

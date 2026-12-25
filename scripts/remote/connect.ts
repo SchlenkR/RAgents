@@ -9,6 +9,7 @@ import { RpcClient } from "@ragents/rpc-client";
 import { extract as extractTar } from "tar";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { parseBindAddress } from "../../apps/server/src/bind-address.ts";
+import { HOST_SECTION, applySettings, configurationVariable, distinctSettings, parseSetting, settingArguments, withLaunchValues, type ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
 import { withLock } from "../../apps/server/src/folder-install.ts";
 import { ragentsDataRoot } from "../../apps/server/src/data-directory.ts";
 import { filesBelow } from "../../apps/server/src/folder-install.ts";
@@ -17,10 +18,11 @@ import { BUNDLE_MANIFEST_FILE, bundleRevision } from "../../apps/server/src/prof
 import { readProfileTarget } from "../../apps/server/src/profile-target.ts";
 import { profileDistributionContracts, type ClientProfileDescription } from "../../plugins/ragents.profile-distribution/contract.ts";
 
-const usage = (): string => `Usage: RAGENTS_TOKEN=<token> ragents connect <server-url> [--port <n>] [--bind-address <address>] [--clean] [--no-start]
+const usage = (): string => `Usage: RAGENTS_TOKEN=<token> ragents connect <server-url> [--port <n>] [--bind-address <address>] [--set <plugin>.<KEY>=<value>]... [--clean] [--no-start]
 Fetches the server's client profile together with its bundles into the local cache, checks the host
 API against this host and starts the local server with the profile and this host's web app. --clean
 removes older versions, --no-start ends after fetching and names the profile file and data folder.
+--set gives one profile value for this start, as with ragents start.
 In the checkout the command is pnpm connect.`;
 
 export interface ConnectOptions {
@@ -50,12 +52,13 @@ export interface CachedProfile {
   readonly dataDirectory: string;
 }
 
-export const parseArguments = (argv: readonly string[]): { serverUrl: string; port: number | undefined; bindAddress: string | undefined; clean: boolean; start: boolean } => {
+export const parseArguments = (argv: readonly string[]): { serverUrl: string; port: number | undefined; bindAddress: string | undefined; clean: boolean; start: boolean; settings: readonly ConfigurationSetting[] } => {
   let serverUrl: string | undefined;
   let port: number | undefined;
   let bindAddress: string | undefined;
   let clean = false;
   let start = true;
+  const settings: ConfigurationSetting[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
     if (argument === "--clean") { clean = true; continue; }
@@ -72,11 +75,17 @@ export const parseArguments = (argv: readonly string[]): { serverUrl: string; po
       index += 1;
       continue;
     }
+    if (argument === "--set") {
+      settings.push(parseSetting(argv[index + 1]));
+      index += 1;
+      continue;
+    }
     if (argument.startsWith("-") || serverUrl) throw new Error(`Unknown argument: ${argument}\n${usage()}`);
     serverUrl = argument;
   }
   if (!serverUrl) throw new Error(`The server address is missing.\n${usage()}`);
-  return { serverUrl, port, bindAddress, clean, start };
+  if (!start && settings.length > 0) throw new Error("--set takes effect when the server starts; --no-start ends before that.");
+  return { serverUrl, port, bindAddress, clean, start, settings: distinctSettings(settings, { PORT: port, BIND_ADDRESS: bindAddress }) };
 };
 
 /** One folder name per server: hostname and port, so two servers never share the same cache. */
@@ -267,6 +276,7 @@ const main = async (): Promise<void> => {
   console.log(`== Profile file ${prepared.profileFile}`);
   console.log(`== Data ${prepared.dataDirectory}`);
   if (!arguments_.start) return;
+  applySettings(arguments_.settings);
   process.exitCode = await startProfile({
     profile: description.profile,
     profileFile: prepared.profileFile,
@@ -274,6 +284,7 @@ const main = async (): Promise<void> => {
     port: arguments_.port,
     bindAddress: arguments_.bindAddress,
     noWeb: false,
+    settings: arguments_.settings,
   });
 };
 
@@ -285,17 +296,17 @@ export interface StartedProfile {
   readonly port: number | undefined;
   readonly bindAddress: string | undefined;
   readonly noWeb: boolean;
+  readonly settings: readonly ConfigurationSetting[];
 }
 
 /** Provisions the profile's tools and starts the server with them. */
 export const startProfile = async (started: StartedProfile): Promise<number> => {
   const target = await readProfileTarget(started.profile, started.profileFile);
-  const dataDirectory = started.dataDirectory ?? target.dataDirectory;
+  const directoryIsSet = started.settings.some(({ variable }) => variable === configurationVariable(HOST_SECTION, "DATA_DIR"));
+  const dataDirectory = directoryIsSet ? target.dataDirectory : started.dataDirectory ?? target.dataDirectory;
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    PRODUCT_PROFILE: started.profile,
+    ...withLaunchValues(process.env, { PRODUCT_PROFILE: started.profile, DATA_DIR: dataDirectory }),
     PRODUCT_PROFILE_FILE: started.profileFile,
-    DATA_DIR: dataDirectory,
   };
   console.log("== Provisioning tools");
   const provisioned = await run(hostScript("scripts/provision/run-provision.ts"), env);
@@ -305,6 +316,7 @@ export const startProfile = async (started: StartedProfile): Promise<number> => 
     ...(started.port !== undefined ? ["--port", String(started.port)] : []),
     ...(started.bindAddress !== undefined ? ["--bind-address", started.bindAddress] : []),
     ...(started.noWeb ? ["--no-web"] : []),
+    ...settingArguments(started.settings),
   ];
   return run(hostScript("apps/server/src/main.ts", serverArguments), { ...env, RAGENTS_HOST_KIND: env.RAGENTS_HOST_KIND === "embedded" ? "embedded" : "cli" });
 };

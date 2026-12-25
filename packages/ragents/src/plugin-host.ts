@@ -1213,22 +1213,14 @@ export class AccessProjectionRegistry {
 }
 
 export class ConfigContributionRegistry {
-  readonly #entries: Array<{ owners: string[]; value: PluginConfigDescriptor }> = [];
+  readonly #entries: Array<{ owner: string; value: PluginConfigDescriptor }> = [];
 
   register(owner: string, descriptors: readonly PluginConfigDescriptor[]): void {
     for (const descriptor of descriptors) {
-      const existing = this.#entries.find((entry) => entry.value.key === descriptor.key);
-      if (!existing) {
-        this.#entries.push({ owners: [owner], value: descriptor });
-        continue;
-      }
-      if (existing.value.source !== descriptor.source || Boolean(existing.value.secret) !== Boolean(descriptor.secret)) {
-        throw new Error(`Configuration ${descriptor.key} is declared inconsistently`);
-      }
-      if (existing.owners.includes(owner)) {
+      if (this.#entries.some((entry) => entry.owner === owner && entry.value.key === descriptor.key)) {
         throw new Error(`Configuration ${descriptor.key} is declared more than once in ${owner}`);
       }
-      existing.owners.push(owner);
+      this.#entries.push({ owner, value: descriptor });
     }
   }
 
@@ -1236,15 +1228,13 @@ export class ConfigContributionRegistry {
     return this.#entries.map(({ value }) => value);
   }
 
-  secretKeys(): readonly string[] {
-    return this.#entries
-      .filter(({ value }) => value.secret)
-      .map(({ value }) => value.key);
+  secretEntries(): readonly { readonly owner: string; readonly key: string }[] {
+    return this.#entries.filter(({ value }) => value.secret).map(({ owner, value }) => ({ owner, key: value.key }));
   }
 
   publicEntries(owner: string): readonly PublicPluginConfigDescriptor[] {
     return this.#entries
-      .filter((entry) => entry.owners.includes(owner))
+      .filter((entry) => entry.owner === owner)
       .map(({ value }) => ({
         key: value.key,
         source: value.secret ? "environment" : value.source,

@@ -4,6 +4,7 @@ import { ownHome } from "../../packages/workspace-executor/src/tools.ts";
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { launchValue, settingArguments, withLaunchValues, type ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
 import { hostAnswerAt, hostPidAt, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
 import { discoveredHostAccess } from "../../apps/server/src/host-registry.ts";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
@@ -58,23 +59,20 @@ export const addressOf = async (target: ProfileTarget): Promise<string> => {
   return target.baseUrl;
 };
 
-const startHost = async (target: ProfileTarget, folder?: string): Promise<void> => {
+const startHost = async (target: ProfileTarget, settings: readonly ConfigurationSetting[], folder?: string): Promise<void> => {
   mkdirSync(target.dataDirectory, { recursive: true });
   const log = path.join(target.dataDirectory, "host.log");
   const handle = openSync(log, "a");
-  const child = spawn(process.execPath, ["--import", "tsx", path.join(hostRoot(), "apps/server/src/main.ts")], {
+  const child = spawn(process.execPath, ["--import", "tsx", path.join(hostRoot(), "apps/server/src/main.ts"), ...settingArguments(settings)], {
     cwd: path.join(hostRoot(), "apps/server"),
     detached: true,
     stdio: ["ignore", handle, handle],
     env: {
-      ...process.env,
+      ...withLaunchValues(process.env, { PRODUCT_PROFILE: target.profile, PORT: String(target.port), DATA_DIR: target.dataDirectory }),
       RAGENTS_HOST_KIND: "cli",
       RAGENTS_HOST_LOG: log,
       RAGENTS_HOST_FOLDERS: JSON.stringify(folder ? [folder] : []),
-      PRODUCT_PROFILE: target.profile,
       PRODUCT_PROFILE_FILE: target.profileFile,
-      PORT: String(target.port),
-      DATA_DIR: target.dataDirectory,
     },
   });
   child.unref();
@@ -93,11 +91,21 @@ const startHost = async (target: ProfileTarget, folder?: string): Promise<void> 
   throw new Error(`The host ${target.profile} does not respond at ${target.baseUrl}. End of ${log}:\n${tail(log, 20)}`);
 };
 
-export const ensureHost = async (target: ProfileTarget, folder?: string): Promise<string> => {
+const stopHint = (target: ProfileTarget): string => {
+  const dataDirectory = launchValue("DATA_DIR") === undefined ? "" : `DATA_DIR=${target.dataDirectory} `;
+  const profile = path.dirname(target.profileFile) === hostRoot() ? target.profile : target.profileFile;
+  return `stop it with ${dataDirectory}ragents stop --host --profile ${profile} and repeat the command`;
+};
+
+export const ensureHost = async (target: ProfileTarget, settings: readonly ConfigurationSetting[], folder?: string): Promise<string> => {
   const address = await addressOf(target);
-  if (await healthy(address)) return address;
+  if (await healthy(address)) {
+    if (settings.length === 0) return address;
+    throw new Error(`--set takes effect only when a host starts, and one already runs at ${address}; `
+      + (address === process.env.RAGENTS_URL ? "RAGENTS_URL selects it, so set the value where that server starts" : stopHint(target)) + ".");
+  }
   if (process.env.RAGENTS_URL) throw new Error(`No RAgents server responds at ${process.env.RAGENTS_URL} (RAGENTS_URL).`);
-  await startHost(target, folder);
+  await startHost(target, settings, folder);
   return target.baseUrl;
 };
 

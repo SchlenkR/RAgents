@@ -19,11 +19,14 @@ const temporary = async (t: TestContext): Promise<string> => {
 };
 
 test("start takes a profile name or a path plus a port, a bind address and --no-web", () => {
-  const defaults = { selection: "developer", port: undefined, bindAddress: undefined, noWeb: false };
+  const defaults = { selection: "developer", port: undefined, bindAddress: undefined, noWeb: false, settings: [] };
   assert.deepEqual(parseArguments(["developer"]), defaults);
   assert.deepEqual(parseArguments(["./ragents.config.workshop.ts", "--port", "4733"]), { ...defaults, selection: "./ragents.config.workshop.ts", port: 4733 });
   assert.deepEqual(parseArguments(["--bind-address", "127.0.0.1", "developer"]), { ...defaults, bindAddress: "127.0.0.1" });
   assert.deepEqual(parseArguments(["developer", "--port", "4733", "--bind-address", "::1", "--no-web"]), { ...defaults, port: 4733, bindAddress: "::1", noWeb: true });
+  assert.deepEqual(parseArguments(["developer", "--set", "acme.tickets.LABEL=a=b", "--set", "host.TITLE_MODEL=small"]).settings.map(({ path, value }) => [path, value]),
+    [["acme.tickets.LABEL", "a=b"], ["host.TITLE_MODEL", "small"]]);
+  assert.throws(() => parseArguments(["developer", "--port", "4733", "--set", "host.PORT=4734"]), /--set host\.PORT and --port name the same value/);
   assert.throws(() => parseArguments([]), /The profile name is missing/);
   assert.throws(() => parseArguments(["a", "b"]), /Unknown argument: b/);
   assert.throws(() => parseArguments(["a", "--port", "no"]), /needs an integer/);

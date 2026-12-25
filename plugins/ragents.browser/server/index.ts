@@ -2,11 +2,11 @@ import type { RAgentsPlugin } from "@ragents/engine";
 import { actorProgramsToken } from "@ragents/host/plugin-support/actor-programs/service.js";
 import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/prompt.js";
 import { pluginAsset } from "@ragents/host/plugin-support/plugin-folder.js";
+import { declaredEnvironment } from "@ragents/host/plugin-support/plugin-config.js";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { documentStoreToken } from "@ragents/host/ragents/document-store.js";
 import { hostAddressToken } from "@ragents/host/ragents/host-services.js";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE, BROWSER_INSECURE_HOSTS_VARIABLE } from "@ragents/browser/contract";
 import { browserOrigin } from "@ragents/browser/network";
 import { browserInsecureHosts, chromiumSandbox } from "../executor/settings.js";
 import { RunBrowser } from "./browser.js";
@@ -14,15 +14,17 @@ import { browserRuntimeToken } from "./contract.js";
 import { createBrowserFunctions, createBrowserImageContribution } from "./tools.js";
 import { createViewSnapshotFunction } from "./view-snapshot.js";
 
+const PLUGIN_ID = "ragents.browser";
+
 /** Browser executable, Chromium's sandbox and accepted certificates belong to the machine; network exceptions belong to the server profile. */
 export const browserConfigDescriptors = [
-  { key: BROWSER_EXECUTABLE_VARIABLE, source: "environment" },
-  { key: BROWSER_CHROMIUM_SANDBOX_VARIABLE, source: "environment" },
-  { key: BROWSER_INSECURE_HOSTS_VARIABLE, source: "environment" },
+  { key: "BROWSER_EXECUTABLE_PATH", source: "environment" },
+  { key: "BROWSER_CHROMIUM_SANDBOX", source: "environment" },
+  { key: "BROWSER_INSECURE_HOSTS", source: "environment" },
   { key: "BROWSER_ALLOWED_ORIGINS", source: "profile" },
 ] as const;
 
-export const browserAllowedOrigins = (configured: string | undefined = process.env.BROWSER_ALLOWED_ORIGINS): readonly string[] => {
+export const browserAllowedOrigins = (configured: string | undefined = declaredEnvironment(PLUGIN_ID, browserConfigDescriptors).optional("BROWSER_ALLOWED_ORIGINS")): readonly string[] => {
   if (configured === undefined) return [];
   const origins: unknown = (() => {
     try { return JSON.parse(configured); }
@@ -35,10 +37,10 @@ export const browserAllowedOrigins = (configured: string | undefined = process.e
 };
 
 const browserPlugin: RAgentsPlugin = {
-  manifest: { id: "ragents.browser" },
+  manifest: { id: PLUGIN_ID },
   register: (host) => {
-    if (!chromiumSandbox()) console.log(`Browser checks: Chromium starts without its own sandbox (${BROWSER_CHROMIUM_SANDBOX_VARIABLE} is false)`);
-    if (browserInsecureHosts().all) console.log(`Browser checks: every invalid certificate is accepted (${BROWSER_INSECURE_HOSTS_VARIABLE} contains *)`);
+    if (!chromiumSandbox()) console.log("Browser checks: Chromium starts without its own sandbox (BROWSER_CHROMIUM_SANDBOX is false)");
+    if (browserInsecureHosts().all) console.log("Browser checks: every invalid certificate is accepted (BROWSER_INSECURE_HOSTS contains *)");
     const documents = host.service(documentStoreToken);
     const sandbox = host.service(sandboxServicesToken);
     if (sandbox.registerBrowserOrigins === undefined) throw new Error("The host does not support browser network policies; update the host before loading ragents.browser.");

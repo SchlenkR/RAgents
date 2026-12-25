@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
 export { configuredBindAddress, localHttpUrl, parseBindAddress } from "./bind-address.js";
+export { launchValue } from "./configuration-variables.js";
 export { assertDataDirectoryIsolated, dataDirectoryFor, defaultDataDirectory, ownedByApplication } from "./data-directory.js";
 
 const cannotOpen = (port: number, bindAddress: string | undefined, error: NodeJS.ErrnoException): Error => {

@@ -17,14 +17,6 @@ export const BROWSER_OPERATIONS = {
   close: "browser.close",
 } as const;
 
-/** Names a custom Chrome. */
-export const BROWSER_EXECUTABLE_VARIABLE = "BROWSER_EXECUTABLE_PATH";
-
-/** "0" starts Chromium without its own sandbox. */
-export const BROWSER_CHROMIUM_SANDBOX_VARIABLE = "BROWSER_CHROMIUM_SANDBOX";
-
-/** Hosts whose invalid certificates the browser accepts, as a JSON list. */
-export const BROWSER_INSECURE_HOSTS_VARIABLE = "BROWSER_INSECURE_HOSTS";
 
 /** The window an operation without `window` works on. */
 export const BROWSER_MAIN_WINDOW = "main";

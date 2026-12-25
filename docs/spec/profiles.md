@@ -16,7 +16,7 @@ profile) and `developer` (ad-hoc profile); there is no separate example file.
 | `developer` | 4715 | `anonymousUser` with all permissions | no |
 
 The server port is under `host.PORT` in the profile file: `core` uses 4710, `showcase` 4713,
-`developer` 4715. An explicitly set environment variable `PORT` overrides this default. Integers
+`developer` 4715. An explicitly set `PORT` overrides this default. Integers
 from 1 to 65535 are allowed; `PORT=0` is not a start mode. `scripts/start.sh` checks the fixed port
 before the start. The server checks it again after loading the configuration, before it
 initializes plugins. A port in use is a clear start error; neither is another address chosen nor
@@ -26,7 +26,7 @@ is a running instance terminated. The start message names the fixed URL and stor
 `users` listens on `127.0.0.1`, including profiles with `anonymousUser` or `ACCESS_TOKEN`;
 a profile with sign-in keeps listening on all interfaces. Set `host.BIND_ADDRESS: "0.0.0.0"`
 or `"::"` explicitly to expose an anonymous profile to other machines. An explicitly set
-environment variable `BIND_ADDRESS` overrides the profile, and
+`BIND_ADDRESS` overrides the profile, and
 `--bind-address` of the server, of `ragents start`, and of `ragents connect` overrides both. The value
 is an IPv4 or IPv6 address without brackets, port, or zone, or `localhost`, which the system
 resolves to one loopback address; `0.0.0.0` and `::` stay all interfaces. Any other value, an
@@ -55,8 +55,8 @@ Origin. The VS Code server iframe calls from the server origin; sandboxed mini-a
 MessageChannel bridge to that parent rather than direct HTTP. Vite's proxy preserves the browser
 Host. These clients need no additional allowed origins.
 
-`host.RESUME_AFTER_RESTART` is a boolean, default `true`. Only `true` and `false` are valid
-environment values. Setting it to `false` prevents automatic continuation of turns interrupted
+`host.RESUME_AFTER_RESTART` is a boolean, default `true`. Its variable
+`RAGENTS__HOST__RESUME_AFTER_RESTART` accepts only `true` and `false`. Setting it to `false` prevents automatic continuation of turns interrupted
 by a server stop for every run in the profile. The existing run start option
 `ragents.resume-after-restart` accepts `"on"` or `"off"`, default `"on"`; its interface label is
 "After restart", with "Continue" and "Stay interrupted" choices. A run cannot override a
@@ -95,9 +95,10 @@ hard error.
 The values themselves come from ONE TypeScript configuration PER PROFILE
 (`ragents.config.<profile>.ts`, sections per plugin ID plus `host`; loaded by
 `apps/server/src/config-file.ts`, selected solely through `PRODUCT_PROFILE`): it is loaded before
-any other module and materialized in `process.env` only for keys that are not yet set - set
-environment variables therefore win per key, and server configuration consumers (`declaredEnvironment`,
-`config.ts`) keep reading from the environment. Model-code child processes receive a separate
+any other module and materialized in `process.env` under the variable name of its path (section
+Values from the environment), only for keys that are not yet set there - set variables therefore win
+per key, and server configuration consumers (`declaredEnvironment(section, descriptors)`, `config.ts`)
+read from the environment. Model-code child processes receive a separate
 allowlisted environment, not this configuration map. Service secrets are
 in the file as `env("ENV_NAME")` references. The separate `users` export also allows passwords in
 plain text on explicit request.
@@ -124,7 +125,7 @@ Validation is against the ONE truth of the declared descriptors, now in two stag
 already checks: `apps/server/src/config-definition.ts` derives the type `RAgentsConfig` from
 `hostConfigDescriptors` and the descriptors of the plugins (pure type imports, not present at
 runtime), so that an unknown section, an unknown key, and a secret in plain text break the build.
-What remains at START: a missing reference, a duplicate key with a differing value, and the check
+What remains at START: a missing reference and the check
 of every plugin section after composition against the configuration declarations registered in the
 `PluginHost`; sections of known but inactive plugins are ignored with a notice. Lists are real
 arrays in the file and travel through the server environment as JSON - `process.env` is a string
@@ -138,15 +139,91 @@ The plugin validates the shape of its own structured value at startup, including
 The server records every `env("NAME")` reference, including nested values and user credentials,
 and its resolved value. Its shared child-process allowlist excludes those names and values,
 configuration destinations containing references or declared secrets, and provider credentials
-even if a name would otherwise be allowed. Literal operational settings such as paths, locale,
+even if a name would otherwise be allowed. No `RAGENTS__` variable reaches such a process,
+whatever its key, and the value of one whose key is declared as a secret or ends like one is
+excluded under any other name as well. Literal operational settings such as paths, locale,
 and toolchain settings may remain if allowlisted. This applies to snippets, actor backends and tests, workspace commands, Bash,
 background processes, language servers, and executor contributions on the server. Workstations
 use their own machine environment.
 
-The section is documentation and a validation frame, NOT a namespace: every key is materialized in
-`process.env` under its bare name. Two products with keys of the same name (`AGENT_PROVIDER`,
-`SYSTEM_PROMPTS_DIR`, ...) therefore cannot be told apart in ONE file - hence a separate file per
-variant.
+The section is a namespace: two plugins can declare the same key with different values, and each
+reads its own.
+
+### Values from the environment
+
+An environment variable overrides one value of the profile file by its path, for example the key
+`ROSLYN_SOLUTION_PREFERRED` of the plugin `ragents.lsp-roslyn` for one start:
+
+```sh
+RAGENTS__LSP_ROSLYN__ROSLYN_SOLUTION_PREFERRED=src/Main.sln ragents start developer
+```
+
+The name is `RAGENTS__<PLUGIN>__<KEY>`. `<PLUGIN>` is the plugin ID in upper case, with `_` for every
+character that is neither a letter nor a digit; built-in plugins drop the leading `ragents.`. The
+plugin `acme.tickets` has `RAGENTS__ACME_TICKETS__<KEY>`, the section `host` has
+`RAGENTS__HOST__<KEY>`. `<KEY>` is the key as the profile spells it. Lists and objects are JSON.
+`apps/server/src/configuration-variables.ts` owns these names.
+
+At startup every `RAGENTS__` variable must match a known plugin and one of its declared keys:
+
+- A name without a known plugin or with an undeclared key aborts the start. The message names the
+  nearest valid spelling and what is known.
+- A variable of a known but inactive plugin is ignored with a notice, like its section in the file.
+- Two known plugin IDs with the same `<PLUGIN>` abort the start, because no variable could tell them apart.
+- The bare name of a declared key overrides nothing. If the environment sets it, the start aborts
+  and names the variable to use instead. The names a profile file reads itself are exempt, so
+  `RELAY_TOKEN: env("RELAY_TOKEN")` stays valid.
+
+Launchers, containers, and the VS Code extension set some host values before a profile is known.
+Only these keys of the section `host` also keep their bare name: `PORT`, `BIND_ADDRESS`,
+`ALLOWED_ORIGINS`, `DATA_DIR`, `PLUGINS`, `PRODUCT_PROFILE`, `PRODUCT_ID`, `PRODUCT_TITLE`,
+`RAGENTS_HOST_TARBALL`, and `ACCESS_TOKEN`. If both names are set, the path wins, and
+the command line wins over both. Variables that belong to no profile key are no
+configuration values and keep their names, among them `PRODUCT_PROFILE_FILE`, `RAGENTS_URL`,
+`RAGENTS_TOKEN`, `RAGENTS_PROFILE`, and `RAGENTS_HOST_KIND`.
+
+The VS Code extension also starts hosts older than host API 26, because a server that distributes a
+profile decides the version. Those read only bare names, so the extension reads the host API number of the
+host it is about to start and passes `PROCESS_SANDBOX`, `RAGENTS_BASH`, and `RAGENTS_RG` under the name
+that host understands (`apps/vscode/src/host-settings.ts`). If the number cannot be determined, the
+host does not start. A user's own value may have either name, and the path wins if both are set: `PROCESS_SANDBOX` replaces
+the extension's default `off`, `RAGENTS_BASH` and `RAGENTS_RG` apply where the extension bundles no such
+tool. The extension translates no other variable. An older host ignores any other `RAGENTS__` variable
+without a message.
+
+A workstation has no profile and no such check. Its tools read `RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER`,
+`RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER`, `RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH`,
+`RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX`, and `RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS` from the environment
+of that machine. `browser-control` belongs to no profile and keeps the names without a plugin.
+
+### Values from the command line
+
+Every command that can start a host takes the same values as `--set <plugin>.<KEY>=<value>`: `ragents start`,
+`run`, `connect`, and `acp`, and the server itself (`apps/server/src/main.ts`).
+
+```sh
+ragents start developer --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln --set host.PORT=4725
+```
+
+The option is repeatable. The key is the part after the last dot before the first `=`, because a plugin
+ID can contain dots (`acme.tickets.LABEL`); built-in plugins may drop the leading `ragents.`, and
+`host.<KEY>` names the host section. Everything after the first `=` is the value, an empty one included.
+
+The command line wins over the environment, which wins over the profile file. `parseSetting` and
+`applySettings` (`apps/server/src/configuration-variables.ts`) put each value in the place of the
+`RAGENTS__` variable with the same path, so resolution, checks, and errors are the same; an error
+names the `--set` spelling.
+
+- The same path twice, or a path that `--port`, `--bind-address`, or `--data-dir` of the same command
+  also names, is an error. These switches stay as short forms, `--port 0` included, which `host.PORT` does not accept.
+- A secret is refused, because every process list shows the command line; the message names the
+  variable to use. A key that ends like a secret is refused before anything starts, any other key that
+  the plugin declares as a secret when the host checks its configuration.
+- The values take effect only when a host starts. If `ragents run` or `ragents acp` finds a running host,
+  it fails before it creates a run and names the command that stops the host. `connect --no-start`
+  refuses the option.
+
+### The core profile
 
 The `core` profile (product ID `ragents`) is the neutral RAgents variant. It boots without any
 product-specific plugin with one workspace per run, chosen as a start option (machine: server or
@@ -300,7 +377,7 @@ to show only tool calls as steps. The server omits thinking events from `ragents
 replay and live delivery and thinking messages from `ragents.chat.actorHistory` for every actor.
 This applies to run, global coordinator, and plugin chats at every detail level, including for
 administrators. Tool visibility, turn status, model settings, journal, and model context stay
-unchanged. The environment override accepts `0` or `1`.
+unchanged. `RAGENTS__PRODUCT__CHAT_THINKING_VISIBLE` accepts `0` or `1`.
 
 To offer follow-up replies, include `ragents.suggestions` in `host.PLUGINS` and include
 `suggest_replies` in the chat agent's tools or use the dynamic set. Its optional
@@ -603,7 +680,8 @@ tool, and host API in [plugins.md](plugins.md)). This also applies to `pnpm star
 takes the web of its host (section Server-delivered profiles).
 
 The server (`pnpm start <arguments>`, `apps/server/src/main.ts`) listens on the profile or
-environment port by default. `--port N` overrides it. An occupied port stops startup.
+environment port by default. `--port N` overrides it, and `--set` gives any other value (section Values
+from the command line). An occupied port stops startup.
 `--port 0` listens on a free port only on `127.0.0.1` (unless `BIND_ADDRESS` or
 `--bind-address <address>` names an interface), generates an access token per process without
 configured users and without `ACCESS_TOKEN`, and writes the announcement
@@ -691,7 +769,7 @@ sign-in credentials are never registered.
 A stdio-only process or one bound exclusively to an external interface has no loopback endpoint.
 
 The shared data path resolution applies to the start script and to a direct server start:
-`DATA_DIR` from the environment overrides `host.DATA_DIR` of the profile; without both,
+`DATA_DIR` in the environment overrides `host.DATA_DIR` of the profile; without both,
 `<ragents data root>/<profile>` applies. The root is `RAGENTS_HOME` when set, otherwise
 `~/.local/share/ragents`, on Windows `%LOCALAPPDATA%\ragents`. Before build and server initialization, the start
 checks the physically resolved, already existing directories up to the file system root. A data
@@ -706,7 +784,7 @@ entire profile data. The server moves no data and does not rewrite frozen journa
 Instead of a text, a configuration value can be `provisioned("<plugin-id>", "<path>")`: when the
 profile file is loaded, it becomes `<data folder>/tools/<plugin-id>/<path>`. This is how `core`,
 `showcase`, and `developer` name their language servers without hard-coding a machine path.
-Explicit environment variables override these values too.
+The `RAGENTS__` variable of the key overrides such a value too.
 
 `host.PLUGINS` names plugins by identifier or by path to a bundle; relative paths are relative to
 the profile file and become absolute when loaded. The profile file lives in the repo root or

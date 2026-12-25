@@ -94,8 +94,8 @@ const fixture = async (t: TestContext, mode?: string, workstationDefault?: strin
   host.provideHost(runGuardToken, (runId) => { orchestration.state(runId); });
   host.provideHost(workspaceGuardToken, () => undefined);
   host.provideHost(skillFoldersToken, () => Promise.resolve([]));
-  withSetting("PROCESS_SANDBOX", mode, () =>
-    withSetting("WORKSTATION_ACCESS_DEFAULT", workstationDefault, () => host.register(workspacePlugin.create(host))));
+  withSetting("RAGENTS__WORKSPACE__PROCESS_SANDBOX", mode, () =>
+    withSetting("RAGENTS__WORKSPACE__WORKSTATION_ACCESS_DEFAULT", workstationDefault, () => host.register(workspacePlugin.create(host))));
   host.seal();
   runtime = host.service(workspaceRuntimeToken) as RunWorkspaceRuntime;
   t.after(async () => {
@@ -115,7 +115,7 @@ const fixture = async (t: TestContext, mode?: string, workstationDefault?: strin
 };
 
 test("WORKSTATION_ACCESS_DEFAULT accepts only the known levels", () => {
-  const parse = (value?: string) => withSetting("WORKSTATION_ACCESS_DEFAULT", value, workstationAccessDefault);
+  const parse = (value?: string) => withSetting("RAGENTS__WORKSPACE__WORKSTATION_ACCESS_DEFAULT", value, workstationAccessDefault);
   assert.equal(parse(), "strict");
   assert.equal(parse("strict"), "strict");
   assert.equal(parse("full"), "full");
@@ -193,7 +193,7 @@ test("full server access removes the process and file boundaries only for an aut
 });
 
 test("an invalid mode, malformed stored access or unauthorized full access fails closed", async (t) => {
-  assert.throws(() => withSetting("PROCESS_SANDBOX", "invalid", processSandboxSetting), /PROCESS_SANDBOX/);
+  assert.throws(() => withSetting("RAGENTS__WORKSPACE__PROCESS_SANDBOX", "invalid", processSandboxSetting), /PROCESS_SANDBOX/);
   const f = await fixture(t);
   for (const [index, value] of [false, true, "unrestricted", 0, null, {}, []].entries()) {
     const runId = `invalid-${index}`;

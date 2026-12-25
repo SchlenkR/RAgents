@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuredBindAddress } from "./bind-address.js";
 import { configuredUsers } from "./config-file.js";
+import { HOST_SECTION, configurationVariable } from "./configuration-variables.js";
 import { loginSessionTtlMs } from "./login-session-store.js";
 import { parseAllowedOrigins } from "./request-origin.js";
 import { modelAliasEnvDescriptors } from "./plugin-support/model-aliases.js";
@@ -35,9 +36,9 @@ export const hostConfigKeys: readonly string[] = hostConfigDescriptors.map((desc
 
 export const HOST_SECRET_ENV_NAMES: readonly string[] = hostConfigDescriptors
   .filter((descriptor) => "secret" in descriptor && descriptor.secret)
-  .map((descriptor) => descriptor.key);
+  .flatMap((descriptor) => [descriptor.key, configurationVariable(HOST_SECTION, descriptor.key)]);
 
-const env = declaredEnvironment(hostConfigDescriptors);
+const env = declaredEnvironment(HOST_SECTION, hostConfigDescriptors);
 
 const resumeAfterRestart = env.value("RESUME_AFTER_RESTART", "true");
 if (resumeAfterRestart !== "true" && resumeAfterRestart !== "false")

@@ -5,6 +5,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
+import { applySettings, distinctSettings, parseSetting, type ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
 import { processAlive as alive } from "../../packages/ragents/src/runtime/owner-lock.ts";
 import { discoverHosts } from "../../apps/server/src/host-registry.ts";
 import { hostPidAt, hostRecordFile, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
@@ -32,10 +33,10 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       stdin. Print the result as pretty JSON, or one line with --raw. Errors go to stderr.
   call --list [--profile <p>]
       List the host's methods with their one-line descriptions (runs.read and runs.inspect).
-  acp [--profile <p>] [--data-dir <folder>]
+  acp [--profile <p>] [--data-dir <folder>] [--set <plugin>.<KEY>=<value>]...
       Serve Agent Client Protocol v1 over stdio for an editor. Logs go to stderr.
   run [<folder>] "<task>" [--profile <p>] [--agent <name>] [--entry <template>] [--parameters <json>] [--workstation <id>] [--access <strict|auto|full>] [--json]
-      [--share <user>[:read|:write]]... [--share-all <read|write>]
+      [--set <plugin>.<KEY>=<value>]... [--share <user>[:read|:write]]... [--share-all <read|write>]
       Starts the profile's host if none is running, creates a run with a path binding to the
       folder, sends the task and waits until the turn ends. A single value is always the task:
       without <folder>, run chooses no binding; the default of the profile or of the template
@@ -49,7 +50,10 @@ export const usage = (): string => `Usage: ragents <command> [arguments]
       typed ones before the run changes. Access defaults to strict unless the profile sets another
       level for workstation folders or a template fixes it. Auto and full access require server
       permission on the server and local confirmation on a workstation; auto also needs the
-      profile's AUTO_ACCESS_MODEL.
+      profile's AUTO_ACCESS_MODEL. --set (repeatable) gives one profile value for the host this
+      command starts, for example --set lsp-roslyn.ROSLYN_SOLUTION_PREFERRED=src/Main.sln; it
+      beats the environment and the profile file, and host.<KEY> names the host section. If a
+      host already runs, run aborts before it creates a run. Secrets go into the environment.
   send <run> "<text>" [--profile <p>] [--json]
       Follow-up message in the same run, same waiting. In a stopped run it continues the run: the
       primary actor gets what waited together with the text in one turn.
@@ -93,7 +97,7 @@ type ScriptParameterValues = Readonly<Record<string, unknown>>;
 
 export type AgentCommand =
   | CallCommand
-  | { readonly kind: "run"; readonly agent?: string; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: WorkspaceAccessLevel }
+  | { readonly kind: "run"; readonly agent?: string; readonly profile: string; readonly folder: string | undefined; readonly text: string; readonly entry: string | undefined; readonly json: boolean; readonly parameters?: ScriptParameterValues; readonly workstation?: string; readonly sharing?: RunSharing; readonly access?: WorkspaceAccessLevel; readonly settings?: readonly ConfigurationSetting[] }
   | { readonly kind: "send"; readonly profile: string; readonly runId: string; readonly text: string; readonly json: boolean }
   | { readonly kind: "journal"; readonly profile: string; readonly runId: string; readonly json: boolean; readonly tools: boolean }
   | { readonly kind: "stop-turn"; readonly profile: string; readonly runId: string }
@@ -110,6 +114,7 @@ interface Flags {
   readonly access: string | undefined;
   readonly parameters: string | undefined;
   readonly shares: readonly string[];
+  readonly settings: readonly ConfigurationSetting[];
   readonly shareAll: string | undefined;
   readonly all: string | undefined;
   readonly json: boolean;
@@ -122,12 +127,13 @@ interface Flags {
   readonly positional: readonly string[];
 }
 
-const VALUE_FLAGS = new Set(["--profile", "--agent", "--entry", "--workstation", "--access", "--parameters", "--share", "--share-all", "--all"]);
+const VALUE_FLAGS = new Set(["--profile", "--agent", "--entry", "--workstation", "--access", "--parameters", "--share", "--share-all", "--all", "--set"]);
 
 const scan = (argv: readonly string[], allowed: readonly string[]): Flags => {
   const positional: string[] = [];
   const values = new Map<string, string>();
   const shares: string[] = [];
+  const settings: ConfigurationSetting[] = [];
   const switches = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
@@ -143,6 +149,7 @@ const scan = (argv: readonly string[], allowed: readonly string[]): Flags => {
     const value = argv[index + 1];
     if (value === undefined || value.startsWith("--")) throw new Error(`${argument} needs a value.`);
     if (argument === "--share") shares.push(value);
+    else if (argument === "--set") settings.push(parseSetting(value));
     else values.set(argument, value);
     index += 1;
   }
@@ -154,6 +161,7 @@ const scan = (argv: readonly string[], allowed: readonly string[]): Flags => {
     access: values.get("--access"),
     parameters: values.get("--parameters"),
     shares,
+    settings: distinctSettings(settings, {}),
     shareAll: values.get("--share-all"),
     all: values.get("--all"),
     json: switches.has("--json"),
@@ -196,7 +204,7 @@ export const parseArguments = (argv: readonly string[]): AgentCommand => {
     return { kind: "call", profile: flags.profile, method, params, raw: flags.raw };
   }
   if (command === "run") {
-    const flags = scan(rest, ["--profile", "--agent", "--entry", "--parameters", "--workstation", "--access", "--json", "--share", "--share-all"]);
+    const flags = scan(rest, ["--profile", "--agent", "--entry", "--parameters", "--workstation", "--access", "--json", "--share", "--share-all", "--set"]);
     if (flags.positional.length > 2) throw new Error(`run takes at most two values, not ${flags.positional.length}.`);
     const [folder, text] = flags.positional.length === 2 ? flags.positional : [undefined, flags.positional[0]];
     if (!text) throw new Error(`run needs "<task>", optionally preceded by <folder>.\n\n${usage()}`);
@@ -213,6 +221,7 @@ export const parseArguments = (argv: readonly string[]): AgentCommand => {
       ...(flags.parameters !== undefined ? { parameters: parsedParameters(flags.parameters) } : {}),
       ...(flags.workstation ? { workstation: flags.workstation } : {}),
       ...(flags.access ? { access: flags.access } : {}),
+      ...(flags.settings.length > 0 ? { settings: flags.settings } : {}),
       ...(shared ? { sharing: sharingOf(flags.shares, flags.shareAll, "--share-all") } : {}) };
   }
   if (command === "send") {
@@ -529,8 +538,10 @@ const runCommand = async (command: Extract<AgentCommand, { kind: "run" }>, write
   const folder = command.folder === undefined || (command.workstation && path.win32.isAbsolute(command.folder))
     ? command.folder : path.resolve(callerDirectory(), command.folder);
   if (folder !== undefined && !command.workstation && !statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${folder}`);
+  const settings = command.settings ?? [];
+  applySettings(settings);
   const target = await loadProfile(command.profile);
-  const baseUrl = await ensureHost(target, command.workstation ? undefined : folder);
+  const baseUrl = await ensureHost(target, settings, command.workstation ? undefined : folder);
   const rpc = client(baseUrl);
   const runId = randomUUID();
   if (folder !== undefined) await bindFolder(rpc, runId, folder, command, target.profile, baseUrl);

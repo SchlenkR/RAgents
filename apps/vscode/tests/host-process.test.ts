@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import { readPackageVersion } from "../../server/src/host-version";
+import { HOST_API_RECORD_FILE, readPackageVersion } from "../../server/src/host-version";
 import { missingEnvironmentNotice, missingEnvironmentOf } from "../../server/src/missing-environment";
 import { bundledBash, bundledRipgrep, ensureHostPackage, findExecutable, hostNode, hostPackageFolder, inheritedEnvironment, installHostPackage, packagedHostVersion, releaseHostFolder, startHost } from "../src/host-process";
 import type { HostPackageSource } from "../../../scripts/package/host-package.ts";
@@ -21,6 +21,8 @@ test("Windows installs the server tarball of a local build with spaces as litera
   assert.deepEqual(packageManagerInvocation("npm", args, { platform: "win32", node, npmExecpath: "", locations: () => [npm], exists: (file) => file === cli }),
     { command: node, args: [cli, ...args] });
 });
+
+const checkoutRoot = path.resolve(import.meta.dirname, "../../..");
 
 const fakeHost = (body: string): { file: string; args: string[]; cwd: string } => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-fake-host-"));
@@ -50,7 +52,7 @@ test("the host is started with profile and data folder, the announcement is read
   const lines: string[] = [];
   const host = await startHost({
     profile: "test", profileFile: "/x/ragents.config.test.ts", dataDirectory: "/tmp/data", environment: { ...process.env },
-    log: (line) => lines.push(line), command: fakeHost(announcing), bash: undefined, rg: undefined,
+    log: (line) => lines.push(line), hostPath: checkoutRoot, command: fakeHost(announcing), bash: undefined, rg: undefined,
   });
   t.after(() => host.stop());
   assert.equal(host.url, "http://127.0.0.1:43210");
@@ -64,8 +66,8 @@ test("the host is started with profile and data folder, the announcement is read
 
 const announcingParent = `
 console.log("Parent process " + process.env.RAGENTS_PARENT_PID);
-console.log("Bash " + process.env.RAGENTS_BASH);
-console.log("rg " + process.env.RAGENTS_RG);
+console.log("Bash " + process.env.RAGENTS__WORKSPACE__RAGENTS_BASH);
+console.log("rg " + process.env.RAGENTS__WORKSPACE__RAGENTS_RG);
 process.on("SIGTERM", () => process.exit(0));
 console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43211", token: null, pid: process.pid } }));
 setInterval(() => {}, 1000);
@@ -75,7 +77,7 @@ test("the host knows the process id of the extension and therefore does not outl
   const lines: string[] = [];
   const host = await startHost({
     profile: "test", profileFile: "/x/ragents.config.test.ts", dataDirectory: "/tmp/data", environment: { ...process.env },
-    log: (line) => lines.push(line), command: fakeHost(announcingParent), bash: "C:/tools/ragents/usr/bin/bash.exe",
+    log: (line) => lines.push(line), hostPath: checkoutRoot, command: fakeHost(announcingParent), bash: "C:/tools/ragents/usr/bin/bash.exe",
     rg: "C:/tools/ragents/rg/rg.exe",
   });
   t.after(() => host.stop());
@@ -86,18 +88,79 @@ test("the host knows the process id of the extension and therefore does not outl
   assert.equal(await host.exited, 0);
 });
 
+const hostFolderWith = (t: TestContext, record: string | undefined): string => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ragents-host-version-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, HOST_API_RECORD_FILE);
+  mkdirSync(path.dirname(file), { recursive: true });
+  if (record !== undefined) writeFileSync(file, record);
+  return directory;
+};
+
+const reportingSettings = `
+const names = ["PROCESS_SANDBOX", "RAGENTS_BASH", "RAGENTS_RG"].flatMap((key) => [key, "RAGENTS__WORKSPACE__" + key]);
+console.log("Settings " + JSON.stringify(Object.fromEntries(names.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]))));
+process.on("SIGTERM", () => process.exit(0));
+console.log(JSON.stringify({ ragents: { url: "http://127.0.0.1:43212", token: null, pid: process.pid } }));
+setInterval(() => {}, 1000);
+`;
+
+const receivedSettings = async (hostPath: string, given: NodeJS.ProcessEnv, tools: { bash?: string; rg?: string } = {}): Promise<unknown> => {
+  const lines: string[] = [];
+  const host = await startHost({
+    profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { PATH: process.env.PATH, ...given }, log: (line) => lines.push(line),
+    hostPath, command: fakeHost(reportingSettings), bash: tools.bash, rg: tools.rg,
+  });
+  await host.stop();
+  return JSON.parse(lines.find((line) => line.startsWith("Settings "))!.slice("Settings ".length));
+};
+
+test("an older host gets the workspace settings under their bare names, a newer one under their path", async (t) => {
+  const older = hostFolderWith(t, '{"version":25}');
+  const newer = hostFolderWith(t, '{"version":26}');
+  const tools = { bash: "/ext/bash", rg: "/ext/rg" };
+  assert.deepEqual(await receivedSettings(older, {}, tools), { PROCESS_SANDBOX: "off", RAGENTS_BASH: "/ext/bash", RAGENTS_RG: "/ext/rg" });
+  assert.deepEqual(await receivedSettings(newer, {}, tools),
+    { RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off", RAGENTS__WORKSPACE__RAGENTS_BASH: "/ext/bash", RAGENTS__WORKSPACE__RAGENTS_RG: "/ext/rg" });
+  assert.deepEqual(await receivedSettings(hostFolderWith(t, '{"version":27}'), {}), { RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off" });
+});
+
+test("a value of the user reaches either host under the name it reads, whichever name the user set", async (t) => {
+  const older = hostFolderWith(t, '{"version":25}');
+  const newer = hostFolderWith(t, '{"version":26}');
+  for (const given of [
+    { PROCESS_SANDBOX: "on", RAGENTS_BASH: "/home/user/bash", RAGENTS_RG: "/home/user/rg" },
+    { RAGENTS__WORKSPACE__PROCESS_SANDBOX: "on", RAGENTS__WORKSPACE__RAGENTS_BASH: "/home/user/bash", RAGENTS__WORKSPACE__RAGENTS_RG: "/home/user/rg" },
+  ]) {
+    assert.deepEqual(await receivedSettings(older, given), { PROCESS_SANDBOX: "on", RAGENTS_BASH: "/home/user/bash", RAGENTS_RG: "/home/user/rg" });
+    assert.deepEqual(await receivedSettings(newer, given),
+      { RAGENTS__WORKSPACE__PROCESS_SANDBOX: "on", RAGENTS__WORKSPACE__RAGENTS_BASH: "/home/user/bash", RAGENTS__WORKSPACE__RAGENTS_RG: "/home/user/rg" });
+  }
+  assert.deepEqual(await receivedSettings(older, { PROCESS_SANDBOX: "auto", RAGENTS__WORKSPACE__PROCESS_SANDBOX: "on" }), { PROCESS_SANDBOX: "on" });
+});
+
+test("a host whose version cannot be determined is not started", async (t) => {
+  for (const [record, reason] of [[undefined, /host-api\.json is missing/], ['{"version":"new"}', /version is not a host API number/], ["{", /JSON/]] as const) {
+    const hostPath = hostFolderWith(t, record);
+    const refusal = await receivedSettings(hostPath, {}).then(() => undefined, (error: Error) => error.message);
+    assert.ok(refusal);
+    assert.ok(refusal.startsWith(`The host in ${hostPath} was not started because its version cannot be determined: `), refusal);
+    assert.match(refusal, reason);
+  }
+});
+
 test("a host that ends before the announcement or stays silent is a named error with its last lines", async () => {
   await assert.rejects(startHost({
     profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { ...process.env }, log: () => undefined,
-    command: fakeHost(`console.error("RAgents does not start: port in use"); process.exit(1);`), bash: undefined, rg: undefined,
+    hostPath: checkoutRoot, command: fakeHost(`console.error("RAgents does not start: port in use"); process.exit(1);`), bash: undefined, rg: undefined,
   }), /ended before its announcement with code 1[\s\S]*port in use/);
   await assert.rejects(startHost({
     profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { ...process.env }, log: () => undefined,
-    command: fakeHost(`setInterval(() => {}, 1000);`), startTimeoutMs: 300, bash: undefined, rg: undefined,
+    hostPath: checkoutRoot, command: fakeHost(`setInterval(() => {}, 1000);`), startTimeoutMs: 300, bash: undefined, rg: undefined,
   }), /did not announce itself/);
   await assert.rejects(startHost({
     profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { ...process.env }, log: () => undefined,
-    command: { file: "/nowhere/node", args: [], cwd: tmpdir() }, bash: undefined, rg: undefined,
+    hostPath: checkoutRoot, command: { file: "/nowhere/node", args: [], cwd: tmpdir() }, bash: undefined, rg: undefined,
   }), /could not be started/);
 });
 
@@ -111,7 +174,7 @@ console.error(${JSON.stringify(missingEnvironmentNotice(missing))});
 process.exit(1);
 `);
   const cause = await startHost({
-    profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { ...process.env }, log: (line) => lines.push(line), command, bash: undefined, rg: undefined,
+    profile: "test", profileFile: "/x", dataDirectory: "/tmp", environment: { ...process.env }, log: (line) => lines.push(line), hostPath: checkoutRoot, command, bash: undefined, rg: undefined,
   }).then(() => undefined, (error: unknown) => error);
   assert.deepEqual(missingEnvironmentOf(cause), missing, `not a named error: ${String(cause)}`);
   assert.match((cause as Error).message, /ended before its announcement with code 1[\s\S]*SERVICE_TOKEN/);

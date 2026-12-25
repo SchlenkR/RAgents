@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { RpcClient } from "@ragents/rpc-client";
-import { BROWSER_EXECUTABLE_VARIABLE } from "../../packages/browser/src/contract.ts";
+import { BROWSER_EXECUTABLE_VARIABLE } from "../../plugins/ragents.browser/executor/settings.ts";
 import { CHECK_SKILL, CONTAINER_ONLY, runChecks, SERVER_ONLY, type Users } from "./checks.ts";
 import {
   buildImage,
@@ -121,7 +121,7 @@ const serverEnvironment = (session: Session, dataDirectory: string, skillsDirect
   PRODUCT_PROFILE: PROFILE,
   PRODUCT_PROFILE_FILE: PROFILE_FILE,
   DATA_DIR: dataDirectory,
-  SKILLS_DIR: skillsDirectory,
+  RAGENTS__PRODUCT__SKILLS_DIR: skillsDirectory,
   REMOTE_CHECK_MODEL_URL: modelUrl,
   REMOTE_CHECK_MODEL_TOKEN: session.modelToken,
   ...Object.fromEntries(USER_IDS.flatMap((id) => [

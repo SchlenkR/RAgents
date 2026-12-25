@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TestContext } from "node:test";
+import { configurationVariable } from "../../src/configuration-variables.ts";
 import type { Engine } from "../../src/ragents/engine.ts";
 import { productRuntimeToken } from "../../src/ragents/product-runtime.ts";
 
@@ -46,29 +47,32 @@ export const startProductProfile = async (t: TestContext, toolNames: readonly st
   };
   const profileFile = path.join(directory, "ragents.config.test-assistant.ts");
   await writeFile(profileFile, `export const config = ${JSON.stringify(profile)};\n`);
-  for (const section of Object.values(profile)) {
-    for (const key of Object.keys(section)) delete process.env[key];
+  for (const [section, values] of Object.entries(profile)) {
+    for (const key of Object.keys(values)) {
+      delete process.env[key];
+      delete process.env[configurationVariable(section, key)];
+    }
   }
-  for (const key of ["MODEL_ALIASES", "SYSTEM_PROMPTS_DIR", "TITLE_MODEL"]) delete process.env[key];
+  for (const key of ["RAGENTS__HOST__MODEL_ALIASES", "RAGENTS__PRODUCT__SYSTEM_PROMPTS_DIR", "RAGENTS__HOST__TITLE_MODEL"]) delete process.env[key];
   process.env.PRODUCT_PROFILE = "test-assistant";
   process.env.PRODUCT_PROFILE_FILE = profileFile;
   process.env.TEST_PROFILE_MODEL_KEY = "test-key";
-  const { loadConfigFile, validateConfigFileSections } = await import("../../src/config-file.ts");
+  const { loadConfigFile, validateConfiguration, validateConfigurationVariables } = await import("../../src/config-file.ts");
   await loadConfigFile();
-  const { config, hostConfigKeys, HOST_SECRET_ENV_NAMES } = await import("../../src/config.ts");
+  const { config, hostConfigDescriptors } = await import("../../src/config.ts");
   const { RunSessionProvider } = await import("../../src/provider.ts");
   const { loadPlugins } = await import("../../src/profile/plugin-discovery.ts");
   const { composeProfile } = await import("../../src/profile/compose.ts");
   const loaded = await loadPlugins(config.plugins);
+  validateConfigurationVariables(loaded.known);
   const start = async () => {
     const provider = new RunSessionProvider((bridges) => composeProfile({
       product: { id: config.productId, title: config.productTitle }, pluginIds: config.plugins,
       modules: loaded.modules, web: loaded.web, executor: loaded.executor,
     }, bridges), undefined);
-    validateConfigFileSections({
-      hostKeys: hostConfigKeys, knownPluginIds: loaded.known, activePluginIds: config.plugins,
-      declaredKeysFor: (id) => provider.plugins.config.publicEntries(id).map((entry) => entry.key),
-      secretKeys: [...HOST_SECRET_ENV_NAMES, ...provider.plugins.config.secretKeys()],
+    validateConfiguration({
+      hostDescriptors: hostConfigDescriptors, knownPluginIds: loaded.known, activePluginIds: config.plugins,
+      declaredFor: (id) => provider.plugins.config.publicEntries(id),
     });
     shutdown = () => provider.shutdown();
     await provider.init();

@@ -80,6 +80,8 @@ test("ACP normalizes server names deterministically and refuses duplicates and d
 test("ACP CLI options and local addresses are resolved without changing the parent process", async () => {
   assert.equal(acpArguments(["--profile", "core"]).profile, "core");
   assert.equal(acpArguments(["--data-dir", "/tmp/acp-data"]).dataDirectory, path.resolve("/tmp/acp-data"));
+  assert.deepEqual(acpArguments(["--set", "acme.tickets.LABEL=a=b"]).settings.map(({ path, value }) => [path, value]), [["acme.tickets.LABEL", "a=b"]]);
+  assert.throws(() => acpArguments(["--data-dir", "/tmp/acp-data", "--set", "host.DATA_DIR=/tmp/other"]), /--set host\.DATA_DIR and --data-dir name the same value/);
   assert.throws(() => acpArguments(["--profile"]), /needs a value/);
   assert.throws(() => acpArguments(["--unknown"]), /Unknown argument/);
   assert.equal(await localHostAddress("http://127.0.0.1:4710"), true);

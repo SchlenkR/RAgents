@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import * as vscode from "vscode";
 import { workstationFullAccessOptions } from "./workstation-access";
 import { discoveredHostAccess, discoverHosts, type DiscoveredHost } from "../../server/src/host-registry";
+import { withLaunchValues } from "../../server/src/configuration-variables";
 import { defaultDataDirectory } from "../../server/src/data-directory";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { RunPanelHostMessage, RunPanelTheme, HostRunPanelMessage, RunService } from "@ragents/ui/run-panel/host-contract.ts";
@@ -597,12 +598,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       const profile = profileNameOf(profileFile);
       ensureHostLinks(hostPath);
       report({ kind: "step", detail: "Provisioning tools ..." });
-      await provisionTools(hostPath, profileFile, { ...environment, PRODUCT_PROFILE: profile, PRODUCT_PROFILE_FILE: profileFile, DATA_DIR: profileDirectory }, log);
+      await provisionTools(hostPath, profileFile, { ...withLaunchValues(environment, { PRODUCT_PROFILE: profile, DATA_DIR: profileDirectory }), PRODUCT_PROFILE_FILE: profileFile }, log);
       await context.globalState.update(HOST_PATH_KEY, hostPath);
       report({ kind: "step", detail: "Starting host ..." });
       return startHost({
-        profile, profileFile, dataDirectory, log, command: hostCommand(hostPath, environment),
-        environment: { ...environment, RAGENTS_PROFILE_DATA_DIR: profileDirectory, RAGENTS_HOST_FOLDERS: JSON.stringify(folders), BIND_ADDRESS: "127.0.0.1" },
+        profile, profileFile, dataDirectory, log, hostPath, command: hostCommand(hostPath, environment),
+        environment: { ...environment, RAGENTS_PROFILE_DATA_DIR: profileDirectory, RAGENTS_HOST_FOLDERS: JSON.stringify(folders) },
         bash: bundledBash(context.extensionPath), rg: bundledRipgrep(context.extensionPath),
       });
     });

@@ -224,7 +224,7 @@ host.config(
 host.clientConfig({ label: "Example", routePrefix: "/api/plugins/ragents.example" });
 ```
 
-config reads no environment variable and creates no value. The implementation must check required values itself; the host helpers for declared configuration support this.
+config reads no environment variable and creates no value. The implementation must check required values itself; the host helpers for declared configuration support this. declaredEnvironment(pluginId, descriptors) reads the values of the plugin's own section, so another plugin may use the same key.
 
 A secret descriptor does not make a value that is later published through clientConfig secret.
 

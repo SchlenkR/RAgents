@@ -15,8 +15,8 @@ const environment = {
   PRODUCT_PROFILE: "core",
   PRODUCT_ID: "test-agent-skills",
   PRODUCT_TITLE: "Agent skills fixture",
-  PROCESS_SANDBOX: "off",
-  MODEL_ALIASES: undefined,
+  RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off",
+  RAGENTS__HOST__MODEL_ALIASES: undefined,
   ...modelProviderEnvironment,
   ACCESS_TOKEN: undefined,
 };

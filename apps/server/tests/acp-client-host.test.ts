@@ -26,7 +26,7 @@ import { chatProduct } from "./fixtures/chat-product.ts";
 const directory = await mkdtemp(path.join(tmpdir(), "ragents-acp-actors-"));
 const adapter = path.resolve(import.meta.dirname, "fixtures/acp/agent.mjs");
 const environment = { DATA_DIR: path.join(directory, "data"), PRODUCT_PROFILE: "core", PRODUCT_ID: "test-acp-actors", PRODUCT_TITLE: "ACP actors",
-  PROCESS_SANDBOX: "off", MODEL_ALIASES: undefined, ...modelProviderEnvironment, MCP_SERVERS: undefined, ACP_AGENTS: undefined, ACCESS_TOKEN: undefined };
+  RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off", RAGENTS__HOST__MODEL_ALIASES: undefined, ...modelProviderEnvironment, RAGENTS__MCP__MCP_SERVERS: undefined, RAGENTS__ACP__ACP_AGENTS: undefined, ACCESS_TOKEN: undefined };
 const previous = new Map(Object.keys(environment).map((key) => [key, process.env[key]]));
 for (const [key, value] of Object.entries(environment)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
 after(async () => {
@@ -42,7 +42,7 @@ const until = async (condition: () => boolean | Promise<boolean>, label: string)
 };
 
 const fixture = async (t: TestContext, env: Record<string, string> = {}) => {
-  process.env.ACP_AGENTS = JSON.stringify({ fixture: { title: "Fixture coder", command: process.execPath, args: [adapter], env: { ACP_FIXTURE_LOG: "acp-fixture.jsonl", ...env } } });
+  process.env.RAGENTS__ACP__ACP_AGENTS = JSON.stringify({ fixture: { title: "Fixture coder", command: process.execPath, args: [adapter], env: { ACP_FIXTURE_LOG: "acp-fixture.jsonl", ...env } } });
   const { RunSessionProvider } = await import("../src/provider.ts");
   const { composeProfile } = await import("../src/profile/compose.ts");
   const { registerPluginFolder } = await import("../src/plugin-support/plugins-root.ts");

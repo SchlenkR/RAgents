@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { profileFilePath, resolveProfileUsers } from "../../apps/server/src/config-file.ts";
+import { launchValue, profileFilePath, resolveProfileUsers } from "../../apps/server/src/config-file.ts";
 import { readProfileTarget } from "../../apps/server/src/profile-target.ts";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { RpcClient } from "@ragents/rpc-client";
@@ -34,7 +34,7 @@ bearer token.`;
 
 /** Port, data folder and password as on the server: environment before profile file, env("...") resolved. */
 export const loadConfig = async (environment: NodeJS.ProcessEnv = process.env): Promise<DriverConfig> => {
-  const profile = environment.PRODUCT_PROFILE;
+  const profile = launchValue("PRODUCT_PROFILE", environment);
   const file = profileFilePath(root, environment);
   if (!profile || !file) throw new Error("PRODUCT_PROFILE is missing.");
   if (!existsSync(file)) throw new Error(`Profile file missing: ${file}`);
@@ -65,7 +65,7 @@ const client = async (config: DriverConfig): Promise<RpcClient> => {
     if (!header) throw new Error("The sign-in returned no session cookie.");
     cookie = header.split(";")[0]!;
   }
-  const token = process.env.ACCESS_TOKEN;
+  const token = launchValue("ACCESS_TOKEN");
   return new RpcClient({
     baseUrl: config.baseUrl,
     fetch: (input, init) => fetch(input, {

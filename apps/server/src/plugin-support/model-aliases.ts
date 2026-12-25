@@ -1,6 +1,7 @@
 import { aliasedModel, compactionProblem, thinkingLevelsProblem, type ModelAlias as RuntimeModelAlias } from "@ragents/agent";
 import { getSupportedThinkingLevels, reasoningReplayProblem, type Api, type Model } from "@ragents/ai";
 import { isThinkingLevel, type ThinkingLevel } from "@ragents/engine";
+import { HOST_SECTION } from "../configuration-variables.js";
 import { configuredModelProviders } from "./model-providers.js";
 import { declaredEnvironment } from "./plugin-config.js";
 
@@ -58,7 +59,7 @@ export const parseModelAliases = (entries: unknown): readonly ModelAlias[] => {
   return aliases;
 };
 
-const env = declaredEnvironment(modelAliasEnvDescriptors);
+const env = declaredEnvironment(HOST_SECTION, modelAliasEnvDescriptors);
 
 /** The profile's aliases; the environment holds MODEL_ALIASES as JSON of the list from the profile file. */
 export const configuredModelAliases = (): readonly ModelAlias[] => {

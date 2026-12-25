@@ -4,7 +4,9 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { resolveBundledTools } from "@ragents/workspace-executor/src/bundled-tools";
 import { editorFreeEnvironment } from "@ragents/workspace-executor/src/safe-environment";
+import { withLaunchValues } from "../../server/src/configuration-variables";
 import { parseMissingEnvironmentNotice, type MissingEnvironment } from "../../server/src/missing-environment";
+import { givenHostSettings, withHostSettings } from "./host-settings";
 import { drained, hostNode, hostProcessFailure, runHostCommand } from "../../../scripts/package/host-package.ts";
 export { ensureHostPackage, findExecutable, hostNode, hostPackageFolder, installHostPackage, matchingHostVersion, releaseHostFolder } from "../../../scripts/package/host-package.ts";
 
@@ -34,6 +36,7 @@ export interface HostStartOptions {
   dataDirectory: string;
   environment: NodeJS.ProcessEnv;
   log: (line: string) => void;
+  hostPath: string;
   command: HostCommand;
   /** The bundled bash for the host's executor; required on Windows, otherwise the system one if not given. */
   bash: string | undefined;
@@ -81,15 +84,16 @@ const terminate = (child: ChildProcess): void => {
 
 /** Starts the host and waits for its announcement {"ragents":{"url","token","pid"}} on stdout. */
 export const startHost = (options: HostStartOptions): Promise<RunningHost> => new Promise((resolve, reject) => {
+  const launched = withLaunchValues(options.environment, { PRODUCT_PROFILE: options.profile, DATA_DIR: options.dataDirectory, BIND_ADDRESS: "127.0.0.1" });
   const environment: NodeJS.ProcessEnv = {
-    ...options.environment,
-    PRODUCT_PROFILE: options.profile,
+    ...withHostSettings(launched, options.hostPath, {
+      // The local host is the developer's workstation: there it stays their own bash.
+      PROCESS_SANDBOX: "off",
+      ...givenHostSettings(options.environment),
+      ...(options.bash === undefined ? {} : { RAGENTS_BASH: options.bash }),
+      ...(options.rg === undefined ? {} : { RAGENTS_RG: options.rg }),
+    }),
     PRODUCT_PROFILE_FILE: options.profileFile,
-    DATA_DIR: options.dataDirectory,
-    // The local host is the developer's workstation: there it stays their own bash.
-    PROCESS_SANDBOX: options.environment.PROCESS_SANDBOX ?? "off",
-    ...(options.bash === undefined ? {} : { RAGENTS_BASH: options.bash }),
-    ...(options.rg === undefined ? {} : { RAGENTS_RG: options.rg }),
     // The host watches this process and ends itself when a reload or crash of VS Code takes it down.
     RAGENTS_PARENT_PID: String(process.pid),
     RAGENTS_HOST_KIND: "vscode",

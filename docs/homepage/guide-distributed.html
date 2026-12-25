@@ -754,9 +754,9 @@ RAGENTS_TOKEN=&lt;token&gt; ragents connect https://ragents.example.com
 <li><code>ragents acp</code> serves stable Agent Client Protocol v1 over stdio for editors; see
 <a href="guide-clients.html#connect-an-editor-over-acp">Connect an editor over ACP</a>.</li>
 <li><code>ragents connect &lt;server-url&gt;</code> fetches a client profile with its plugin bundles, provisions
-tools, and starts a server. It supports <code>--port &lt;n&gt;</code>, <code>--bind-address &lt;address&gt;</code>, <code>--clean</code>, and
-<code>--no-start</code>, like <code>pnpm connect</code>.</li>
-<li><code>ragents start &lt;profile|path&gt; [--no-web]</code> starts an included profile (<code>core</code>, <code>developer</code>, or <code>showcase</code>),
+tools, and starts a server. It supports <code>--port &lt;n&gt;</code>, <code>--bind-address &lt;address&gt;</code>, <code>--clean</code>,
+<code>--no-start</code>, and <code>--set</code>, like <code>pnpm connect</code>.</li>
+<li><code>ragents start &lt;profile|path&gt; [--no-web] [--set &lt;plugin&gt;.&lt;KEY&gt;=&lt;value&gt;]</code> starts an included profile (<code>core</code>, <code>developer</code>, or <code>showcase</code>),
 a custom <code>ragents.config.&lt;profile&gt;.ts</code> anywhere on disk, or a previously fetched version.</li>
 <li><code>ragents provision [&lt;profile&gt;|--workspace]</code> installs only the required tools.</li>
 <li><code>ragents workspace-client &lt;server-url&gt; [folders ...]</code> registers this machine as a workspace.</li>
@@ -1053,7 +1053,9 @@ VS Code also adds the workstation secrets saved for the run&#39;s server connect
 extension. npm installs only the optional tools package for this machine; keep optional
 dependencies enabled. A checkout uses the extension build from <code>pnpm bundle:rg</code> and
 <code>pnpm bundle:bash</code>. A standalone server (<code>ragents start</code>) still takes <code>RAGENTS_BASH</code> and
-<code>RAGENTS_RG</code> from its environment; these variables do not override workstation bundles.</li>
+<code>RAGENTS_RG</code> from the profile&#39;s <code>ragents.workspace</code> section or from
+<code>RAGENTS__WORKSPACE__RAGENTS_BASH</code> and <code>RAGENTS__WORKSPACE__RAGENTS_RG</code> in its environment;
+neither overrides workstation bundles.</li>
 <li><strong>Node.js</strong> is not needed by the VS Code extension: it fetches its host as the standalone
 release archive with Node.js included and unpacks the ZIP without external tools. Only a server
 deployed from a local build makes it install the host with npm, which needs Node.js 22 with npm.

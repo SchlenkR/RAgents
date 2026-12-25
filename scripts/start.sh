@@ -77,6 +77,7 @@ if [ ! -f "$config_file" ]; then
 fi
 
 # There is deliberately no .env - secrets come from the shell environment, the configuration reads them with env("NAME").
+unset RAGENTS__HOST__PRODUCT_PROFILE
 export PRODUCT_PROFILE="$profile"
 export PRODUCT_PROFILE_FILE="$config_file"
 echo "== Profile $profile ($config_file)"
@@ -84,10 +85,10 @@ echo "== Profile $profile ($config_file)"
 endpoint="$(cd "$root/apps/server" && node --import tsx --input-type=module -e '
 import "./src/host-resolution.ts";
 import { pathToFileURL } from "node:url";
-import { assertServerPortAvailable, configuredBindAddress, localHttpUrl } from "./src/startup.ts";
+import { assertServerPortAvailable, configuredBindAddress, launchValue, localHttpUrl } from "./src/startup.ts";
 try {
     const { config, users } = await import(pathToFileURL(process.env.PRODUCT_PROFILE_FILE).href);
-    const port = Number(process.env.PORT || config.host.PORT);
+    const port = Number(launchValue("PORT") || config.host.PORT);
     const bindAddress = configuredBindAddress(config.host.BIND_ADDRESS, process.env, users !== undefined);
     await assertServerPortAvailable(port, bindAddress);
     console.log(port, localHttpUrl(bindAddress, port));
@@ -103,14 +104,14 @@ DATA_DIR="$(cd "$root/apps/server" && node --import tsx --input-type=module -e '
 import "./src/host-resolution.ts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { assertDataDirectoryIsolated, dataDirectoryFor, ownedByApplication } from "./src/startup.ts";
+import { assertDataDirectoryIsolated, dataDirectoryFor, launchValue, ownedByApplication } from "./src/startup.ts";
 try {
     const { config } = await import(pathToFileURL(process.env.PRODUCT_PROFILE_FILE).href);
     const configured = config.host.DATA_DIR;
     const reference = configured?.kind === "environment";
     const value = reference ? process.env[configured.name] : configured;
     if (reference && value === undefined) throw new Error(`host.DATA_DIR refers to the unset environment variable ${configured.name}.`);
-    const directory = dataDirectoryFor(process.env.PRODUCT_PROFILE, process.env.DATA_DIR ?? value);
+    const directory = dataDirectoryFor(process.env.PRODUCT_PROFILE, launchValue("DATA_DIR") ?? value);
     if (!ownedByApplication()) await assertDataDirectoryIsolated(directory);
     console.log(directory);
 } catch (error) {

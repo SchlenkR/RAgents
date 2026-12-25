@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { configFilePath, loadConfigFile, validateConfigFileSections } from "../src/config-file.ts";
+import { configFilePath, loadConfigFile, validateConfiguration } from "../src/config-file.ts";
 
 const source = fileURLToPath(new URL("../src", import.meta.url));
 
@@ -26,12 +26,11 @@ test("main.ts loads nothing before the configuration except the loader itself", 
 
 test("the check before loading is a hard error", () => {
   assert.throws(
-    () => validateConfigFileSections({
-      hostKeys: [],
+    () => validateConfiguration({
+      hostDescriptors: [],
       knownPluginIds: [],
       activePluginIds: [],
-      declaredKeysFor: () => [],
-      secretKeys: [],
+      declaredFor: () => [],
     }),
     /must be loaded before it is checked/,
   );
@@ -61,34 +60,33 @@ export const config = { host: { ACCESS_TOKEN: env("RAGENTS_TEST_UNSET_VARIABLE")
   );
 });
 
-test("after loading, the configuration is in the environment and values already set win", async () => {
+test("after loading, every value is in the environment under its path and a path already set wins", async () => {
   const root = configRoot(`export const config = {
   host: { RAGENTS_TEST_HOST_VALUE: "from-the-file" },
   "ragents.todo": { RAGENTS_TEST_PLUGIN_VALUE: 7, RAGENTS_TEST_LIST: ["a", "b"], RAGENTS_TEST_SWITCH: false },
 };
 `);
   process.env.PRODUCT_PROFILE = "test-order";
-  process.env.RAGENTS_TEST_HOST_VALUE = "from-the-environment";
+  process.env.RAGENTS__HOST__RAGENTS_TEST_HOST_VALUE = "from-the-environment";
   assert.equal(process.env.RAGENTS_TEST_PLUGIN_VALUE, undefined);
 
   await loadConfigFile(root);
 
-  assert.equal(process.env.RAGENTS_TEST_HOST_VALUE, "from-the-environment");
-  assert.equal(process.env.RAGENTS_TEST_PLUGIN_VALUE, "7");
-  assert.equal(process.env.RAGENTS_TEST_LIST, '["a","b"]');
-  assert.equal(process.env.RAGENTS_TEST_SWITCH, "0");
+  assert.equal(process.env.RAGENTS__HOST__RAGENTS_TEST_HOST_VALUE, "from-the-environment");
+  assert.equal(process.env.RAGENTS__TODO__RAGENTS_TEST_PLUGIN_VALUE, "7");
+  assert.equal(process.env.RAGENTS__TODO__RAGENTS_TEST_LIST, '["a","b"]');
+  assert.equal(process.env.RAGENTS__TODO__RAGENTS_TEST_SWITCH, "0");
   assert.equal(configFilePath(), path.join(root, "ragents.config.test-order.ts"));
   await assert.rejects(() => loadConfigFile(root), /already been loaded/);
 });
 
 test("an unknown section aborts the start", () => {
   assert.throws(
-    () => validateConfigFileSections({
-      hostKeys: ["RAGENTS_TEST_HOST_VALUE"],
+    () => validateConfiguration({
+      hostDescriptors: [{ key: "RAGENTS_TEST_HOST_VALUE" }],
       knownPluginIds: ["ragents.orchestration"],
       activePluginIds: ["ragents.orchestration"],
-      declaredKeysFor: () => [],
-      secretKeys: [],
+      declaredFor: () => [],
     }),
     /unknown section ragents\.todo/,
   );
@@ -96,12 +94,11 @@ test("an unknown section aborts the start", () => {
 
 test("a key not declared for the plugin aborts the start", () => {
   assert.throws(
-    () => validateConfigFileSections({
-      hostKeys: ["RAGENTS_TEST_HOST_VALUE"],
+    () => validateConfiguration({
+      hostDescriptors: [{ key: "RAGENTS_TEST_HOST_VALUE" }],
       knownPluginIds: ["ragents.todo"],
       activePluginIds: ["ragents.todo"],
-      declaredKeysFor: () => ["RAGENTS_TEST_PLUGIN_VALUE"],
-      secretKeys: [],
+      declaredFor: () => [{ key: "RAGENTS_TEST_PLUGIN_VALUE" }],
     }),
     /RAGENTS_TEST_LIST is not declared for this plugin/,
   );
@@ -109,12 +106,11 @@ test("a key not declared for the plugin aborts the start", () => {
 
 test("a key declared as a secret without an env reference aborts the start", () => {
   assert.throws(
-    () => validateConfigFileSections({
-      hostKeys: ["RAGENTS_TEST_HOST_VALUE"],
+    () => validateConfiguration({
+      hostDescriptors: [{ key: "RAGENTS_TEST_HOST_VALUE" }],
       knownPluginIds: ["ragents.todo"],
       activePluginIds: ["ragents.todo"],
-      declaredKeysFor: () => ["RAGENTS_TEST_PLUGIN_VALUE", "RAGENTS_TEST_LIST"],
-      secretKeys: ["RAGENTS_TEST_PLUGIN_VALUE"],
+      declaredFor: () => [{ key: "RAGENTS_TEST_PLUGIN_VALUE", secret: true }, { key: "RAGENTS_TEST_LIST" }],
     }),
     /is declared as a secret and must not appear in plain text/,
   );

@@ -233,11 +233,11 @@ export const config = {
   process.env.DATA_DIR = path.join(data, "workspaces", "project");
   process.env.RAGENTS_PROFILE_DATA_DIR = data;
   t.after(() => { delete process.env.RAGENTS_PROFILE_DATA_DIR; });
-  delete process.env.ROSLYN_LANGUAGE_SERVER;
+  delete process.env.RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER;
 
   const { loadConfigFile } = await import("../src/config-file.ts");
   await loadConfigFile(root);
 
-  assert.equal(process.env.ROSLYN_LANGUAGE_SERVER,
+  assert.equal(process.env.RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER,
     path.join(data, "tools", "ragents.lsp-roslyn", "roslyn", "Microsoft.CodeAnalysis.LanguageServer.dll"));
 });

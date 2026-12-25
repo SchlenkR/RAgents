@@ -10,10 +10,9 @@ import type { LaunchOptions } from "playwright-core";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 import { executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
 import { acceptsInsecureHost } from "../../../packages/browser/src/certificates.ts";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "../../../packages/browser/src/contract.ts";
 import { assertBrowserSocketPath } from "../../../packages/browser/src/launch.ts";
 import { launchChromium, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
-import { browserInsecureHosts, chromiumSandbox } from "../../../plugins/ragents.browser/executor/settings.ts";
+import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE, BROWSER_INSECURE_HOSTS_VARIABLE, browserInsecureHosts, chromiumSandbox } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { plugin } from "../../../plugins/ragents.browser/server/index.ts";
 
 const sandboxCrash = [
@@ -83,7 +82,7 @@ test("BROWSER_CHROMIUM_SANDBOX keeps Chromium's sandbox unless it is explicitly 
   for (const configured of [undefined, "", "1"]) assert.equal(chromiumSandbox({ [BROWSER_CHROMIUM_SANDBOX_VARIABLE]: configured }), true);
   assert.equal(chromiumSandbox({ [BROWSER_CHROMIUM_SANDBOX_VARIABLE]: "0" }), false);
   for (const configured of ["false", "true", "off", "no", " 0"]) {
-    assert.throws(() => chromiumSandbox({ [BROWSER_CHROMIUM_SANDBOX_VARIABLE]: configured }), /BROWSER_CHROMIUM_SANDBOX is true or false in the profile section ragents\.browser and "1" or "0" in an environment/);
+    assert.throws(() => chromiumSandbox({ [BROWSER_CHROMIUM_SANDBOX_VARIABLE]: configured }), /BROWSER_CHROMIUM_SANDBOX is true or false in the profile section ragents\.browser and "1" or "0" as RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX in an environment/);
   }
 });
 
@@ -136,7 +135,7 @@ test("strict access on macOS uses the headless shell and refuses a browser appli
   assert.equal(await windowlessExecutable(machine, "/fixture", {}), shell);
   assert.equal(await windowlessExecutable(machine, "/fixture", { [BROWSER_EXECUTABLE_VARIABLE]: shell }), shell);
   await assert.rejects(windowlessExecutable(machine, "/fixture", { [BROWSER_EXECUTABLE_VARIABLE]: application }),
-    /names the browser application .*Example, which needs the macOS window server.*Remove BROWSER_EXECUTABLE_PATH .*or switch the run to Auto or Full access/);
+    /names the browser application .*Example, which needs the macOS window server.*Remove RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH .*or switch the run to Auto or Full access/);
 });
 
 test("a visible browser on a machine without a screen names the cause", async (t) => {
@@ -229,7 +228,7 @@ test("a sandbox crash names its cause and the setting, closes the proxy, and nev
   assert.ok(failure instanceof Error);
   assert.equal(failure.message, "Chromium's sandbox cannot start on this machine ([1007/101500.000000:FATAL:credentials.cc(132)] Check failed: "
     + "sys_chroot(\"/proc/self/fdinfo/\") == 0. : Operation not permitted (1)). Set BROWSER_CHROMIUM_SANDBOX to false only when this machine "
-    + "runs in an isolated container: a server takes it from the profile section ragents.browser, a workstation as \"0\" from its own environment.");
+    + "runs in an isolated container: a server takes it from the profile section ragents.browser, a workstation as RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX=0 from its own environment.");
   assert.equal((failure.cause as Error).message, sandboxCrash);
   assert.equal(stub.launches.length, 1);
   assert.equal(stub.launches[0]!.chromiumSandbox, true);
@@ -310,7 +309,7 @@ test("an Electron workstation runs its trusted browser launcher as Node and remo
 });
 
 test("BROWSER_INSECURE_HOSTS names hosts, subdomains or every host, and localhost is always accepted", () => {
-  const accepts = (configured: string | undefined, host: string): boolean => acceptsInsecureHost(browserInsecureHosts({ BROWSER_INSECURE_HOSTS: configured }), host);
+  const accepts = (configured: string | undefined, host: string): boolean => acceptsInsecureHost(browserInsecureHosts({ [BROWSER_INSECURE_HOSTS_VARIABLE]: configured }), host);
   for (const host of ["localhost", "app.localhost", "127.0.0.1", "[::1]"]) assert.equal(accepts(undefined, host), true);
   assert.equal(accepts(undefined, "test.example.com"), false);
   assert.equal(accepts('["Test.Example.com"]', "test.example.com"), true);
@@ -319,6 +318,6 @@ test("BROWSER_INSECURE_HOSTS names hosts, subdomains or every host, and localhos
   for (const host of ["example.com", "badexample.com", "example.com.invalid"]) assert.equal(accepts('["*.example.com"]', host), false);
   assert.equal(accepts('["*"]', "anything.invalid"), true);
   for (const configured of ["not-json", '"example.com"', "[12]", '[""]', '["https://example.com"]', '["example.com:8443"]', '["example.com/path"]', '["*example.com"]', '["a.*.com"]']) {
-    assert.throws(() => browserInsecureHosts({ BROWSER_INSECURE_HOSTS: configured }), /BROWSER_INSECURE_HOSTS is a list of host names/);
+    assert.throws(() => browserInsecureHosts({ [BROWSER_INSECURE_HOSTS_VARIABLE]: configured }), /BROWSER_INSECURE_HOSTS is a list of host names/);
   }
 });

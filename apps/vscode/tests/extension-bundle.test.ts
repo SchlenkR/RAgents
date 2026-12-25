@@ -11,6 +11,8 @@ import { DomainError } from "@ragents/engine";
 import type { RunSharing } from "../../../packages/ragents/src/domain/model";
 import type { HostStartProgress } from "../../../packages/ragents/src/runtime/host-progress";
 import type { RunSharingResult } from "../../server/src/api/contracts";
+import { HOST_API_VERSION } from "../../server/src/host-api";
+import { HOST_API_RECORD_FILE } from "../../server/src/host-version";
 import { registerHost } from "../../server/src/host-registry";
 import { session, SESSION_TOKEN, startStubServer, stubProfile, waitFor } from "./fixtures";
 import { hostEnvironmentSecretKey, workstationSecretKey } from "../src/settings";
@@ -912,6 +914,7 @@ const stubHostFiles = (version: string): { files: Readonly<Record<string, Releas
     files: {
       "package.json": { content: JSON.stringify({ name: "@schlenkr/ragents", version }) },
       "apps/server/src/main.ts": { content: "" },
+      [HOST_API_RECORD_FILE]: { content: JSON.stringify({ version: HOST_API_VERSION }) },
       [`bundles/${plugin}/executor/index.mjs`]: { content: contribution },
     },
     contribution: { plugin, revision: createHash("sha256").update(contribution).digest("hex") },

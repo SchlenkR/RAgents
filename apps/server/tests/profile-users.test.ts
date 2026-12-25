@@ -68,7 +68,7 @@ console.log(JSON.stringify({added,users:configuredUsers().map(({password,...user
     assert.equal((result.stdout + result.stderr).includes("isolated-password"), false);
     const resultLine = JSON.parse(result.stdout.trim().split("\n").at(-1)!);
     assert.deepEqual(resultLine, {
-      added: ["RAGENTS_TEST_MATERIALIZED"], users: [{ id: "reader", label: "reader", rights: ["runs.read"] }], defaultStartEntry: "example.setup",
+      added: ["RAGENTS__HOST__RAGENTS_TEST_MATERIALIZED"], users: [{ id: "reader", label: "reader", rights: ["runs.read"] }], defaultStartEntry: "example.setup",
     });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

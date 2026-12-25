@@ -1,11 +1,10 @@
 import { realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { BROWSER_EXECUTABLE_VARIABLE } from "@ragents/browser/contract";
 import { headlessShellPath, type PlaywrightBundle } from "@ragents/browser/headless-shell";
 import { browserExecutable, executableFile, startChromium, type BrowserIsolation, type LaunchedBrowser, type Playwright } from "@ragents/browser/launch";
 import type { BrowserNetworkPolicy } from "@ragents/browser/network";
 import type { WorkspaceExecutorMachine, WorkspaceProcessContext } from "@ragents/workspace-executor";
-import { browserWording } from "./settings.js";
+import { BROWSER_EXECUTABLE_VARIABLE, browserWording } from "./settings.js";
 
 /** playwright-core lives in the node_modules of this machine's host and is loaded only on call, never with the contribution. */
 export const hostPlaywright = async (machine: WorkspaceExecutorMachine, hostRoot: string | undefined): Promise<Playwright> => {

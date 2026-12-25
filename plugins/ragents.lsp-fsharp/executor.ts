@@ -4,7 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LanguageServerDescription, WorkspaceExecutorContribution } from "@ragents/workspace-executor";
 
-export const FSHARP_SERVER_VARIABLE = "FSHARP_LANGUAGE_SERVER";
+export const FSHARP_SERVER_KEY = "FSHARP_LANGUAGE_SERVER";
+export const FSHARP_SERVER_VARIABLE = "RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER";
 export const FSHARP_SERVER_FILE = "fsautocomplete/fsautocomplete.dll";
 
 const languages = { ".fs": "fsharp", ".fsi": "fsharp", ".fsx": "fsharp" } as const;

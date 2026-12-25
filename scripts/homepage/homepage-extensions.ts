@@ -236,7 +236,7 @@ host.config(
   { key: "EXAMPLE_API_KEY", source: "environment", secret: true },
 );
 host.clientConfig({ label: "Example", routePrefix: "/api/plugins/ragents.example" });`, ["host.config", "host.clientConfig"], [
-    "config reads no environment variable and creates no value. The implementation must check required values itself; the host helpers for declared configuration support this.",
+    "config reads no environment variable and creates no value. The implementation must check required values itself; the host helpers for declared configuration support this. declaredEnvironment(pluginId, descriptors) reads the values of the plugin's own section, so another plugin may use the same key.",
     "A secret descriptor does not make a value that is later published through clientConfig secret.",
   ]),
   entry("workstation-secrets", "Server contributions", "Workstation secrets", "VS Code asks for missing secrets when it connects to the server.", "Inside register(host).", `

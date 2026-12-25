@@ -283,7 +283,11 @@ scripts/start.sh core
 The script builds the plugins, builds the web application and help if they are missing or
 outdated, then starts the server. The interface is
 available at `http://localhost:4710`; runtime data is stored in
-`~/.local/share/ragents/core`. `PORT` and `DATA_DIR` can override these defaults.
+`~/.local/share/ragents/core`. `PORT` and `DATA_DIR` can override these defaults. Any other profile
+value can be overridden for one start through its path, in the environment with
+`RAGENTS__PRODUCT__CHAT_THINKING_VISIBLE=0` or on the command line of `ragents start` with
+`--set product.CHAT_THINKING_VISIBLE=0`; the rules are in
+[profiles.md](spec/profiles.md#values-from-the-environment).
 `scripts/start.sh showcase` starts the same profile with examples on port 4713 and stores data
 in `~/.local/share/ragents/showcase`; both can run side by side. Without a user list, sign-in is
 disabled. [Users and permissions](homepage/guide-access.html) explains how to configure access.
@@ -320,8 +324,8 @@ keep their order. User stops, failures, timeouts, stopped runs, and deleted runs
 automatically. A stopped run waits for the next human message.
 External runtime actors stay interrupted; TypeScript actors re-evaluate from journaled state.
 
-Set `host.RESUME_AFTER_RESTART: false` in the profile, or `RESUME_AFTER_RESTART=false` in the
-environment, to disable continuation for every run. The default is `true`; environment values
+Set `host.RESUME_AFTER_RESTART: false` in the profile, or `RAGENTS__HOST__RESUME_AFTER_RESTART=false`
+in the environment, to disable continuation for every run. The default is `true`; environment values
 must be exactly `true` or `false`. A run started with "After restart" set to "Stay interrupted"
 also remains interrupted. Changing either setting later does not revive a turn already
 processed by recovery.
@@ -533,16 +537,16 @@ on other hosts, name them in the same section; `*.example.com` covers all subdom
 ```
 
 A workstation takes the same list as JSON from its own environment:
-`BROWSER_INSECURE_HOSTS='["test.example.com"]'`.
+`RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS='["test.example.com"]'`.
 
-A workstation gets none of this from the server's profile: it takes `BROWSER_EXECUTABLE_PATH`
-from its own environment, otherwise the Chromium that `pnpm provision --workspace` fetches when
+A workstation gets none of this from the server's profile: it takes
+`RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH` from its own environment, otherwise the Chromium that `pnpm provision --workspace` fetches when
 `pnpm workspace-client` and the VS Code extension start. With strict access, a macOS or Linux workstation
 puts Chromium's parent and children inside the run's OS sandbox and disables Chromium's inner
 sandbox at the initial launch because macOS does not support nesting it. This mode never retries
 without the run sandbox. On macOS it starts the headless shell that provisioning fetches together with Chromium
-and refuses a `BROWSER_EXECUTABLE_PATH` inside an `.app` bundle. Full-access and Windows launches keep Chromium's sandbox unless their
-own environment sets `BROWSER_CHROMIUM_SANDBOX=0`. What the agent does with the browser,
+and refuses a configured browser inside an `.app` bundle. Full-access and Windows launches keep Chromium's sandbox unless their
+own environment sets `RAGENTS__BROWSER__BROWSER_CHROMIUM_SANDBOX=0`. What the agent does with the browser,
 where recordings are stored, and how long a check stays valid is in
 [plugins.md](spec/plugins.md) under "Browser checks".
 
@@ -600,9 +604,9 @@ Node.js 22.19 or newer is required, without Git, pnpm, or a source build. The su
 - `ragents acp` serves stable Agent Client Protocol v1 over stdio for editors; see
   [Connect an editor over ACP](homepage/guide-clients.html#connect-an-editor-over-acp).
 - `ragents connect <server-url>` fetches a client profile with its plugin bundles, provisions
-  tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`, and
-  `--no-start`, like `pnpm connect`.
-- `ragents start <profile|path> [--no-web]` starts an included profile (`core`, `developer`, or `showcase`),
+  tools, and starts a server. It supports `--port <n>`, `--bind-address <address>`, `--clean`,
+  `--no-start`, and `--set`, like `pnpm connect`.
+- `ragents start <profile|path> [--no-web] [--set <plugin>.<KEY>=<value>]` starts an included profile (`core`, `developer`, or `showcase`),
   a custom `ragents.config.<profile>.ts` anywhere on disk, or a previously fetched version.
 - `ragents provision [<profile>|--workspace]` installs only the required tools.
 - `ragents workspace-client <server-url> [folders ...]` registers this machine as a workspace.
@@ -955,7 +959,9 @@ The local host and workspace also run on Windows. Requirements are:
   extension. npm installs only the optional tools package for this machine; keep optional
   dependencies enabled. A checkout uses the extension build from `pnpm bundle:rg` and
   `pnpm bundle:bash`. A standalone server (`ragents start`) still takes `RAGENTS_BASH` and
-  `RAGENTS_RG` from its environment; these variables do not override workstation bundles.
+  `RAGENTS_RG` from the profile's `ragents.workspace` section or from
+  `RAGENTS__WORKSPACE__RAGENTS_BASH` and `RAGENTS__WORKSPACE__RAGENTS_RG` in its environment;
+  neither overrides workstation bundles.
 - **Node.js** is not needed by the VS Code extension: it fetches its host as the standalone
   release archive with Node.js included and unpacks the ZIP without external tools. Only a server
   deployed from a local build makes it install the host with npm, which needs Node.js 22 with npm.
@@ -1290,8 +1296,9 @@ limit into every call; it therefore also applies on a workstation. A background 
 (`run_in_background`) has no time limit: it runs until it exits, the agent stops it with `task_stop`,
 someone ends it in the Processes view, or the run stops.
 
-`RAGENTS_BASH_TIMEOUT_SECONDS` in the `ragents.workspace` section or in the server's environment
-changes the default, in seconds:
+`RAGENTS_BASH_TIMEOUT_SECONDS` in the `ragents.workspace` section, or
+`RAGENTS__WORKSPACE__RAGENTS_BASH_TIMEOUT_SECONDS` in the server's environment, changes the default,
+in seconds:
 
 ```ts
 "ragents.workspace": {
@@ -1600,7 +1607,8 @@ The workstation reads the tools of these contributions from its own process envi
 the server's profile: before registration it provisions with its selected host, stores Roslyn and fsautocomplete
 under `~/.local/share/ragents/workspace/tools/<plugin-id>/`, and fetches Chromium into
 Playwright's browser cache; TypeScript and `playwright-core` come from the host folder.
-`ROSLYN_LANGUAGE_SERVER`, `FSHARP_LANGUAGE_SERVER`, and `BROWSER_EXECUTABLE_PATH` override this.
+`RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER`, `RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER`, and
+`RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH` override this.
 The VS Code extension provisions once per selected host during an activation, before registration,
 and writes the report to its `RAgents` output channel. The Server entry shows fetching and
 provisioning progress; if the host cannot be fetched, the cause stays there. Every registration

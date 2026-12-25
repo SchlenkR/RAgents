@@ -83,7 +83,7 @@ for (const manager of ["npm", "pnpm"]) {
 
 for (const [id, file, project] of [["roslyn", "roslyn/Microsoft.CodeAnalysis.LanguageServer.dll", "Sample.sln"], ["fsharp", "fsautocomplete/fsautocomplete.dll", "Sample.sln"], ["typescript", "", "."]] as const) {
   const tools = pluginToolsDirectory(hostDataDirectory(), `ragents.lsp-${id}`);
-  const configured = process.env[id === "roslyn" ? "ROSLYN_LANGUAGE_SERVER" : "FSHARP_LANGUAGE_SERVER"];
+  const configured = process.env[id === "roslyn" ? "RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER" : "RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER"];
   const present = id === "typescript" || available("dotnet") && existsSync(configured ?? path.join(tools, file));
   test(`isolated workstation loads ${id} language server`, { skip: !supported ? "OS sandbox requires macOS or Linux" : !present ? `Language server is not installed; run pnpm provision --workspace` : false, timeout: 300_000 }, async (t) => {
     const f = await fixture(t, id === "typescript" ? "typescript" : "dotnet");

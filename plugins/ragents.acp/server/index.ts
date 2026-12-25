@@ -1,4 +1,5 @@
 import type { RAgentsPlugin } from "@ragents/engine";
+import { declaredEnvironment } from "@ragents/host/plugin-support/plugin-config.js";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { runtimeProviderToken } from "@ragents/host/ragents/host-services.js";
@@ -14,7 +15,7 @@ const acpPlugin: RAgentsPlugin = {
   register: (host) => {
     host.config(...acpConfigDescriptors);
     host.accessProjections({ id: ACP_STATE_ID, private: true, state: () => undefined, chatEvent: () => undefined });
-    const configured = process.env.ACP_AGENTS;
+    const configured = declaredEnvironment("ragents.acp", acpConfigDescriptors).optional("ACP_AGENTS");
     const agents = parseAcpAgents(configured === undefined ? undefined : (() => {
       try { return JSON.parse(configured); }
       catch { throw new Error("ACP_AGENTS must contain a JSON map of agent server definitions"); }

@@ -4,20 +4,23 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBindAddress } from "../../apps/server/src/bind-address.ts";
+import { applySettings, distinctSettings, parseSetting, type ConfigurationSetting } from "../../apps/server/src/configuration-variables.ts";
 import { ragentsDataRoot } from "../../apps/server/src/data-directory.ts";
 import { localProfile } from "../../apps/server/src/profile-target.ts";
 import { startProfile, type CachedProfile } from "./connect.ts";
 
-const usage = (): string => `Usage: ragents start <profile|path> [--port <n>] [--bind-address <address>] [--no-web]
+const usage = (): string => `Usage: ragents start <profile|path> [--port <n>] [--bind-address <address>] [--no-web] [--set <plugin>.<KEY>=<value>]...
 Starts a profile of this host (core, developer, showcase), your own ragents.config.<profile>.ts at
 any location or a version that ragents connect has already fetched, without asking the server.
-Use --no-web to serve the API without the web interface.`;
+Use --no-web to serve the API without the web interface. --set (repeatable) gives one profile value for
+this start; it beats the environment and the profile file, and host.<KEY> names the host section.`;
 
 export const parseArguments = (argv: readonly string[]) => {
   let profile: string | undefined;
   let noWeb = false;
   let port: number | undefined;
   let bindAddress: string | undefined;
+  const settings: ConfigurationSetting[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
     if (argument === "--no-web") { noWeb = true; continue; }
@@ -33,11 +36,16 @@ export const parseArguments = (argv: readonly string[]) => {
       index += 1;
       continue;
     }
+    if (argument === "--set") {
+      settings.push(parseSetting(argv[index + 1]));
+      index += 1;
+      continue;
+    }
     if (argument.startsWith("-") || profile) throw new Error(`Unknown argument: ${argument}\n${usage()}`);
     profile = argument;
   }
   if (!profile) throw new Error(`The profile name is missing.\n${usage()}`);
-  return { selection: profile, port, bindAddress, noWeb };
+  return { selection: profile, port, bindAddress, noWeb, settings: distinctSettings(settings, { PORT: port, BIND_ADDRESS: bindAddress }) };
 };
 
 const directories = async (folder: string): Promise<readonly string[]> =>
@@ -71,6 +79,7 @@ export const selectCachedProfile = (cached: readonly CachedProfile[], profile: s
 
 const main = async (): Promise<void> => {
   const { selection, ...options } = parseArguments(process.argv.slice(2));
+  applySettings(options.settings);
   const own = localProfile(selection);
   if (own) {
     console.log(`== Profile ${own.profile}`);

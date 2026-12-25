@@ -91,8 +91,10 @@ test("connect stops before fetching a profile from a server without a web interf
 });
 
 test("arguments, server folder and storage follow fixed rules", () => {
-  assert.deepEqual(parseArguments(["https://workshop.example.com", "--clean", "--port", "0", "--no-start"]), { serverUrl: "https://workshop.example.com", port: 0, bindAddress: undefined, clean: true, start: false });
-  assert.deepEqual(parseArguments(["https://workshop.example.com", "--bind-address", "127.0.0.1"]), { serverUrl: "https://workshop.example.com", port: undefined, bindAddress: "127.0.0.1", clean: false, start: true });
+  assert.deepEqual(parseArguments(["https://workshop.example.com", "--clean", "--port", "0", "--no-start"]), { serverUrl: "https://workshop.example.com", port: 0, bindAddress: undefined, clean: true, start: false, settings: [] });
+  assert.deepEqual(parseArguments(["https://workshop.example.com", "--bind-address", "127.0.0.1"]), { serverUrl: "https://workshop.example.com", port: undefined, bindAddress: "127.0.0.1", clean: false, start: true, settings: [] });
+  assert.deepEqual(parseArguments(["https://workshop.example.com", "--set", "host.TITLE_MODEL=small"]).settings.map(({ path, value }) => [path, value]), [["host.TITLE_MODEL", "small"]]);
+  assert.throws(() => parseArguments(["https://workshop.example.com", "--no-start", "--set", "host.TITLE_MODEL=small"]), /--set takes effect when the server starts; --no-start ends before that/);
   assert.throws(() => parseArguments([]), /server address is missing/);
   assert.throws(() => parseArguments(["http://a", "http://b"]), /Unknown argument/);
   assert.throws(() => parseArguments(["http://a", "--port", "x"]), /--port/);

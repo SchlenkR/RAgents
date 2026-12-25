@@ -27,9 +27,9 @@ const reader = createAccessContext({ enabled: true, user: { id: "reader", label:
 
 const accessPolicy = { ...openRunAccess, ownerOf: (id: string) => id === "private" ? "owner" : undefined };
 const profile = (runtime: Orchestration, maxCount?: string, ids = [pluginId]) => {
-  const previous = process.env.SUGGESTIONS_MAX_COUNT;
-  if (maxCount === undefined) delete process.env.SUGGESTIONS_MAX_COUNT;
-  else process.env.SUGGESTIONS_MAX_COUNT = maxCount;
+  const previous = process.env.RAGENTS__SUGGESTIONS__SUGGESTIONS_MAX_COUNT;
+  if (maxCount === undefined) delete process.env.RAGENTS__SUGGESTIONS__SUGGESTIONS_MAX_COUNT;
+  else process.env.RAGENTS__SUGGESTIONS__SUGGESTIONS_MAX_COUNT = maxCount;
   try {
     return composeProfile({ product: { id: "test", title: "Test" }, pluginIds: ids, modules: new Map([[pluginId, plugin]]), web: new Map(), executor: [] }, {
       runtime: () => runtime, ensureSession: () => {}, ensureWorkspaceAccess: () => {},
@@ -37,8 +37,8 @@ const profile = (runtime: Orchestration, maxCount?: string, ids = [pluginId]) =>
       sessionWorkspaceFor: () => { throw new Error("The plugin needs no workspace"); },
     });
   } finally {
-    if (previous === undefined) delete process.env.SUGGESTIONS_MAX_COUNT;
-    else process.env.SUGGESTIONS_MAX_COUNT = previous;
+    if (previous === undefined) delete process.env.RAGENTS__SUGGESTIONS__SUGGESTIONS_MAX_COUNT;
+    else process.env.RAGENTS__SUGGESTIONS__SUGGESTIONS_MAX_COUNT = previous;
   }
 };
 

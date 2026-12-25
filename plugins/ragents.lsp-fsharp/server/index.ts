@@ -1,9 +1,9 @@
 import { createLanguageServerPlugin } from "@ragents/host/plugin-support/language-server/plugin.js";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
-import { fsharpLanguageServer, FSHARP_SERVER_VARIABLE } from "../executor.js";
+import { fsharpLanguageServer, FSHARP_SERVER_KEY } from "../executor.js";
 
 export const fsharpConfigDescriptors = [
-  { key: FSHARP_SERVER_VARIABLE, source: "environment" },
+  { key: FSHARP_SERVER_KEY, source: "environment" },
 ] as const;
 
 export const plugin: PluginModule = {

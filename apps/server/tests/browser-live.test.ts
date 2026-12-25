@@ -437,18 +437,18 @@ test("a real browser accepts self-signed certificates on localhost, listed hosts
   });
   const port = (): number => (server.address() as { port: number }).port;
   await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
-  const previous = process.env.BROWSER_INSECURE_HOSTS;
+  const previous = process.env.RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS;
   const { browser, executor } = serverBrowser(() => directory);
   t.after(async () => {
     await browser.shutdown();
     await executor.shutdown();
-    if (previous === undefined) delete process.env.BROWSER_INSECURE_HOSTS; else process.env.BROWSER_INSECURE_HOSTS = previous;
+    if (previous === undefined) delete process.env.RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS; else process.env.RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS = previous;
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(directory, { recursive: true, force: true });
   });
   const [local, remote] = [`https://localhost:${port()}/outer`, `https://${address}:${port()}/page`];
-  const configure = (configured: string | undefined): void => { if (configured === undefined) delete process.env.BROWSER_INSECURE_HOSTS; else process.env.BROWSER_INSECURE_HOSTS = configured; };
+  const configure = (configured: string | undefined): void => { if (configured === undefined) delete process.env.RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS; else process.env.RAGENTS__BROWSER__BROWSER_INSECURE_HOSTS = configured; };
   configure(undefined);
   assert.match((await browser.navigate("default", local)).snapshot, /Secure \/outer/);
   await assert.rejects(browser.navigate("default", remote), /is not trusted.*BROWSER_INSECURE_HOSTS/s);

@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { configuredBindAddress, localHttpUrl } from "./bind-address.js";
 import { isEnvironmentReference } from "./config-definition.js";
 import { profileFileName } from "./config-file.js";
+import { launchValue } from "./configuration-variables.js";
 import { dataDirectoryFor } from "./data-directory.js";
 import { hostRoot } from "./host-version.js";
 
@@ -43,15 +44,16 @@ export const localProfile = (selection: string, root = hostRoot(), caller = call
 export const readProfileTarget = async (profile: string, profileFile: string, environment = process.env): Promise<ProfileTarget> => {
   if (!statSync(profileFile, { throwIfNoEntry: false })?.isFile()) throw new Error(`The profile file is missing: ${profileFile}`);
   const module = await import(pathToFileURL(profileFile).href) as { config: { host: { PORT?: number; BIND_ADDRESS?: unknown; DATA_DIR?: unknown } }; users?: unknown };
-  const port = Number(environment.PORT || module.config.host.PORT);
+  const port = Number(launchValue("PORT", environment) || module.config.host.PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`host.PORT of profile ${profile} is not a valid port number.`);
   const bindAddress = configuredBindAddress(module.config.host.BIND_ADDRESS, environment, module.users !== undefined);
   const configured = module.config.host.DATA_DIR;
-  if (isEnvironmentReference(configured) && environment.DATA_DIR === undefined && environment[configured.name] === undefined) {
+  const given = launchValue("DATA_DIR", environment);
+  if (isEnvironmentReference(configured) && given === undefined && environment[configured.name] === undefined) {
     throw new Error(`host.DATA_DIR of profile ${profile} refers to the unset environment variable ${configured.name}.`);
   }
   const fromFile = isEnvironmentReference(configured) ? environment[configured.name] : typeof configured === "string" ? configured : undefined;
-  const dataDirectory = dataDirectoryFor(profile, environment.DATA_DIR ?? fromFile, environment);
+  const dataDirectory = dataDirectoryFor(profile, given ?? fromFile, environment);
   return { profile, profileFile, port, bindAddress, dataDirectory, baseUrl: localHttpUrl(bindAddress, port) };
 };
 

@@ -26,10 +26,10 @@ const environment = {
   PRODUCT_PROFILE: "core",
   PRODUCT_ID: "test-mcp",
   PRODUCT_TITLE: "MCP host fixture",
-  PROCESS_SANDBOX: "off",
-  MODEL_ALIASES: undefined,
+  RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off",
+  RAGENTS__HOST__MODEL_ALIASES: undefined,
   ...modelProviderEnvironment,
-  MCP_SERVERS: undefined,
+  RAGENTS__MCP__MCP_SERVERS: undefined,
   ACCESS_TOKEN: undefined,
 };
 const previousEnvironment = new Map(Object.keys(environment).map((key) => [key, process.env[key]]));
@@ -416,7 +416,7 @@ test("a composed server offers native MCP tools, journals calls and reports a fa
     fixture: { type: "http", url: fixture.url, headers: { Authorization: "Bearer private-header-marker" } },
     unavailable: { type: "http", url: failed.url },
   };
-  process.env.MCP_SERVERS = JSON.stringify(profileServers);
+  process.env.RAGENTS__MCP__MCP_SERVERS = JSON.stringify(profileServers);
   const { RunSessionProvider } = await import("../src/provider.ts");
   const { composeProfile } = await import("../src/profile/compose.ts");
   const { registerPluginFolder } = await import("../src/plugin-support/plugins-root.ts");
@@ -453,7 +453,7 @@ test("a composed server offers native MCP tools, journals calls and reports a fa
     finally {
       faux.unregister();
       await Promise.all([fixture.close(), failed.close()]);
-      delete process.env.MCP_SERVERS;
+      delete process.env.RAGENTS__MCP__MCP_SERVERS;
     }
   });
   const contexts: Context[] = [];

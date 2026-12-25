@@ -12,16 +12,31 @@ import {
   type ProvisionedReference,
   type RAgentsConfig,
 } from "./config-definition.js";
+import {
+  HOST_LAUNCH_KEYS,
+  HOST_SECTION,
+  SECRET_KEY_PATTERN,
+  appliedSetting,
+  configurationTargets,
+  configurationVariable,
+  configurationVariablesIn,
+  environmentValue,
+  isHostLaunchKey,
+  launchValue,
+  originOf,
+  secretSetting,
+  undeclaredKey,
+} from "./configuration-variables.js";
 import { dataDirectoryFor } from "./data-directory.js";
 import { MissingEnvironmentError } from "./missing-environment.js";
 import { isPluginPath, pluginFolderFor } from "./plugin-support/plugins-root.js";
 
 // The finding about a missing environment variable belongs to loading the configuration; that is why main.ts gets it from here.
 export { missingEnvironmentOf, reportMissingEnvironment } from "./missing-environment.js";
+export { SECRET_KEY_PATTERN, applySettings, distinctSettings, launchValue, parseSetting, setLaunchValue, type ConfigurationSetting } from "./configuration-variables.js";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-export const SECRET_KEY_PATTERN = /(_PAT|_KEY|_TOKEN|_SECRET|_PASSWORD)$/;
 const ENVIRONMENT_PLACEHOLDER = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 const START_ENTRY_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
 
@@ -36,6 +51,7 @@ interface ConfigFileEntry {
 
 interface LoadedConfigFile {
   path: string;
+  references: readonly string[];
   entries: readonly ConfigFileEntry[];
   users: readonly ResolvedProfileUser[] | undefined;
   anonymousUser: AccessUser | undefined;
@@ -174,13 +190,13 @@ const dataDirectoryOf = (source: string, raw: RAgentsConfig): string => {
       `${source}: host.DATA_DIR refers to the unset environment variable ${configured.name}`);
   }
   const fromFile = isEnvironmentReference(configured) ? process.env[configured.name] : typeof configured === "string" ? configured : undefined;
-  const profile = process.env.PRODUCT_PROFILE;
+  const profile = launchValue("PRODUCT_PROFILE");
   if (!profile) throw new Error(`${source}: without PRODUCT_PROFILE there is no data folder and therefore no tool folder`);
-  return dataDirectoryFor(profile, process.env.RAGENTS_PROFILE_DATA_DIR ?? process.env.DATA_DIR ?? fromFile);
+  return dataDirectoryFor(profile, process.env.RAGENTS_PROFILE_DATA_DIR ?? launchValue("DATA_DIR") ?? fromFile);
 };
 
 const entryFor = (source: string, section: string, key: string, value: ConfigValue, dataDirectory: () => string): ConfigFileEntry => {
-  const overriddenByEnvironment = process.env[key] !== undefined;
+  const overriddenByEnvironment = environmentValue(section, key) !== undefined;
   if (isProvisionedReference(value)) {
     const file = path.join(pluginToolsDirectory(dataDirectory(), value.plugin), ...value.path.split("/"));
     return { section, key, value: file, viaReference: false, overriddenByEnvironment };
@@ -248,15 +264,6 @@ const parseEntries = (source: string, raw: RAgentsConfig): readonly ConfigFileEn
       entries.push({ ...entryFor(source, section, key, value, dataDirectory), containsReference: environmentReferences(value).length > 0 });
     }
   }
-  const byKey = new Map<string, ConfigFileEntry>();
-  for (const entry of entries) {
-    const existing = byKey.get(entry.key);
-    if (existing && existing.value !== entry.value) {
-      throw new Error(
-        `${source}: ${entry.key} appears in ${existing.section} and ${entry.section} with different values`);
-    }
-    byKey.set(entry.key, entry);
-  }
   return entries;
 };
 
@@ -272,7 +279,7 @@ export const profileFileName = (profile: string): string => `ragents.config.${pr
 
 /** The profile file lives in the repository root or wherever PRODUCT_PROFILE_FILE points; its name carries the profile. */
 export const profileFilePath = (root: string, environment: Readonly<Record<string, string | undefined>> = process.env): string | undefined => {
-  const profile = environment.PRODUCT_PROFILE;
+  const profile = launchValue("PRODUCT_PROFILE", environment);
   if (!profile) return undefined;
   if (!PROFILE_NAME.test(profile)) throw new Error(`PRODUCT_PROFILE is not a valid profile name: ${profile}`);
   const file = environment.PRODUCT_PROFILE_FILE;
@@ -307,29 +314,46 @@ const readProfileConfiguration = async (root: string): Promise<LoadedConfigFile 
   const anonymousUser = resolveAnonymousUser(source, module.anonymousUser);
   if (users && anonymousUser) throw new Error(`${source}: users and anonymousUser exclude each other`);
   const defaultStartEntry = resolveDefaultStartEntry(source, module.defaultStartEntry);
-  return { path: source, entries: parseEntries(source, raw), users, anonymousUser, defaultStartEntry };
+  return { path: source, references, entries: parseEntries(source, raw), users, anonymousUser, defaultStartEntry };
 };
 
 let loadedConfigFile: LoadedConfigFile | undefined;
 let loadCompleted = false;
+let givenVariables: Readonly<Record<string, string | undefined>> = {};
+
+const materializeEntries = (entries: readonly ConfigFileEntry[]): void => {
+  for (const key of HOST_LAUNCH_KEYS) {
+    const value = launchValue(key);
+    if (value !== undefined) process.env[key] = value;
+  }
+  for (const entry of entries.filter((candidate) => !candidate.overriddenByEnvironment)) {
+    process.env[variableOf(entry.section, entry.key)] = entry.value;
+  }
+};
+
+const variableOf = (section: string, key: string): string =>
+  section === HOST_SECTION && isHostLaunchKey(key) ? key : configurationVariable(section, key);
+
+const excludeKey = (section: string, key: string): void => excludeProcessEnvironment({
+  [key]: process.env[key],
+  [configurationVariable(section, key)]: environmentValue(section, key),
+});
 
 export const loadConfigFile = async (root = rootDir): Promise<void> => {
   if (loadCompleted) throw new Error("The configuration has already been loaded");
+  excludeProcessEnvironment(Object.fromEntries(configurationVariablesIn(process.env)
+    .filter((name) => SECRET_KEY_PATTERN.test(name)).map((name) => [name, process.env[name]])));
+  givenVariables = Object.fromEntries(configurationVariablesIn(process.env).map((name) => [name, process.env[name]]));
   loadedConfigFile = await readProfileConfiguration(root);
   loadCompleted = true;
+  const entries = loadedConfigFile?.entries ?? [];
+  materializeEntries(entries);
   if (!loadedConfigFile) return;
-  let applied = 0;
-  for (const entry of loadedConfigFile.entries) {
-    if (entry.overriddenByEnvironment) continue;
-    process.env[entry.key] = entry.value;
-    applied++;
-  }
-  excludeProcessEnvironment(Object.fromEntries(loadedConfigFile.entries.filter((entry) => entry.containsReference)
-    .map((entry) => [entry.key, process.env[entry.key]])));
+  for (const entry of entries.filter((candidate) => candidate.containsReference)) excludeKey(entry.section, entry.key);
   for (const user of loadedConfigFile.users ?? []) excludeProcessEnvironment({ password: user.password, token: user.token });
-  const overridden = loadedConfigFile.entries.length - applied;
+  const overridden = entries.filter((entry) => entry.overriddenByEnvironment).length;
   console.log(`Configuration ${loadedConfigFile.path} loaded `
-    + `(${applied} values applied, ${overridden} overridden by the environment)`);
+    + `(${entries.length - overridden} values applied, ${overridden} overridden by the command line or the environment)`);
 };
 
 export const configFilePath = (): string | null => loadedConfigFile?.path ?? null;
@@ -340,49 +364,78 @@ export const configuredAnonymousUser = (): AccessUser | undefined => loadedConfi
 
 export const configuredDefaultStartEntry = (): string | undefined => loadedConfigFile?.defaultStartEntry;
 
-export interface ConfigFileValidationContext {
-  hostKeys: readonly string[];
-  knownPluginIds: readonly string[];
-  activePluginIds: readonly string[];
-  declaredKeysFor: (pluginId: string) => readonly string[];
-  secretKeys: readonly string[];
+interface DeclaredKey {
+  readonly key: string;
+  readonly secret?: boolean;
 }
 
-export const validateConfigFileSections = (context: ConfigFileValidationContext): void => {
-  if (!loadCompleted) throw new Error("The configuration must be loaded before it is checked");
-  if (!loadedConfigFile) return;
-  const source = loadedConfigFile.path;
-  const known = new Set(context.knownPluginIds);
-  const active = new Set(context.activePluginIds);
-  const secret = new Set(context.secretKeys);
-  excludeProcessEnvironment(Object.fromEntries([...secret].map((name) => [name, process.env[name]])));
-  for (const section of new Set(loadedConfigFile.entries.map((entry) => entry.section))) {
-    if (section === "host") continue;
+export interface ConfigurationValidationContext {
+  hostDescriptors: readonly DeclaredKey[];
+  knownPluginIds: readonly string[];
+  activePluginIds: readonly string[];
+  declaredFor: (pluginId: string) => readonly DeclaredKey[];
+}
+
+const validateFile = (loaded: LoadedConfigFile, known: ReadonlySet<string>, declared: ReadonlyMap<string, readonly DeclaredKey[]>): void => {
+  const source = loaded.path;
+  for (const section of new Set(loaded.entries.map((entry) => entry.section))) {
+    if (section === HOST_SECTION) continue;
     if (!known.has(section)) {
       throw new Error(`${source}: unknown section ${section}; known are host, ${[...known].join(", ")}`);
     }
-    if (!active.has(section)) {
+    if (!declared.has(section)) {
       console.log(`Configuration: section ${section} belongs to an inactive plugin and is ignored`);
     }
   }
-  for (const entry of loadedConfigFile.entries) {
-    if (secret.has(entry.key) && !entry.viaReference) {
+  for (const entry of loaded.entries) {
+    const descriptors = declared.get(entry.section);
+    if (!descriptors) continue;
+    const keys = descriptors.map((descriptor) => descriptor.key);
+    const descriptor = descriptors.find((candidate) => candidate.key === entry.key);
+    if (descriptor?.secret && !entry.viaReference) {
       throw new Error(
         `${source}: ${entry.section}.${entry.key} is declared as a secret and must not appear in plain text `
-        + `in the configuration; set it through an environment variable or reference it as env("ENV_NAME")`);
+        + `in the configuration; set it through ${configurationVariable(entry.section, entry.key)} or reference it as env("ENV_NAME")`);
     }
-    if (entry.section === "host") {
-      if (!context.hostKeys.includes(entry.key)) {
-        throw new Error(`${source}: host.${entry.key} is not a host key; allowed are ${context.hostKeys.join(", ")}`);
-      }
-      continue;
+    if (descriptor) continue;
+    if (entry.section === HOST_SECTION) {
+      throw new Error(`${source}: host.${entry.key} is not a host key; allowed are ${keys.join(", ")}`);
     }
-    if (!active.has(entry.section)) continue;
-    const declared = context.declaredKeysFor(entry.section);
-    if (!declared.includes(entry.key)) {
-      throw new Error(
-        `${source}: ${entry.section}.${entry.key} is not declared for this plugin; `
-        + (declared.length > 0 ? `declared are ${declared.join(", ")}` : "the plugin declares no keys"));
-    }
+    throw new Error(
+      `${source}: ${entry.section}.${entry.key} is not declared for this plugin; `
+      + (keys.length > 0 ? `declared are ${keys.join(", ")}` : "the plugin declares no keys"));
   }
+};
+
+const rejectBareNames = (references: readonly string[], declared: ReadonlyMap<string, readonly DeclaredKey[]>): void => {
+  const bare = [...declared].flatMap(([section, descriptors]) => descriptors
+    .filter(({ key }) => !isHostLaunchKey(key) && !references.includes(key) && process.env[key] !== undefined)
+    .map(({ key }) => ({ key, variable: configurationVariable(section, key) })));
+  if (bare.length === 0) return;
+  const keys = [...new Set(bare.map(({ key }) => key))];
+  throw new Error("The bare name of a configuration key in the environment overrides nothing: "
+    + keys.map((key) => `instead of ${key} set ${bare.filter((entry) => entry.key === key).map(({ variable }) => variable).join(" or ")}`).join("; "));
+};
+
+export const validateConfigurationVariables = (knownPluginIds: readonly string[]): void => {
+  configurationTargets(knownPluginIds, givenVariables);
+};
+
+export const validateConfiguration = (context: ConfigurationValidationContext): void => {
+  if (!loadCompleted) throw new Error("The configuration must be loaded before it is checked");
+  const declared = new Map([[HOST_SECTION, context.hostDescriptors] as const,
+    ...context.activePluginIds.map((id) => [id, context.declaredFor(id)] as const)]);
+  for (const [section, descriptors] of declared) {
+    for (const { key } of descriptors.filter((descriptor) => descriptor.secret)) excludeKey(section, key);
+  }
+  if (loadedConfigFile) validateFile(loadedConfigFile, new Set(context.knownPluginIds), declared);
+  for (const target of configurationTargets(context.knownPluginIds, givenVariables)) {
+    const descriptors = declared.get(target.section);
+    const descriptor = descriptors?.find(({ key }) => key === target.key);
+    const setting = appliedSetting(target.variable);
+    if (!descriptors) console.log(`Configuration: ${originOf(target.variable)} belongs to an inactive plugin and is ignored`);
+    else if (!descriptor) throw undeclaredKey(target, descriptors.map(({ key }) => key));
+    else if (descriptor.secret && setting) throw secretSetting(setting);
+  }
+  rejectBareNames(loadedConfigFile?.references ?? [], declared);
 };

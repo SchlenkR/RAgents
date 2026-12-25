@@ -31,7 +31,7 @@ const usage = `Usage: ragents <command> [arguments]
   hosts [--json]                   list local RAgents hosts
   run <folder> "<task>"            start the host if needed, create a run and wait for the end
                                    (--entry <template> [--parameters <json>],
-                                   --access full, --share <user>[:read|:write], --share-all <read|write>)
+                                   --set <plugin>.<KEY>=<value>, --access full, --share <user>[:read|:write], --share-all <read|write>)
   send <run> "<text>"              follow-up message in the same run; continues a stopped run
   journal <run> [--tools]          read the history of a run
   stop <run> [--turn]              stop all run work; --turn interrupts only the primary turn
@@ -44,7 +44,9 @@ const usage = `Usage: ragents <command> [arguments]
   call --list                      list methods and their one-line descriptions
   connect <server-url>             fetch the client profile with its bundles and start the local server with it
   start <profile|path> [--no-web]  start a built-in, custom or fetched profile
-                                   (--no-web serves the API without the web interface)
+                                   (--no-web serves the API without the web interface;
+                                   --set <plugin>.<KEY>=<value> gives one profile value for
+                                   this start, also with run, connect and acp)
   provision [<profile>|--workspace] fetch the plugins' tools
   workspace-client <server-url>    register this machine as a workspace (--allow-full-access)
   plugin build <folder...>         build plugin source folders into bundles (--out, --watch)

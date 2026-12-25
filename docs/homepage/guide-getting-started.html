@@ -957,7 +957,11 @@ request.</p>
 <p>The script builds the plugins, builds the web application and help if they are missing or
 outdated, then starts the server. The interface is
 available at <code>http://localhost:4710</code>; runtime data is stored in
-<code>~/.local/share/ragents/core</code>. <code>PORT</code> and <code>DATA_DIR</code> can override these defaults.
+<code>~/.local/share/ragents/core</code>. <code>PORT</code> and <code>DATA_DIR</code> can override these defaults. Any other profile
+value can be overridden for one start through its path, in the environment with
+<code>RAGENTS__PRODUCT__CHAT_THINKING_VISIBLE=0</code> or on the command line of <code>ragents start</code> with
+<code>--set product.CHAT_THINKING_VISIBLE=0</code>; the rules are in
+<a href="../spec/profiles.md#values-from-the-environment">profiles.md</a>.
 <code>scripts/start.sh showcase</code> starts the same profile with examples on port 4713 and stores data
 in <code>~/.local/share/ragents/showcase</code>; both can run side by side. Without a user list, sign-in is
 disabled. <a href="guide-access.html">Users and permissions</a> explains how to configure access.
@@ -988,8 +992,8 @@ a restart note asking them to check unfinished work before continuing. Existing 
 keep their order. User stops, failures, timeouts, stopped runs, and deleted runs do not continue
 automatically. A stopped run waits for the next human message.
 External runtime actors stay interrupted; TypeScript actors re-evaluate from journaled state.</p>
-<p>Set <code>host.RESUME_AFTER_RESTART: false</code> in the profile, or <code>RESUME_AFTER_RESTART=false</code> in the
-environment, to disable continuation for every run. The default is <code>true</code>; environment values
+<p>Set <code>host.RESUME_AFTER_RESTART: false</code> in the profile, or <code>RAGENTS__HOST__RESUME_AFTER_RESTART=false</code>
+in the environment, to disable continuation for every run. The default is <code>true</code>; environment values
 must be exactly <code>true</code> or <code>false</code>. A run started with &quot;After restart&quot; set to &quot;Stay interrupted&quot;
 also remains interrupted. Changing either setting later does not revive a turn already
 processed by recovery.</p>

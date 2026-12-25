@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { WorkspaceOperationError, WorkspaceOperationExecutor, executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
 import {
-  BROWSER_EXECUTABLE_VARIABLE,
   BROWSER_MAX_WINDOWS,
   BROWSER_OPERATIONS,
   type BrowserCheckResult,
@@ -19,7 +18,7 @@ import { browserModule, type BrowserModuleOptions } from "../../../plugins/ragen
 import { BrowserPages, browserLocator } from "../../../packages/browser/src/pages.ts";
 import { browserExecutable, type LaunchedBrowser } from "../../../packages/browser/src/launch.ts";
 import { hostPlaywright } from "../../../plugins/ragents.browser/executor/playwright.ts";
-import { browserWording } from "../../../plugins/ragents.browser/executor/settings.ts";
+import { BROWSER_EXECUTABLE_VARIABLE, browserWording } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { stubBrowser, type StubDocument } from "./browser-stub.ts";
 
 const machine = executorMachine("/unused");

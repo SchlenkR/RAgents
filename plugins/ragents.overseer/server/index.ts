@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PluginHost } from "@ragents/engine";
+import { declaredEnvironment } from "@ragents/host/plugin-support/plugin-config.js";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { configuredUsers } from "@ragents/host/config-file.js";
 import { profileAccessCookieName } from "@ragents/host/access-service.js";
@@ -62,8 +63,9 @@ export const plugin: PluginModule = {
   create: (root) => ({
     manifest: { id: OVERSEER_PLUGIN_ID },
     register: (host) => {
-      host.config({ key: "GLOBAL_AGENT", source: "environment" });
-      const agent = process.env.GLOBAL_AGENT;
+      const env = declaredEnvironment(OVERSEER_PLUGIN_ID, [{ key: "GLOBAL_AGENT", source: "environment" }]);
+      host.config(...env.descriptors);
+      const agent = env.optional("GLOBAL_AGENT");
       const users = configuredUsers() !== undefined;
       const authentication: ApiAuthentication = users
         ? { kind: "users", cookieName: profileAccessCookieName(process.env.PRODUCT_ID, process.env.PRODUCT_PROFILE) }

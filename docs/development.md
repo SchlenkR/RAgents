@@ -418,7 +418,8 @@ real profile, `ragents.config.developer.ts` for an ad hoc profile.
 Roles, users, and passwords are in the same file; the role determines access to the
 interface and API, the users of a profile share models and plugins; runs belong to the
 user who created them.
-Set environment variables override the file defaults. A profile's data is stored
+Environment variables named `RAGENTS__<PLUGIN>__<KEY>` override the file's values; a misspelled one stops
+the start ([profiles.md](spec/profiles.md#values-from-the-environment)). A profile's data is stored
 under `~/.local/share/ragents/<profile>`; `DATA_DIR` overrides `host.DATA_DIR` and this
 default, and `RAGENTS_HOME` replaces the folder above the profiles for an application with its own
 RAgents. Without it, the data storage must be outside a Git or package project. A deliberate move
@@ -511,8 +512,8 @@ engine tests `cd packages/ragents && pnpm test`; server tests
 the shared client, UI and workflow packages, plugin web and client code and the extension). The language server live tests (real servers against `tests/fixtures/lsp`)
 run only on request: `pnpm provision --workspace` once, then
 `RAGENTS_LSP_TESTS=1 PRODUCT_PROFILE=core pnpm test`; the adapters from the plugins' contributions
-find the servers in the tools folder, `ROSLYN_LANGUAGE_SERVER` and `FSHARP_LANGUAGE_SERVER`
-override it.
+find the servers in the tools folder, `RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER` and
+`RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER` override it.
 
 Checking behavior live: send a message by `POST http://localhost:<port>/rpc` with
 `{"jsonrpc":"2.0","id":1,"method":"ragents.chat.send","params":{"runId":"<uuid>","text":"..."}}`
@@ -986,8 +987,8 @@ Installation instructions are generated into the public guide from `docs/operati
 
 The targeted real browser test starts only a short-lived local fixture and writes to
 temp: `RAGENTS_BROWSER_TESTS=1 PRODUCT_PROFILE=core pnpm --filter @ragents/host exec node
---import tsx --test tests/browser-live.test.ts`. `BROWSER_EXECUTABLE_PATH` can be set as an
-environment variable for this call. The regular server checks contain the
+--import tsx --test tests/browser-live.test.ts`. `RAGENTS__BROWSER__BROWSER_EXECUTABLE_PATH` can be
+set as an environment variable for this call. The regular server checks contain the
 browser contract and lifecycle tests; the real browser test needs the explicit flag.
 
 ### Testing a workspace on another machine

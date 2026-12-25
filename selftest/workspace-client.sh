@@ -23,7 +23,7 @@ Usage: selftest/workspace-client.sh <command>
 
 Environment: OPENROUTER_API_KEY (required), DATA_DIR, LOG_DIR, PORT, WORKSPACE_PROJECT.
 The workspace's startup fetches its language servers itself (pnpm provision --workspace);
-ROSLYN_LANGUAGE_SERVER and FSHARP_LANGUAGE_SERVER override the tool folder.
+RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER and RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER override the tool folder.
 EOF
 }
 

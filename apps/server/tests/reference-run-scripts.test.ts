@@ -28,9 +28,9 @@ import { compositionEnvironment } from "./fixtures/profile-composition/profiles.
 import { chatProduct } from "./fixtures/chat-product.ts";
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "ragents-reference-scripts-"));
-process.env.AGENTS ??= compositionEnvironment.AGENTS;
-process.env.DEFAULT_AGENT ??= compositionEnvironment.DEFAULT_AGENT;
-process.env.MODEL_PROVIDERS ??= compositionEnvironment.MODEL_PROVIDERS;
+process.env.RAGENTS__PRODUCT__AGENTS ??= compositionEnvironment.RAGENTS__PRODUCT__AGENTS;
+process.env.RAGENTS__PRODUCT__DEFAULT_AGENT ??= compositionEnvironment.RAGENTS__PRODUCT__DEFAULT_AGENT;
+process.env.RAGENTS__HOST__MODEL_PROVIDERS ??= compositionEnvironment.RAGENTS__HOST__MODEL_PROVIDERS;
 process.env.TEST_MODEL_KEY ??= compositionEnvironment.TEST_MODEL_KEY;
 process.env.PRODUCT_ID ??= "ragents";
 process.env.PRODUCT_TITLE ??= "RAgents";

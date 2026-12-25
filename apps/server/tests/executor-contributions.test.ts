@@ -133,9 +133,9 @@ test("the copied MCP executor bundle connects without packages in the workstatio
 test("Roslyn and FSAC start from their plugin's tool folder, a .dll through dotnet, a binary directly, also with Windows paths", async (t) => {
   const tools = await realpath(await mkdtemp(path.join(tmpdir(), "ragents-lsp-tools-")));
   t.after(() => rm(tools, { recursive: true, force: true }));
-  const saved = { roslyn: process.env[ROSLYN_SERVER_VARIABLE], fsharp: process.env.FSHARP_LANGUAGE_SERVER };
+  const saved = { roslyn: process.env[ROSLYN_SERVER_VARIABLE], fsharp: process.env.RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER };
   t.after(() => {
-    for (const [name, value] of [[ROSLYN_SERVER_VARIABLE, saved.roslyn], ["FSHARP_LANGUAGE_SERVER", saved.fsharp]] as const) {
+    for (const [name, value] of [[ROSLYN_SERVER_VARIABLE, saved.roslyn], ["RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER", saved.fsharp]] as const) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
@@ -143,7 +143,7 @@ test("Roslyn and FSAC start from their plugin's tool folder, a .dll through dotn
   delete process.env[ROSLYN_SERVER_VARIABLE];
   const context = workspaceProcessContext({ runId: "run-1", cwd: tools, root: tools, home: { home: tools }, logDirectory: tools, hostRoot: undefined });
   const [roslyn] = roslynExecutor(executorMachine(tools)).languageServers!;
-  await assert.rejects(roslyn!.launch(context, path.join(tools, "Sample.sln")), /neither is ROSLYN_LANGUAGE_SERVER set nor does .*Microsoft\.CodeAnalysis\.LanguageServer\.dll exist/);
+  await assert.rejects(roslyn!.launch(context, path.join(tools, "Sample.sln")), /neither is RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER set nor does .*Microsoft\.CodeAnalysis\.LanguageServer\.dll exist/);
   const provisioned = path.join(tools, ...ROSLYN_SERVER_FILE.split("/"));
   await mkdir(path.dirname(provisioned), { recursive: true });
   await writeFile(provisioned, "");
@@ -155,7 +155,7 @@ test("Roslyn and FSAC start from their plugin's tool folder, a .dll through dotn
   const windows = await roslyn!.launch(context, path.join(tools, "Sample.sln"));
   assert.equal(windows.command, "dotnet");
   assert.deepEqual(windows.args.slice(0, 2), [process.env[ROSLYN_SERVER_VARIABLE], "--stdio"]);
-  process.env.FSHARP_LANGUAGE_SERVER = "C:\\tools\\fsautocomplete\\fsautocomplete.exe";
+  process.env.RAGENTS__LSP_FSHARP__FSHARP_LANGUAGE_SERVER = "C:\\tools\\fsautocomplete\\fsautocomplete.exe";
   const [fsharp] = fsharpExecutor(executorMachine(tools)).languageServers!;
   const binary = await fsharp!.launch({ ...context, logDirectory: "C:\\temp" }, path.join(tools, "Sample.sln"));
   assert.equal(binary.command, "C:\\tools\\fsautocomplete\\fsautocomplete.exe");

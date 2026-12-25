@@ -3,7 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LanguageServerDescription, WorkspaceExecutorContribution } from "@ragents/workspace-executor";
 
-export const ROSLYN_SERVER_VARIABLE = "ROSLYN_LANGUAGE_SERVER";
+export const ROSLYN_SERVER_KEY = "ROSLYN_LANGUAGE_SERVER";
+export const ROSLYN_SERVER_VARIABLE = "RAGENTS__LSP_ROSLYN__ROSLYN_LANGUAGE_SERVER";
 export const ROSLYN_SERVER_FILE = "roslyn/Microsoft.CodeAnalysis.LanguageServer.dll";
 
 const languages = { ".cs": "csharp" } as const;

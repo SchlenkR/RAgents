@@ -5,7 +5,7 @@ export const ragentsDocumentsConfigDescriptors = [
   { key: "DOCUMENTS_DIR", source: "environment" },
 ] as const;
 
-const env = declaredEnvironment(ragentsDocumentsConfigDescriptors);
+const env = declaredEnvironment("ragents.documents", ragentsDocumentsConfigDescriptors);
 
 const externalRoot = env.optional("DOCUMENTS_DIR");
 

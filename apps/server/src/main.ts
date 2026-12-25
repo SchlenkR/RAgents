@@ -1,5 +1,5 @@
 import "./host-resolution.js";
-import { configuredAnonymousUser, configuredUsers, loadConfigFile, missingEnvironmentOf, reportMissingEnvironment } from "./config-file.js";
+import { applySettings, configuredAnonymousUser, configuredUsers, distinctSettings, launchValue, loadConfigFile, missingEnvironmentOf, parseSetting, reportMissingEnvironment, setLaunchValue, type ConfigurationSetting } from "./config-file.js";
 
 const startupFailure = (error: unknown): never => {
   const message = error instanceof Error ? error.message : String(error);
@@ -14,6 +14,7 @@ const parseArguments = (argv: readonly string[]) => {
   let noWeb = false;
   let port: number | undefined;
   let bindAddress: string | undefined;
+  const settings: ConfigurationSetting[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--stdio") { stdio = true; continue; }
@@ -31,21 +32,27 @@ const parseArguments = (argv: readonly string[]) => {
       index += 1;
       continue;
     }
-    throw new Error(`Unknown argument: ${argument} (allowed: --stdio, --no-web, --port <n>, --bind-address <address>)`);
+    if (argument === "--set") {
+      settings.push(parseSetting(argv[index + 1]));
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${argument} (allowed: --stdio, --no-web, --port <n>, --bind-address <address>, --set <plugin>.<KEY>=<value>)`);
   }
-  return { stdio, noWeb, port, bindAddress };
+  return { stdio, noWeb, port, bindAddress, settings: distinctSettings(settings, { PORT: port, BIND_ADDRESS: bindAddress }) };
 };
 
 try {
-  if (!process.env.PRODUCT_PROFILE) {
+  const arguments_ = parseArguments(process.argv.slice(2));
+  applySettings(arguments_.settings);
+  if (!launchValue("PRODUCT_PROFILE")) {
     throw new Error(
       "PRODUCT_PROFILE is not set. scripts/start.sh <profile> sets the profile; "
       + "for pnpm start, run export PRODUCT_PROFILE=<profile> first.",
     );
   }
-  const arguments_ = parseArguments(process.argv.slice(2));
-  if (arguments_.port !== undefined) process.env.PORT = String(arguments_.port);
-  if (arguments_.bindAddress !== undefined) process.env.BIND_ADDRESS = arguments_.bindAddress;
+  if (arguments_.port !== undefined) setLaunchValue("PORT", String(arguments_.port));
+  if (arguments_.bindAddress !== undefined) setLaunchValue("BIND_ADDRESS", arguments_.bindAddress);
   if (arguments_.stdio) process.env.RAGENTS_STDIO = "1";
   if (arguments_.stdio && arguments_.port === undefined) process.env.RAGENTS_NO_HTTP = "1";
   if (arguments_.noWeb) process.env.RAGENTS_NO_WEB = "1";

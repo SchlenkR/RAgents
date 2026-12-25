@@ -41,7 +41,7 @@ Object.assign(process.env, modelProviderEnvironment, {
   PRODUCT_PROFILE: "continue",
   PRODUCT_ID: "test",
   PRODUCT_TITLE: "Test",
-  PROCESS_SANDBOX: "off",
+  RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off",
 });
 delete process.env.ACCESS_TOKEN;
 const { loadConfigFile } = await import("../src/config-file.ts");

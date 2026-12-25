@@ -5,6 +5,7 @@ import { Type } from "typebox";
 import {
     AccessProjectionRegistry,
     AgentContributionRegistry,
+    ConfigContributionRegistry,
     LifecycleContributionRegistry,
     OperationContributionRegistry,
     PluginHost,
@@ -39,6 +40,17 @@ const operationContext = (
         } : {}),
     };
 };
+
+test("a configuration key belongs to its plugin; only a second declaration in the same plugin is an error", () => {
+    const config = new ConfigContributionRegistry();
+    config.register("acme.tickets", [{ key: "ACCOUNT", source: "environment", secret: true }]);
+    config.register("acme.archive", [{ key: "ACCOUNT", source: "profile" }]);
+
+    assert.deepEqual(config.publicEntries("acme.tickets"), [{ key: "ACCOUNT", source: "environment", secret: true }]);
+    assert.deepEqual(config.publicEntries("acme.archive"), [{ key: "ACCOUNT", source: "profile", secret: false }]);
+    assert.deepEqual(config.secretEntries(), [{ owner: "acme.tickets", key: "ACCOUNT" }]);
+    assert.throws(() => config.register("acme.archive", [{ key: "ACCOUNT", source: "profile" }]), /ACCOUNT is declared more than once in acme\.archive/);
+});
 
 test("operations are globally unique and validate input", async () => {
     const operations = new OperationContributionRegistry();

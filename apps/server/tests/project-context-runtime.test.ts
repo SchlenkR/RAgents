@@ -18,16 +18,16 @@ test("project context in a composed server", { timeout: 60_000 }, async (t) => {
   const memoryFor = (folder: string) => join(user, "projects", projectSlug(folder), "memory");
   const environment = {
     ...modelProviderEnvironment, DATA_DIR: join(temp, "data"), PRODUCT_PROFILE: "core",
-    PRODUCT_ID: "test-context", PRODUCT_TITLE: "Project context", PROCESS_SANDBOX: "off",
-    PROJECT_CONTEXT_USER_DIRECTORY: user, PROJECT_CONTEXT_MEMORY_WRITE: "0",
+    PRODUCT_ID: "test-context", PRODUCT_TITLE: "Project context", RAGENTS__WORKSPACE__PROCESS_SANDBOX: "off",
+    RAGENTS__PROJECT_CONTEXT__PROJECT_CONTEXT_USER_DIRECTORY: user, RAGENTS__PROJECT_CONTEXT__PROJECT_CONTEXT_MEMORY_WRITE: "0",
   };
   const saved = { ...process.env };
   Object.assign(process.env, environment);
-  delete process.env.MODEL_ALIASES;
+  delete process.env.RAGENTS__HOST__MODEL_ALIASES;
   const faux = registerFauxProvider({ models: [{ id: "example", reasoning: false }], tokensPerSecond: 100000 });
   t.after(async () => {
     faux.unregister();
-    for (const key of [...Object.keys(environment), "MODEL_ALIASES"]) {
+    for (const key of [...Object.keys(environment), "RAGENTS__HOST__MODEL_ALIASES"]) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }

@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
 import * as playwright from "playwright-core";
 import { insecureHostsOf } from "../../packages/browser/src/certificates.ts";
-import { BROWSER_EXECUTABLE_VARIABLE, BROWSER_OPERATIONS, type BrowserStep } from "../../packages/browser/src/contract.ts";
+import { BROWSER_OPERATIONS, type BrowserStep } from "../../packages/browser/src/contract.ts";
 import { browserExecutable, startChromium } from "../../packages/browser/src/launch.ts";
 import { browserOperations } from "../../packages/browser/src/operations.ts";
 import { BrowserPages } from "../../packages/browser/src/pages.ts";
@@ -21,9 +21,14 @@ const wording: BrowserWording = {
   operate: "act",
   shownOperate: "act with --caption",
   close: "close",
-  executable: `browser-control install fetches Chromium; ${BROWSER_EXECUTABLE_VARIABLE} in the environment names an existing Chrome.`,
+  executableVariable: "BROWSER_EXECUTABLE_PATH",
+  executable: "browser-control install fetches Chromium; BROWSER_EXECUTABLE_PATH in the environment names an existing Chrome.",
+  sandboxVariable: "BROWSER_CHROMIUM_SANDBOX",
+  sandboxName: "BROWSER_CHROMIUM_SANDBOX",
   sandboxValues: "\"1\" or \"0\"",
   sandboxSetting: "it is \"0\" in the environment then.",
+  insecureHostsVariable: "BROWSER_INSECURE_HOSTS",
+  insecureHostsName: "BROWSER_INSECURE_HOSTS",
   insecureHostsSetting: "it comes as JSON from the environment.",
   insecureHostsPlace: "in the environment of browser-control open",
 };

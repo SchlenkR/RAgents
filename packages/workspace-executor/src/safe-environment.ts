@@ -48,8 +48,10 @@ export const excludeProcessEnvironment = (source: NodeJS.ProcessEnv): void => {
   }
 };
 
+const isPrivateName = (name: string): boolean => privateNames.has(name) || /^RAGENTS__/i.test(name);
+
 export const withoutPrivateEnvironment = (source: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(
-  Object.entries(source).filter(([name, value]) => !privateNames.has(name) && (value === undefined || !privateValues.has(value))));
+  Object.entries(source).filter(([name, value]) => !isPrivateName(name) && (value === undefined || !privateValues.has(value))));
 
 export const safeProcessEnvironment = (source: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
   const environment: NodeJS.ProcessEnv = {};

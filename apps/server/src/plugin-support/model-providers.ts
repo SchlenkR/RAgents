@@ -4,6 +4,7 @@ import { excludeProcessEnvironment } from "@ragents/workspace-executor/src/safe-
 import { isEnvironmentReference } from "../config-definition.js";
 import { MissingEnvironmentError } from "../missing-environment.js";
 import type { ModelUpstream } from "./model-upstreams.js";
+import { HOST_SECTION } from "../configuration-variables.js";
 import { declaredEnvironment } from "./plugin-config.js";
 import { RELAY_PROVIDER } from "./product-relay.js";
 
@@ -191,7 +192,7 @@ export const parseModelProviders = (entries: unknown, environment: Readonly<Reco
   return providers;
 };
 
-const env = declaredEnvironment(modelProviderEnvDescriptors);
+const env = declaredEnvironment(HOST_SECTION, modelProviderEnvDescriptors);
 
 /** The profile's providers; the environment holds MODEL_PROVIDERS as JSON of the list from the profile file, each key as its env reference. */
 export const configuredModelProviders = (): readonly ModelUpstream[] => {
