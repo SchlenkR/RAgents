@@ -16,7 +16,8 @@ Builds every platform through GitHub Actions, then publishes all channels locall
 The checkout must be committed and pushed. This command never commits or pushes files.
 --dry-run reads the public versions and prints the plan without changing files or starting CI.
 --version resumes that exact release; otherwise one version above all channels is selected.
-Publishing uses local npm_key, AZURE_DEVOPS_VSCE_RAGENTS_PAT and gh auth login.
+npm asks for a sign-in and a confirmation in the browser, so publishing needs a terminal.
+The other channels use the local AZURE_DEVOPS_VSCE_RAGENTS_PAT and gh auth login.
 GitHub Actions only builds and checks artifacts; it needs no publishing secrets.`;
 
 export interface ReleaseOptions {

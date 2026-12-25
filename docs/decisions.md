@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-25: npm releases are confirmed in the browser instead of with a token
+
+Chapter `development.md` (Releasing all channels).
+
+The release token listed its packages one by one, so each new package broke the release until someone
+issued another token. npm also ends direct publishing with tokens that skip the second factor in early
+2027. `pnpm release` now signs in through the browser for each release and keeps the session only until
+the packages are out. Trusted publishing from GitHub Actions needs no person at all, but it would move
+the publishing step out of the local command and needs a setup for every package; it stays possible.
+
 ## 2026-12-25: An application can carry a host that stays out of sight
 
 Chapter `spec/profiles.md` (server start, host discovery, data path).

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { oneLine, publishedVersions as npmVersions, redacting, runNpm, type NpmRunner } from "../package/publish-package.ts";
+import { oneLine, publishedVersions as npmVersions, runNpm, runNpmInTerminal, type NpmRunner } from "../package/publish-package.ts";
 import { compareVersions } from "../publish-version.ts";
 import { EXTENSION_ID, PUBLISHER, publishedVersions, publishVsix, runVsce, verifyToken } from "../vscode/publish-extension.ts";
 import { assembleManifest, manifestName, validateManifest, verifyArtifacts } from "./release-manifest.mjs";
@@ -61,19 +61,33 @@ const optionalGh = <T>(args: readonly string[]): T | undefined => {
   throw new Error(`gh ${args[0]} failed: ${result.stderr.trim()}`);
 };
 
-export const localPublishCredentials = (environment: NodeJS.ProcessEnv = process.env): { token: string; vsceToken: string } => {
-  const token = environment.npm_key;
-  const vsceToken = environment.AZURE_DEVOPS_VSCE_RAGENTS_PAT;
-  if (!token || !vsceToken) throw new Error("Publishing requires the local npm_key and AZURE_DEVOPS_VSCE_RAGENTS_PAT environment variables");
-  return { token, vsceToken };
+export const marketplaceToken = (environment: NodeJS.ProcessEnv = process.env): string => {
+  const token = environment.AZURE_DEVOPS_VSCE_RAGENTS_PAT;
+  if (!token) throw new Error("Publishing requires the local AZURE_DEVOPS_VSCE_RAGENTS_PAT environment variable");
+  return token;
 };
 
 export const verifyPublishAccess = (): void => {
-  const { token, vsceToken } = localPublishCredentials();
-  const identity = runNpm(["whoami"], { cwd: process.cwd(), token });
-  if (identity.status !== 0) throw new Error(`npm authentication failed: ${redacting(token)(oneLine(identity.stderr))}`);
-  verifyToken(PUBLISHER, vsceToken, runVsce);
+  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Publishing needs a terminal: npm asks for a confirmation in the browser.");
+  verifyToken(PUBLISHER, marketplaceToken(), runVsce);
   run("gh", ["auth", "status"]);
+};
+
+/** One npm session for all packages; its token exists only in a private temporary file. */
+export const publishNpmPackages = (pending: readonly NpmArtifact[], directory: string, version: string, npm = runNpmInTerminal): void => {
+  if (pending.length === 0) return;
+  const session = mkdtempSync(path.join(tmpdir(), "ragents-npm-session-"));
+  const options = { cwd: directory, userconfig: path.join(session, "npmrc") };
+  try {
+    console.log(`== Sign in to npm in the browser, then confirm ${pending.length} package${pending.length === 1 ? "" : "s"}.`);
+    if (npm(["login"], options) !== 0) throw new Error(`npm sign-in failed. Rerun this release to resume version ${version}.`);
+    for (const artifact of pending) {
+      if (npm(["publish", path.join(directory, artifact.filename), "--access", "public"], options) !== 0)
+        throw new Error(`npm publish failed for ${artifact.name}. Rerun this release to resume version ${version}.`);
+    }
+  } finally {
+    rmSync(session, { recursive: true, force: true });
+  }
 };
 
 export const preparedReleaseSource = (version: string): string | undefined => {
@@ -87,7 +101,6 @@ export const preparedReleaseSource = (version: string): string | undefined => {
 export const publishArtifacts = (directory: string | undefined, version: string, source: string): void => {
   if (process.env.GITHUB_ACTIONS === "true") throw new Error("Publishing runs locally. GitHub Actions only builds release artifacts.");
   verifyPublishAccess();
-  const { token, vsceToken } = localPublishCredentials();
   const tag = `v${version}`;
   const tagged = optionalGh<{ sha: string }>(["api", `repos/{owner}/{repo}/commits/${tag}`]);
   if (tagged && tagged.sha !== source) throw new Error(`${tag} points to another source commit`);
@@ -118,12 +131,8 @@ export const publishArtifacts = (directory: string | undefined, version: string,
       run("gh", ["release", "upload", tag, ...Object.keys(manifest.files).map((file) => path.join(saved, file)), "--clobber"]);
       run("gh", ["release", "upload", tag, path.join(saved, manifestName)]);
     }
-    for (const artifact of pending) {
-      const result = runNpm(["publish", path.join(saved, artifact.filename), "--access", "public"], { cwd: saved, token });
-      console.log(redacting(token)(`${result.stdout}${result.stderr}`));
-      if (result.status !== 0) throw new Error(`npm publish failed for ${artifact.name}. Rerun this release to resume version ${version}.`);
-    }
-    publishVsix({ version, vsix: manifest.vsix.map((file) => path.join(saved, file)), token: vsceToken, vsce: runVsce, log: console.log, skipDuplicate: true });
+    publishNpmPackages(pending, saved, version);
+    publishVsix({ version, vsix: manifest.vsix.map((file) => path.join(saved, file)), token: marketplaceToken(), vsce: runVsce, log: console.log, skipDuplicate: true });
     run("gh", ["release", "edit", tag, "--draft=false", "--latest"]);
     console.log(`== All channels released: ${version}`);
   } finally {

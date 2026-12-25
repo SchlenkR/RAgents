@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { HEADLESS_PACKAGE_NAME, PACKAGE_NAME } from "../package/build-package.ts";
-import { localPublishCredentials, needsNpmPublish, pendingNpmPackages } from "./release-artifacts.ts";
+import { marketplaceToken, needsNpmPublish, pendingNpmPackages, publishNpmPackages } from "./release-artifacts.ts";
 import { chooseVersion, completeRelease, main, npmReleaseVersions, parseArguments } from "./publish-release.ts";
 
 test("one release version is above every published channel, while retries keep their explicit version", () => {
@@ -73,9 +74,30 @@ test("publication orders pending tools before the headless and full hosts on fre
   }
 });
 
-test("publishing keeps the existing local credentials and does not require a GH_TOKEN variable", () => {
-  assert.deepEqual(localPublishCredentials({ npm_key: "npm_test", AZURE_DEVOPS_VSCE_RAGENTS_PAT: "vsce_test" }), { token: "npm_test", vsceToken: "vsce_test" });
-  assert.throws(() => localPublishCredentials({ NPM_TOKEN: "npm_test", VSCE_PAT: "vsce_test" }), /local npm_key/);
+test("the Marketplace keeps its local token", () => {
+  assert.equal(marketplaceToken({ AZURE_DEVOPS_VSCE_RAGENTS_PAT: "vsce_test" }), "vsce_test");
+  assert.throws(() => marketplaceToken({ VSCE_PAT: "vsce_test" }), /AZURE_DEVOPS_VSCE_RAGENTS_PAT/);
+});
+
+test("npm packages share one browser session that leaves no file behind", () => {
+  const artifacts = ["first", "second"].map((name) => ({ name, version: "1.2.3", filename: `${name}.tgz`, integrity: "sha512-YWJj" }));
+  for (const failing of [undefined, "login", "publish"]) {
+    const calls: string[] = [];
+    const sessions = new Set<string>();
+    const publish = () => publishNpmPackages(artifacts, "/release", "1.2.3", ([command, file], { userconfig }) => {
+      calls.push([command, file].filter(Boolean).join(" "));
+      sessions.add(userconfig);
+      assert.equal(existsSync(path.dirname(userconfig)), true);
+      return command === failing ? 1 : 0;
+    });
+    if (failing) assert.throws(publish, /Rerun this release to resume version 1\.2\.3/);
+    else publish();
+    const expected = ["login", `publish ${path.join("/release", "first.tgz")}`, `publish ${path.join("/release", "second.tgz")}`];
+    assert.deepEqual(calls, expected.slice(0, failing === "login" ? 1 : failing === "publish" ? 2 : 3));
+    assert.equal(sessions.size, 1);
+    assert.equal(existsSync(path.dirname([...sessions][0]!)), false);
+  }
+  publishNpmPackages([], "/release", "1.2.3", () => assert.fail("Nothing to publish needs no sign-in"));
 });
 
 test("a fresh release verifies access, waits for its build, then publishes locally and removes temporary files", async () => {

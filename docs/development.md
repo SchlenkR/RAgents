@@ -918,10 +918,13 @@ pnpm release                    # build every target, then publish every channel
 pnpm release --version 0.1.21   # resume saved artifacts, or build this exact version
 ```
 
-Publishing uses the existing local credentials: `npm_key` for npm,
-`AZURE_DEVOPS_VSCE_RAGENTS_PAT` for the Marketplace, and the GitHub CLI login for releases.
-No repository secrets are needed. Credentials go only to their publishing child processes;
-they are not sent to the native build workflow.
+npm needs no stored token. After the builds, the command opens one npm session in the browser and
+publishes all packages with it; npm asks there for a sign-in and a confirmation with the second
+factor. On the confirmation page, choose not to be asked again for five minutes if npm offers it.
+Without that choice, npm asks once per package. The command therefore needs a terminal. The session
+lives in a private temporary file that is removed at the end, also after a failure.
+The Marketplace uses `AZURE_DEVOPS_VSCE_RAGENTS_PAT` and GitHub the login of its CLI.
+No repository secrets are needed, and no credentials are sent to the native build workflow.
 
 A new release requires a clean checkout whose source commit is already on GitHub, so all native
 builders use the same source. The command never commits or pushes. It selects one stable X.Y.Z
