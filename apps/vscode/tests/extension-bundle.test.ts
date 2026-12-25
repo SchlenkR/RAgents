@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { DomainError } from "@ragents/engine";
 import type { RunSharing } from "../../../packages/ragents/src/domain/model";
+import type { HostStartProgress } from "../../../packages/ragents/src/runtime/host-progress";
 import type { RunSharingResult } from "../../server/src/api/contracts";
 import { session, SESSION_TOKEN, startStubServer, stubProfile, waitFor } from "./fixtures";
 import { hostEnvironmentSecretKey, workstationSecretKey } from "../src/settings";
@@ -873,7 +874,7 @@ const check = async () => {
   let api = await extension.activate(context);
   for (const session of api.sessions()) session.onChange(() => {
     const entry = session.snapshot();
-    if (entry.status.kind === "starting") progress.push(entry.status.detail);
+    if (entry.status.kind === "starting") progress.push(entry.status.progress);
   });
   const settled = () => api.sessions().every((session) => ["registered", "failed"].includes(session.workspaceClient?.status.kind));
   await waitFor(settled);
@@ -968,7 +969,7 @@ const workstationHosts = async (t: TestContext, directory: string, versions: rea
       return JSON.parse(result.stdout) as {
         first: Array<{ state: { kind: string }; problem?: string; versionNotice?: { text: string } }>;
         final: Array<{ state: { kind: string }; problem?: string }>;
-        progress: string[];
+        progress: (HostStartProgress | null)[];
         workspaces: Array<{ kind: string; message?: string }>;
       };
     },
@@ -1057,8 +1058,13 @@ test("a fresh machine without node and npm starts a local profile and registers 
     { RAGENTS_TEST_HOST_URL: local.url, RAGENTS_TEST_HOST_TOKEN: SESSION_TOKEN });
   assert.deepEqual(result.workspaces, [{ kind: "registered" }, { kind: "registered" }]);
   assert.deepEqual(result.final.map((entry) => entry.state.kind), ["connected", "connected"]);
-  assert.ok(result.progress.includes(`Fetching host ${packaged} ...`) && result.progress.includes("Fetching host 0.1.8 ..."), result.progress.join("\n"));
-  assert.ok(result.progress.includes("Provisioning workstation tools ..."));
+  const reported = result.progress.filter((progress) => progress !== null);
+  for (const version of [packaged, "0.1.8"]) {
+    assert.ok(reported.some((progress) => progress.kind === "fetching" && progress.version === version && progress.downloadedBytes === progress.totalBytes),
+      `the download of ${version} is reported to its end`);
+    assert.ok(reported.some((progress) => progress.kind === "unpacking" && progress.version === version));
+  }
+  assert.ok(reported.some((progress) => progress.kind === "step" && progress.detail === "Provisioning workstation tools ..."));
   assert.deepEqual([...host.served.downloads()].sort(), [packaged, "0.1.8"].map((version) => `v${version}/ragents-${version}-${machineTarget}.tar.gz`).sort(),
     "each version is downloaded once and reused after the restart");
   const release = (version: string) => path.join(host.storage, "standalone", version);
@@ -1126,7 +1132,9 @@ test("a tampered or mismatched release shows its cause on the Servers entry, lea
   const tampered = await host.run({ connections });
   assert.equal(tampered.workspaces[0]?.kind, "failed");
   assert.match(tampered.first[0]!.problem!, /Workspace not registered:.*Host 0\.1\.8 is unavailable: ragents-0\.1\.8-\S+ does not match the SHA-256 of its release manifest; nothing was unpacked/s);
-  assert.ok(tampered.progress.includes("Fetching host 0.1.8 ..."));
+  const reported = tampered.progress.filter((progress) => progress !== null);
+  assert.ok(reported.some((progress) => progress.kind === "fetching" && progress.version === "0.1.8"));
+  assert.ok(reported.every((progress) => progress.kind !== "unpacking"), "a rejected archive is never reported as unpacking");
   assert.equal(existsSync(path.join(host.storage, "standalone", "0.1.8")), false);
   await stubRelease(host.releases, "0.1.8", "0.0.1");
   const mismatched = await host.run({ connections });
@@ -1191,7 +1199,7 @@ const check = async () => {
   const registering = api.session("open").updateFolders([folder]);
   await waitFor(() => {
     const status = api.session("open").workspaceClient.status;
-    return status.kind === "preparing" && status.detail.startsWith("Fetching host");
+    return status.kind === "preparing" && (status.progress.kind === "fetching" || status.progress.detail?.startsWith("Fetching host"));
   });
   posted.length = 0;
   const started = api.newRun("open");

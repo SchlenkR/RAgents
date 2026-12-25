@@ -236,8 +236,9 @@ test("a new run gets the workspace only once it is registered and otherwise the 
   const empty = new ConnectionSession(serverConnection("A", server.url), harness({ A: server.url }, {}, { folders: [] }).services);
   const network = new ConnectionSession(serverConnection("B", remote), harness({ B: remote }).services);
   const failing = new ConnectionSession(serverConnection("C", refusing.url), harness({ C: refusing.url }).services);
+  const preparationProgress = { kind: "step", detail: "Fetching host 0.1.8 ..." } as const;
   const preparing = new ConnectionSession(serverConnection("D", server.url), harness({ D: server.url }, {}, {
-    options: { prepareHost: (report) => { report("Fetching host ..."); return preparation.promise; } },
+    options: { prepareHost: (report) => { report(preparationProgress); return preparation.promise; } },
   }).services);
   try {
     await assert.rejects(empty.registeredWorkspaceClient(wait), /The server A is not connected/);
@@ -252,6 +253,7 @@ test("a new run gets the workspace only once it is registered and otherwise the 
 
     const connecting = preparing.connect();
     await waitFor(() => preparing.workspaceClient?.status.kind === "preparing");
+    assert.deepEqual(preparing.snapshot().status, { kind: "starting", progress: preparationProgress });
     assert.equal(await preparing.registeredWorkstation(), undefined);
     const workspaceClient = await preparing.registeredWorkspaceClient(wait);
     assert.deepEqual(waits, ["preparing"], "a registration in progress is awaited");
@@ -287,6 +289,35 @@ test("a dead server reports as unreachable without losing the session", async ()
     assert.equal(session.snapshot().url, "http://127.0.0.1:1");
   } finally {
     await session.disconnect();
+  }
+});
+
+test("a launch shows its current progress at the server", async () => {
+  const server = await startStubServer();
+  const { services } = harness({ demo: server.url });
+  const gate = Promise.withResolvers<void>();
+  const progress = { kind: "fetching", version: "0.1.131", downloadedBytes: 46 * 1024 * 1024, totalBytes: 118 * 1024 * 1024 } as const;
+  const session = new ConnectionSession(profileConnection("demo"), {
+    ...services,
+    launch: async (_connection, report) => {
+      report({ kind: "step", detail: "Checking for another window ..." });
+      report(progress);
+      await gate.promise;
+      return { url: server.url, token: undefined, host: undefined };
+    },
+  });
+  try {
+    const connecting = session.connect();
+    await waitFor(() => {
+      const { status } = session.snapshot();
+      return status.kind === "starting" && status.progress !== undefined;
+    });
+    assert.deepEqual(session.snapshot().status, { kind: "starting", progress });
+    gate.resolve();
+    await connecting;
+  } finally {
+    gate.resolve();
+    await closeAll([session], [server]);
   }
 });
 

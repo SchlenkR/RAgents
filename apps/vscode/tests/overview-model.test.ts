@@ -110,8 +110,8 @@ test("the target line knows the local profile, the host of the server, and the s
 
 test("every state of a session becomes a state of the card, the sign-in names its kind", () => {
   const of = (status: SessionStatus) => connectionView(snapshot({ status })).state;
-  assert.deepEqual(of({ kind: "starting", detail: "Starting host ..." }), { kind: "starting", detail: "Starting host ..." });
-  assert.deepEqual(of({ kind: "starting", detail: undefined }), { kind: "starting" });
+  assert.deepEqual(of({ kind: "starting", progress: { kind: "step", detail: "Starting host ..." } }), { kind: "starting", progress: { kind: "step", detail: "Starting host ..." } });
+  assert.deepEqual(of({ kind: "starting", progress: undefined }), { kind: "starting" });
   assert.deepEqual(of({ kind: "failed", message: "no checkout" }), { kind: "failed", message: "no checkout" });
   assert.deepEqual(of({ kind: "login-required", tokenGate: true }), { kind: "login-required", mode: "token" });
   assert.deepEqual(of({ kind: "login-required", tokenGate: false }), { kind: "login-required", mode: "password" });

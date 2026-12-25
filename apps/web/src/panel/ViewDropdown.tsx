@@ -7,7 +7,7 @@ import { dropdownItemStyle, dropdownSeparatorStyle } from "@ragents/ui/ui/dropdo
 import { menuItemStyle } from "@ragents/ui/ui/interaction.ts";
 import { connectionStateWord } from "@ragents/ui/ui/state-vocabulary.ts";
 import { RowActions } from "./ConnectionsPage";
-import { busyState, connectionState, routeLabel, stateDetail } from "./connection-state";
+import { busyState, busyStep, connectionState, routeLabel, stateDetail } from "./connection-state";
 import type { ConnectionView, PanelAction, PanelDropdown } from "./contract";
 import { LoginDialog } from "./PanelDialogs";
 
@@ -114,7 +114,7 @@ function ServerLine({ connection, current, onChoose, ref }: {
 
 function ServerState({ connection, send, onLogin }: { connection: ConnectionView; send: (action: PanelAction) => void; onLogin: (name: string) => void }) {
   const busy = busyState(connection);
-  const detail = stateDetail(connection) ?? connection.problem ?? (connection.state.kind === "starting" ? connection.state.detail : undefined);
+  const detail = stateDetail(connection) ?? connection.problem ?? busyStep(connection);
   return <div className="flex flex-wrap items-center gap-2 px-2 py-1 text-muted-foreground">
     <span className="inline-block first-letter:uppercase" role="status">{detail ?? connectionStateWord(connectionState(connection))}</span>
     {connection.kind === "profile" && connection.state.kind === "stopped"

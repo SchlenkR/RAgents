@@ -9,12 +9,14 @@ import { readPackageVersion } from "../../apps/server/src/host-version.ts";
 import { MissingEnvironmentError, parseMissingEnvironmentNotice, type MissingEnvironment } from "../../apps/server/src/missing-environment.ts";
 import { unpackArchive } from "../../apps/server/src/plugin-support/provision.ts";
 import { DomainError } from "../../packages/ragents/src/runtime/domain-error.ts";
+import type { HostPackageProgress, HostPackageProgressListener } from "../../packages/ragents/src/runtime/host-progress.ts";
 import type { HostPackageDownload } from "../../apps/server/src/api/contracts.ts";
 import { packageManagerInvocation } from "./package-manager.ts";
 
 const KEPT_LINES = 30;
 const DRAIN_TIMEOUT_MS = 1_000;
 const IDLE_TIMEOUT_MS = 60_000;
+const PROGRESS_INTERVAL_MS = 250;
 const MOVE_ATTEMPTS = 40;
 const MOVE_RETRY_MS = 250;
 
@@ -128,25 +130,49 @@ export const installHostPackage = async (folder: string, tarball: string, enviro
   return root;
 };
 
+/** A running fetch that every caller of the same host shares, with what it reported last for callers that join later. */
+interface HostFetch {
+  readonly promise: Promise<string>;
+  readonly listeners: Set<HostPackageProgressListener>;
+  latest?: HostPackageProgress;
+}
+
+const fetchingHosts = new Map<string, HostFetch>();
+
+const startHostFetch = (folder: string, fetchHost: (report: HostPackageProgressListener) => Promise<string>): HostFetch => {
+  const listeners = new Set<HostPackageProgressListener>();
+  const fetching: HostFetch = {
+    listeners,
+    promise: Promise.resolve().then(() => fetchHost((progress) => {
+      fetching.latest = progress;
+      for (const listener of listeners) listener(progress);
+    })).finally(() => fetchingHosts.delete(folder)),
+  };
+  fetchingHosts.set(folder, fetching);
+  return fetching;
+};
+
 /** The host of a version, fetched once into the storage: a released version from its standalone archive, a local build from the server's package. */
 export const ensureHostPackage = async (
   storage: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source?: HostPackageSource, target?: string,
+  progress?: HostPackageProgressListener,
 ): Promise<string> => {
   if (!/^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(version)) throw new Error(`The host version ${version} is not an exact version`);
   const released = /^\d+\.\d+\.\d+$/.test(version);
   const folder = released ? releaseHostFolder(storage, version) : hostPackageFolder(storage, version, source?.download?.headless);
-  const pending = fetchingHosts.get(folder);
-  if (pending) return pending;
-  const fetching = released ? fetchReleaseHost(folder, version, environment, log, target) : fetchServerHost(folder, version, environment, log, source);
-  fetchingHosts.set(folder, fetching);
+  const fetching = fetchingHosts.get(folder) ?? startHostFetch(folder, (report) => released
+    ? fetchReleaseHost(folder, version, environment, log, target, report)
+    : fetchServerHost(folder, version, environment, log, source, report));
+  if (!progress) return fetching.promise;
+  const listener: HostPackageProgressListener = (value) => progress(value);
+  fetching.listeners.add(listener);
+  if (fetching.latest) listener(fetching.latest);
   try {
-    return await fetching;
+    return await fetching.promise;
   } finally {
-    fetchingHosts.delete(folder);
+    fetching.listeners.delete(listener);
   }
 };
-
-const fetchingHosts = new Map<string, Promise<string>>();
 
 export const verifyHostIntegrity = (content: Uint8Array, integrity: string): void => {
   if (!/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity)) throw new Error("The server's host package integrity is not a SHA-512 integrity");
@@ -176,18 +202,46 @@ const releasesUrl = (environment: NodeJS.ProcessEnv): string => {
   return configured.replace(/\/+$/, "");
 };
 
+/** The size of the body as it arrives; a compressed transfer names the size before decompression, which does not fit the received bytes. */
+const bodySize = (response: Response): number | undefined => {
+  const length = Number(response.headers.get("content-length"));
+  return Number.isSafeInteger(length) && length > 0 && !response.headers.get("content-encoding") ? length : undefined;
+};
+
+type ReceivedBytes = (downloadedBytes: number, totalBytes: number | undefined) => void;
+
+/** Hands on every chunk and reports the received bytes at the start, at most every PROGRESS_INTERVAL_MS, and at the end. */
+const receiveBody = async (response: Response, receive: (chunk: Uint8Array) => unknown, received?: ReceivedBytes): Promise<void> => {
+  if (!response.body) throw new Error("The response has no body");
+  const totalBytes = bodySize(response);
+  const reader = response.body.getReader();
+  let downloadedBytes = 0;
+  let reportedAt = Date.now();
+  received?.(downloadedBytes, totalBytes);
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    await receive(read.value);
+    downloadedBytes += read.value.byteLength;
+    if (Date.now() - reportedAt < PROGRESS_INTERVAL_MS) continue;
+    reportedAt = Date.now();
+    received?.(downloadedBytes, totalBytes);
+  }
+  received?.(downloadedBytes, totalBytes);
+};
+
+const fetchingReport = (version: string, report: HostPackageProgressListener): ReceivedBytes => (downloadedBytes, totalBytes) =>
+  report({ kind: "fetching", version, downloadedBytes, ...(totalBytes === undefined ? {} : { totalBytes }) });
+
 /** Streams a release file; a transfer that delivers nothing for a minute is aborted instead of waiting forever. */
-const download = async (url: string, receive: (chunk: Uint8Array) => unknown): Promise<void> => {
+const download = async (url: string, receive: (chunk: Uint8Array) => unknown, received?: ReceivedBytes): Promise<void> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error(`no data for ${IDLE_TIMEOUT_MS / 1000} seconds`)), IDLE_TIMEOUT_MS);
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
-    const reader = response.body.getReader();
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await receiveBody(response, (chunk) => {
       timer.refresh();
-      await receive(read.value);
-    }
+      return receive(chunk);
+    }, received);
   } catch (cause) {
     throw new Error(`${url} could not be downloaded: ${describeFailure(cause)}`);
   } finally {
@@ -214,14 +268,14 @@ const releaseChecksum = async (url: string, version: string, file: string): Prom
   return checksum;
 };
 
-const downloadVerified = async (url: string, file: string, checksum: string): Promise<void> => {
+const downloadVerified = async (url: string, file: string, checksum: string, received: ReceivedBytes): Promise<void> => {
   const hash = createHash("sha256");
   const handle = await open(file, "wx");
   try {
     await download(url, async (chunk) => {
       hash.update(chunk);
       await handle.appendFile(chunk);
-    });
+    }, received);
   } finally {
     await handle.close();
   }
@@ -264,7 +318,8 @@ const placeStaged = async (folder: string, placed: () => boolean, prepare: (stag
 };
 
 /** A released version comes from its standalone archive, verified against the release manifest before anything is unpacked. */
-const fetchReleaseHost = async (folder: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, given: string | undefined): Promise<string> => {
+const fetchReleaseHost = async (folder: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, given: string | undefined,
+  report: HostPackageProgressListener): Promise<string> => {
   const root = path.join(folder, "app");
   if (isHostRoot(root)) return matchingHostVersion(root, version);
   try {
@@ -274,7 +329,8 @@ const fetchReleaseHost = async (folder: string, version: string, environment: No
     const checksum = await releaseChecksum(`${base}/release-manifest.json`, version, file);
     await placeStaged(folder, () => isHostRoot(root), async (staging) => {
       log(`== Downloading host ${version} from ${base}/${file}`);
-      await downloadVerified(`${base}/${file}`, path.join(path.dirname(staging), file), checksum);
+      await downloadVerified(`${base}/${file}`, path.join(path.dirname(staging), file), checksum, fetchingReport(version, report));
+      report({ kind: "unpacking", version });
       log(`== Unpacking ${file} into ${folder}`);
       await unpackRelease(path.join(path.dirname(staging), file), file, staging);
       const app = path.join(staging, "app");
@@ -290,7 +346,8 @@ const fetchReleaseHost = async (folder: string, version: string, environment: No
 };
 
 /** A local build has no release: its server offers the retained npm package, which only npm can install. */
-const fetchServerHost = async (folder: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source: HostPackageSource | undefined): Promise<string> => {
+const fetchServerHost = async (folder: string, version: string, environment: NodeJS.ProcessEnv, log: (line: string) => void, source: HostPackageSource | undefined,
+  report: HostPackageProgressListener): Promise<string> => {
   const headless = source?.download?.headless === true;
   const installed = installedHostRoot(folder, headless);
   if (isHostRoot(installed)) return matchingHostVersion(installed, version);
@@ -304,12 +361,15 @@ const fetchServerHost = async (folder: string, version: string, environment: Nod
       log(`== Downloading host ${version}, a local build, from the server`);
       const response = await fetchFromServer(offered.path, { redirect: "error" });
       if (!response.ok) throw new Error(`Host package download failed: HTTP ${response.status} ${await response.text()}`);
-      const content = Buffer.from(await response.arrayBuffer());
+      const chunks: Uint8Array[] = [];
+      await receiveBody(response, (chunk) => chunks.push(chunk), fetchingReport(version, report));
+      const content = Buffer.concat(chunks);
       verifyHostIntegrity(content, offered.integrity);
       await mkdir(staging, { recursive: true });
       const tarball = path.join(staging, "host.tgz");
       await writeFile(tarball, content);
       try {
+        report({ kind: "installing", version });
         await installHostPackage(staging, tarball, environment, log, headless);
       } finally {
         await rm(tarball, { force: true });

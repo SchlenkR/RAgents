@@ -7,13 +7,14 @@ import { connectionSecretKey, credentialsSecretKey, type Connection } from "./co
 import type { RunningHost } from "./host-process";
 import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
 import { ServerClient } from "@ragents/rpc-client/server-client";
+import type { HostStartProgress, HostStartProgressListener } from "@ragents/engine/src/runtime/host-progress";
 import { RunStore, type ConnectionStatus, type Release, type ServerRelease, type StartEntrySummary } from "./store";
 import { workspaceRegistrationRefusal } from "./workspace-identity";
 
 /** State of a server: not started, being set up, failed, or the connection state of its session. */
 export type SessionStatus =
   | { kind: "stopped" }
-  | { kind: "starting"; detail: string | undefined }
+  | { kind: "starting"; progress: HostStartProgress | undefined }
   | { kind: "failed"; message: string }
   | ConnectionStatus;
 
@@ -37,7 +38,7 @@ export interface SessionServices {
   workspaceClient: (transport: Pick<ServerClient, "origin" | "rpc" | "fetch">, connection: Connection, workspaceId?: string) => WorkspaceClient;
   secrets: SecretStore;
   /** Address and token of the server: for an address the stored session, for a profile the freshly started host. */
-  launch: (connection: Connection, report: (detail: string) => void) => Promise<LaunchedConnection>;
+  launch: (connection: Connection, report: HostStartProgressListener) => Promise<LaunchedConnection>;
   log: (line: string) => void;
   /** A connected server is asked once whether it distributes a client profile. */
   probe: (session: ConnectionSession) => void;
@@ -186,9 +187,9 @@ export class ConnectionSession {
     const generation = ++this.#generation;
     this.#problem = undefined;
     this.#missingEnvironment = undefined;
-    this.#set({ kind: "starting", detail: undefined });
+    this.#set({ kind: "starting", progress: undefined });
     try {
-      const launched = await this.services.launch(this.connection, (detail) => this.#set({ kind: "starting", detail }));
+      const launched = await this.services.launch(this.connection, (progress) => this.#set({ kind: "starting", progress }));
       if (generation !== this.#generation) { await launched.host?.stop(); return; }
       await this.attach(launched);
     } catch (cause) {
@@ -440,7 +441,7 @@ export class ConnectionSession {
     return {
       connection: this.connection,
       status: store?.status.kind === "connected" && workspace?.kind === "preparing"
-        ? { kind: "starting", detail: workspace.detail } : this.status,
+        ? { kind: "starting", progress: workspace.progress } : this.status,
       url: parts?.url,
       localHost: parts?.host !== undefined,
       runs: store?.runs ?? [],

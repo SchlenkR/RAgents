@@ -29,7 +29,7 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 - Use the 4 px grid. Keep a title and its description 2 px apart (`gap-0.5`), related
   controls 4 px (`gap-1`), icon and text 8 px, blocks 12 px and dialog sections 16 px.
 - Separate page sections by 32 px (`gap-8`) so a new list cannot read as part of the last
-  entry. Name the list in a visible heading, for example "Other hosts running on this computer".
+  entry. Name the list in a visible heading, for example "Other local hosts".
   Use `SectionLabel` for groups, a real heading for sections (`SectionHeading` in the host).
 
 ## Type, color and state
@@ -73,7 +73,9 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   with a fill or a line. Never run a bottom border around rounded corners.
 - Pair status with words or a named icon. Use `Badge` tones `success` for completion,
   `warning` for attention, `danger` for failure, `info` for information or queued work,
-  `neutral` for idle and `active` for work in progress. Reuse `RunStateIcon` for runs.
+  `neutral` for idle and `active` for work in progress. Reuse `RunStateIcon` for runs and
+  `ConnectionStateIcon` for connections; a starting connection spins like a running run, and
+  reduced motion stops both.
   The filled square belongs to `StopButton` or `StopGlyph` alone.
 
 ## Entries, settings and forms
@@ -128,7 +130,7 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   startup, `Spinner` in a pending action and disable repeat submission. Keep existing data.
 - **Errors** belong below the entry title at its text edge, never under its icon. Write one
   short sentence in `text-destructive` with `role="alert"`, then place the remedies directly
-  below it. Use `Alert` for a failure of the whole view. Preserve drafts on failure.
+  below it, or in the action column of a compact row. Use `Alert` for a failure of the whole view. Preserve drafts on failure.
 
 ## Wide screens
 

@@ -9,7 +9,7 @@ import type { StartEntrySummary } from "./store";
 const stateOf = (status: SessionStatus): ConnectionState => {
   switch (status.kind) {
     case "stopped": return { kind: "stopped" };
-    case "starting": return status.detail === undefined ? { kind: "starting" } : { kind: "starting", detail: status.detail };
+    case "starting": return status.progress === undefined ? { kind: "starting" } : { kind: "starting", progress: status.progress };
     case "failed": return { kind: "failed", message: status.message };
     case "connecting": return { kind: "connecting" };
     case "connected": return { kind: "connected" };

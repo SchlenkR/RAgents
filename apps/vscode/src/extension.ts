@@ -14,6 +14,7 @@ import { DOCUMENT_SCHEME, journalUri, RunDocuments } from "./documents";
 import { bundledBash, bundledRipgrep, ensureHostPackage, hostCommand, inheritedEnvironment, matchingHostVersion, packagedHostVersion, provisionTools, startHost, type RunningHost } from "./host-process";
 import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection, workstationSecretViews, type NewRunChoice } from "./overview-model";
 import type { ServerClient } from "@ragents/rpc-client/server-client";
+import { hostProgressText, type HostStartProgressListener } from "@ragents/engine/src/runtime/host-progress";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
 import { startOrJoin, workspaceDirectory } from "./shared-host";
@@ -495,27 +496,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const knownHost = (): string | undefined => checkout ?? context.globalState.get<string>(HOST_PATH_KEY);
 
   /** The extension's checkout or the fetched host of the requested version. */
-  const ensureHost = async (version: string, report: (detail: string) => void, source?: import("../../../scripts/package/host-package.ts").HostPackageSource): Promise<string> => {
+  const ensureHost = async (version: string, report: HostStartProgressListener, source?: import("../../../scripts/package/host-package.ts").HostPackageSource): Promise<string> => {
     if (checkout) return checkout;
-    report(`Fetching host ${version} ...`);
-    return ensureHostPackage(context.globalStorageUri.fsPath, version, await hostEnvironment(), log, source);
+    report({ kind: "step", detail: `Fetching host ${version} ...` });
+    return ensureHostPackage(context.globalStorageUri.fsPath, version, await hostEnvironment(), log, source, undefined, report);
   };
 
   /** Starts the local host from a profile file; for local profiles and for profiles a server distributes. */
-  const startLocalHost = async (version: string, profileFile: string, profileDirectory: string, report: (detail: string) => void,
+  const startLocalHost = async (version: string, profileFile: string, profileDirectory: string, report: HostStartProgressListener,
     prepared?: { hostPath: string; environment: NodeJS.ProcessEnv }): Promise<RunningHost> => {
     const folders = workspaceFolders();
     const dataDirectory = workspaceDirectory(profileDirectory, folders, vscode.workspace.workspaceFile?.fsPath);
-    report("Checking for another window ...");
+    report({ kind: "step", detail: "Checking for another window ..." });
     const host = await startOrJoin(dataDirectory, version, async () => {
       const hostPath = prepared?.hostPath ?? await ensureHost(version, report);
       const environment = prepared?.environment ?? await hostEnvironment();
       const profile = profileNameOf(profileFile);
       ensureHostLinks(hostPath);
-      report("Provisioning tools ...");
+      report({ kind: "step", detail: "Provisioning tools ..." });
       await provisionTools(hostPath, profileFile, { ...environment, PRODUCT_PROFILE: profile, PRODUCT_PROFILE_FILE: profileFile, DATA_DIR: profileDirectory }, log);
       await context.globalState.update(HOST_PATH_KEY, hostPath);
-      report("Starting host ...");
+      report({ kind: "step", detail: "Starting host ..." });
       return startHost({
         profile, profileFile, dataDirectory, log, command: hostCommand(hostPath, environment),
         environment: { ...environment, RAGENTS_PROFILE_DATA_DIR: profileDirectory, RAGENTS_HOST_FOLDERS: JSON.stringify(folders), BIND_ADDRESS: "127.0.0.1" },
@@ -527,16 +528,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   };
 
   /** A server gets its address: by address its own, as a local profile the one of its freshly started host. */
-  const launchConnection = async (connection: Connection, report: (detail: string) => void): Promise<LaunchedConnection> => {
+  const launchConnection = async (connection: Connection, report: HostStartProgressListener): Promise<LaunchedConnection> => {
     if (connection.kind === "server") {
       const key = connectionSecretKey(connection)!;
       return { url: connection.url, token: await context.secrets.get(key) ?? undefined, host: undefined };
     }
-    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${connection.name}` }, async (progress) => {
-      const detail = (text: string) => { progress.report({ message: text }); report(text); };
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${connection.name}` }, async (notification) => {
       const version = packagedHostVersion(context.extensionPath);
       const dataDirectory = defaultDataDirectory(profileNameOf(connection.profileFile));
-      const host = await startLocalHost(version, connection.profileFile, dataDirectory, detail);
+      const host = await startLocalHost(version, connection.profileFile, dataDirectory, (progress) => {
+        notification.report({ message: hostProgressText(progress) });
+        report(progress);
+      });
       return { url: host.url, token: host.token, host };
     });
   };
@@ -554,23 +557,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       log(`== ${serverUrl} distributes no client profile (${message(cause)}); connected directly`);
       return;
     }
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${session.name}` }, async (progress) => {
-      const detail = (text: string) => progress.report({ message: text });
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${session.name}` }, async (notification) => {
+      const report: HostStartProgressListener = (progress) => notification.report({ message: hostProgressText(progress) });
       const environment = { ...await hostEnvironment({ serverUrl, token }), RAGENTS_TOKEN: token };
-      const hostPath = await ensureHost(described.packageVersion, detail);
-      detail("Fetching profile from server ...");
+      const hostPath = await ensureHost(described.packageVersion, report);
+      report({ kind: "step", detail: "Fetching profile from server ..." });
       const prepared = await prepareProfile({ serverUrl, token, hostPath });
       log(`== Profile ${prepared.description.profile} from server ${serverUrl}, version ${prepared.description.version.slice(0, 12)} (${prepared.downloaded ? "fetched" : "cached"})`);
-      detail("Starting local host ...");
-      const host = await startLocalHost(described.packageVersion, prepared.profileFile, prepared.dataDirectory, detail, { hostPath, environment });
+      report({ kind: "step", detail: "Starting local host ..." });
+      const host = await startLocalHost(described.packageVersion, prepared.profileFile, prepared.dataDirectory, report, { hostPath, environment });
       if (sessions.get(session.name) !== session) { await host.stop(); return; }
       await session.attach({ url: host.url, token: host.token, host });
     });
   };
 
   const workstationTools = new Map<string, Promise<void>>();
-  const prepareWorkstationHost = async (root: string, report: (detail: string) => void): Promise<string> => {
-    report("Provisioning workstation tools ...");
+  const prepareWorkstationHost = async (root: string, report: HostStartProgressListener): Promise<string> => {
+    report({ kind: "step", detail: "Provisioning workstation tools ..." });
     let preparing = workstationTools.get(root);
     if (!preparing) {
       ensureHostLinks(root);
@@ -912,7 +915,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `RAgents: ${session.name}` }, async (progress) => {
         const report = () => {
           const status = workspaceClient.status;
-          progress.report({ message: status.kind === "preparing" ? status.detail : "Registering workstation ..." });
+          progress.report({ message: status.kind === "preparing" ? hostProgressText(status.progress) : "Registering workstation ..." });
         };
         report();
         const release = workspaceClient.onChange(report);

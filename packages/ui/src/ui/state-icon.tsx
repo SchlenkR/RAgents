@@ -1,5 +1,5 @@
 import {
-  CircleAlertIcon, CircleCheckIcon, CircleEllipsisIcon, CircleIcon, CircleSlashIcon, CircleXIcon, HourglassIcon, LoaderCircleIcon, LockIcon,
+  CircleAlertIcon, CircleCheckIcon, CircleEllipsisIcon, CircleIcon, CircleSlashIcon, CircleXIcon, LoaderCircleIcon, LockIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { cn } from "cn";
@@ -26,7 +26,7 @@ const RUN_MARKS: Record<RunStateName, Mark> = {
 const CONNECTION_MARKS: Record<ConnectionStateName, Mark> = {
   connected: { Icon: CircleIcon, tone: "text-success", filled: true },
   ready: { Icon: CircleIcon, tone: "text-success", filled: true },
-  starting: { Icon: HourglassIcon, tone: "text-info" },
+  starting: { Icon: LoaderCircleIcon, tone: "text-info", spinning: true },
   "login-required": { Icon: LockIcon, tone: "text-warning" },
   unreachable: { Icon: CircleSlashIcon, tone: "text-destructive" },
   stopped: { Icon: CircleIcon, tone: "text-muted-foreground" },
@@ -64,7 +64,7 @@ export function ConnectionStateIcon({ state, className }: { state: ConnectionSta
   const word = connectionStateWord(state);
   const Icon = mark.Icon;
   return <span className={cn(markClass, mark.tone, className)} aria-label={word}>
-    <Icon className="size-3.5" {...(mark.filled ? { fill: "currentColor" } : {})} />
+    <Icon className={cn("size-3.5", mark.spinning && "animate-spin motion-reduce:animate-none")} {...(mark.filled ? { fill: "currentColor" } : {})} />
     <span className="sr-only">{word}</span>
   </span>;
 }

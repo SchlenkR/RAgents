@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RunStateIcon } from "@ragents/ui/ui/state-icon.tsx";
+import { ConnectionStateIcon, RunStateIcon } from "@ragents/ui/ui/state-icon.tsx";
 import { connectionStateWord, runStateWord, type ConnectionStateName, type RunStateName } from "@ragents/ui/ui/state-vocabulary.ts";
 import { longTime, shortTime } from "@ragents/ui/ui/relative-time.ts";
 import { connectionState, routeLabel } from "../src/panel/connection-state";
@@ -50,6 +50,13 @@ test("every server state has exactly one word", () => {
     forbidden: "no access",
   };
   for (const [state, word] of Object.entries(words)) assert.equal(connectionStateWord(state as ConnectionStateName), word);
+});
+
+test("a starting connection uses the shared spinning circle and respects reduced motion", () => {
+  const html = renderToStaticMarkup(createElement(ConnectionStateIcon, { state: "starting" }));
+  assert.match(html, /lucide-loader-circle/);
+  assert.match(html, /animate-spin motion-reduce:animate-none/);
+  assert.doesNotMatch(html, /hourglass/);
 });
 
 test("a connected local profile is ready, a connected server is connected", () => {

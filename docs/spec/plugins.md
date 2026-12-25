@@ -3927,33 +3927,40 @@ chat area until content appears. A refusal remains visible with "Back to home".
 Home, the logo, and Runs keep the selected server; they preserve its mounted
 toolbar contributions across run navigation.
 
-**Server** has "New server" and the shortcut to `settings.json` in its header. Each
-connection shows name and kind above the address or profile file name.
-A state icon and the available actions follow, with controls wrapping below at narrow widths.
-These include Connect, Disconnect, Sign in, Sign out, Edit and Remove with confirmation. Progress,
-errors, version notices and workstation secrets stay with the connection. "Missing values"
-lists local host variables that do not already have a prompt in a connection. A
-local profile no longer has "Start" and "Stop": the extension starts it silently as a child process on
-activation, and the row shows only "starting" and then "ready". Besides `PRODUCT_PROFILE`,
-`PRODUCT_PROFILE_FILE`, and `DATA_DIR`, the child process also receives `RAGENTS_PARENT_PID`
-with the extension's process ID. On an orderly end, `deactivate` waits until all
-sessions are disconnected and all own hosts are stopped, at most four seconds, because VS Code gives
-the extension host only a short time to clean up on reload; after a crash or force quit, the host
-ends itself through its watchdog (section Profiles in [profiles.md](profiles.md)). An
-orphaned host would otherwise hold the writer lock of the profile folder. None of this is a form on the page: "New server" and
-"Edit" open the same dialog (`panel/PanelDialogs.tsx` on `ui/dialog.tsx`) with a toggle
-Server / Local profile, the fields, the error below the fields, and Cancel/Save; for a
-profile, "Choose file ..." chooses through the VS Code file dialog with `defaultUri` on the host folder;
-next to it the profiles found there are offered as suggestions (`PanelState.profileSuggestions`), and
-the name comes from the file name. "Sign in" opens the same dialog from both pages with
-`LoginForm` in the dialog body. Editing sends `updateServer` or `updateProfile` and replaces the
-entry in its place in `ragents.connections`, so that renaming keeps the stored
-sign-in data - it is tied to the address, not to the name.
+**Server** has "New server" and the shortcut to `settings.json` in its header. Each connection is a
+compact row with one rule above the first row and between rows. The name and kind sit above the
+address or profile file name. While a server is starting or connecting, the spinning state icon and
+the current step replace the address, and the row of a profile keeps its height until it is ready.
+The rule below the row fills with the downloaded share, or shows a moving segment while no size is
+known. The download reads `Fetching host 0.1.131, 46 of 118 MB`, without a size only the received
+megabytes. Unpacking and npm installation are separate steps. Reduced motion stops the movement and
+keeps the text. A failure shows its state icon and its reason in the same second line, with the
+action at the right. The state icons of all other servers form one column. Connect, Disconnect, Sign
+in, Sign out, Edit and Remove with confirmation remain available; below 480 px of panel width the
+actions except Edit and Remove move to their own line.
+Version notices and workstation secrets stay with the connection. "Missing values" lists local host
+variables that do not already have a prompt in a connection. A local profile no longer has "Start"
+and "Stop": the extension starts it silently as a child process on activation, and the row shows
+only "starting" and then "ready". Besides `PRODUCT_PROFILE`, `PRODUCT_PROFILE_FILE`, and `DATA_DIR`,
+the child process also receives `RAGENTS_PARENT_PID` with the extension's process ID. On an orderly
+end, `deactivate` waits until all sessions are disconnected and all own hosts are stopped, at most
+four seconds, because VS Code gives the extension host only a short time to clean up on reload; after
+a crash or force quit, the host ends itself through its watchdog (section Profiles in
+[profiles.md](profiles.md)). An orphaned host would otherwise hold the writer lock of the profile
+folder. None of this is a form on the page: "New server" and "Edit" open the same dialog
+(`panel/PanelDialogs.tsx` on `ui/dialog.tsx`) with a toggle Server / Local profile, the fields, the
+error below the fields, and Cancel/Save; for a profile, "Choose file ..." chooses through the VS Code
+file dialog with `defaultUri` on the host folder; next to it the profiles found there are offered as
+suggestions (`PanelState.profileSuggestions`), and the name comes from the file name. "Sign in" opens
+the same dialog from both pages with `LoginForm` in the dialog body. Editing sends `updateServer` or
+`updateProfile` and replaces the entry in its place in `ragents.connections`, so that renaming keeps
+the stored sign-in data - it is tied to the address, not to the name.
 
-Before workstation registration, each session selects the host in its server's reported RAgents
-version (section Contributions to the executor). Its row shows `Fetching host <version> ...`
-and `Provisioning workstation tools ...`, or a failure with its cause. A remote server needs no
-previously started local profile.
+The second list is **Other local hosts**. Its rows lead with the profile and the kind, below them the
+folder names and the version, at the right the active turns. Before workstation registration, each
+session selects the host in its server's reported RAgents version (section Contributions to the
+executor). Its row shows the same steps and download progress as a local profile, or a failure with
+its cause. A remote server needs no previously started local profile.
 
 ## Workspace, sandbox tools, and processes
 
@@ -5246,8 +5253,16 @@ processes each prepare a private staging folder next to the cache and move it in
 briefly while Windows still holds fresh files, and keep a host that another client placed first, so
 a failed attempt never removes a folder another client is unpacking into. A transfer without data
 for 60 seconds is aborted. Fetched hosts are reused across sessions and restarts. The CLI reuses its
-launching host when its package version matches the server. The Servers entry reports fetching
-progress and failures with their cause.
+launching host when its package version matches the server.
+
+`ensureHostPackage` takes an optional listener for `HostPackageProgress`
+(`packages/ragents/src/runtime/host-progress.ts`): fetching with the version, the received bytes and
+the total, then unpacking or, for a local build, installing. The total is missing without
+`Content-Length` and for a compressed transfer, whose length does not fit the received bytes. The
+bytes come at the start, at most four times a second, and at the end. Every caller that waits for the
+same fetch gets its progress; one that joins later starts with the current state. The extension
+passes these values, together with its own named steps as `HostStartProgress`, through the workspace
+client and the session to the Servers page; text is only made where it is shown.
 
 `hostNode` picks the Node for everything a client starts with a host: a fetched release runs its
 host and its provisioning on the Node of its archive, a checkout or npm installation on `node` from

@@ -66,7 +66,8 @@ test("New starts with the marked default template, otherwise with New chat", () 
 
 test("server management retains sign-in, retry, and connect actions with the error cause", () => {
   const failed = render(page({ page: "connections", connections: [connection({ state: { kind: "failed", message: "no checkout" }, runs: [] })] }));
-  assert.match(failed, /role="alert"[^>]*>no checkout</);
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, />no checkout</);
   assert.match(failed, />Retry</);
   const login = render(page({ page: "connections", connections: [connection({ state: { kind: "login-required", mode: "password" }, runs: [] })] }));
   assert.match(login, />Sign in</);
@@ -153,7 +154,7 @@ test("the Servers page lists the rows with their actions, without Start and Stop
     page: "connections",
     connections: [
       connection({ savedLogin: true }),
-      connection({ name: "core", kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "starting", detail: "Fetching host 0.1.8 ..." }, runs: [], entries: [], canCreate: false }),
+      connection({ name: "core", kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "starting", progress: { kind: "step", detail: "Fetching host 0.1.8 ..." } }, runs: [], entries: [], canCreate: false }),
     ],
   }));
   assert.match(html, /<h1[^>]*>Servers<\/h1>/);
@@ -161,23 +162,65 @@ test("the Servers page lists the rows with their actions, without Start and Stop
   assert.match(html, /aria-label="Open setting"[^>]*>.*settings\.json</);
   assert.match(html, /aria-label="Remove workshop"/);
   assert.match(html, /aria-label="http:\/\/localhost:4710"/);
-  assert.match(html, /aria-label="\/x\/ragents\.config\.core\.ts"[^>]*>ragents\.config\.core\.ts</);
+  assert.doesNotMatch(html, /aria-label="\/x\/ragents\.config\.core\.ts"/, "a busy row shows its step instead of the address");
   assert.match(html, />Disconnect</);
   assert.match(html, />Sign out</);
   assert.match(html, /aria-label="Edit"/);
   assert.match(html, />New server</);
   assert.match(html, /aria-label="starting"/);
-  assert.match(html, /role="status">Fetching host 0\.1\.8 \.\.\.<\/p>/);
+  assert.match(html, /role="status"[\s\S]*?Fetching host 0\.1\.8 \.\.\./);
+  assert.match(html, /role="progressbar"/);
   assert.doesNotMatch(html, />Start</, "the extension starts a local profile itself");
   assert.doesNotMatch(html, />Stop</);
   assert.doesNotMatch(html, /Really remove\?/, "removing asks for confirmation in the dialog");
   assert.doesNotMatch(html, /Server type/, "the dialog appears only after the click");
   const failed = render(page({ page: "connections", connections: [connection({ kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "failed", message: "install the host first" }, runs: [], entries: [] })] }));
   assert.match(failed, /aria-label="failed"/);
-  assert.match(failed, /role="alert"[^>]*>install the host first</);
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, />install the host first</);
   assert.match(failed, />Retry</);
   const empty = render(page({ page: "connections", connections: [] }));
   assert.match(empty, />No server yet.</);
+});
+
+test("server rows carry typed progress with real shares and an indeterminate fallback", () => {
+  const known = render(page({ page: "connections", connections: [connection({
+    name: "acme",
+    state: { kind: "starting", progress: { kind: "fetching", version: "0.1.131", downloadedBytes: 46 * 1024 * 1024, totalBytes: 118 * 1024 * 1024 } },
+    runs: [],
+  })] }));
+  assert.match(known, /Fetching host 0\.1\.131, 46 of 118 MB/);
+  assert.match(known, /role="progressbar"/);
+  assert.match(known, /aria-valuenow="39"/);
+  assert.match(known, /width:38\.98/);
+  assert.equal(known.match(/animate-spin/g)?.length, 1, "one spinner per row");
+  assert.doesNotMatch(known, /role="status"/, "changing numbers are not announced");
+
+  const unknown = render(page({ page: "connections", connections: [connection({
+    name: "acme",
+    state: { kind: "starting", progress: { kind: "fetching", version: "0.1.131", downloadedBytes: 46 * 1024 * 1024 } },
+    runs: [],
+  })] }));
+  assert.match(unknown, /Fetching host 0\.1\.131, 46 MB/);
+  assert.doesNotMatch(unknown, / of 118 MB|aria-valuenow/);
+  assert.match(unknown, /animate-progress-sweep motion-reduce:animate-none/);
+
+  const unpacking = render(page({ page: "connections", connections: [connection({
+    name: "acme", state: { kind: "starting", progress: { kind: "unpacking", version: "0.1.131" } }, runs: [],
+  })] }));
+  assert.match(unpacking, /Unpacking host 0\.1\.131/);
+  assert.match(unpacking, /role="progressbar"/);
+});
+
+test("other local hosts lead with the profile and keep folders visible", () => {
+  const html = render(page({ page: "connections", connections: [], otherHosts: [
+    { pid: 1, folders: ["/work/acme"], profile: "demo", kind: "cli", version: "0.1.122", runningTurns: 0 },
+  ] }));
+  assert.match(html, />Other local hosts</);
+  assert.match(html, />demo</);
+  assert.match(html, /aria-description="\/work\/acme"[^>]*>acme \/ 0\.1\.122</);
+  assert.match(html, />cli</);
+  assert.match(html, /0 active turns/);
 });
 
 test("the Servers page shows status and actions per workstation secret", () => {
@@ -222,13 +265,15 @@ test("a server missing an environment variable explains the case and leads to th
     page: "connections",
     connections: [connection({ kind: "profile", address: "/x/ragents.config.core.ts", route: { kind: "profile", profile: "core" }, state: { kind: "failed", message: "run-provision.ts ended with code 1" }, runs: [], entries: [], missingEnvironment: missing })],
   }));
-  assert.match(html, /role="alert"[^>]*>SERVICE_TOKEN has no value\. The profile needs it for ragents\.example\.SERVICE_KEY\./);
+  assert.match(html, /role="alert"/);
+  assert.match(html, /SERVICE_TOKEN has no value\. The profile needs it for ragents\.example\.SERVICE_KEY\./);
   assert.doesNotMatch(html, /ended with code 1/, "instead of the line from the output channel, the understandable reason is shown");
   assert.match(html, /aria-label="Set value for SERVICE_TOKEN and restart workshop"/);
   assert.match(html, />Set value</);
   assert.match(html, />Retry</);
   const without = render(page({ page: "connections", connections: [connection({ state: { kind: "failed", message: "no checkout" }, runs: [], entries: [] })] }));
-  assert.match(without, /role="alert"[^>]*>no checkout</);
+  assert.match(without, /role="alert"/);
+  assert.match(without, />no checkout</);
   assert.doesNotMatch(without, />Set value</, "without a finding the previous reason stays");
 });
 

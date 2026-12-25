@@ -698,7 +698,7 @@ test("signing out during host preparation discards the late result", async (t) =
   const pending = Promise.withResolvers<string>();
   const workspace = new WorkspaceClient(client, {
     id: CLIENT_ID, label: "Notebook", hostname: "notebook.local", platform: process.platform, folders: [tmpdir()], runsDirectory: join(tmpdir(), "ragents-runs"),
-  }, { hostRoot: () => undefined, prepareHost: (report) => { report("Fetching host ..."); return pending.promise; } });
+  }, { hostRoot: () => undefined, prepareHost: (report) => { report({ kind: "step", detail: "Fetching host ..." }); return pending.promise; } });
   const registering = workspace.register();
   await waitFor(() => workspace.status.kind === "preparing");
   const stopping = workspace.unregister();

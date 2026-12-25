@@ -1,4 +1,5 @@
 import type { ConnectionStateName } from "@ragents/ui/ui/state-vocabulary.ts";
+import { hostProgressText } from "@ragents/engine/src/runtime/host-progress";
 import type { ConnectionView, MissingEnvironment } from "./contract";
 
 /** The state of a server in the vocabulary of the pages; a connected local profile is not "connected" but ready. */
@@ -19,7 +20,15 @@ export const connectionState = (connection: ConnectionView): ConnectionStateName
 const missingEnvironmentDetail = (missing: MissingEnvironment): string =>
   `${missing.variable} has no value. The profile needs it for ${missing.section}.${missing.key}.`;
 
-/** The reason that belongs to the state; it appears below the server's row. */
+/** What a starting or connecting server is doing right now. */
+export const busyStep = (connection: ConnectionView): string | undefined => {
+  const state = connection.state;
+  if (state.kind === "connecting") return "Connecting ...";
+  if (state.kind !== "starting") return undefined;
+  return state.progress ? hostProgressText(state.progress) : "Starting ...";
+};
+
+/** The reason that belongs to the state; it appears in the server's second line. */
 export const stateDetail = (connection: ConnectionView): string | undefined => {
   if (connection.missingEnvironment) return missingEnvironmentDetail(connection.missingEnvironment);
   const state = connection.state;

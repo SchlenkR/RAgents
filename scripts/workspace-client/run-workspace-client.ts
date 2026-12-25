@@ -187,10 +187,10 @@ const main = async (): Promise<void> => {
   const client = new WorkspaceClient(transport, identity, {
     hostRoot,
     prepareHost: async (report) => {
-      report("Selecting workstation host ...");
+      report({ kind: "step", detail: "Selecting workstation host ..." });
       const selected = await selectWorkspaceHost(transport, root, process.env, console.log);
       ensureHostLinks(selected);
-      report("Provisioning workstation tools ...");
+      report({ kind: "step", detail: "Provisioning workstation tools ..." });
       await runHostCommand(hostNode(selected, process.env), ["--import", "tsx", "../../scripts/provision/run-provision.ts", "--workspace"], path.join(selected, "apps/server"), process.env, console.log)
         .catch((cause: unknown) => console.error(`== Workspace tools: ${cause instanceof Error ? cause.message : String(cause)}`));
       return selected;

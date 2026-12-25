@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,8 +8,9 @@ import { readPackageVersion } from "../../server/src/host-version";
 import { missingEnvironmentNotice, missingEnvironmentOf } from "../../server/src/missing-environment";
 import { bundledBash, bundledRipgrep, ensureHostPackage, findExecutable, hostNode, hostPackageFolder, inheritedEnvironment, installHostPackage, packagedHostVersion, releaseHostFolder, startHost } from "../src/host-process";
 import type { HostPackageSource } from "../../../scripts/package/host-package.ts";
+import { hostProgressShare, hostProgressText, type HostPackageProgress } from "../../../packages/ragents/src/runtime/host-progress.ts";
 import { packageManagerInvocation } from "../../../scripts/package/package-manager.ts";
-import { hostFiles, serveReleases, writeRelease, type ReleaseFile, type ServedReleases } from "./release-fixture";
+import { hostFiles, serveReleases, writeRelease, type ReleaseFile, type ServedReleaseOptions, type ServedReleases } from "./release-fixture";
 
 test("Windows installs the server tarball of a local build with spaces as literal Node arguments", () => {
   const npm = "C:\\Program Files\\nodejs\\npm.cmd";
@@ -177,10 +178,10 @@ test("a local profile fetches the version that is in the package.json of the ext
 });
 
 /** A served release folder and a fresh extension storage on a machine whose PATH has neither node nor npm. */
-const releaseMachine = async (t: TestContext, gate?: string): Promise<{ releases: string; storage: string; served: ServedReleases; environment: NodeJS.ProcessEnv }> => {
+const releaseMachine = async (t: TestContext, gate?: string, options: ServedReleaseOptions = {}): Promise<{ releases: string; storage: string; served: ServedReleases; environment: NodeJS.ProcessEnv }> => {
   const releases = mkdtempSync(path.join(tmpdir(), "ragents-releases-"));
   const storage = mkdtempSync(path.join(tmpdir(), "ragents-storage-"));
-  const served = await serveReleases(releases, gate);
+  const served = await serveReleases(releases, gate, options);
   t.after(async () => {
     await served.close();
     rmSync(releases, { recursive: true, force: true });
@@ -211,6 +212,66 @@ test("a released host comes once from its verified standalone archive, needs nei
   assert.equal(machine.served.downloads().length, 1, "a fetched version stays");
   assert.equal(fetch.mock.callCount(), 0);
   assert.deepEqual(readdirSync(path.dirname(folder)), ["0.1.0"], "no staging folder remains");
+});
+
+type Fetching = Extract<HostPackageProgress, { kind: "fetching" }>;
+const fetchingOf = (progress: readonly HostPackageProgress[]): Fetching[] => progress.filter((entry): entry is Fetching => entry.kind === "fetching");
+
+test("callers that share a download each get its progress, a few updates per second, also when they join in the middle", async (t) => {
+  const machine = await releaseMachine(t, undefined, { chunkSize: 4096, chunkDelayMs: 20 });
+  const archive = await writeRelease(machine.releases, "0.1.0", "linux-x64", {
+    ...unixHost("0.1.0"), "app/assets/demo.txt": { content: randomBytes(128 * 1024).toString("base64") },
+  });
+  const size = readFileSync(archive).length;
+  const ensure = (progress?: (entry: HostPackageProgress) => void) =>
+    ensureHostPackage(machine.storage, "0.1.0", machine.environment, () => undefined, undefined, "linux-x64", progress);
+  const first: HostPackageProgress[] = [];
+  const late: HostPackageProgress[] = [];
+  const halfway = Promise.withResolvers<void>();
+  const started = Date.now();
+  const firstCall = ensure((entry) => {
+    first.push(entry);
+    if (entry.kind === "fetching" && entry.downloadedBytes > 0) halfway.resolve();
+  });
+  await halfway.promise;
+  const lateCall = ensure((entry) => late.push(entry));
+  assert.deepEqual(late, [first.at(-1)], "a caller that joins starts with the current state");
+  const roots = await Promise.all([firstCall, lateCall, ensure()]);
+  const updates = fetchingOf(first);
+  assert.equal(new Set(roots).size, 1);
+  assert.equal(machine.served.downloads().length, 1, "all callers share one transfer");
+  assert.deepEqual(updates[0], { kind: "fetching", version: "0.1.0", downloadedBytes: 0, totalBytes: size });
+  assert.ok(updates.every((entry, index) => index === 0 || entry.downloadedBytes >= updates[index - 1]!.downloadedBytes));
+  assert.ok(updates.length >= 3 && updates.length <= 3 + (Date.now() - started) / 250, `${updates.length} updates`);
+  for (const progress of [first, late]) {
+    assert.equal(fetchingOf(progress).at(-1)?.downloadedBytes, size);
+    assert.deepEqual(progress.at(-1), { kind: "unpacking", version: "0.1.0" });
+  }
+});
+
+for (const [reason, options] of [["without Content-Length", { omitContentLength: true }], ["with a compressed transfer", { gzip: true }]] as const) {
+  test(`a download ${reason} names no total`, async (t) => {
+    const machine = await releaseMachine(t, undefined, options);
+    const archive = await writeRelease(machine.releases, "0.1.0", "linux-x64", unixHost("0.1.0"));
+    const progress: HostPackageProgress[] = [];
+    await ensureHostPackage(machine.storage, "0.1.0", machine.environment, () => undefined, undefined, "linux-x64", (entry) => progress.push(entry));
+    const updates = fetchingOf(progress);
+    assert.ok(updates.length >= 2);
+    assert.ok(updates.every((entry) => !("totalBytes" in entry)));
+    assert.equal(updates.at(-1)?.downloadedBytes, readFileSync(archive).length);
+  });
+}
+
+test("the progress text names real megabytes and its share only with a known total", () => {
+  const fetching = (downloaded: number, total?: number): HostPackageProgress => ({
+    kind: "fetching", version: "0.1.0", downloadedBytes: downloaded * 1024 * 1024, ...(total === undefined ? {} : { totalBytes: total * 1024 * 1024 }),
+  });
+  assert.equal(hostProgressText(fetching(46.3, 118)), "Fetching host 0.1.0, 46 of 118 MB");
+  assert.equal(hostProgressText(fetching(1.24, 5.9)), "Fetching host 0.1.0, 1.2 of 5.9 MB");
+  assert.equal(hostProgressText(fetching(46.3)), "Fetching host 0.1.0, 46 MB");
+  assert.equal(hostProgressShare(fetching(59, 118)), 50);
+  assert.equal(hostProgressShare(fetching(59)), undefined);
+  assert.equal(hostProgressShare({ kind: "unpacking", version: "0.1.0" }), undefined);
 });
 
 test("the Windows archive that PowerShell writes with backslashes unpacks into app and a runtime with node.exe", async (t) => {
@@ -350,13 +411,16 @@ test("a local build has no release: its host is the verified server package, ins
   t.after(() => { rmSync(npm.directory, { recursive: true, force: true }); rmSync(storage, { recursive: true, force: true }); });
   const version = "0.1.40-local.abcdef";
   const folder = hostPackageFolder(storage, version);
-  const fetch = t.mock.fn(async (_path: string, _init?: RequestInit) => new Response(archive));
+  const fetch = t.mock.fn(async (_path: string, _init?: RequestInit) => new Response(archive, { headers: { "content-length": String(archive.length) } }));
   const lines: string[] = [];
-  const root = await ensureHostPackage(storage, version, npm.environment, (line) => lines.push(line), { download, fetch });
+  const progress: HostPackageProgress[] = [];
+  const root = await ensureHostPackage(storage, version, npm.environment, (line) => lines.push(line), { download, fetch }, undefined, (entry) => progress.push(entry));
   assert.equal(readPackageVersion(root), version);
   assert.deepEqual(unstaged(npm.calls()), [`install --prefix ${folder} ${path.join(folder, "host.tgz")}`]);
   assert.deepEqual(fetch.mock.calls[0]?.arguments, ["/api/host-package", { redirect: "error" }]);
   assert.ok(lines.includes("added 1 package"), "the npm output appears in the channel");
+  assert.equal(fetchingOf(progress).at(-1)?.totalBytes, archive.length);
+  assert.deepEqual(progress.at(-1), { kind: "installing", version });
   assert.equal(existsSync(path.join(folder, "host.tgz")), false);
   assert.equal(await ensureHostPackage(storage, version, { PATH: "" }, () => undefined, { download, fetch }), root);
   assert.equal(fetch.mock.callCount(), 1);

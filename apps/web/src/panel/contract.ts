@@ -1,4 +1,5 @@
 import type { RunShareAccess, RunSharing } from "@ragents/engine/src/domain/model";
+import type { HostStartProgress } from "@ragents/engine/src/runtime/host-progress";
 import type { RunListDetail, WorkstationSecret } from "@ragents/engine/src/plugin-types";
 import type { RunShareTarget, RunSharingResult } from "@ragents/host/api/contracts";
 import type { RunPanelLooks, RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
@@ -8,7 +9,7 @@ export type ConnectionKind = "server" | "profile";
 
 export type ConnectionState =
   | { readonly kind: "stopped" }
-  | { readonly kind: "starting"; readonly detail?: string }
+  | { readonly kind: "starting"; readonly progress?: HostStartProgress }
   | { readonly kind: "connecting" }
   | { readonly kind: "connected" }
   | { readonly kind: "unreachable"; readonly message: string }

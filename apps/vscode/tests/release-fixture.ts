@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { crc32, deflateRawSync } from "node:zlib";
+import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 import { create as createTar } from "tar";
 import { releaseArchive } from "../../../scripts/package/host-package.ts";
 
@@ -106,8 +106,15 @@ export interface ServedReleases {
   readonly close: () => Promise<void>;
 }
 
+export interface ServedReleaseOptions {
+  readonly chunkSize?: number;
+  readonly chunkDelayMs?: number;
+  readonly omitContentLength?: boolean;
+  readonly gzip?: boolean;
+}
+
 /** Serves a release folder over loopback; with a gate, archives wait until that file exists. */
-export const serveReleases = async (releases: string, gate?: string): Promise<ServedReleases> => {
+export const serveReleases = async (releases: string, gate?: string, options: ServedReleaseOptions = {}): Promise<ServedReleases> => {
   const downloads: string[] = [];
   const server = createServer((request, response) => {
     const file = path.join(releases, ...decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname).split("/").filter(Boolean));
@@ -118,7 +125,27 @@ export const serveReleases = async (releases: string, gate?: string): Promise<Se
     const send = (): void => {
       if (gate && !file.endsWith(".json") && !existsSync(gate)) { setTimeout(send, 20); return; }
       if (!file.endsWith(".json")) downloads.push(path.relative(releases, file).split(path.sep).join("/"));
-      response.writeHead(200, { "content-type": "application/octet-stream" }).end(readFileSync(file));
+      const content = options.gzip ? gzipSync(readFileSync(file)) : readFileSync(file);
+      response.writeHead(200, {
+        "content-type": "application/octet-stream",
+        ...(options.gzip ? { "content-encoding": "gzip" } : {}),
+        ...(options.omitContentLength ? {} : { "content-length": String(content.length) }),
+      });
+      const chunkSize = options.chunkSize;
+      const chunkDelayMs = options.chunkDelayMs;
+      if (chunkSize === undefined || chunkDelayMs === undefined) {
+        response.end(content);
+        return;
+      }
+      let offset = 0;
+      const write = (): void => {
+        if (offset >= content.length) { response.end(); return; }
+        const end = Math.min(offset + chunkSize, content.length);
+        response.write(content.subarray(offset, end));
+        offset = end;
+        setTimeout(write, chunkDelayMs);
+      };
+      write();
     };
     send();
   });

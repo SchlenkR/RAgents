@@ -1333,12 +1333,12 @@ Opening the same workspace twice joins the first host. When its window closes, a
 window starts a replacement. If the host crashes, choose **Retry** in the owning window.
 When versions differ, close or update the window named by the message and retry.
 
-On **Server**, **Other hosts running on this computer** lists hosts that other windows or
-commands started, with their workspace, profile, kind, version and active turn count when available. Choose **Refresh** for
-a new snapshot. This list is read-only. Before starting, the extension provisions the profile's
-tools; the web interface comes finished with the host. With a checkout as host, the host refuses
-to start while its built-in bundles or its web interface are outdated and names the build
-command. If a server distributes a client profile, the extension
+On **Server**, **Other local hosts** lists hosts that other windows or
+commands started, with their profile first, any folders, kind, version and active turn count when
+available. Choose **Refresh** for a new snapshot. This list is read-only. Before starting, the
+extension provisions the profile's tools; the web interface comes finished with the host. With a
+checkout as host, the host refuses to start while its built-in bundles or its web interface are
+outdated and names the build command. If a server distributes a client profile, the extension
 fetches it after sign-in like `pnpm connect`, starts its host locally, and supplies the token as
 `RAGENTS_TOKEN`. The extension fetches the host itself and needs neither Node.js nor npm on the
 machine. A released version comes from the standalone archive of its GitHub release,
@@ -1357,11 +1357,12 @@ each server supplies its RAgents version through
 for a local profile, the extension supplies its own `ragents.packageVersion` from `package.json`.
 Different server versions get separate hosts; a cached version is reused across restarts.
 Workstation registration needs no previous local profile or distributing server. Download,
-unpacking, and npm output appear in the `RAgents` output channel, fetching progress and failures
-with their cause in the server entry. A local profile therefore needs no checkout. There is no
-setting for the host: only an extension started from a checkout (`scripts/start-vscode.sh`) uses
-that checkout instead of fetching a host and runs it with the `node` on `PATH`; its version and
-contribution states must match the server, or registration fails without fetching another host.
+unpacking, and npm output appear in the `RAgents` output channel. The server entry shows the current
+step and the progress of the download with its megabytes; if the server names no size, the line
+below the entry moves instead of filling. Failures appear there with their cause. A local profile therefore needs no checkout. There is no setting for the host: only an
+extension started from a checkout (`scripts/start-vscode.sh`) uses that checkout instead of fetching
+a host and runs it with the `node` on `PATH`; its version and contribution states must match the
+server, or registration fails without fetching another host.
 The status bar shows the number of connected servers and opens the home when clicked. See
 the root `README.md` for details.
 
@@ -1489,11 +1490,10 @@ disconnect, and remove servers with confirmation. "New server" and the shortcut 
 actions, status and any requests for workstation secrets. If a connected server does not accept this window's folders as a workstation, its
 entry says "Workstation not registered" with the cause, and new runs there that need the
 workstation are refused with it.
-Before registration, the entry shows `Fetching host <version> ...` and
-`Provisioning workstation tools ...`. If no download is reachable, the archive's checksum differs,
-or no release exists for the platform, the entry shows the cause. Every registration selects and
-verifies the server's exact host version and provisions its tools, even if no executor
-contributions are requested.
+Before registration, the entry shows the current step, such as the download of the host or
+`Provisioning workstation tools ...`. If no download is reachable, the archive's checksum differs, or
+no release exists for the platform, the entry shows the cause in red. Every registration selects and verifies the server's exact
+host version and provisions its tools, even if no executor contributions are requested.
 
 Extension and server do not need the same RAgents version: the interface comes from the server,
 and only a small contract between the two must match. The extension compares the number of that

@@ -1554,8 +1554,9 @@ Playwright's browser cache; TypeScript and `playwright-core` come from the host 
 `ROSLYN_LANGUAGE_SERVER`, `FSHARP_LANGUAGE_SERVER`, and `BROWSER_EXECUTABLE_PATH` override this.
 The VS Code extension provisions once per selected host during an activation, before registration,
 and writes the report to its `RAgents` output channel. The Server entry shows fetching and
-provisioning progress; if the host cannot be fetched, the cause stays there. Every registration selects and verifies the server's exact host version and provisions
-its tools, even if no contributions are requested. `HOME` stays the developer's home, so that
+provisioning progress; if the host cannot be fetched, the cause stays there. Every registration
+selects and verifies the server's exact host version and provisions its tools, even if no
+contributions are requested. `HOME` stays the developer's home, so that
 Git, SSH, and NuGet work with their credentials; language server logs end up under `os.tmpdir()`. Every tool call of the model
 appears as one line on stdout (run ID, tool, duration, `ok` or error text); the VS Code extension
 writes the same line to its `RAgents` output channel. Queries from the interface, such as the

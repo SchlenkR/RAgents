@@ -33,6 +33,7 @@ import {
   type WorkspaceProcessContext,
 } from "@ragents/workspace-executor";
 import { RpcError, type RpcClient } from "@ragents/rpc-client";
+import type { HostStartProgress, HostStartProgressListener } from "../../../packages/ragents/src/runtime/host-progress";
 import type { OperationInput } from "../../../packages/ragents/src/rpc/contract";
 import type { RpcHandlerContext } from "../../../packages/ragents/src/rpc/peer";
 import { RPC_ERROR_CODES } from "../../../packages/ragents/src/rpc/protocol";
@@ -54,7 +55,7 @@ import {
 /** mismatch: workstation and server carry a different version of executor or bundles; only an update of one side fixes it. */
 export type WorkspaceClientStatus =
   | { kind: "idle" }
-  | { kind: "preparing"; detail: string }
+  | { kind: "preparing"; progress: HostStartProgress }
   | { kind: "registered" }
   | { kind: "failed"; message: string; mismatch: boolean };
 
@@ -75,7 +76,7 @@ export interface WorkspaceClientOptions extends FullAccessOptions {
   /** The host root of this machine with the bundles from which the executor loads its contributions; it may only come into existence later. */
   hostRoot: () => string | undefined;
   /** Resolves the host for this server before loading its requested contributions. */
-  prepareHost?: (report: (detail: string) => void) => Promise<string>;
+  prepareHost?: (report: HostStartProgressListener) => Promise<string>;
   /** The headless client's package version, included in mismatch errors. */
   version?: string;
   /** The bash of this machine for the bash tool; on Windows the bundled one and required, otherwise without a value the system's. */
@@ -319,8 +320,8 @@ export class WorkspaceClient {
 
   /** Keeps the executor as long as the server requires the same contributions; otherwise it builds a new one from the bundles of this machine and ends the old one. */
   async #built(attachment: Attachment, wanted: readonly ExecutorContributionRevision[]): Promise<BuiltExecutor> {
-    const hostRoot = this.options.prepareHost ? await this.options.prepareHost((detail) => {
-      if (attachment === this.#attachment) this.#set({ kind: "preparing", detail });
+    const hostRoot = this.options.prepareHost ? await this.options.prepareHost((progress) => {
+      if (attachment === this.#attachment) this.#set({ kind: "preparing", progress });
     }) : this.options.hostRoot();
     if (attachment !== this.#attachment) throw new Error("The workstation has signed out in the meantime");
     const current = attachment.built;

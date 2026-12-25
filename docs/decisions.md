@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-25: The Servers page shows what a starting server is doing
+
+Chapters `spec/plugins.md` (Server; host package downloads), `spec/interface.md` (state icons, errors),
+`usage.md` (VS Code extension).
+
+A start could take minutes behind a motionless hourglass and a gray line. The row of a starting
+server now shows a spinning circle with the current step in place of its address and the progress on
+the rule below it, and it keeps its height until the server is ready. The download reports its bytes
+as data from `ensureHostPackage` to the page, one listener for every step, so nobody reads numbers
+out of text. Callers that wait for the same download all get its progress. A server that names no
+size, or compresses the transfer, gets a moving segment instead of an invented total. Other local
+hosts lead with their profile, because a host without a folder read "No folder".
+
 ## 2026-12-25: Strict macOS workstation runs start the Chromium headless shell
 
 Chapter `spec/plugins.md` (Workstation process sandbox, Browser checks), `operations.md`.

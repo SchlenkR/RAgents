@@ -1,16 +1,19 @@
 import { FolderIcon, KeyIcon, PencilIcon, PlusIcon, ServerIcon, SettingsIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
+import { hostProgressShare } from "@ragents/engine/src/runtime/host-progress";
 import { Button, ConnectionStateIcon } from "../ui";
 import { SectionHeading } from "@ragents/ui/ui/SectionLabel.tsx";
-import { busyState, connectionState, kindLabel, stateDetail } from "./connection-state";
-import type { ConnectionView, PanelAction } from "./contract";
+import { busyState, busyStep, connectionState, kindLabel, stateDetail } from "./connection-state";
+import type { ConnectionView, PanelAction, PanelState } from "./contract";
 import type { PanelPageProps } from "./page-props";
 import { ConfirmDialog, ConnectionDialog, LoginDialog } from "./PanelDialogs";
 import { WorkstationSecrets } from "./WorkstationSecrets";
 import { PanelHeader } from "./PanelHeader";
 
 const fileNameOf = (address: string): string => address.split(/[/\\]/).pop() ?? address;
+
+type OtherHost = NonNullable<PanelState["otherHosts"]>[number];
 
 /** The extension starts a local profile itself; only a server by address knows connect, disconnect, and sign-in. */
 export function RowActions({ connection, busy, send, onLogin }: {
@@ -37,6 +40,36 @@ export function RowActions({ connection, busy, send, onLogin }: {
   return null;
 }
 
+const rowStyle = "relative grid items-center gap-x-2 border-b border-border py-1";
+const rowsStyle = "border-t border-border";
+
+/** Lies on the rule below the row: filled to the downloaded share, a moving segment while no size is known. */
+function ProgressLine({ label, share }: { label: string; share: number | undefined }) {
+  return <div aria-label="Progress" aria-valuenow={share === undefined ? undefined : Math.round(share)} aria-valuetext={label}
+    className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden" role="progressbar">
+    <span className={cn("block h-full bg-info", share === undefined
+      ? "w-[35%] animate-progress-sweep motion-reduce:animate-none motion-reduce:mx-auto"
+      : "transition-[width] duration-200 motion-reduce:transition-none")} style={share === undefined ? undefined : { width: `${share}%` }} />
+  </div>;
+}
+
+/** The second line of a row: the current step, the reason of a failure, or where the server is. The state icon stands here while it explains the text. */
+function ConnectionLine({ connection }: { connection: ConnectionView }) {
+  const step = busyStep(connection);
+  const reason = stateDetail(connection);
+  const icon = <span className="flex h-[1lh] flex-none items-center"><ConnectionStateIcon state={connectionState(connection)} /></span>;
+  const text = "min-w-0 [overflow-wrap:anywhere]";
+  if (step !== undefined) {
+    const fetching = connection.state.kind === "starting" && connection.state.progress?.kind === "fetching";
+    return <span className="flex min-w-0 gap-1 type-meta tabular-nums">{icon}<span className={text} role={fetching ? undefined : "status"}>{step}</span></span>;
+  }
+  if (reason !== undefined) return <span className="flex min-w-0 gap-1 type-meta text-destructive">{icon}<span className={text} role="alert">{reason}</span></span>;
+  if (connection.problem !== undefined) return <span className={cn(text, "type-meta text-destructive")} role="alert">{connection.problem}</span>;
+  return <span aria-label={connection.address} className={cn(text, "type-meta text-muted-foreground")}>
+    {connection.kind === "profile" ? fileNameOf(connection.address) : connection.address}
+  </span>;
+}
+
 function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
   connection: ConnectionView;
   send: (action: PanelAction) => void;
@@ -45,11 +78,11 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
   onRemove: (name: string) => void;
 }) {
   const busy = busyState(connection);
-  const progress = connection.state.kind === "starting" ? connection.state.detail : undefined;
-  const detail = stateDetail(connection) ?? connection.problem;
+  const step = busyStep(connection);
   const notice = connection.versionNotice;
   const profile = connection.kind === "profile";
-  return <li className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2 @[480px]/panel:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]">
+  const explained = step !== undefined || stateDetail(connection) !== undefined;
+  return <li className={cn(rowStyle, "grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-y-1 @[480px]/panel:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]")}>
     <span aria-hidden className="grid size-4 place-items-center text-muted-foreground">
       {profile ? <FolderIcon className="size-4" /> : <ServerIcon className="size-4" />}
     </span>
@@ -58,24 +91,39 @@ function ConnectionRow({ connection, send, onEdit, onLogin, onRemove }: {
         <strong className="min-w-0 font-semibold">{connection.name}</strong>
         <span className="flex-none type-meta text-muted-foreground">{kindLabel(connection)}</span>
       </span>
-      <span className="block type-meta text-muted-foreground" aria-label={connection.address}>{profile ? fileNameOf(connection.address) : connection.address}</span>
+      <ConnectionLine connection={connection} />
     </span>
-    <span className="col-start-3 row-start-1 flex @[480px]/panel:col-start-4"><ConnectionStateIcon state={connectionState(connection)} /></span>
-    <span className="col-[2/-1] row-start-2 flex flex-wrap items-center justify-end gap-1 empty:hidden @[480px]/panel:col-[3/4] @[480px]/panel:row-start-1">
-      {!detail && <RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} />}
+    <span className="col-start-3 row-start-1 grid size-4 place-items-center @max-[479px]/panel:empty:hidden @[480px]/panel:col-start-4">
+      {!explained && <ConnectionStateIcon state={connectionState(connection)} />}
+    </span>
+    <span className={cn("col-[2/-1] row-start-2 flex flex-wrap items-center justify-end gap-1 @[480px]/panel:col-[3/4] @[480px]/panel:row-start-1",
+      profile ? "empty:hidden" : "@max-[479px]/panel:min-h-(--spacing-control-xs)")}>
+      <RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} />
       {connection.savedLogin && <Button disabled={busy} onClick={() => send({ action: "logout", name: connection.name })} size="xs" variant="ghost">Sign out</Button>}
     </span>
     <span className="col-start-4 row-start-1 flex items-center gap-1 @[480px]/panel:col-start-5">
       <Button onClick={() => onEdit(connection.name)} aria-label="Edit" size="icon-sm" variant="ghost"><PencilIcon /></Button>
       <Button aria-label={`Remove ${connection.name}`} onClick={() => onRemove(connection.name)} size="icon-sm" variant="ghost"><Trash2Icon /></Button>
     </span>
-    {progress && <p className="col-[2/-1] type-body text-muted-foreground [overflow-wrap:anywhere]" role="status">{progress}</p>}
-    {detail && <div className="col-[2/-1] grid justify-items-start gap-2">
-      <p className="type-body text-destructive [overflow-wrap:anywhere]" role="alert">{detail}</p>
-      <div className="flex flex-wrap items-center gap-1 empty:hidden"><RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} /></div>
-    </div>}
     {notice && <p className={cn("col-[2/-1] type-body [overflow-wrap:anywhere]", notice.level === "error" ? "text-destructive" : "text-warning")} data-notice={notice.level} role={notice.level === "error" ? "alert" : "status"}>{notice.text}</p>}
     <WorkstationSecrets className="col-[2/-1]" connection={connection} send={send} />
+    {step !== undefined && <ProgressLine label={step} share={connection.state.kind === "starting" ? hostProgressShare(connection.state.progress) : undefined} />}
+  </li>;
+}
+
+function OtherHostRow({ host }: { host: OtherHost }) {
+  return <li className={cn(rowStyle, "grid-cols-[auto_minmax(0,1fr)_auto]")}>
+    <FolderIcon aria-hidden className="size-4 text-muted-foreground" />
+    <span className="grid min-w-0 gap-0.5">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <strong className="min-w-0 font-semibold">{host.profile}</strong>
+        <span className="flex-none type-meta text-muted-foreground">{host.kind}</span>
+      </span>
+      <span aria-description={host.folders.join(", ") || undefined} className="min-w-0 type-meta text-muted-foreground [overflow-wrap:anywhere]">
+        {[...host.folders.map(fileNameOf), host.version].join(" / ")}
+      </span>
+    </span>
+    <span className="type-meta text-muted-foreground">{host.runningTurns === undefined ? "Turns unavailable" : `${host.runningTurns} active turns`}</span>
   </li>;
 }
 
@@ -118,25 +166,18 @@ export function ConnectionsPage({ state, send }: PanelPageProps) {
       <section className="grid grid-cols-1 gap-2">
         {state.connections.length === 0
           ? <p className="type-body text-muted-foreground">No server yet.</p>
-          : <ul className="entry-list">
+          : <ul className={rowsStyle}>
             {state.connections.map((connection) => <ConnectionRow connection={connection} key={connection.name} onEdit={(name) => setDialog({ kind: "edit", name })} onLogin={setLogin} onRemove={setRemoving} send={send} />)}
           </ul>}
       </section>
     </div>
     <section className="grid min-w-0 grid-cols-1 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeading title="Other hosts running on this computer" />
+        <SectionHeading title="Other local hosts" />
         <Button onClick={() => send({ action: "refreshHosts" })} size="xs" variant="ghost">Refresh</Button>
       </div>
-      {state.otherHosts?.length ? <ul className="entry-list">
-        {state.otherHosts.map((host) => <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2" key={host.pid}>
-          <FolderIcon aria-hidden className="size-4 text-muted-foreground" />
-          <div className="grid min-w-0 gap-0.5">
-            <strong className="font-semibold" aria-description={host.folders.join(", ")}>{host.folders.map(fileNameOf).join(", ") || "No folder"}</strong>
-            <span className="text-muted-foreground">{host.profile} / {host.kind} / {host.version}</span>
-          </div>
-          <span className="text-muted-foreground">{host.runningTurns === undefined ? "Turns unavailable" : `${host.runningTurns} active turns`}</span>
-        </li>)}
+      {state.otherHosts?.length ? <ul className={rowsStyle}>
+        {state.otherHosts.map((host) => <OtherHostRow host={host} key={host.pid} />)}
       </ul> : <p className="type-body text-muted-foreground">{state.otherHosts ? "No other hosts." : "Checking local hosts ..."}</p>}
     </section>
     {missingSecrets.length > 0 && <MissingSecrets names={missingSecrets} send={send} />}

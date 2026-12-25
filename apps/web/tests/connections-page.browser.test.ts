@@ -62,7 +62,7 @@ function App(){const[state,setState]=useState(window.fixture.initial);window.fix
     // A local profile comes from the suggestions in the host folder; the name comes from the file name.
     await page.getByRole('button',{name:'New server'}).click();
     await page.getByRole('button',{name:'Local profile'}).click();
-    await page.getByRole('button',{name:/^core/}).click();
+    await page.getByRole('button',{name:/ragents\.config\.core\.ts$/}).click();
     assert.equal(await page.locator('#connection-name').inputValue(),'core','the chosen file names the profile');
     await page.getByRole('button',{name:'Create'}).click();
     assert.deepEqual(await sent(page),{action:'addProfile',name:'core',profileFile:'/Users/example/repos/RAgents/ragents.config.core.ts'});
@@ -132,9 +132,31 @@ function App(){const[state,setState]=useState(window.fixture.initial);window.fix
     await page.getByRole('button',{name:'New server'}).click();
     await dialog.waitFor();
     await page.getByRole('button',{name:'Local profile'}).click();
-    await page.getByRole('button',{name:/^developer/}).click();
+    await page.getByRole('button',{name:/ragents\.config\.developer\.ts$/}).click();
     await page.screenshot({path:`${shots}servers-new-900.png`,fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.getByRole('button',{name:'Cancel'}).click();
+    await closed();
+
+    // From the download to ready a profile keeps its height, and no action covers another one at any width.
+    const fetching={kind:'starting',progress:{kind:'fetching',version:'0.1.0',downloadedBytes:46*1024*1024,totalBytes:118*1024*1024}};
+    const rowHeight=()=>page.evaluate(()=>document.querySelector('main li')!.getBoundingClientRect().height);
+    const covered=()=>page.evaluate(()=>[...document.querySelectorAll('main li')].flatMap((row)=>{
+      const boxes=[...row.querySelectorAll('button')].map((button)=>button.getBoundingClientRect());
+      return boxes.flatMap((a,index)=>boxes.slice(index+1).filter((b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom).map(()=>row.textContent));
+    }));
+    for(const width of [900,600,480,380]){
+      await page.setViewportSize({width,height:1000});
+      await page.waitForFunction((expected)=>innerWidth===expected,width);
+      const heights:number[]=[];
+      for(const state of [fetching,{kind:'starting',progress:{kind:'unpacking',version:'0.1.0'}},{kind:'connected'}]){
+        await patch(page,{connections:[{...core,state},server('workshop',{kind:'connected'},{savedLogin:true}),server('shop',{kind:'login-required',mode:'password'}),{...core,name:'broken',state:{kind:'failed',message:'no data for 60 seconds'}}]});
+        heights.push(await rowHeight());
+      }
+      assert.equal(new Set(heights).size,1,`row heights at ${width} px: ${heights.join(', ')}`);
+      assert.deepEqual(await covered(),[],`covered actions at ${width} px`);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
     context.diagnostic(`Screenshots: ${shots}`);
   }finally{await browser.close()}
 });
