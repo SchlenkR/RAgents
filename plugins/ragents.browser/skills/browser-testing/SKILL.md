@@ -5,9 +5,9 @@ description: Test a running web application with real browser actions, visible r
 
 # Testing a web application
 
-Use the TypeScript functions `browser_navigate`, `browser_snapshot`, `browser_click`,
+Use the TypeScript functions `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_drag`,
 `browser_type`, `browser_select_option`, `browser_press_key`, `browser_check`, `browser_resize`,
-`browser_take_screenshot` and `browser_close`. Load their exact contracts with `typescript_api`.
+`browser_network_state_set`, `browser_take_screenshot` and `browser_close`. Load their exact contracts with `typescript_api`.
 
 A mini-app of an actor program is not an application you start: it is already open for the user as a
 tab. Check it with `actor_view_snapshot`, which resolves the address itself; use the steps below for
@@ -22,7 +22,7 @@ applications you started.
    inherited sign-in. It runs on the machine of your workspace; you reach an application
    started there via `localhost`. Report missing services and browser prerequisites
    explicitly. The browser has no window. Pass `visible: true` only when the user wants to
-   watch; changing it restarts the browser and drops its sign-ins.
+   watch; changing it restarts the browser and drops its windows and sign-ins.
 3. Read the snapshot and follow the actual user path. Choose targets by visible
    roles/names or field labels, for example `{ role: "button", name: "Save" }`.
    Resolution happens in the browser. Snapshot IDs are not copied.
@@ -50,6 +50,22 @@ applications you started.
    started with `task_stop` when you are done; screenshots are kept. Stopping the run and shutting
    down the server end both as well.
 
+## Several users and lost connections
+
+`browser_navigate` with a new `window` name opens another window with its own cookies, such as a
+second user. Pass the same name to every other function; without it they use the window `main`.
+If several people can work with the application at the same time, open two windows, change the same
+entry in both, and check in each what the user sees.
+
+For behavior without a connection, open the window with `disconnectable: true`.
+`browser_network_state_set` with `offline` ends its WebSockets, event streams and requests, the other
+windows stay connected. Act in both, switch back to `online`, and check that both show the same state and
+nothing was lost without a message. Connection failures while offline are not listed as page errors.
+
+`browser_drag` moves `startTarget` onto `endTarget`; `endPosition` chooses a point inside it.
+
+## Targets and results
+
 The browser actions use Playwright locators with automatic waiting. Ambiguous targets
 name up to five candidates; pick one with `target.nth` (0-based), `first: true`, or a more
 specific text or role/name target. `count` in `browser_check` needs a target without `nth`
@@ -60,4 +76,4 @@ at most 5 seconds and actions wait longer for operability. Actions and resizing 
 snapshots, at most 2000 characters; `browser_snapshot` reads the full structure up to 40000.
 Resizing discards prior check evidence. Native selects use `browser_select_option`; custom dropdown menus are clicked.
 With `target.frame` you choose an iframe by CSS. New windows are reported explicitly;
-this flow operates one page. Hidden elements are not clicked via JavaScript.
+popups are closed and not operated. Hidden elements are not clicked via JavaScript.

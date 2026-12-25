@@ -5,10 +5,14 @@ import { BYTE_OPERATIONS, type FileBytes } from "@ragents/workspace-executor";
 import type { SandboxServices } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { DOCUMENTS_ALIAS, contentPathOf, documentsApiPrefix } from "@ragents/plugins/ragents.documents/contract.js";
 import {
+  BROWSER_MAIN_WINDOW,
   BROWSER_OPERATIONS,
   type BrowserCheck,
   type BrowserCheckResult,
   type BrowserClicking,
+  type BrowserDragging,
+  type BrowserNetworkState,
+  type BrowserOpening,
   type BrowserPageState,
   type BrowserSnapshot,
   type BrowserStep,
@@ -39,7 +43,9 @@ const savedCaptureOf = (entry: unknown): SavedCapture => {
   return { id: former[1]!, name, reference: `${DOCUMENTS_ALIAS}/${stored}` };
 };
 
-/** What the server knows about a run's page: the last reported state and the time of the last passed check. */
+const windowOf = (options: BrowserCallOptions): string => options.window ?? BROWSER_MAIN_WINDOW;
+
+/** What the server knows about a window's page: the last reported state and the time of the last passed check. */
 interface ObservedPage {
   url: string;
   checkedAt?: string;
@@ -53,11 +59,12 @@ export interface BrowserOptions {
   filesFor: (runId: string) => Promise<string>;
 }
 
-/** A run's browser testing: the page lives in the run's executor, the server holds evidence, screenshots and viewport. */
+/** A run's browser testing: the page lives in the run's executor, the server holds evidence, screenshots and viewports. */
 export class RunBrowser implements BrowserRuntime {
   readonly #options: BrowserOptions;
-  readonly #pages = new Map<string, ObservedPage>();
-  readonly #viewports = new Map<string, BrowserViewport>();
+  /** The pages of a run by window; the one used last is the last entry. */
+  readonly #pages = new Map<string, Map<string, ObservedPage>>();
+  readonly #viewports = new Map<string, Map<string, BrowserViewport>>();
   readonly #captures = new Map<string, SavedCapture[]>();
   readonly #captureLoads = new Map<string, Promise<void>>();
   readonly #captureWrites = new Map<string, Promise<void>>();
@@ -76,7 +83,7 @@ export class RunBrowser implements BrowserRuntime {
     return pending;
   }
 
-  async navigate(runId: string, url: string, options: BrowserCallOptions = {}, visible?: boolean): Promise<BrowserSnapshot> {
+  async navigate(runId: string, url: string, options: BrowserCallOptions = {}, opening: BrowserOpening = {}): Promise<BrowserSnapshot> {
     options.signal?.throwIfAborted();
     this.#assertRunning();
     const generation = this.#generation(runId);
@@ -84,22 +91,32 @@ export class RunBrowser implements BrowserRuntime {
     options.signal?.throwIfAborted();
     this.#assertRunning();
     if (generation !== this.#generation(runId)) throw new Error("The browser was closed.");
-    return this.#run(runId, BROWSER_OPERATIONS.navigate, { url, viewport: this.#viewports.get(runId) ?? DEFAULT_VIEWPORT, ...visible === undefined ? {} : { visible } }, options);
+    const snapshot = await this.#run<BrowserSnapshot>(runId, BROWSER_OPERATIONS.navigate, { url, viewport: this.#viewports.get(runId)?.get(windowOf(options)) ?? DEFAULT_VIEWPORT, ...opening }, options);
+    if (opening.visible !== undefined) await this.#dropClosed(runId, generation, windowOf(options));
+    return snapshot;
   }
 
   snapshot(runId: string, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
     return this.#run(runId, BROWSER_OPERATIONS.snapshot, null, options);
   }
 
-  /** The chosen viewport applies to the run, including a browser restarted later. */
+  /** The chosen viewport applies to the window, including one reopened later. */
   async resize(runId: string, viewport: BrowserViewport, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
     const snapshot = await this.#run<BrowserSnapshot>(runId, BROWSER_OPERATIONS.resize, viewport, options);
-    this.#viewports.set(runId, viewport);
+    this.#viewports.set(runId, new Map(this.#viewports.get(runId)).set(windowOf(options), viewport));
     return snapshot;
   }
 
   click(runId: string, target: BrowserTarget, clicking: BrowserClicking = {}, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
     return this.#run(runId, BROWSER_OPERATIONS.click, { target, ...clicking }, options);
+  }
+
+  drag(runId: string, dragging: BrowserDragging, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
+    return this.#run(runId, BROWSER_OPERATIONS.drag, dragging, options);
+  }
+
+  setNetworkState(runId: string, state: BrowserNetworkState, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
+    return this.#run(runId, BROWSER_OPERATIONS.setNetworkState, { state }, options);
   }
 
   type(runId: string, target: BrowserTarget, typing: BrowserTyping, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
@@ -119,7 +136,7 @@ export class RunBrowser implements BrowserRuntime {
     const generation = this.#generation(runId);
     const { result, page } = await this.#execute<BrowserCheckResult>(runId, generation, BROWSER_OPERATIONS.check, input, options);
     const checkedAt = new Date().toISOString();
-    this.#observe(runId, generation, page, checkedAt);
+    this.#observe(runId, generation, windowOf(options), page, checkedAt);
     return { checkedAt, ...result };
   }
 
@@ -150,7 +167,7 @@ export class RunBrowser implements BrowserRuntime {
     const captures = this.#captures.get(runId) ?? [];
     const shown = (capture: SavedCapture) => ({ name: capture.name, url: this.#captureUrl(runId, capture.reference) });
     const screenshots = captures.map(shown);
-    const page = this.#pages.get(runId);
+    const page = [...this.#pages.get(runId)?.values() ?? []].at(-1);
     if (!page) return { screenshots, currentScreenshots: [], errors: [] };
     const current = page.screenshots
       .map((id) => captures.find((capture) => capture.id === id))
@@ -165,7 +182,12 @@ export class RunBrowser implements BrowserRuntime {
   }
 
   /** Closes the browser in the run's executor; a disconnected workspace holds nothing that could be closed now. */
-  async close(runId: string): Promise<void> {
+  async close(runId: string, options: Pick<BrowserCallOptions, "window"> = {}): Promise<void> {
+    if (options.window !== undefined) {
+      await this.#options.sandbox.execute(runId, BROWSER_OPERATIONS.close, { window: options.window }, { whenReachable: true });
+      this.#pages.get(runId)?.delete(options.window);
+      return;
+    }
     this.#forget(runId);
     await this.#options.sandbox.execute(runId, BROWSER_OPERATIONS.close, null, { whenReachable: true });
   }
@@ -203,43 +225,56 @@ export class RunBrowser implements BrowserRuntime {
     this.#pages.delete(runId);
   }
 
-  async #run<T>(runId: string, operation: string, input: unknown, options: BrowserCallOptions): Promise<T> {
+  async #run<T>(runId: string, operation: string, input: object | null, options: BrowserCallOptions): Promise<T> {
     const generation = this.#generation(runId);
     const { result, page } = await this.#execute<T>(runId, generation, operation, input, options);
-    this.#observe(runId, generation, page);
+    this.#observe(runId, generation, windowOf(options), page);
     return result;
   }
 
-  async #execute<T>(runId: string, generation: number, operation: string, input: unknown, options: BrowserCallOptions): Promise<BrowserStep<T>> {
+  async #execute<T>(runId: string, generation: number, operation: string, input: object | null, options: BrowserCallOptions): Promise<BrowserStep<T>> {
+    const { window, ...call } = options;
     try {
-      return await this.#options.sandbox.execute(runId, operation, input, options) as BrowserStep<T>;
+      return await this.#options.sandbox.execute(runId, operation, window === undefined ? input : { ...input, window }, call) as BrowserStep<T>;
     } catch (error) {
-      await this.#resync(runId, generation);
+      await this.#resync(runId, generation, windowOf(options));
       throw error;
     }
   }
 
-  /** After a failed call the server asks for the page state; whoever cannot report it has no page. */
-  async #resync(runId: string, generation: number): Promise<void> {
-    const page = await this.#options.sandbox.execute(runId, BROWSER_OPERATIONS.state, null, { whenReachable: true })
+  #state(runId: string, window: string): Promise<BrowserPageState | null> {
+    return this.#options.sandbox.execute(runId, BROWSER_OPERATIONS.state, { window }, { whenReachable: true })
       .then((value) => value as BrowserPageState | null, () => null);
-    this.#observe(runId, generation, page);
+  }
+
+  /** After a failed call the server asks for the page states; whoever cannot report one has no page. */
+  async #resync(runId: string, generation: number, window: string): Promise<void> {
+    await this.#dropClosed(runId, generation, window);
+    this.#observe(runId, generation, window, await this.#state(runId, window));
+  }
+
+  /** An aborted call and a changed visibility end the other windows as well. */
+  async #dropClosed(runId: string, generation: number, current: string): Promise<void> {
+    const others = [...this.#pages.get(runId)?.keys() ?? []].filter((window) => window !== current);
+    const states = await Promise.all(others.map((window) => this.#state(runId, window)));
+    if (generation !== this.#generation(runId)) return;
+    others.filter((_window, index) => states[index] === null).forEach((window) => this.#pages.get(runId)?.delete(window));
   }
 
   /** Only a passed check sets the time; every other state keeps it as long as the page stays checked. */
-  #observe(runId: string, generation: number, page: BrowserPageState | null, checkedAt?: string): void {
+  #observe(runId: string, generation: number, window: string, page: BrowserPageState | null, checkedAt?: string): void {
     if (generation !== this.#generation(runId)) return;
-    if (!page) {
-      this.#pages.delete(runId);
-      return;
-    }
-    const stamp = page.checked ? checkedAt ?? this.#pages.get(runId)?.checkedAt : undefined;
-    this.#pages.set(runId, {
+    const pages = this.#pages.get(runId) ?? new Map<string, ObservedPage>();
+    const previous = pages.get(window);
+    pages.delete(window);
+    if (!page) return;
+    const stamp = page.checked ? checkedAt ?? previous?.checkedAt : undefined;
+    this.#pages.set(runId, pages.set(window, {
       url: page.url,
       errors: page.errors,
       screenshots: page.screenshots,
       ...(stamp ? { checkedAt: stamp } : {}),
-    });
+    }));
   }
 
   /** Writes a screenshot (Base64) where its reference names it and the screenshot list atomically; a run's screenshots one after another. */

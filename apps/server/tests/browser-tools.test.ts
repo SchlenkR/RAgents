@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import type { Browser } from "playwright-core";
+import type { LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { isNativeTool, type ToolScope } from "@ragents/engine";
 import { Value } from "typebox/value";
 import { WorkspaceOperationExecutor, executorMachine, sandboxToolsModule, workspaceProcessContext } from "@ragents/workspace-executor";
@@ -52,17 +52,23 @@ test("browser tools carry the Playwright MCP names, declare typed results and th
   const functions = createBrowserFunctions(browser);
   const fields = (name: string) => Object.keys((functions.find((entry) => entry.name === name)!.schema as { properties: object }).properties);
   assert.deepEqual(functions.map((entry) => entry.name), [
-    "browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_select_option", "browser_press_key",
-    "browser_check", "browser_resize", "browser_take_screenshot", "browser_view_screenshot", "browser_close",
+    "browser_navigate", "browser_snapshot", "browser_click", "browser_drag", "browser_type", "browser_select_option", "browser_press_key",
+    "browser_check", "browser_resize", "browser_network_state_set", "browser_take_screenshot", "browser_view_screenshot", "browser_close",
   ]);
-  assert.deepEqual(fields("browser_navigate"), ["url", "visible"]);
-  assert.deepEqual(fields("browser_type"), ["target", "text", "submit", "slowly"]);
-  assert.deepEqual(fields("browser_select_option"), ["target", "values"]);
-  assert.deepEqual(fields("browser_press_key"), ["key", "target"]);
-  assert.deepEqual(fields("browser_resize"), ["width", "height"]);
-  assert.deepEqual(fields("browser_take_screenshot"), ["label", "filename", "fullPage"]);
-  assert.deepEqual(fields("browser_check"), ["target", "text", "frame", "url", "count", "measure", "noErrors"]);
-  assert.deepEqual(fields("browser_click"), ["target", "clickCount"]);
+  assert.deepEqual(fields("browser_navigate"), ["url", "window", "disconnectable", "visible"]);
+  assert.deepEqual(fields("browser_type"), ["target", "text", "submit", "slowly", "window"]);
+  assert.deepEqual(fields("browser_select_option"), ["target", "values", "window"]);
+  assert.deepEqual(fields("browser_press_key"), ["key", "target", "window"]);
+  assert.deepEqual(fields("browser_resize"), ["width", "height", "window"]);
+  assert.deepEqual(fields("browser_take_screenshot"), ["label", "filename", "fullPage", "window"]);
+  assert.deepEqual(fields("browser_check"), ["target", "text", "frame", "url", "count", "measure", "noErrors", "window"]);
+  assert.deepEqual(fields("browser_click"), ["target", "clickCount", "window"]);
+  assert.deepEqual(fields("browser_drag"), ["startTarget", "endTarget", "endPosition", "window"]);
+  const dragTargets = (functions.find((entry) => entry.name === "browser_drag")!.schema as unknown as { properties: Record<string, { properties: object }> }).properties;
+  assert.deepEqual(Object.keys(dragTargets.endTarget!.properties), Object.keys(dragTargets.startTarget!.properties));
+  assert.deepEqual(fields("browser_network_state_set"), ["state", "window"]);
+  assert.deepEqual(fields("browser_snapshot"), ["window"]);
+  assert.deepEqual(fields("browser_close"), ["window"]);
   const click = functions.find((entry) => entry.name === "browser_click");
   assert.deepEqual(Object.keys((click!.schema.properties as { target: { properties: object } }).target.properties), ["role", "name", "label", "text", "testId", "css", "frame", "nth", "first"]);
   const clickInput = (clickCount?: unknown) => ({ target: { role: "button" }, ...(clickCount === undefined ? {} : { clickCount }) });
@@ -138,6 +144,59 @@ test("browser_navigate carries visible through the server to the browser start",
   assert.deepEqual(shown, [false, true]);
 });
 
+test("every tool works on the window it names, and each window keeps its own page, viewport and evidence", async (t) => {
+  const stub = stubBrowser(site);
+  const { browser, executor } = localBrowser({ launch: stub.launch });
+  t.after(async () => { await browser.shutdown(); await executor.shutdown(); });
+  const functions = createBrowserFunctions(browser);
+  const scope = { caller: { runId: "one", actorId: "actor-1", turnId: "turn-1" }, signal: undefined } as unknown as ToolScope;
+  const call = (name: string, input: object) => functions.find((entry) => entry.name === name)!.run(scope, "call-1", input as never) as Promise<{ snapshot: string; title: string }>;
+  await call("browser_navigate", { url: "http://localhost/" });
+  await call("browser_navigate", { url: "http://localhost/", window: "bob" });
+  assert.equal(stub.log.launches, 1);
+  assert.equal(stub.log.contexts, 2);
+  await call("browser_click", { target: { role: "button", name: "Save" }, window: "bob" });
+  await call("browser_check", { text: "Saved", window: "bob" });
+  assert.ok(browser.evidence("one").checkedAt, "the evidence is that of the window used last");
+  assert.doesNotMatch((await call("browser_snapshot", {})).snapshot, /Saved/);
+  assert.equal(browser.evidence("one").checkedAt, undefined);
+  assert.match((await call("browser_snapshot", { window: "bob" })).snapshot, /Saved/);
+  assert.ok(browser.evidence("one").checkedAt, "an operation in another window keeps the check");
+  await call("browser_click", { target: { role: "button", name: "Next" } });
+  assert.equal((await call("browser_snapshot", { window: "bob" })).title, "Draft");
+  await assert.rejects(call("browser_snapshot", { window: "carol" }), /No browser window "carol" is open\. Open windows: main, bob\./);
+
+  await browser.resize("one", { width: 390, height: 844 }, { window: "bob" });
+  await call("browser_close", { window: "bob" });
+  assert.deepEqual([stub.log.contextCloses, stub.log.closes], [1, 0]);
+  assert.equal(browser.evidence("one").url, "http://localhost/two");
+  await call("browser_navigate", { url: "http://localhost/", window: "bob" });
+  const shot = async (window?: string) => Buffer.from((await executor.execute("one", "browser.takeScreenshot", { id: "shot", window }) as { result: string }).result, "base64").toString();
+  assert.deepEqual([await shot("bob"), await shot()], ["PNG 390x844", "PNG 1920x1080"]);
+  await call("browser_navigate", { url: "http://localhost/two", window: "bob", visible: true });
+  await assert.rejects(call("browser_snapshot", {}), /No browser window "main" is open/, "a restart ends every window");
+  await call("browser_close", { window: "bob" });
+  assert.equal(stub.log.closes, 2, "the browser ends with its last window");
+  assert.equal(browser.evidence("one").url, undefined);
+  await assert.rejects(call("browser_snapshot", {}), /No browser is open for this run/);
+});
+
+test("browser_drag names both targets and an optional drop position", async (t) => {
+  const stub = stubBrowser({ "/": { title: "Plan", elements: [
+    { role: "button", name: "Shift" }, { role: "cell", name: "Monday" }, { role: "cell", name: "Tuesday" },
+  ] } });
+  const { browser, executor } = localBrowser({ launch: stub.launch });
+  t.after(async () => { await browser.shutdown(); await executor.shutdown(); });
+  await browser.navigate("one", "http://localhost/");
+  const startTarget = { role: "button", name: "Shift" };
+  await browser.drag("one", { startTarget, endTarget: { role: "cell", name: "Monday" } });
+  await browser.drag("one", { startTarget, endTarget: { role: "cell", nth: 1 }, endPosition: { x: 40, y: 0 } });
+  assert.deepEqual(stub.log.actions, ["drag Shift to role=cell", "drag Shift to role=cell nth=1 at 40,0"]);
+  await assert.rejects(browser.drag("one", { startTarget, endTarget: { role: "cell" } }), /Target matches several elements: \[0\] cell "Monday"/);
+  await assert.rejects(browser.drag("one", { startTarget, endTarget: { role: "cell", name: "Friday" } }), /0 matches for .*Friday/);
+  await assert.rejects(executor.execute("one", "browser.drag", { startTarget }), /needs endTarget/);
+});
+
 test("browser_click carries its click count through the server to the page", async (t) => {
   let received = 0;
   const stub = stubBrowser({ "/": { title: "Chart", elements: [{ role: "img", name: "Chart", onClick: () => { received += 1; } }] } });
@@ -169,7 +228,7 @@ test("a missing browser and missing screenshots are clear errors without artific
 });
 
 test("a run stop also closes a browser that is still starting and opens no page", async () => {
-  let finishLaunch: ((browser: Browser) => void) | undefined;
+  let finishLaunch: ((browser: LaunchedBrowser) => void) | undefined;
   let closed = 0;
   let contexts = 0;
   const { browser } = localBrowser({ launch: () => new Promise((resolve) => { finishLaunch = resolve; }) });
@@ -181,7 +240,7 @@ test("a run stop also closes a browser that is still starting and opens no page"
   finishLaunch({
     close: async () => { closed += 1; },
     newContext: async () => { contexts += 1; throw new Error("unexpected context"); },
-  } as unknown as Browser);
+  } as unknown as LaunchedBrowser);
   await Promise.all([rejected, stopped]);
   assert.equal(closed, 1);
   assert.equal(contexts, 0);

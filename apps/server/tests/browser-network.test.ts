@@ -3,7 +3,7 @@ import { createServer, request, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
-import { browserDestination, browserOrigin, browserPublicAddress, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "../../../plugins/ragents.browser/executor/network.ts";
+import { browserDestination, browserOrigin, browserPublicAddress, directRouting, policyRouting, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "../../../plugins/ragents.browser/executor/network.ts";
 import { browserAllowedOrigins, browserConfigDescriptors, plugin } from "../../../plugins/ragents.browser/server/index.ts";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 
@@ -107,7 +107,7 @@ test("the browser proxy authenticates per run, strips proxy headers and checks r
   const named = origin.replace("127.0.0.1", "preview.example");
   let policy: BrowserNetworkPolicy = { allowedOrigins: [named] };
   let resolutions = 0;
-  const proxy = await startBrowserProxy({ timeoutMs: 1000, policy: async () => policy, lookup: async () => { resolutions += 1; return [{ address: "127.0.0.1", family: 4 }]; } });
+  const proxy = await startBrowserProxy({ timeoutMs: 1000, routing: await policyRouting(async () => policy, async () => { resolutions += 1; return [{ address: "127.0.0.1", family: 4 }]; }) });
   t.after(async () => { await proxy.close(); await stop(server); });
   assert.equal((await through(proxy, `${named}/`, {}, false)).status, 407);
   assert.equal(resolutions, 0);
@@ -141,7 +141,7 @@ test("CONNECT and WebSocket upgrades share the browser's exact origin boundary",
   });
   const origin = await listen(server);
   const named = origin.replace("127.0.0.1", "preview.example");
-  const proxy = await startBrowserProxy({ timeoutMs: 1000, policy: async () => ({ allowedOrigins: [named] }), lookup: async () => [{ address: "127.0.0.1", family: 4 }] });
+  const proxy = await startBrowserProxy({ timeoutMs: 1000, routing: await policyRouting(async () => ({ allowedOrigins: [named] }), async () => [{ address: "127.0.0.1", family: 4 }]) });
   const clients: Socket[] = [];
   t.after(async () => { for (const client of clients) client.destroy(); await proxy.close(); for (const socket of upgraded) socket.destroy(); await stop(server); });
   const authority = new URL(named).host;
@@ -177,9 +177,19 @@ test("CONNECT and WebSocket upgrades share the browser's exact origin boundary",
   await new Promise<void>((resolve) => websocket.socket.destroyed ? resolve() : websocket.socket.once("close", () => resolve()));
 });
 
+test("a dead server breaks the connection off, and a silent stream outlives the connection timeout", async (t) => {
+  const server = createServer((_message, response) => { response.write("first"); setTimeout(() => response.end(" second"), 600); });
+  const origin = await listen(server);
+  const proxy = await startBrowserProxy({ timeoutMs: 200, routing: directRouting });
+  t.after(async () => { await proxy.close(); server.closeAllConnections(); if (server.listening) await stop(server); });
+  assert.equal((await through(proxy, `${origin}/`)).body, "first second");
+  await stop(server);
+  await assert.rejects(through(proxy, `${origin}/`), /socket hang up|ECONNRESET/, "no answer that a page could take for one of the server");
+});
+
 test("a missing or invalid network policy never starts a browser proxy", async () => {
-  await assert.rejects(startBrowserProxy({ timeoutMs: 1000, policy: async () => { throw new Error("Run policy missing"); } }), /Run policy missing/);
-  await assert.rejects(startBrowserProxy({ timeoutMs: 1000, policy: async () => ({ allowedOrigins: ["http://example.com/path"] }) }), /origin must/);
+  await assert.rejects(policyRouting(async () => { throw new Error("Run policy missing"); }), /Run policy missing/);
+  await assert.rejects(policyRouting(async () => ({ allowedOrigins: ["http://example.com/path"] })), /origin must/);
 });
 
 test("browser origin exceptions are profile configuration and older hosts fail explicitly", () => {

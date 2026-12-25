@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { defineRunFunction, type AgentContribution, type RunFunction } from "@ragents/engine";
 import { alwaysAvailable } from "@ragents/host/plugin-support/tool-availability.js";
-import { BROWSER_MAX_CLICK_COUNT } from "../executor/contract.js";
+import { BROWSER_MAX_CLICK_COUNT, BROWSER_MAX_WINDOW_NAME, BROWSER_MAX_WINDOWS } from "../executor/contract.js";
 import { RunBrowser } from "./browser.js";
 
 const targetSchema = Type.Object({
@@ -16,6 +16,19 @@ const targetSchema = Type.Object({
   first: Type.Optional(Type.Boolean({ description: "Use the first match when the target matches several elements; not together with nth." })),
 }, { additionalProperties: false, description: "Use exactly one of role (with optional name), label, text, testId, css. Resolve semantic targets server-side; never copy snapshot element IDs. Zero matches fail immediately; ambiguous targets name candidates unless nth or first selects one." });
 
+/** The same fields without their descriptions, for a second target in one tool. */
+const furtherTargetSchema = Type.Object({
+  role: Type.Optional(Type.String({ minLength: 1 })),
+  name: Type.Optional(Type.String()),
+  label: Type.Optional(Type.String({ minLength: 1 })),
+  text: Type.Optional(Type.String({ minLength: 1 })),
+  testId: Type.Optional(Type.String({ minLength: 1 })),
+  css: Type.Optional(Type.String({ minLength: 1 })),
+  frame: Type.Optional(Type.String({ minLength: 1 })),
+  nth: Type.Optional(Type.Integer({ minimum: 0 })),
+  first: Type.Optional(Type.Boolean()),
+}, { additionalProperties: false, description: "Same fields and rules as startTarget." });
+
 const snapshotSchema = Type.Object({
   url: Type.String(),
   title: Type.String(),
@@ -25,6 +38,9 @@ const snapshotSchema = Type.Object({
 }, { additionalProperties: false });
 
 const emptySchema = Type.Object({}, { additionalProperties: false });
+const windowField = {
+  window: Type.Optional(Type.String({ minLength: 1, maxLength: BROWSER_MAX_WINDOW_NAME, description: "Browser window; defaults to main." })),
+};
 const measurementSchema = Type.Object({
   box: Type.Object({ x: Type.Number(), y: Type.Number(), width: Type.Number(), height: Type.Number() }, { additionalProperties: false }),
   clientWidth: Type.Number(),
@@ -38,25 +54,30 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   defineRunFunction({
     name: "browser_navigate",
     label: "Navigate browser",
-    description: "Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. The browser has no window unless visible is true.",
+    description: "Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It does not show on the screen unless visible is true.",
     schema: Type.Object({
       url: Type.String({ minLength: 1, description: "HTTP or HTTPS address; an error status of the response fails the call." }),
-      visible: Type.Optional(Type.Boolean({ description: "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops its cookies and sign-ins." })),
+      window: Type.Optional(Type.String({ minLength: 1, maxLength: BROWSER_MAX_WINDOW_NAME, description: `Name of the browser window, a new one opens it; defaults to main. At most ${BROWSER_MAX_WINDOWS} windows. The other browser functions take the same name.` })),
+      disconnectable: Type.Optional(Type.Boolean({ description: "true opens the window so that browser_network_state_set can cut its connections; it then ignores the proxy settings of the machine. An already open window is reopened and loses its cookies and sign-ins." })),
+      visible: Type.Optional(Type.Boolean({ description: "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops all windows, cookies and sign-ins." })),
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.navigate(caller.runId, input.url, { signal, toolCallId }, input.visible) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.navigate(caller.runId, input.url, { signal, toolCallId, window: input.window }, {
+      ...(input.visible === undefined ? {} : { visible: input.visible }),
+      ...(input.disconnectable === undefined ? {} : { disconnectable: input.disconnectable }),
+    }) }),
   }),
   defineRunFunction({
     name: "browser_snapshot",
     label: "Read browser",
     description: "Read the current real page's full accessible structure (up to 40000 characters), title, URL and errors, including content omitted after actions. Use role/name or labels for subsequent actions; snapshot reference IDs never need to be copied.",
-    schema: emptySchema,
+    schema: Type.Object(windowField, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId) => ({ ...await browser.snapshot(caller.runId, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.snapshot(caller.runId, { signal, toolCallId, window: input.window }) }),
   }),
   defineRunFunction({
     name: "browser_click",
@@ -65,11 +86,30 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     schema: Type.Object({
       target: targetSchema,
       clickCount: Type.Optional(Type.Integer({ minimum: 1, maximum: BROWSER_MAX_CLICK_COUNT, description: "Number of clicks in quick succession; defaults to 1. 2 is a double-click, 3 a triple-click." })),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.click(caller.runId, input.target, { clickCount: input.clickCount }, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.click(caller.runId, input.target, { clickCount: input.clickCount }, { signal, toolCallId, window: input.window }) }),
+  }),
+  defineRunFunction({
+    name: "browser_drag",
+    label: "Drag in browser",
+    description: "Drag startTarget onto endTarget with the mouse, dropping at its center or at endPosition. Works with native drag and drop and with pointer-based libraries. Returns a short page snapshot.",
+    schema: Type.Object({
+      startTarget: targetSchema,
+      endTarget: furtherTargetSchema,
+      endPosition: Type.Optional(Type.Object({
+        x: Type.Number({ minimum: 0, description: "CSS pixels from the left edge." }),
+        y: Type.Number({ minimum: 0, description: "CSS pixels from the top edge." }),
+      }, { additionalProperties: false })),
+      ...windowField,
+    }, { additionalProperties: false }),
+    resultSchema: snapshotSchema,
+    available: alwaysAvailable,
+    executionMode: "sequential",
+    run: async ({ caller, signal }, toolCallId, { window, ...dragging }) => ({ ...await browser.drag(caller.runId, dragging, { signal, toolCallId, window }) }),
   }),
   defineRunFunction({
     name: "browser_type",
@@ -80,11 +120,12 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
       text: Type.String({ description: "Text that replaces the content of the field, unless slowly is set." }),
       submit: Type.Optional(Type.Boolean({ description: "Press Enter afterwards, for example to submit a form." })),
       slowly: Type.Optional(Type.Boolean({ description: "Type one character at a time without clearing the field first, to trigger key handlers." })),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.type(caller.runId, input.target, { text: input.text, submit: input.submit, slowly: input.slowly }, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.type(caller.runId, input.target, { text: input.text, submit: input.submit, slowly: input.slowly }, { signal, toolCallId, window: input.window }) }),
   }),
   defineRunFunction({
     name: "browser_select_option",
@@ -93,11 +134,12 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     schema: Type.Object({
       target: targetSchema,
       values: Type.Array(Type.String({ minLength: 1 }), { minItems: 1, description: "Value or visible label of each option to select." }),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.selectOption(caller.runId, input.target, input.values, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.selectOption(caller.runId, input.target, input.values, { signal, toolCallId, window: input.window }) }),
   }),
   defineRunFunction({
     name: "browser_press_key",
@@ -106,11 +148,12 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     schema: Type.Object({
       key: Type.String({ minLength: 1, description: "Playwright key name, character or chord, such as Enter, ArrowLeft, a or ControlOrMeta+A." }),
       target: Type.Optional(targetSchema),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.pressKey(caller.runId, input.target, input.key, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.pressKey(caller.runId, input.target, input.key, { signal, toolCallId, window: input.window }) }),
   }),
   defineRunFunction({
     name: "browser_check",
@@ -124,6 +167,7 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
       count: Type.Optional(Type.Integer({ minimum: 0, description: "Expected visible target matches, filtered by text when supplied; 0 asserts absence and warns if the unfiltered target has never matched since navigation. Requires target without nth or first." })),
       measure: Type.Optional(Type.Boolean({ description: "True returns the visible target's bounding box, clientWidth, scrollWidth and overflowX in CSS pixels. Requires target without count; choose nth or first for multiple matches. Use css: html for page overflow." })),
       noErrors: Type.Optional(Type.Boolean({ description: "Defaults to false: page errors are reported as information. Explicit true also fails on browser or network errors collected since navigation, including unrelated resource failures." })),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: Type.Object({
       checkedAt: Type.String(),
@@ -135,7 +179,7 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     }, { additionalProperties: false }),
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.check(caller.runId, input, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, { window, ...input }) => ({ ...await browser.check(caller.runId, input, { signal, toolCallId, window }) }),
   }),
   defineRunFunction({
     name: "browser_resize",
@@ -144,11 +188,25 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     schema: Type.Object({
       width: Type.Integer({ minimum: 320, maximum: 3840, description: "Viewport width in CSS pixels." }),
       height: Type.Integer({ minimum: 240, maximum: 2160, description: "Viewport height in CSS pixels." }),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.resize(caller.runId, input, { signal, toolCallId }) }),
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.resize(caller.runId, { width: input.width, height: input.height }, { signal, toolCallId, window: input.window }) }),
+  }),
+  defineRunFunction({
+    name: "browser_network_state_set",
+    label: "Set browser network state",
+    description: "Cut or restore the network of one window opened with disconnectable: true. offline ends its WebSockets, event streams and requests at once and new ones fail; other windows stay connected. Connection failures while offline are not listed as page errors. Returns a short page snapshot.",
+    schema: Type.Object({
+      state: Type.Union([Type.Literal("online"), Type.Literal("offline")]),
+      ...windowField,
+    }, { additionalProperties: false }),
+    resultSchema: snapshotSchema,
+    available: alwaysAvailable,
+    executionMode: "sequential",
+    run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.setNetworkState(caller.runId, input.state, { signal, toolCallId, window: input.window }) }),
   }),
   defineRunFunction({
     name: "browser_take_screenshot",
@@ -162,12 +220,13 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
           + "or starting with @documents, e.g. @documents/review/shots/home.png; defaults to a new file under @documents/browser/.",
       })),
       fullPage: Type.Optional(Type.Boolean({ description: "Capture the whole scrollable page instead of the viewport; defaults to false." })),
+      ...windowField,
     }, { additionalProperties: false }),
     resultSchema: Type.String(),
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller, signal }, toolCallId, input) => {
-      const { reference } = await browser.takeScreenshot(caller.runId, input, { signal, toolCallId });
+    run: async ({ caller, signal }, toolCallId, { window, ...input }) => {
+      const { reference } = await browser.takeScreenshot(caller.runId, input, { signal, toolCallId, window });
       return input.filename === undefined ? `Saved the screenshot as ${reference}.` : "Saved the screenshot.";
     },
   }),
@@ -188,12 +247,14 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   defineRunFunction({
     name: "browser_close",
     label: "Close browser",
-    description: "Close this run's browser and discard its cookies. Saved screenshots remain where they were stored.",
-    schema: emptySchema,
+    description: "Close this run's browser with all its windows and discard its cookies, or only the named window. Saved screenshots remain where they were stored.",
+    schema: Type.Object({
+      window: Type.Optional(Type.String({ minLength: 1, maxLength: BROWSER_MAX_WINDOW_NAME, description: "Closes only this window; omit it to close all." })),
+    }, { additionalProperties: false }),
     resultSchema: Type.Object({ closed: Type.Boolean() }, { additionalProperties: false }),
     available: alwaysAvailable,
     executionMode: "sequential",
-    run: async ({ caller }) => { await browser.close(caller.runId); return { closed: true }; },
+    run: async ({ caller }, _toolCallId, input) => { await browser.close(caller.runId, { window: input.window }); return { closed: true }; },
   }),
 ];
 

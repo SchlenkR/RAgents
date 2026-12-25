@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import type { Browser, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { WorkspaceOperationError, WorkspaceOperationExecutor, executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
 import {
   BROWSER_EXECUTABLE_VARIABLE,
+  BROWSER_MAX_WINDOWS,
   BROWSER_OPERATIONS,
   type BrowserCheckResult,
   type BrowserPageState,
@@ -16,7 +17,7 @@ import {
 } from "../../../plugins/ragents.browser/executor/contract.ts";
 import { browserModule, type BrowserModuleOptions } from "../../../plugins/ragents.browser/executor/module.ts";
 import { BrowserPages, browserLocator } from "../../../plugins/ragents.browser/executor/pages.ts";
-import { browserExecutable, hostPlaywright } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { browserExecutable, hostPlaywright, type LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { stubBrowser, type StubDocument } from "./browser-stub.ts";
 
 const machine = executorMachine("/unused");
@@ -169,7 +170,7 @@ test("close, run stop and shutdown end the browser; after the shutdown none star
 test("abort and stop during the launch close the browser without opening a page", async () => {
   let launches = 0;
   const started = Promise.withResolvers<void>();
-  let finishLaunch!: (browser: Browser) => void;
+  let finishLaunch!: (browser: LaunchedBrowser) => void;
   const executor = executorWith({ launch: () => {
     launches += 1;
     started.resolve();
@@ -190,7 +191,7 @@ test("abort and stop during the launch close the browser without opening a page"
   finishLaunch({
     close: async () => { closed += 1; },
     newContext: async () => { contexts += 1; throw new Error("unexpected context"); },
-  } as unknown as Browser);
+  } as unknown as LaunchedBrowser);
   await Promise.all([rejected, stopped]);
   assert.equal(closed, 1);
   assert.equal(contexts, 0);
@@ -429,17 +430,63 @@ test("a changed visible restarts the run's browser, an omitted or equal one keep
   const shown: boolean[] = [];
   const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: (runId, visible) => { shown.push(visible); return stub.launch(runId); } });
   await pages.navigate("own", "http://localhost/", viewport);
-  await pages.navigate("own", "http://localhost/", viewport, undefined, false);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, { visible: false });
   assert.deepEqual(shown, [false]);
-  await pages.navigate("own", "http://localhost/", viewport, undefined, true);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, { visible: true });
   await pages.navigate("own", "http://localhost/", viewport);
-  await pages.navigate("own", "http://localhost/", viewport, undefined, true);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, { visible: true });
   assert.deepEqual(shown, [false, true]);
   assert.equal(stub.log.closes, 1);
-  await pages.navigate("own", "http://localhost/", viewport, undefined, false);
+  await pages.navigate("own", "http://localhost/", viewport, undefined, { visible: false });
   assert.deepEqual(shown, [false, true, false]);
   await pages.shutdown();
   assert.equal(stub.log.closes, 3);
+});
+
+test("a window goes offline only if it was opened as disconnectable, which reopens only this window", async (t) => {
+  const stub = stubBrowser(site);
+  const executor = executorWith({ launch: stub.launch });
+  t.after(() => executor.shutdown());
+  const run = (operation: string, input: object) => executor.execute("one", operation, input) as Promise<BrowserStep<BrowserSnapshot>>;
+  const url = "http://localhost/";
+  await run(BROWSER_OPERATIONS.navigate, { url, viewport });
+  await run(BROWSER_OPERATIONS.navigate, { url, viewport, window: "bob" });
+  await assert.rejects(run(BROWSER_OPERATIONS.setNetworkState, { state: "offline" }), /cannot go offline\. Open it with browser_navigate and disconnectable: true/);
+  await assert.rejects(run(BROWSER_OPERATIONS.setNetworkState, { state: "slow" }), coded("browser-input-invalid"));
+  await run(BROWSER_OPERATIONS.navigate, { url, viewport, disconnectable: true });
+  assert.deepEqual([stub.log.launches, stub.log.contexts, stub.log.contextCloses], [1, 3, 1]);
+  await run(BROWSER_OPERATIONS.navigate, { url, viewport });
+  await run(BROWSER_OPERATIONS.navigate, { url, viewport, disconnectable: false });
+  assert.equal(stub.log.contexts, 3, "an omitted or false value keeps the window");
+
+  await run(BROWSER_OPERATIONS.setNetworkState, { state: "offline" });
+  stub.page().consoleError("Failed to load resource: net::ERR_INTERNET_DISCONNECTED");
+  stub.page().consoleError("Unhandled state");
+  assert.deepEqual((await executor.execute("one", BROWSER_OPERATIONS.state, null) as BrowserPageState).errors, ["Console: Unhandled state"], "only the expected failures are left out");
+  await run(BROWSER_OPERATIONS.setNetworkState, { state: "online" });
+  assert.deepEqual(stub.log.actions, ["offline", "online"]);
+});
+
+test("work that waits behind the close of the last window keeps the browser", async (t) => {
+  const stub = stubBrowser(site);
+  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: stub.launch });
+  t.after(() => pages.shutdown());
+  await pages.navigate("one", "http://localhost/", viewport, undefined, {}, "a");
+  await Promise.all([pages.closeWindow("one", "a"), pages.navigate("one", "http://localhost/two", viewport, undefined, {}, "b")]);
+  assert.equal(pages.state("one", "b")?.url, "http://localhost/two");
+  assert.deepEqual([stub.log.launches, stub.log.closes], [1, 0]);
+});
+
+test("a run opens a limited number of named windows", async (t) => {
+  const stub = stubBrowser(site);
+  const executor = executorWith({ launch: stub.launch });
+  t.after(() => executor.shutdown());
+  const open = (window: unknown) => executor.execute("one", BROWSER_OPERATIONS.navigate, { url: "http://localhost/", viewport, window });
+  for (let index = 1; index <= BROWSER_MAX_WINDOWS; index++) await open(`user ${index}`);
+  await assert.rejects(open("one more"), /at most 6 browser windows\. Open windows: user 1, user 2.*browser_close/);
+  await open("user 1");
+  for (const window of ["", 3, "x".repeat(41)]) await assert.rejects(open(window), coded("browser-input-invalid"));
+  assert.equal(stub.log.contexts, BROWSER_MAX_WINDOWS);
 });
 
 test("a failed browser close keeps its session for cleanup retry and blocks a replacement", async () => {

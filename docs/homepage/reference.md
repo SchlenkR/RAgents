@@ -2474,6 +2474,12 @@ Available in every model turn.
     "noErrors": {
       "type": "boolean",
       "description": "Defaults to false: page errors are reported as information. Explicit true also fails on browser or network errors collected since navigation, including unrelated resource failures."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -2641,6 +2647,12 @@ Available in every model turn.
       "minimum": 1,
       "maximum": 3,
       "description": "Number of clicks in quick succession; defaults to 1. 2 is a double-click, 3 a triple-click."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -2689,7 +2701,7 @@ Available in every model turn.
 
 Close browser
 
-Close this run's browser and discard its cookies. Saved screenshots remain where they were stored.
+Close this run's browser with all its windows and discard its cookies, or only the named window. Saved screenshots remain where they were stored.
 
 Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
 
@@ -2700,7 +2712,14 @@ Available in every model turn.
 ```json
 {
   "type": "object",
-  "properties": {},
+  "properties": {
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Closes only this window; omit it to close all."
+    }
+  },
   "additionalProperties": false
 }
 ```
@@ -2722,11 +2741,191 @@ Available in every model turn.
 }
 ```
 
+### browser_drag
+
+Drag in browser
+
+Drag startTarget onto endTarget with the mouse, dropping at its center or at endPosition. Works with native drag and drop and with pointer-based libraries. Returns a short page snapshot.
+
+Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "startTarget",
+    "endTarget"
+  ],
+  "properties": {
+    "startTarget": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accessible role, e.g. button, textbox, link, combobox."
+        },
+        "name": {
+          "type": "string",
+          "description": "Exact accessible name for role."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact form label."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact visible text."
+        },
+        "testId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "data-testid value."
+        },
+        "css": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CSS selector for elements without useful accessible names."
+        },
+        "frame": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CSS selector of an iframe containing the target."
+        },
+        "nth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0-based index among all matches when the target matches several elements; not together with first."
+        },
+        "first": {
+          "type": "boolean",
+          "description": "Use the first match when the target matches several elements; not together with nth."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Use exactly one of role (with optional name), label, text, testId, css. Resolve semantic targets server-side; never copy snapshot element IDs. Zero matches fail immediately; ambiguous targets name candidates unless nth or first selects one."
+    },
+    "endTarget": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "testId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "css": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Same fields and rules as startTarget."
+    },
+    "endPosition": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "description": "CSS pixels from the left edge."
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "description": "CSS pixels from the top edge."
+        }
+      },
+      "additionalProperties": false
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "url",
+    "title",
+    "snapshot",
+    "truncated",
+    "errors"
+  ],
+  "properties": {
+    "url": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "snapshot": {
+      "type": "string",
+      "description": "Accessible page structure; actions return at most 2000 characters, 40 lines and 300 characters per line. browser_snapshot returns up to 40000 characters."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "The structure was shortened; call browser_snapshot for the full snapshot."
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
 ### browser_navigate
 
 Navigate browser
 
-Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. The browser has no window unless visible is true.
+Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It does not show on the screen unless visible is true.
 
 Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
 
@@ -2746,9 +2945,99 @@ Available in every model turn.
       "minLength": 1,
       "description": "HTTP or HTTPS address; an error status of the response fails the call."
     },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Name of the browser window, a new one opens it; defaults to main. At most 6 windows. The other browser functions take the same name."
+    },
+    "disconnectable": {
+      "type": "boolean",
+      "description": "true opens the window so that browser_network_state_set can cut its connections; it then ignores the proxy settings of the machine. An already open window is reopened and loses its cookies and sign-ins."
+    },
     "visible": {
       "type": "boolean",
-      "description": "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops its cookies and sign-ins."
+      "description": "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops all windows, cookies and sign-ins."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "url",
+    "title",
+    "snapshot",
+    "truncated",
+    "errors"
+  ],
+  "properties": {
+    "url": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "snapshot": {
+      "type": "string",
+      "description": "Accessible page structure; actions return at most 2000 characters, 40 lines and 300 characters per line. browser_snapshot returns up to 40000 characters."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "The structure was shortened; call browser_snapshot for the full snapshot."
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### browser_network_state_set
+
+Set browser network state
+
+Cut or restore the network of one window opened with disconnectable: true. offline ends its WebSockets, event streams and requests at once and new ones fail; other windows stay connected. Connection failures while offline are not listed as page errors. Returns a short page snapshot.
+
+Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "state"
+  ],
+  "properties": {
+    "state": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "online"
+        },
+        {
+          "type": "string",
+          "const": "offline"
+        }
+      ]
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -2866,6 +3155,12 @@ Available in every model turn.
       },
       "additionalProperties": false,
       "description": "Use exactly one of role (with optional name), label, text, testId, css. Resolve semantic targets server-side; never copy snapshot element IDs. Zero matches fail immediately; ambiguous targets name candidates unless nth or first selects one."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -2941,6 +3236,12 @@ Available in every model turn.
       "minimum": 240,
       "maximum": 2160,
       "description": "Viewport height in CSS pixels."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -3063,6 +3364,12 @@ Available in every model turn.
       },
       "minItems": 1,
       "description": "Value or visible label of each option to select."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -3122,7 +3429,14 @@ Available in every model turn.
 ```json
 {
   "type": "object",
-  "properties": {},
+  "properties": {
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
+    }
+  },
   "additionalProperties": false
 }
 ```
@@ -3194,6 +3508,12 @@ Available in every model turn.
     "fullPage": {
       "type": "boolean",
       "description": "Capture the whole scrollable page instead of the viewport; defaults to false."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false
@@ -3289,6 +3609,12 @@ Available in every model turn.
     "slowly": {
       "type": "boolean",
       "description": "Type one character at a time without clearing the field first, to trigger key handlers."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
     }
   },
   "additionalProperties": false

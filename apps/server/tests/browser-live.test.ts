@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { createSocket } from "node:dgram";
@@ -7,8 +8,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { WorkspaceOperationExecutor, executorMachine, sandboxToolsModule, workspaceProcessContext } from "@ragents/workspace-executor";
+import type { Duplex } from "node:stream";
 import type { Browser } from "playwright-core";
 import { browserModule } from "../../../plugins/ragents.browser/executor/module.ts";
+import { BrowserPages } from "../../../plugins/ragents.browser/executor/pages.ts";
 import { launchChromium } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { RunBrowser } from "../../../plugins/ragents.browser/server/browser.ts";
 import { hostRoot } from "../src/host-version.ts";
@@ -312,3 +315,107 @@ test("a real browser operates form and iframe, isolates cookies and checks scree
   assert.equal((await restored.image("one")).length, bytes.length);
   await restored.shutdown();
 });
+
+/** Reports what the page sees of its connections and offers both kinds of dragging. */
+const connected = `<!doctype html><html lang="en"><head><title>Connections</title><link rel="icon" href="data:,"></head><body>
+<p id="socket">none</p><p id="stream">none</p><p id="network">online</p><p id="request">none</p><button>Load</button>
+<div id="native" draggable="true" style="width:80px;height:30px">Native shift</div>
+<div id="pointer" style="width:80px;height:30px;touch-action:none">Pointer shift</div>
+<div id="line" style="width:400px;height:60px">Timeline</div><p id="dropped">nothing</p>
+<script>
+const show = (id, text) => { document.getElementById(id).textContent = text; };
+const connect = () => {
+  const socket = new WebSocket(location.origin.replace('http', 'ws') + '/socket');
+  socket.onopen = () => show('socket', 'open');
+  socket.onclose = (event) => { show('socket', 'closed ' + event.code); setTimeout(connect, 100); };
+};
+connect();
+const stream = new EventSource('/stream');
+stream.onmessage = () => show('stream', 'open');
+stream.onerror = () => show('stream', 'interrupted');
+addEventListener('offline', () => show('network', 'offline'));
+addEventListener('online', () => show('network', 'online'));
+document.querySelector('button').onclick = () => fetch('/ping').then((answer) => answer.text(), () => 'failed').then((text) => show('request', text));
+const line = document.getElementById('line');
+const at = (event) => Math.round(event.clientX - line.getBoundingClientRect().left);
+line.ondragover = (event) => event.preventDefault();
+line.ondrop = (event) => { event.preventDefault(); show('dropped', 'native at ' + at(event)); };
+let moves = 0;
+const pointer = document.getElementById('pointer');
+pointer.onpointerdown = (event) => { moves = 0; pointer.setPointerCapture(event.pointerId); };
+pointer.onpointermove = () => { moves += 1; };
+pointer.onpointerup = (event) => show('dropped', (moves > 3 ? 'pointer at ' : 'too few moves at ') + at(event));
+</script></body></html>`;
+
+for (const restricted of [false, true]) {
+  test(`two windows of a ${restricted ? "restricted" : "free"} real browser are separate users, and only the disconnected one loses its connections`, { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 40_000 }, async (t) => {
+    const open = new Set<Duplex>();
+    const server = createServer((request, response) => {
+      if (request.url === "/stream") { response.writeHead(200, { "Content-Type": "text/event-stream" }); response.write("retry: 100\ndata: ready\n\n"); return; }
+      if (request.url === "/ping") { response.end("answered"); return; }
+      response.writeHead(200, { "Content-Type": "text/html", ...(request.headers.cookie ? {} : { "Set-Cookie": "seen=yes" }) });
+      response.end(connected.replace("<title>Connections", `<title>${request.headers.cookie ? "Known" : "New"}`));
+    });
+    server.on("upgrade", (request, socket) => {
+      open.add(socket);
+      socket.on("error", () => socket.destroy()).on("close", () => open.delete(socket)).on("end", () => socket.destroy()).on("data", (frame) => { if (frame[0] === 0x88) socket.destroy(); });
+      const accept = createHash("sha1").update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const url = `http://127.0.0.1:${address.port}`;
+    const machine = executorMachine("/unused");
+    const policy = restricted ? async () => ({ allowedOrigins: [url] }) : undefined;
+    const pages = new BrowserPages({
+      launch: (runId) => launchChromium(machine, hostRoot(), runId, 5000, policy),
+      timeoutMs: 5000, checkTimeoutMs: 3000,
+    });
+    t.after(async () => {
+      await pages.shutdown();
+      for (const socket of open) socket.destroy();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    const size = { width: 1280, height: 720 };
+    const reads = (window: string, css: string, text: string) => pages.check("run", { target: { css }, text }, undefined, window);
+
+    assert.equal((await pages.navigate("run", url, size, undefined, { disconnectable: true }, "anna")).result.title, "New");
+    assert.equal((await pages.navigate("run", url, size, undefined, {}, "bob")).result.title, "New", "a window starts without the cookies of another one");
+    assert.equal((await pages.navigate("run", url, size, undefined, {}, "bob")).result.title, "Known");
+    for (const window of ["anna", "bob"]) {
+      await reads(window, "#socket", "open");
+      await reads(window, "#stream", "open");
+    }
+    assert.equal(open.size, 2);
+
+    await pages.setNetworkState("run", "offline", undefined, "anna");
+    await reads("anna", "#network", "offline");
+    await reads("anna", "#socket", "closed 1006");
+    await reads("anna", "#stream", "interrupted");
+    await pages.click("run", { role: "button" }, 1, undefined, "anna");
+    await reads("anna", "#request", "failed");
+    assert.equal(open.size, 1, "the server loses the connection as well");
+    await reads("bob", "#socket", "open");
+    await pages.click("run", { role: "button" }, 1, undefined, "bob");
+    await reads("bob", "#request", "answered");
+    assert.deepEqual(pages.state("run", "anna")?.errors, [], "failures while offline are expected");
+
+    await pages.setNetworkState("run", "online", undefined, "anna");
+    await reads("anna", "#network", "online");
+    await reads("anna", "#socket", "open");
+    await reads("anna", "#stream", "open");
+    await pages.click("run", { role: "button" }, 1, undefined, "anna");
+    await reads("anna", "#request", "answered");
+
+    for (const kind of ["native", "pointer"]) {
+      await pages.drag("run", { startTarget: { css: `#${kind}` }, endTarget: { css: "#line" }, endPosition: { x: 300, y: 20 } }, undefined, "anna");
+      await reads("anna", "#dropped", `${kind} at 300`);
+      await pages.drag("run", { startTarget: { css: `#${kind}` }, endTarget: { css: "#line" } }, undefined, "bob");
+      await reads("bob", "#dropped", `${kind} at 200`);
+    }
+    await pages.closeWindow("run", "anna");
+    await reads("bob", "#socket", "open");
+  });
+}

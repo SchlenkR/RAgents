@@ -30,8 +30,19 @@ export const browserPublicAddress = (address: string): boolean => {
     : family === 6 && globalV6.check(address, "ipv6") && !reserved.check(address, "ipv6");
 };
 
+/** Where a permitted connection goes; family 0 lets this machine choose between IPv4 and IPv6. */
+export interface BrowserAddress {
+  readonly address: string;
+  readonly family: 0 | 4 | 6;
+  readonly port: number;
+}
+
+/** Decides for every connection of the browser anew whether and where it goes. */
+export type BrowserRouting = (url: URL) => Promise<BrowserAddress>;
+
 const denied = (): Error => new Error("The browser network target is not permitted.");
 const unbracketed = (hostname: string): string => hostname.startsWith("[") ? hostname.slice(1, -1) : hostname;
+const portOf = (url: URL): number => Number(url.port || (url.protocol === "https:" ? 443 : 80));
 const resolveAddresses: BrowserLookup = (hostname) => lookup(hostname, { all: true, verbatim: true });
 const interfaceAddresses = (): readonly string[] => Object.values(networkInterfaces()).flatMap((entries) => entries?.map(({ address }) => address) ?? []);
 
@@ -44,14 +55,10 @@ export const browserOrigin = (value: string): string => {
   return parsed.origin;
 };
 
-export const browserDestination = async (url: URL, policy: BrowserNetworkPolicy, resolve: BrowserLookup = resolveAddresses, localAddresses: () => readonly string[] = interfaceAddresses): Promise<{
-  readonly address: string;
-  readonly family: 4 | 6;
-  readonly port: number;
-}> => {
+export const browserDestination = async (url: URL, policy: BrowserNetworkPolicy, resolve: BrowserLookup = resolveAddresses, localAddresses: () => readonly string[] = interfaceAddresses): Promise<BrowserAddress> => {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw denied();
   const allowed = policy.allowedOrigins.map(browserOrigin).includes(url.origin);
-  const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+  const port = portOf(url);
   if (!allowed && port !== 80 && port !== 443) throw denied();
   const hostname = unbracketed(url.hostname);
   const addresses = isIP(hostname) ? [{ address: hostname, family: isIP(hostname) }] : await resolve(hostname);
@@ -69,6 +76,15 @@ export const browserDestination = async (url: URL, policy: BrowserNetworkPolicy,
   return { address: first.address, family: isIP(first.address) as 4 | 6, port };
 };
 
+/** The routing of a restricted browser; a missing or invalid policy fails here, before a proxy starts. */
+export const policyRouting = async (policy: () => Promise<BrowserNetworkPolicy>, resolve?: BrowserLookup): Promise<BrowserRouting> => {
+  (await policy()).allowedOrigins.forEach(browserOrigin);
+  return async (url) => browserDestination(url, await policy(), resolve);
+};
+
+/** The routing of a browser without a network policy. */
+export const directRouting: BrowserRouting = async (url) => ({ address: unbracketed(url.hostname), family: 0, port: portOf(url) });
+
 const headersFor = (headers: IncomingHttpHeaders, host: string | undefined, upgrade = false): IncomingHttpHeaders => {
   const removed = new Set(["connection", "proxy-connection", "proxy-authorization", "proxy-authenticate", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade",
     ...(headers.connection ?? "").split(",").map((name) => name.trim().toLowerCase())]);
@@ -83,24 +99,25 @@ const headersFor = (headers: IncomingHttpHeaders, host: string | undefined, upgr
 export interface BrowserProxy {
   readonly settings: { readonly server: string; readonly username: string; readonly password: string; readonly bypass: string };
   readonly authenticationUrl: string;
+  /** Offline destroys every open connection and refuses new ones. */
+  readonly setOnline: (online: boolean) => void;
   readonly close: () => Promise<void>;
 }
 
 export interface BrowserProxyOptions {
-  readonly policy: () => Promise<BrowserNetworkPolicy>;
+  readonly routing: BrowserRouting;
   readonly timeoutMs: number;
-  readonly lookup?: BrowserLookup;
 }
 
-/** DNS is resolved once per connection and the connection uses that checked IP, including TLS and WebSockets. */
+/** Every connection uses the address its routing returned, including TLS and WebSockets; a failed one breaks off as it would without a proxy. */
 export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<BrowserProxy> => {
-  (await options.policy()).allowedOrigins.forEach(browserOrigin);
   const username = randomBytes(16).toString("hex");
   const password = randomBytes(32).toString("hex");
   const authorization = Buffer.from(`Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`);
   const authenticationUrl = `http://${username}.browser-proxy.invalid/`;
   const sockets = new Set<Duplex>();
   let stopped = false;
+  let online = true;
   let stopping: Promise<void> | undefined;
   const track = <T extends Duplex>(socket: T): T => {
     sockets.add(socket);
@@ -123,7 +140,7 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
   };
   const target = async (url: URL) => {
     if (stopped) throw denied();
-    const destination = await browserDestination(url, await options.policy(), options.lookup);
+    const destination = await options.routing(url);
     if (stopped) throw denied();
     return destination;
   };
@@ -153,9 +170,12 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
         received.on("error", () => response.destroy());
         received.pipe(response);
       });
-      upstream.on("socket", track);
-      upstream.setTimeout(options.timeoutMs, () => upstream.destroy());
-      upstream.on("error", () => response.headersSent ? response.destroy() : rejectResponse(response, 502));
+      upstream.on("socket", (socket) => {
+        track(socket);
+        socket.setTimeout(options.timeoutMs, () => socket.destroy());
+        socket.once("connect", () => socket.setTimeout(0));
+      });
+      upstream.on("error", () => response.destroy());
       message.on("error", () => upstream.destroy());
       response.on("close", () => upstream.destroy());
       message.pipe(upstream);
@@ -226,7 +246,6 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
         upstream.write(started.bytes);
         client.pipe(upstream).pipe(client);
       });
-      upstream.once("error", () => rejectSocket(client, 502));
       upstream.once("close", () => client.destroy());
       client.once("close", () => upstream.destroy());
     } catch {
@@ -247,8 +266,8 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
       });
       upstream.on("socket", track);
       upstream.setTimeout(options.timeoutMs, () => upstream.destroy());
-      upstream.on("error", () => rejectSocket(client, 502));
-      upstream.once("response", (response) => { response.resume(); rejectSocket(client, 502); });
+      upstream.on("error", () => client.destroy());
+      upstream.once("response", (response) => { response.resume(); client.destroy(); });
       upstream.once("upgrade", (response, socket, receivedHead) => {
         track(socket);
         socket.setTimeout(0);
@@ -267,7 +286,10 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
   };
   const server = createServer({ requestTimeout: options.timeoutMs, headersTimeout: options.timeoutMs, maxHeaderSize: 16_384 }, (message, response) => { void forward(message, response); });
   server.maxConnections = 128;
-  server.on("connection", (socket: Socket) => track(socket));
+  server.on("connection", (socket: Socket) => {
+    track(socket);
+    if (!online) socket.destroy();
+  });
   server.on("connect", (message, socket, head) => { void tunnel(message, socket, head); });
   server.on("upgrade", (message, socket, head) => { void upgrade(message, socket, head); });
   await new Promise<void>((resolve, reject) => {
@@ -276,11 +298,16 @@ export const startBrowserProxy = async (options: BrowserProxyOptions): Promise<B
   });
   const address = server.address();
   if (address === null || typeof address === "string") { server.close(); throw new Error("The browser network proxy has no local address."); }
+  const destroySockets = (): void => { for (const socket of sockets) socket.destroy(); };
+  const setOnline = (value: boolean): void => {
+    online = value;
+    if (!online) destroySockets();
+  };
   const close = (): Promise<void> => stopping ??= (async () => {
     stopped = true;
-    for (const socket of sockets) socket.destroy();
+    destroySockets();
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   })();
   server.on("error", () => { void close().catch((error) => console.error("Browser network proxy stop failed:", error)); });
-  return { settings: { server: `http://127.0.0.1:${address.port}`, username, password, bypass: "<-loopback>" }, authenticationUrl, close };
+  return { settings: { server: `http://127.0.0.1:${address.port}`, username, password, bypass: "<-loopback>" }, authenticationUrl, setOnline, close };
 };

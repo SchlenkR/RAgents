@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { access, constants } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import {
   hostPackageFolder,
@@ -9,10 +10,18 @@ import {
   type PluginProvision,
 } from "@ragents/host/plugin-support/provision.js";
 import { BROWSER_EXECUTABLE_VARIABLE } from "./executor/contract.js";
+import { headlessShellPath, type PlaywrightBundle } from "./executor/headless-shell.js";
 
 const executable = async (file: string): Promise<boolean> => access(file, constants.X_OK).then(() => true, () => false);
 
 const playwrightCli = (): string => path.join(hostPackageFolder("playwright-core"), "cli.js");
+
+/** Strict access on macOS starts the headless shell, everything else the full Chromium. */
+const bundledBrowsers = async (): Promise<readonly string[]> => {
+  if (process.platform !== "darwin") return [chromium.executablePath()];
+  const bundle = await import(pathToFileURL(path.join(hostPackageFolder("playwright-core"), "lib", "coreBundle.js")).href) as PlaywrightBundle;
+  return [chromium.executablePath(), headlessShellPath(bundle)];
+};
 
 const install = (log: (line: string) => void): Promise<void> => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, [playwrightCli(), "install", ...(process.platform === "linux" ? ["--with-deps"] : []), "chromium"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -30,10 +39,11 @@ export const createBrowserProvision = (): PluginProvision => ({
         ? provisionReady
         : provisionGap("browser", `${BROWSER_EXECUTABLE_VARIABLE} names ${configured}; there is no executable browser there`, false);
     }
-    const bundled = chromium.executablePath();
-    return await executable(bundled)
+    const found = await Promise.all((await bundledBrowsers()).map(async (file) => ({ file, present: await executable(file) })));
+    const missing = found.find((entry) => !entry.present)?.file;
+    return missing === undefined
       ? provisionReady
-      : provisionGap("chromium", `Chromium is missing at ${bundled}; either set ${BROWSER_EXECUTABLE_VARIABLE} to an existing Chrome `
+      : provisionGap("chromium", `Chromium is missing at ${missing}; either set ${BROWSER_EXECUTABLE_VARIABLE} to an existing Chrome `
         + "(on a server in the profile section ragents.browser, on a workspace in its environment) or let "
         + "provisioning download the browser", true);
   },

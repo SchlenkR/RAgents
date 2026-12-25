@@ -1088,6 +1088,12 @@ since navigation. An ambiguous click lists candidates; select one with `target.n
 Missing targets fail immediately with `0 matches for <target>`. Actions and resizing return
 short snapshots (at most 2000 characters); use `browser_snapshot` for the full structure.
 Check again after resizing because the previous evidence applies to the previous size.
+`browser_navigate` with a new name in `window` opens another window with its own cookies, for example
+for a second user of the application; the other browser functions take the same name, and without it they use the window
+`main`. `browser_drag` drags one element onto another, with `endPosition` to a point in it.
+To check what happens without a connection, open the window with `disconnectable: true` and
+switch it with `browser_network_state_set`: `offline` ends its open WebSockets, event streams, and
+requests, while the other windows stay connected.
 
 <!-- guide:clients -->
 ## Run panel and VS Code extension

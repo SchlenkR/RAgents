@@ -5461,8 +5461,10 @@ With strict access, the macOS and Linux workstation browser puts Chromium's pare
 mandatory run OS sandbox. It disables Chromium's inner OS sandbox at the initial launch because
 macOS cannot nest it in the enclosing sandbox; this is a fixed launch mode, without retry or
 unrestricted fallback. Server launches and those with auto or full access retain their existing Chromium sandbox
-setting and behavior. On macOS the sandboxed launch works with the provisioned Chromium; Google
-Chrome named by `BROWSER_EXECUTABLE_PATH` aborts at its process-information check there.
+setting and behavior. On macOS the sandboxed launch uses the Chromium headless shell, which provisioning
+fetches together with Chromium. The full application creates windows even when headless and needs the macOS window
+server, which the run sandbox does not permit, so it can crash when its windows close. A `BROWSER_EXECUTABLE_PATH`
+that names an executable inside an `.app` bundle is refused there with a cause; one outside a bundle is used.
 
 The sandbox runtime and its native platform resources ship with the VS Code extension and the
 headless npm workstation. A packaged extension loads its client without a checkout or ambient
@@ -5971,26 +5973,54 @@ their conversation limits remain the external runtime's responsibility.
 ## Browser checks
 
 `ragents.browser` adds a real browser controlled through Playwright and requires
-`ragents.documents`. Every run has its own browser process with one page, isolated
-cookies, and no inherited sign-in. Opening, semantic reading, clicking, filling,
-selecting, keyboard input, checks, and screenshots are typed run functions.
+`ragents.documents`. Every run has its own browser process with isolated
+cookies and no inherited sign-in, and one page per window. Opening, semantic reading, clicking, filling,
+dragging, selecting, keyboard input, checks, and screenshots are typed run functions.
 The binding schemas are in `plugins/ragents.browser/server/tools.ts`.
 The browser has no window by default. `visible: true` in `browser_navigate` shows it as a window on
 the screen of the machine that holds the run's workspace, so the user can watch the agent work, and
 `visible: false` hides it again; without the field the current mode stays. The mode is fixed when
-Chromium starts, so a changed value restarts the run's browser before the navigation and drops its
-cookies and sign-ins. On the server the window works at every access level. On a workstation it
+Chromium starts, so a changed value restarts the run's browser before the navigation and drops all its
+windows, cookies, and sign-ins. On the server the window works at every access level. On a workstation it
 needs Auto or Full access: inside the strict run OS sandbox Chromium cannot reach the screen, and
 the call fails before the launch and names both levels. A restricted visible browser closes the
 empty start window of its profile, so only the run's page shows. On a machine without a screen the
 call fails with that cause; nothing falls back to a hidden browser. The page keeps the viewport the
 run chose, whatever the size of the window.
-Their names and input fields follow Microsoft's Playwright MCP server, the de-facto standard of
-agent harnesses: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`
+
+Every function on the page takes an optional `window`, a name of 1 to 40 characters; without it the
+window `main` is meant. `browser_navigate` with a new name opens a window, at most six per run; every
+other function refuses a name that is not open and lists the open ones. Each window is a browser
+context of its own: cookies, storage, viewport, page errors, and check evidence are separate, so two
+windows act as two users of the application. `actor_view_snapshot` uses `main`. The actions of a run
+stay sequential across its windows. `browser_close` with `window` closes that window, and the browser
+ends with its last one; without it everything closes. `evidence` of the browser service describes the
+window used last. A popup that the application opens is still reported and closed.
+
+`browser_network_state_set` (`state` `online` or `offline`) cuts the connections of one window, while the
+others stay connected. It needs a window opened with `disconnectable: true` in `browser_navigate`; an open
+window without it is reopened, the other windows stay. Chromium's own offline emulation is not enough: open
+WebSockets fall silent and deliver everything later, and open event streams continue. A
+disconnectable window therefore gets a proxy of its own (`startBrowserProxy`), which
+destroys its HTTP and WebSocket connections and refuses new ones, together with the emulation that makes requests fail
+and raises the page's `offline` event. The proxy only transports; its routing decides where a connection
+may go. A restricted browser uses the routing of its network policy (`policyRouting`) here as well; an unrestricted
+one reaches every address (`directRouting`), without the proxy settings of the machine. That is why it is
+opened on request and not for every window. The proxy listens on loopback and needs its random
+credentials. Failed connections while offline are not collected as page errors; errors of the
+application's own code are.
+
+`browser_drag` moves `startTarget` onto `endTarget` with mouse movements in between, which
+triggers native drag and drop as well as pointer-based libraries. `endPosition` names the drop point
+relative to the end target, in CSS pixels.
+
+The names and input fields of the browser functions follow Microsoft's Playwright MCP server, the de-facto standard of
+agent harnesses: `browser_navigate`, `browser_snapshot`, `browser_click`,
+`browser_drag` (`startTarget`, `endTarget`), `browser_network_state_set` (`state`), `browser_type`
 (`text`, optional `submit` and `slowly`), `browser_select_option` (`values`),
 `browser_press_key`, `browser_resize`, `browser_take_screenshot` (`filename`, `fullPage`), and
 `browser_close`. `browser_check`, `browser_view_screenshot`, and `actor_view_snapshot` have no
-counterpart there and keep their own names.
+counterpart there and keep their own names. `window`, `disconnectable`, and `endPosition` are additions.
 The ARIA snapshot contains accessible roles, names, and element references; actions resolve
 role/name, label, text, test ID, or CSS in the run's browser. Unlike upstream, `target` is
 therefore an object with these fields instead of a snapshot reference. Models copy no snapshot IDs,
@@ -6020,13 +6050,13 @@ The run's browser stays on the view for `browser_take_screenshot` and frame-targ
 The browser runs where the run's workspace lies. Browser, page, and everything the
 page touches are the browser module that `ragents.browser` brings along as a contribution to the executor
 (`plugins/ragents.browser/executor/`, `modules` in the section Contributions to the executor), with the
-operations `browser.navigate`, `browser.snapshot`, `browser.resize`, `browser.click`, `browser.type`, `browser.selectOption`, `browser.pressKey`, `browser.check`, `browser.takeScreenshot`,
-`browser.state`, and `browser.close`; the module's `stopRun` and `shutdown` close the browser,
+operations `browser.navigate`, `browser.snapshot`, `browser.resize`, `browser.click`, `browser.drag`, `browser.type`, `browser.selectOption`, `browser.pressKey`, `browser.check`, `browser.takeScreenshot`,
+`browser.setNetworkState`, `browser.state`, and `browser.close`; the module's `stopRun` and `shutdown` close the browser,
 and after `shutdown` the module starts no more browsers but rejects every operation on the page with
 a cause.
 On the server, the server's executor therefore starts it, on a workstation that workstation's, and `localhost` means the machine on which the checked application also runs.
 The plugin's server half keeps tool descriptions, schemas, skill, the storage of the
-captures, the evidence, the chosen viewport, and the lifecycle, and calls everything else through
+captures, the evidence, the chosen viewports, and the lifecycle, and calls everything else through
 `SandboxServices.execute`, for a tool call with its ID.
 
 The module loads playwright-core only in the call, through the machine's `hostPackageFile` from the
@@ -6051,7 +6081,7 @@ remove the launcher, alias, profile, and temporary files. On macOS, `MAC_CHROMIU
 `CFFIXED_USER_HOME` also identify the run's own directories. The workstation Seatbelt profile
 permits the required IOKit services `IOSurfaceRoot` and `IOPMrootDomain` and user-client classes
 `IOSurfaceRootUserClient` and `RootDomainUserClient`. It also permits the required Crashpad child
-handshake and the configured browser bundle's `MachPortRendezvousServer` service prefixes, plus
+handshake and the headless shell's `MachPortRendezvousServer` service prefixes, plus
 `kern.hv_vmm_present` and `machdep.virtual_address_size` metadata queries. Mach process-inspection
 port denial and numeric sysctl syscall denial remain in force.
 On the server, each launch creates a fresh mode-0700 directory under `/tmp` on Linux and
@@ -6648,6 +6678,8 @@ last activity. A null list means unavailable. The result omits credentials and R
   JSON-RPC response is an HTTP 200 with `result` or `error`; only transport errors (no JSON, too
   large, foreign connection) carry a different status. Stdio has no sign-in: whoever starts the
   process has all rights.
+- `browser_network_state_set` does not end WebRTC connections of a browser without a network policy; they
+  do not run through the window's proxy.
 - The browser check's evidence is the state of the last call: what the page does between two
   calls, such as a late console message or a navigation by itself, the server sees only
   with the next one. A screenshot travels as Base64 in the executor's response and is stored with

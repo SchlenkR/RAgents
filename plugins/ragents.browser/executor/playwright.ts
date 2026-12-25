@@ -1,15 +1,14 @@
 import { constants } from "node:fs";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { access, chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Browser, Page } from "playwright-core";
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
 import type { WorkspaceExecutorMachine, WorkspaceProcessContext } from "@ragents/workspace-executor";
 import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "./contract.js";
-import { startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "./network.js";
+import { headlessShellPath, type PlaywrightBundle } from "./headless-shell.js";
+import { directRouting, policyRouting, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "./network.js";
 
 type Playwright = typeof import("playwright-core");
 
@@ -64,23 +63,71 @@ const authenticateProxy = async (page: Page, proxy: BrowserProxy): Promise<void>
   await session.send("Fetch.enable", { handleAuthRequests: true });
 };
 
+/** Every page of the context answers its proxy's challenge; the first one lets the context remember it. */
+const authenticateContext = async (context: BrowserContext, proxy: BrowserProxy, timeoutMs: number): Promise<BrowserContext> => {
+  try {
+    await context.setHTTPCredentials(null);
+    const originalNewPage = context.newPage.bind(context);
+    context.newPage = async () => {
+      const page = await originalNewPage();
+      await authenticateProxy(page, proxy);
+      return page;
+    };
+    const page = await context.newPage();
+    await page.goto(proxy.authenticationUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    await page.close();
+    return context;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+};
+
+/** A context whose HTTP and WebSocket connections run through a proxy of its own, so that they can be cut together. */
+export interface DisconnectableContext {
+  readonly context: BrowserContext;
+  readonly setOnline: (online: boolean) => Promise<void>;
+}
+
+/** A run's Chromium; both ways to open a context apply the network policy the browser was launched with. */
+export interface LaunchedBrowser extends Browser {
+  /** Chromium alone keeps open WebSockets and event streams when it goes offline, so the context's proxy cuts them. */
+  readonly openDisconnectable: (options: BrowserContextOptions) => Promise<DisconnectableContext>;
+}
+
 /** playwright-core lives in the node_modules of this machine's host and is loaded only on call, never with the contribution. */
 export const hostPlaywright = async (machine: WorkspaceExecutorMachine, hostRoot: string | undefined): Promise<Playwright> => {
   const loaded = await import(pathToFileURL(machine.hostPackageFile(hostRoot, "playwright-core")).href) as { default: Playwright };
   return loaded.default;
 };
 
-/** This machine's Chrome: the one from its environment, otherwise the Chromium that provisioning fetches for playwright-core. */
-export const browserExecutable = async (playwright: Playwright, environment: NodeJS.ProcessEnv = process.env): Promise<string> => {
-  const configured = environment[BROWSER_EXECUTABLE_VARIABLE];
-  const candidate = configured ? configured : playwright.chromium.executablePath();
+const executableFile = async (candidate: string, configured: boolean): Promise<string> => {
   if (await access(candidate, constants.X_OK).then(() => true, () => false)) return candidate;
   throw new Error((configured
-    ? `${BROWSER_EXECUTABLE_VARIABLE} names ${configured}; there is no executable browser there on this machine. `
+    ? `${BROWSER_EXECUTABLE_VARIABLE} names ${candidate}; there is no executable browser there on this machine. `
     : `There is no executable browser on this machine: ${BROWSER_EXECUTABLE_VARIABLE} is not set and Chromium is missing at ${candidate}. `)
     + "A workspace fetches Chromium with pnpm provision --workspace, a server with pnpm provision <profile>; "
     + `${BROWSER_EXECUTABLE_VARIABLE} names an existing Chrome, on a server in the profile section ragents.browser, `
     + "on a workspace in its environment.");
+};
+
+/** This machine's Chrome: the one from its environment, otherwise the Chromium that provisioning fetches for playwright-core. */
+export const browserExecutable = async (playwright: Playwright, environment: NodeJS.ProcessEnv = process.env): Promise<string> => {
+  const configured = environment[BROWSER_EXECUTABLE_VARIABLE];
+  return executableFile(configured ? configured : playwright.chromium.executablePath(), Boolean(configured));
+};
+
+/** A browser application crashes without the macOS window server, which strict access does not reach; the headless shell opens no windows. */
+export const windowlessExecutable = async (machine: WorkspaceExecutorMachine, hostRoot: string | undefined, environment: NodeJS.ProcessEnv = process.env): Promise<string> => {
+  const configured = environment[BROWSER_EXECUTABLE_VARIABLE];
+  if (configured) {
+    const executable = await executableFile(configured, true);
+    if (!(await realpath(executable)).includes(".app/Contents/")) return executable;
+    throw new Error(`${BROWSER_EXECUTABLE_VARIABLE} names the browser application ${configured}, which needs the macOS window server; runs with strict access do not reach it. `
+      + `Remove ${BROWSER_EXECUTABLE_VARIABLE} from this workstation's environment to use the provisioned Chromium headless shell, or switch the run to Auto or Full access.`);
+  }
+  const loaded = await import(pathToFileURL(machine.hostPackageFile(hostRoot, "playwright-core/lib/coreBundle")).href) as PlaywrightBundle;
+  return executableFile(headlessShellPath(loaded), false);
 };
 
 /** Chromium's own sandbox stays on unless this machine's environment turns it off with "0"; the profile's false becomes "0". */
@@ -101,15 +148,7 @@ const sandboxFailure = (error: unknown): unknown => {
     + "a server takes it from the profile section ragents.browser, a workstation as \"0\" from its own environment.", { cause: error });
 };
 
-const browserMachServices = async (executable: string, context: WorkspaceProcessContext): Promise<readonly string[]> => {
-  const bundle = /^(.*\.app)\/Contents\//.exec(await realpath(executable))?.[1];
-  if (!bundle) throw new Error("The isolated macOS browser needs an application bundle. Set BROWSER_EXECUTABLE_PATH to the executable inside a Chrome or Chromium .app, or switch the run to Full access.");
-  const launch = await context.sandbox!.wrap({ command: "/usr/bin/plutil", args: ["-extract", "CFBundleIdentifier", "raw", "-o", "-", path.join(bundle, "Contents", "Info.plist")] });
-  const result = await promisify(execFile)(launch.command, [...launch.args], { cwd: context.root, env: context.env, timeout: 5_000 });
-  const identifier = result.stdout.trim();
-  if (!/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/i.test(identifier)) throw new Error("The browser application bundle has no valid identifier. Configure an installed Chrome or Chromium, or switch the run to Full access.");
-  return ["org.chromium.crashpad.child_port_handshake.*", `${identifier}.MachPortRendezvousServer.*`];
-};
+const HEADLESS_SHELL_MACH_SERVICES = ["org.chromium.crashpad.child_port_handshake.*", "org.chromium.Chromium.MachPortRendezvousServer.*"];
 
 /** Starts Chrome with this machine's environment and the run's marker so the process view can attribute it; headless unless `visible`. */
 export const launchChromium = async (
@@ -121,13 +160,15 @@ export const launchChromium = async (
   environment: NodeJS.ProcessEnv = machine.processEnvironment(runId),
   processContext?: WorkspaceProcessContext,
   visible = false,
-): Promise<Browser> => {
+): Promise<LaunchedBrowser> => {
   const playwright = await hostPlaywright(machine, hostRoot);
-  const executablePath = await browserExecutable(playwright);
   const isolated = processContext?.externalAgentEnvironment !== undefined && processContext.sandbox !== undefined;
   if (visible && isolated) throw new Error("The isolated workstation browser cannot show a window. Switch the run to Auto or Full access, or call browser_navigate without visible.");
+  const executablePath = isolated && process.platform === "darwin" ? await windowlessExecutable(machine, hostRoot) : await browserExecutable(playwright);
   const sandboxed = chromiumSandbox() && !isolated;
-  const proxy = networkPolicy === undefined ? undefined : await startBrowserProxy({ policy: networkPolicy, timeoutMs });
+  const routing = networkPolicy === undefined ? directRouting : await policyRouting(networkPolicy);
+  const proxy = networkPolicy === undefined ? undefined : await startBrowserProxy({ routing, timeoutMs });
+  const windowProxies = new Set<BrowserProxy>();
   let temporary: string | undefined;
   let started: Browser | undefined;
   let cleaning: Promise<void> | undefined;
@@ -141,7 +182,7 @@ export const launchChromium = async (
       });
       if (recorded !== undefined) await machine.stopProcessGroup(Number(recorded), "Browser");
     }
-    try { await proxy?.close(); }
+    try { await Promise.all([proxy, ...windowProxies].map((entry) => entry?.close())); }
     finally {
       if (temporary !== undefined) await rm(temporary, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
       if (launcher !== undefined) await rm(launcher, { recursive: true, force: true });
@@ -182,7 +223,7 @@ export const launchChromium = async (
         args: [argumentsFile],
         ...process.platform === "darwin" ? {
           directoryAliases: [{ path: launchTemporary, target: temporary }],
-          machServices: await browserMachServices(executablePath, processContext),
+          machServices: HEADLESS_SHELL_MACH_SERVICES,
         } : {},
       });
       const program = path.join(launcher, "launcher.cjs");
@@ -223,41 +264,49 @@ child.on("exit", code => process.exit(code ?? 1));
     const browser = persistent === undefined ? await playwright.chromium.launch(options) : persistent.browser();
     if (browser === null) { await persistent!.close(); throw new Error("The restricted browser has no browser process."); }
     started = browser;
+    const originalNewContext = browser.newContext.bind(browser);
+    const checkedNewContext = async (options?: BrowserContextOptions): Promise<BrowserContext> => {
+      if (proxy !== undefined) {
+        const check = await persistent!.newPage();
+        try { await assertWebRtcPolicy(check, timeoutMs); } finally { await check.close(); }
+      }
+      return originalNewContext(options);
+    };
     if (visible && persistent !== undefined) await Promise.all(persistent.pages().map((page) => page.close()));
     if (proxy !== undefined) {
       await persistent!.setHTTPCredentials(null);
       const check = await persistent!.newPage();
       await assertWebRtcPolicy(check, timeoutMs);
       await check.close();
-      const originalNewContext = browser.newContext.bind(browser);
-      browser.newContext = async (options) => {
-        const check = await persistent!.newPage();
-        try { await assertWebRtcPolicy(check, timeoutMs); } finally { await check.close(); }
-        const context = await originalNewContext(options);
-        try {
-          await context.setHTTPCredentials(null);
-          const originalNewPage = context.newPage.bind(context);
-          context.newPage = async () => {
-            const page = await originalNewPage();
-            await authenticateProxy(page, proxy);
-            return page;
-          };
-          const page = await context.newPage();
-          await page.goto(proxy.authenticationUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-          await page.close();
-          return context;
-        } catch (error) {
-          await context.close();
-          throw error;
-        }
-      };
+      browser.newContext = async (options) => authenticateContext(await checkedNewContext(options), proxy, timeoutMs);
     }
+    const openDisconnectable: LaunchedBrowser["openDisconnectable"] = async (options) => {
+      const own = await startBrowserProxy({ routing, timeoutMs });
+      windowProxies.add(own);
+      const release = async (): Promise<void> => { windowProxies.delete(own); await own.close(); };
+      try {
+        const { server, bypass } = own.settings;
+        const context = await authenticateContext(await checkedNewContext({ ...options, proxy: { server, bypass } }), own, timeoutMs);
+        context.once("close", () => { void release().catch((error) => console.error("Browser window proxy stop failed:", error)); });
+        return {
+          context,
+          setOnline: async (online) => {
+            if (online) own.setOnline(true);
+            await context.setOffline(!online);
+            if (!online) own.setOnline(false);
+          },
+        };
+      } catch (error) {
+        await release();
+        throw error;
+      }
+    };
     const originalClose = browser.close.bind(browser);
     browser.close = async (options) => {
       try { await originalClose(options); } finally { await cleanup(); }
     };
     browser.once("disconnected", () => { void cleanup().catch((error) => console.error("Browser cleanup failed:", error)); });
-    return browser;
+    return Object.assign(browser, { openDisconnectable });
   } catch (error) {
     try { await started?.close(); } finally { await cleanup(); }
     throw browserFailure(error, sandboxed, visible);

@@ -1,4 +1,4 @@
-import type { Browser } from "playwright-core";
+import type { LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
 
 /** What a test page shows; a click can change the page, navigate, or raise a console error. */
 export interface StubElement {
@@ -30,6 +30,7 @@ export interface StubPageControl {
 export interface StubBrowserLog {
   launches: number;
   contexts: number;
+  contextCloses: number;
   closes: number;
   actions: string[];
 }
@@ -63,6 +64,12 @@ const stubLocator = (description: string, match: () => StubElement[], parts: Stu
       const element = single();
       log.actions.push(clickCount === 1 ? `click ${element.name}` : `click ${element.name} x${clickCount}`);
       for (let click = 0; click < clickCount; click++) await Promise.race([Promise.resolve(element.onClick?.(control)), closed]);
+    },
+    description,
+    dragTo: async (end: { count: () => Promise<number>; description: string }, { targetPosition }: { targetPosition?: { x: number; y: number } } = {}) => {
+      const start = single();
+      if (await end.count() > 1) throw new Error("strict mode violation: end target");
+      log.actions.push(`drag ${start.name} to ${end.description}${targetPosition ? ` at ${targetPosition.x},${targetPosition.y}` : ""}`);
     },
     fill: async (value: string) => { log.actions.push(`fill ${single().name}=${value}`); },
     pressSequentially: async (text: string) => { log.actions.push(`type ${single().name}=${text}`); },
@@ -154,27 +161,33 @@ const stubPage = (
 
 /** A browser for tests without Chrome; `page()` reaches into the most recently opened page. */
 export const stubBrowser = (site: Readonly<Record<string, StubDocument>>) => {
-  const log: StubBrowserLog = { launches: 0, contexts: 0, closes: 0, actions: [] };
+  const log: StubBrowserLog = { launches: 0, contexts: 0, contextCloses: 0, closes: 0, actions: [] };
   let current: StubPageControl | undefined;
-  const launch = async (): Promise<Browser> => {
+  const launch = async (): Promise<LaunchedBrowser> => {
     log.launches += 1;
     let close!: (error: Error) => void;
     const closed = new Promise<never>((_resolve, reject) => { close = reject; });
     closed.catch(() => undefined);
+    const newContext = async ({ viewport }: { viewport: Viewport }) => {
+      log.contexts += 1;
+      return {
+        close: async () => { log.contextCloses += 1; },
+        setDefaultTimeout: () => undefined,
+        setDefaultNavigationTimeout: () => undefined,
+        newPage: async () => stubPage(site, viewport, log, closed, (control) => { current = control; }),
+      };
+    };
     return {
-      newContext: async ({ viewport }: { viewport: Viewport }) => {
-        log.contexts += 1;
-        return {
-          setDefaultTimeout: () => undefined,
-          setDefaultNavigationTimeout: () => undefined,
-          newPage: async () => stubPage(site, viewport, log, closed, (control) => { current = control; }),
-        };
-      },
+      newContext,
+      openDisconnectable: async (options: { viewport: Viewport }) => ({
+        context: await newContext(options),
+        setOnline: async (online: boolean) => { log.actions.push(online ? "online" : "offline"); },
+      }),
       close: async () => {
         log.closes += 1;
         close(new Error("Target page, context or browser has been closed"));
       },
-    } as unknown as Browser;
+    } as unknown as LaunchedBrowser;
   };
   const page = (): StubPageControl => {
     if (!current) throw new Error("No page is open in the test browser yet");

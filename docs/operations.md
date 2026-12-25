@@ -524,7 +524,8 @@ from its own environment, otherwise the Chromium that `pnpm provision --workspac
 `pnpm workspace-client` and the VS Code extension start. With strict access, a macOS or Linux workstation
 puts Chromium's parent and children inside the run's OS sandbox and disables Chromium's inner
 sandbox at the initial launch because macOS does not support nesting it. This mode never retries
-without the run sandbox. Full-access and Windows launches keep Chromium's sandbox unless their
+without the run sandbox. On macOS it starts the headless shell that provisioning fetches together with Chromium
+and refuses a `BROWSER_EXECUTABLE_PATH` inside an `.app` bundle. Full-access and Windows launches keep Chromium's sandbox unless their
 own environment sets `BROWSER_CHROMIUM_SANDBOX=0`. What the agent does with the browser,
 where recordings are stored, and how long a check stays valid is in
 [plugins.md](spec/plugins.md) under "Browser checks".

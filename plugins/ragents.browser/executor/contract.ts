@@ -3,11 +3,13 @@ export const BROWSER_OPERATIONS = {
   snapshot: "browser.snapshot",
   resize: "browser.resize",
   click: "browser.click",
+  drag: "browser.drag",
   type: "browser.type",
   selectOption: "browser.selectOption",
   pressKey: "browser.pressKey",
   check: "browser.check",
   takeScreenshot: "browser.takeScreenshot",
+  setNetworkState: "browser.setNetworkState",
   state: "browser.state",
   close: "browser.close",
 } as const;
@@ -17,6 +19,31 @@ export const BROWSER_EXECUTABLE_VARIABLE = "BROWSER_EXECUTABLE_PATH";
 
 /** "0" starts Chromium without its own sandbox; like BROWSER_EXECUTABLE_PATH, a workspace takes it only from its own environment. */
 export const BROWSER_CHROMIUM_SANDBOX_VARIABLE = "BROWSER_CHROMIUM_SANDBOX";
+
+/** The window an operation without `window` works on. */
+export const BROWSER_MAIN_WINDOW = "main";
+export const BROWSER_MAX_WINDOWS = 6;
+export const BROWSER_MAX_WINDOW_NAME = 40;
+
+export type BrowserNetworkState = "online" | "offline";
+
+/** How a window opens; an omitted value keeps the one of an open window. */
+export interface BrowserOpening {
+  visible?: boolean;
+  disconnectable?: boolean;
+}
+
+export interface BrowserPosition {
+  x: number;
+  y: number;
+}
+
+/** What browser_drag moves where; `endPosition` is relative to the top left corner of the end target, its center by default. */
+export interface BrowserDragging {
+  startTarget: BrowserTarget;
+  endTarget: BrowserTarget;
+  endPosition?: BrowserPosition;
+}
 
 export interface BrowserTarget {
   role?: string;

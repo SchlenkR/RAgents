@@ -1,5 +1,49 @@
 # Decisions
 
+## 2026-12-25: Strict macOS workstation runs start the Chromium headless shell
+
+Chapter `spec/plugins.md` (Workstation process sandbox, Browser checks), `operations.md`.
+
+With strict access on macOS, Chromium usually crashed when the browser closed, and macOS showed its crash
+dialog to the owner; the checks themselves had already passed. Measured with Chromium 149: the crash
+disappears when the run sandbox permits `com.apple.windowserver.*`; wider file, IOKit, and sysctl access and the icon,
+dock, and launch services do not change it. The full application creates windows even when headless.
+Permitting the window server was rejected: a strict run could then reach the owner's screen and input.
+The headless shell creates no windows, belongs to the same Playwright release, and is already downloaded
+with Chromium.
+
+A browser application named by `BROWSER_EXECUTABLE_PATH` is refused there instead of being replaced silently.
+Google Chrome already aborted at its start in these runs. The Mach service prefix is now fixed, so the bundle
+identifier is no longer read. Other launches keep the full Chromium.
+
+## 2026-12-25: Several browser windows per run, dragging, and a connection that can be cut
+
+Chapter `spec/plugins.md` (Browser checks), `usage.md`.
+
+An agent could not check an application that several people use at the same time, nor what happens
+when one of them loses the connection, nor anything that needs dragging. A run now has named windows,
+each with a browser context of its own, and the functions `browser_drag` and
+`browser_network_state_set`. Tabs with shared cookies were rejected: two users are the case that needs a
+second window. The window is a name the model chooses, not an ID from an earlier output.
+
+Going offline with Playwright alone was measured with Chromium 149 and rejected: an open WebSocket gets no
+close event and delivers its messages later, and an open event stream continues. An emulation
+that is active from the start does not change that. Replacing `WebSocket` and `EventSource` in the page was rejected because
+the browser's own reconnection would be missing. The proxy that already enforces the network policy
+of restricted runs can destroy its connections, so each disconnectable window gets one. It does
+not use the proxy settings of the machine, so a window asks for it with `disconnectable: true`
+instead of every window getting it.
+
+The proxy no longer knows the policy: it gets a routing, either that of the policy or a direct one, so
+the security boundary has no mode that switches it off. It also stops answering for a server it
+cannot reach. It used to send 502 with the text that the target is not permitted, so an application
+whose backend was down saw an answer; now the connection breaks off, as without a proxy. Its timeout
+applies only until the connection stands, because it cut event streams that were silent for 15 seconds. Both
+changes apply to restricted runs as well.
+
+In `ragents.browser/server/contract`, the fourth argument of `navigate` is now the object `BrowserOpening`
+(`visible`, `disconnectable`) instead of the boolean `visible`.
+
 ## 2026-12-24: Dependencies without known vulnerabilities, and tar 8 in the host API
 
 Chapter `spec/plugins.md` (version contract).

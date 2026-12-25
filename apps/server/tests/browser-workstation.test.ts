@@ -18,7 +18,7 @@ import {
 } from "@ragents/workspace-executor";
 import { BROWSER_OPERATIONS, type BrowserSnapshot, type BrowserStep } from "../../../plugins/ragents.browser/executor/contract.ts";
 import { browserModule } from "../../../plugins/ragents.browser/executor/module.ts";
-import { assertBrowserSocketPath, browserExecutable, hostPlaywright } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { assertBrowserSocketPath, browserExecutable, hostPlaywright, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { hostRoot } from "../src/host-version.ts";
 
 const supported = process.platform === "darwin" || process.platform === "linux";
@@ -41,7 +41,7 @@ test("an isolated workstation browser keeps its profile in the run, reads and wr
   const folders = await prepareWorkstationFolders(storage);
   const machine = executorMachine("/unused");
   const playwright = await hostPlaywright(machine, hostRoot());
-  await browserExecutable(playwright);
+  const executable = process.platform === "darwin" ? await windowlessExecutable(machine, hostRoot()) : await browserExecutable(playwright);
   const source = strictWorkstationEnvironment(process.env);
   const rule = await workstationAccessRule({ root, offered: [root], storage, data: [data], grants: [], environment: source, readable: [hostRoot()] });
   const sandbox = createUnrestrictedNetworkSandbox({ rule, temporary: folders.temporary, environment: source });
@@ -74,10 +74,13 @@ test("an isolated workstation browser keeps its profile in the run, reads and wr
   let browserContext: BrowserContext | undefined;
   let temporary: string | undefined;
   let profile: string | undefined;
+  let launcher: string | undefined;
   const persistent = playwright.chromium.launchPersistentContext.bind(playwright.chromium);
   t.mock.method(playwright.chromium, "launchPersistentContext", async (location: string, options: Parameters<typeof persistent>[1]) => {
     assert.equal(options?.chromiumSandbox, false);
     assert.equal(options?.env?.NODE_OPTIONS, undefined);
+    assert.ok(options?.executablePath);
+    launcher = options.executablePath;
     temporary = options?.env?.TMPDIR;
     profile = location;
     const opened = await persistent(location, options);
@@ -89,7 +92,8 @@ test("an isolated workstation browser keeps its profile in the run, reads and wr
   assert.equal(opened.result.title, "Workstation preview");
   assert.match(opened.result.snapshot, /Ready/);
   await assert.rejects(access(escaped), /ENOENT/);
-  assert.ok(browser && browserContext && temporary && profile);
+  assert.ok(browser && browserContext && temporary && profile && launcher);
+  assert.ok((await readFile(path.join(path.dirname(launcher), "command.sh"), "utf8")).includes(executable));
   assertBrowserSocketPath(path.join(temporary, "org.chromium.Chromium.XXXXXX", "SingletonSocket"));
   assert.ok(profile.startsWith(folders.temporary + path.sep));
   if (process.platform === "darwin") assert.ok((await realpath(temporary)).startsWith(folders.temporary + path.sep));

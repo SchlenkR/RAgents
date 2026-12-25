@@ -1,7 +1,7 @@
 import { serviceToken } from "@ragents/engine";
-import type { BrowserSnapshot } from "../executor/contract.js";
+import type { BrowserOpening, BrowserSnapshot } from "../executor/contract.js";
 
-export type { BrowserSnapshot, BrowserTarget } from "../executor/contract.js";
+export type { BrowserOpening, BrowserSnapshot, BrowserTarget } from "../executor/contract.js";
 
 export interface BrowserEvidence {
   checkedAt?: string;
@@ -11,14 +11,16 @@ export interface BrowserEvidence {
   errors: string[];
 }
 
-/** Who triggers an operation on the page: for a tool call its id, plus the abort signal. */
+/** Which window an operation works on, the main one if omitted, and who triggers it: for a tool call its id, plus the abort signal. */
 export interface BrowserCallOptions {
+  window?: string;
   signal?: AbortSignal;
   toolCallId?: string;
 }
 
 export interface BrowserRuntime {
-  navigate: (runId: string, url: string, options?: BrowserCallOptions, visible?: boolean) => Promise<BrowserSnapshot>;
+  navigate: (runId: string, url: string, options?: BrowserCallOptions, opening?: BrowserOpening) => Promise<BrowserSnapshot>;
+  /** The evidence of the window used last. */
   evidence: (runId: string) => BrowserEvidence;
 }
 

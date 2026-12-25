@@ -9,8 +9,8 @@ import { pathToFileURL } from "node:url";
 import type { LaunchOptions } from "playwright-core";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 import { executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE } from "../../../plugins/ragents.browser/executor/contract.ts";
-import { assertBrowserSocketPath, chromiumSandbox, launchChromium } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "../../../plugins/ragents.browser/executor/contract.ts";
+import { assertBrowserSocketPath, chromiumSandbox, launchChromium, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { plugin } from "../../../plugins/ragents.browser/server/index.ts";
 
 const sandboxCrash = [
@@ -116,6 +116,24 @@ test("an isolated workstation browser refuses a window before any launch", async
   await assert.rejects(launchChromium(stub.machine, "/fixture", context.runId, 1000, undefined, context.env, context, true),
     /^Error: The isolated workstation browser cannot show a window\. Switch the run to Auto or Full access, or call browser_navigate without visible\.$/);
   assert.equal(stub.launches.length, 0);
+});
+
+test("strict access on macOS uses the headless shell and refuses a browser application, which would crash without the window server", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "ragents-browser-windowless-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const shell = path.join(directory, "chrome-headless-shell");
+  const application = path.join(directory, "Example.app", "Contents", "MacOS", "Example");
+  await mkdir(path.dirname(application), { recursive: true });
+  await writeFile(application, "", { mode: 0o700 });
+  const file = path.join(directory, "bundle.mjs");
+  await writeFile(file, `export const registry = { registry: { findExecutable: (name) => name === "chromium-headless-shell" ? { executablePath: () => ${JSON.stringify(shell)} } : undefined } };\n`);
+  const machine = { ...executorMachine("/unused"), hostPackageFile: () => file };
+  await assert.rejects(windowlessExecutable(machine, "/fixture", {}), /Chromium is missing at .*chrome-headless-shell/);
+  await writeFile(shell, "", { mode: 0o700 });
+  assert.equal(await windowlessExecutable(machine, "/fixture", {}), shell);
+  assert.equal(await windowlessExecutable(machine, "/fixture", { [BROWSER_EXECUTABLE_VARIABLE]: shell }), shell);
+  await assert.rejects(windowlessExecutable(machine, "/fixture", { [BROWSER_EXECUTABLE_VARIABLE]: application }),
+    /names the browser application .*Example, which needs the macOS window server.*Remove BROWSER_EXECUTABLE_PATH .*or switch the run to Auto or Full access/);
 });
 
 test("a visible browser on a machine without a screen names the cause", async (t) => {

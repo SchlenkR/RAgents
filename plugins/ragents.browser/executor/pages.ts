@@ -1,8 +1,12 @@
-import type { Browser, BrowserContextOptions, Locator, Page } from "playwright-core";
+import type { BrowserContext, BrowserContextOptions, Locator, Page } from "playwright-core";
+import { BROWSER_MAIN_WINDOW, BROWSER_MAX_WINDOWS } from "./contract.js";
 import type {
   BrowserCheck,
   BrowserCheckResult,
+  BrowserDragging,
   BrowserMeasurement,
+  BrowserNetworkState,
+  BrowserOpening,
   BrowserPageState,
   BrowserSnapshot,
   BrowserStep,
@@ -11,14 +15,26 @@ import type {
   BrowserViewport,
 } from "./contract.js";
 
+import type { LaunchedBrowser } from "./playwright.js";
+
 interface BrowserSession {
   readonly runId: string;
-  readonly browser: Promise<Browser>;
-  readonly viewport: BrowserViewport;
+  readonly browser: Promise<LaunchedBrowser>;
   readonly visible: boolean;
-  page?: Page;
+  readonly windows: Map<string, BrowserWindow>;
   queue: Promise<void>;
   closed: boolean;
+}
+
+/** A page with a context of its own, so every window has its own cookies like a different user. */
+interface BrowserWindow {
+  readonly name: string;
+  readonly viewport: BrowserViewport;
+  readonly disconnectable: boolean;
+  context?: BrowserContext;
+  page?: Page;
+  setOnline?: (online: boolean) => Promise<void>;
+  offline: boolean;
   checked: boolean;
   errors: string[];
   /** Addresses whose failed request is already reported; HTTP status, console and network report the same cause only once. */
@@ -28,7 +44,7 @@ interface BrowserSession {
 }
 
 export interface BrowserPagesOptions {
-  launch: (runId: string, visible: boolean) => Promise<Browser>;
+  launch: (runId: string, visible: boolean) => Promise<LaunchedBrowser>;
   contextOptions?: (runId: string) => Promise<BrowserContextOptions>;
   timeoutMs: number;
   checkTimeoutMs: number;
@@ -38,6 +54,10 @@ const errorText = (error: unknown): string => error instanceof Error ? error.mes
 const endedError = (): Error => new Error("The browser service of this executor has ended.");
 const maxSnapshotLength = 40_000;
 const maxActionSnapshotLength = 2_000;
+/** Drag libraries start only after several movements of the pointer. */
+const dragSteps = 10;
+/** How Chromium's console names a connection that failed because the window is offline. */
+const connectionFailure = /net::ERR_|WebSocket connection to/;
 const targetKey = (target: BrowserTarget): string => JSON.stringify([target.frame, target.role, target.name, target.label, target.text, target.testId, target.css]);
 const concise = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 300);
 const reportedErrors = (errors: readonly string[]): string[] => [
@@ -79,7 +99,7 @@ export const browserLocator = (page: Page, target: BrowserTarget): Locator => {
   return target.first ? base.first() : target.nth !== undefined ? base.nth(target.nth) : base;
 };
 
-/** One browser with one page per run on this machine; a run's actions run one after another. */
+/** One browser per run on this machine with a page per window; a run's actions run one after another. */
 export class BrowserPages {
   readonly #options: BrowserPagesOptions;
   readonly #sessions = new Map<string, BrowserSession>();
@@ -90,8 +110,11 @@ export class BrowserPages {
     this.#options = options;
   }
 
-  /** `visible` decides whether a starting browser shows a window; a differing value restarts an open browser, none keeps it. */
-  async navigate(runId: string, url: string, viewport: BrowserViewport, signal?: AbortSignal, visible?: boolean): Promise<BrowserStep<BrowserSnapshot>> {
+  /**
+   * Opens the window if it is not open yet. A differing `visible` restarts the browser with all its windows,
+   * `disconnectable` reopens only this window if it is not disconnectable yet.
+   */
+  async navigate(runId: string, url: string, viewport: BrowserViewport, signal?: AbortSignal, opening: BrowserOpening = {}, window = BROWSER_MAIN_WINDOW): Promise<BrowserStep<BrowserSnapshot>> {
     if (this.#shutDown) throw endedError();
     const parsed = new URL(url);
     if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("browser_navigate needs an HTTP or HTTPS address.");
@@ -101,53 +124,80 @@ export class BrowserPages {
     if (this.#shutDown) throw endedError();
     const open = this.#sessions.get(runId);
     if (open?.closed) throw new Error("The previous browser has not been cleaned up. Call browser_close before starting another browser.");
-    if (open && visible !== undefined && visible !== open.visible) {
+    if (open && opening.visible !== undefined && opening.visible !== open.visible) {
       await this.close(runId);
       signal?.throwIfAborted();
       if (this.#shutDown) throw endedError();
     }
-    if (!this.#sessions.has(runId)) this.#start(runId, viewport, visible ?? false);
-    return this.#perform(runId, signal, async (session, page) => {
-      this.#resetEvidence(session);
-      const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded" });
-      if (response && !response.ok()) throw new Error(`Browser navigation failed: HTTP ${response.status()} (${page.url()}).`);
-      return this.#snapshot(session, page);
+    const session = this.#sessions.get(runId) ?? this.#start(runId, opening.visible ?? false);
+    return this.#enqueue(session, signal, async () => {
+      const current = session.windows.get(window);
+      if (current && opening.disconnectable && !current.disconnectable) await this.#closeWindow(session, current);
+      const target = session.windows.get(window) ?? this.#openWindow(session, window, viewport, opening.disconnectable ?? false);
+      return this.#onPage(session, target, signal, async (page) => {
+        this.#resetEvidence(target);
+        const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded" });
+        if (response && !response.ok()) throw new Error(`Browser navigation failed: HTTP ${response.status()} (${page.url()}).`);
+        return this.#snapshot(target, page);
+      });
     });
   }
 
-  snapshot(runId: string, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#perform(runId, signal, (session, page) => this.#snapshot(session, page));
+  snapshot(runId: string, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#perform(runId, window, signal, (target, page) => this.#snapshot(target, page));
   }
 
-  resize(runId: string, viewport: BrowserViewport, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#pageAction(runId, signal, (page) => page.setViewportSize(viewport));
+  resize(runId: string, viewport: BrowserViewport, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#pageAction(runId, window, signal, (page) => page.setViewportSize(viewport));
   }
 
-  click(runId: string, target: BrowserTarget, clickCount: number, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#action(runId, target, signal, (locator) => locator.click({ clickCount }));
+  click(runId: string, target: BrowserTarget, clickCount: number, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#action(runId, window, target, signal, (locator) => locator.click({ clickCount }));
   }
 
-  type(runId: string, target: BrowserTarget, typing: BrowserTyping, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#action(runId, target, signal, async (locator) => {
+  drag(runId: string, { startTarget, endTarget, endPosition }: BrowserDragging, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#pageAction(runId, window, signal, async (page, open) => {
+      const start = await this.#target(open, page, startTarget);
+      const end = await this.#target(open, page, endTarget);
+      await start.dragTo(end, { steps: dragSteps, ...(endPosition ? { targetPosition: endPosition } : {}) })
+        .catch(async (error: unknown) => targetFailure(error, await start.count() > 1 ? start : end));
+    });
+  }
+
+  type(runId: string, target: BrowserTarget, typing: BrowserTyping, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#action(runId, window, target, signal, async (locator) => {
       await (typing.slowly ? locator.pressSequentially(typing.text) : locator.fill(typing.text));
       if (typing.submit) await locator.press("Enter");
     });
   }
 
-  selectOption(runId: string, target: BrowserTarget, values: readonly string[], signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#action(runId, target, signal, (locator) => locator.selectOption([...values]));
+  selectOption(runId: string, target: BrowserTarget, values: readonly string[], signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#action(runId, window, target, signal, (locator) => locator.selectOption([...values]));
   }
 
   /** Without a target the key goes to the focused element. */
-  pressKey(runId: string, target: BrowserTarget | undefined, key: string, signal?: AbortSignal): Promise<BrowserStep<BrowserSnapshot>> {
+  pressKey(runId: string, target: BrowserTarget | undefined, key: string, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
     return target
-      ? this.#action(runId, target, signal, (locator) => locator.press(key))
-      : this.#pageAction(runId, signal, (page) => page.keyboard.press(key));
+      ? this.#action(runId, window, target, signal, (locator) => locator.press(key))
+      : this.#pageAction(runId, window, signal, (page) => page.keyboard.press(key));
   }
 
-  check(runId: string, input: BrowserCheck, signal?: AbortSignal): Promise<BrowserStep<BrowserCheckResult>> {
-    return this.#perform(runId, signal, async (session, page) => {
-      session.checked = false;
+  /** Offline ends the HTTP and WebSocket connections of the window, including open event streams. */
+  setNetworkState(runId: string, state: BrowserNetworkState, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#pageAction(runId, window, signal, async (_page, open) => {
+      if (!open.setOnline) {
+        throw new Error("This window cannot go offline. Open it with browser_navigate and disconnectable: true; an open window is reopened and loses its cookies and sign-ins.");
+      }
+      const offline = state === "offline";
+      if (offline) open.offline = true;
+      await open.setOnline(!offline);
+      open.offline = offline;
+    });
+  }
+
+  check(runId: string, input: BrowserCheck, signal?: AbortSignal, window?: string): Promise<BrowserStep<BrowserCheckResult>> {
+    return this.#perform(runId, window, signal, async (open, page) => {
+      open.checked = false;
       if (!input.target && input.text === undefined && input.url === undefined && input.noErrors !== true) {
         throw new Error("browser_check needs at least target, text, url or noErrors: true.");
       }
@@ -167,19 +217,19 @@ export class BrowserPages {
       if (input.target && input.count !== undefined) {
         const matches = browserLocator(page, input.target);
         const key = targetKey(input.target);
-        if (await matches.count() > 0) session.matchedTargets.add(key);
+        if (await matches.count() > 0) open.matchedTargets.add(key);
         else if (input.count > 0) throw new Error(`0 matches for ${concise(JSON.stringify(input.target))}`);
         const visible = (input.text === undefined ? matches : matches.filter({ hasText: input.text })).filter({ visible: true });
         const found = await this.#waitForCount(visible, input.count, timeout, async () => {
-          if (await matches.count() > 0) session.matchedTargets.add(key);
+          if (await matches.count() > 0) open.matchedTargets.add(key);
         });
         if (found !== input.count) throw new Error(`Expected ${input.count} visible matches, found ${found}.`);
         assertions.push("Visible match count matches");
-        if (input.count === 0 && !session.matchedTargets.has(key)) {
+        if (input.count === 0 && !open.matchedTargets.has(key)) {
           warnings.push("The target has never matched any elements on this page. count: 0 may reflect a wrong selector; verify it with a positive check.");
         }
       } else if (input.target) {
-        const matches = await this.#target(session, page, input.target);
+        const matches = await this.#target(open, page, input.target);
         const locator = input.text === undefined ? matches : matches.filter({ hasText: input.text });
         await locator.waitFor({ state: "visible", timeout }).catch(async (error: unknown) => {
           if (input.text !== undefined && !errorText(error).includes("strict mode violation")) throw new Error("Expected text is missing in the target. Check its text or narrow the target.", { cause: error });
@@ -205,28 +255,42 @@ export class BrowserPages {
         assertions.push("Address matches");
       }
       if (input.noErrors === true) {
-        if (session.errors.length > 0) throw new Error(`Browser errors: ${concise(session.errors[0]!)}${session.errors.length > 1 ? ` (${session.errors.length} captured)` : ""}. Use browser_snapshot to inspect page errors.`);
+        if (open.errors.length > 0) throw new Error(`Browser errors: ${concise(open.errors[0]!)}${open.errors.length > 1 ? ` (${open.errors.length} captured)` : ""}. Use browser_snapshot to inspect page errors.`);
         assertions.push("No captured browser or network errors since the navigation");
       }
-      session.checked = true;
-      return { url: page.url(), assertions, errors: reportedErrors(session.errors),
+      open.checked = true;
+      return { url: page.url(), assertions, errors: reportedErrors(open.errors),
         ...(warnings.length ? { warnings } : {}), ...(measurement ? { measurement } : {}) };
     });
   }
 
   /** Captures the page as PNG and returns it Base64-encoded; the page remembers `id` as the current screenshot. */
-  takeScreenshot(runId: string, id: string, fullPage: boolean, signal?: AbortSignal): Promise<BrowserStep<string>> {
-    return this.#perform(runId, signal, async (session, page) => {
+  takeScreenshot(runId: string, id: string, fullPage: boolean, signal?: AbortSignal, window?: string): Promise<BrowserStep<string>> {
+    return this.#perform(runId, window, signal, async (open, page) => {
       const image = await page.screenshot({ fullPage, type: "png", timeout: this.#options.timeoutMs });
-      session.screenshots.push(id);
+      open.screenshots.push(id);
       return image.toString("base64");
     });
   }
 
   /** The page state without waiting for running actions; `null` without an open page. */
-  state(runId: string): BrowserPageState | null {
+  state(runId: string, window = BROWSER_MAIN_WINDOW): BrowserPageState | null {
     const session = this.#sessions.get(runId);
-    return session && !session.closed && session.page ? this.#stateOf(session, session.page) : null;
+    const open = session?.closed ? undefined : session?.windows.get(window);
+    return open?.page ? this.#stateOf(open, open.page) : null;
+  }
+
+  /** Closes one window; the browser ends with its last one unless further work is already waiting. */
+  async closeWindow(runId: string, window: string): Promise<void> {
+    const session = this.#sessions.get(runId);
+    if (!session || session.closed) return this.close(runId);
+    const closing = this.#enqueue(session, undefined, async () => {
+      const open = session.windows.get(window);
+      if (open) await this.#closeWindow(session, open);
+    });
+    const last = session.queue;
+    await closing;
+    if (session.windows.size === 0 && session.queue === last && this.#sessions.get(runId) === session) await this.close(runId);
   }
 
   close(runId: string): Promise<void> {
@@ -253,28 +317,41 @@ export class BrowserPages {
     if (failed) throw failed.reason;
   }
 
-  #start(runId: string, viewport: BrowserViewport, visible: boolean): void {
+  #start(runId: string, visible: boolean): BrowserSession {
     const session: BrowserSession = {
       runId,
       browser: this.#launch(runId, visible),
-      viewport,
       visible,
+      windows: new Map(),
       queue: Promise.resolve(),
       closed: false,
-      checked: false,
-      errors: [],
-      failedRequests: new Set(),
-      screenshots: [],
-      matchedTargets: new Set(),
     };
     this.#sessions.set(runId, session);
     void session.browser.catch(() => {
       session.closed = true;
       if (this.#sessions.get(runId) === session) this.#sessions.delete(runId);
     });
+    return session;
   }
 
-  async #launch(runId: string, visible: boolean): Promise<Browser> {
+  #openWindow(session: BrowserSession, name: string, viewport: BrowserViewport, disconnectable: boolean): BrowserWindow {
+    if (session.windows.size >= BROWSER_MAX_WINDOWS) {
+      throw new Error(`A run has at most ${BROWSER_MAX_WINDOWS} browser windows. Open windows: ${[...session.windows.keys()].join(", ")}. Close one with browser_close and window.`);
+    }
+    const open: BrowserWindow = {
+      name, viewport, disconnectable, offline: false, checked: false,
+      errors: [], failedRequests: new Set(), screenshots: [], matchedTargets: new Set(),
+    };
+    session.windows.set(name, open);
+    return open;
+  }
+
+  async #closeWindow(session: BrowserSession, open: BrowserWindow): Promise<void> {
+    await open.context?.close();
+    if (session.windows.get(open.name) === open) session.windows.delete(open.name);
+  }
+
+  async #launch(runId: string, visible: boolean): Promise<LaunchedBrowser> {
     return this.#options.launch(runId, visible);
   }
 
@@ -290,34 +367,42 @@ export class BrowserPages {
     return found;
   }
 
-  #resetEvidence(session: BrowserSession): void {
-    session.checked = false;
-    session.screenshots = [];
-    session.errors = [];
-    session.failedRequests = new Set();
-    session.matchedTargets = new Set();
+  #resetEvidence(open: BrowserWindow): void {
+    open.checked = false;
+    open.screenshots = [];
+    open.errors = [];
+    open.failedRequests = new Set();
+    open.matchedTargets = new Set();
   }
 
-  async #page(session: BrowserSession): Promise<Page> {
+  async #page(session: BrowserSession, open: BrowserWindow): Promise<Page> {
     if (session.closed) throw new Error("The browser was closed.");
-    if (session.page) return session.page;
+    if (open.page) return open.page;
     const browser = await session.browser;
     if (session.closed) throw new Error("The browser was closed.");
-    const context = await browser.newContext({ ...await this.#options.contextOptions?.(session.runId), viewport: session.viewport });
+    const options = { ...await this.#options.contextOptions?.(session.runId), viewport: open.viewport };
+    if (open.disconnectable) {
+      const { context, setOnline } = await browser.openDisconnectable(options);
+      open.context = context;
+      open.setOnline = setOnline;
+    } else {
+      open.context = await browser.newContext(options);
+    }
+    const { context } = open;
     context.setDefaultTimeout(this.#options.timeoutMs);
     context.setDefaultNavigationTimeout(this.#options.timeoutMs);
     const page = await context.newPage();
     const addError = (text: string) => {
-      session.errors.push(text.slice(0, 2000));
-      if (session.errors.length > 100) session.errors.shift();
+      open.errors.push(text.slice(0, 2000));
+      if (open.errors.length > 100) open.errors.shift();
     };
     const addRequestError = (url: string, text: string) => {
-      if (session.failedRequests.has(url)) return;
-      session.failedRequests.add(url);
+      if (open.offline || open.failedRequests.has(url)) return;
+      open.failedRequests.add(url);
       addError(text);
     };
     page.on("console", (message) => {
-      if (message.type() !== "error") return;
+      if (message.type() !== "error" || (open.offline && connectionFailure.test(message.text()))) return;
       const source = message.text().startsWith("Failed to load resource") ? message.location().url : "";
       if (source) addRequestError(source, `Console: ${message.text()} (${source})`);
       else addError(`Console: ${message.text()}`);
@@ -325,30 +410,37 @@ export class BrowserPages {
     page.on("pageerror", (error) => addError(`JavaScript: ${error.message}`));
     page.on("requestfailed", (request) => addRequestError(request.url(), `Network: ${request.method()} ${request.url()} ${request.failure()?.errorText}`));
     page.on("response", (response) => { if (response.status() >= 400) addRequestError(response.url(), `HTTP ${response.status()}: ${response.url()}`); });
-    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) this.#resetEvidence(session); });
+    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) this.#resetEvidence(open); });
     page.on("popup", (popup) => {
       addError(`The application opened a new window: ${popup.url()}. Popups are not operated.`);
       void popup.close().catch((error) => addError(`Closing window: ${errorText(error)}`));
     });
-    session.page = page;
+    open.page = page;
     return page;
   }
 
-  #perform<T>(runId: string, signal: AbortSignal | undefined, action: (session: BrowserSession, page: Page) => Promise<T>): Promise<BrowserStep<T>> {
+  #perform<T>(runId: string, window = BROWSER_MAIN_WINDOW, signal: AbortSignal | undefined, action: (open: BrowserWindow, page: Page) => Promise<T>): Promise<BrowserStep<T>> {
     if (this.#shutDown) return Promise.reject(endedError());
     const session = this.#sessions.get(runId);
     if (!session || session.closed) return Promise.reject(new Error("No browser is open for this run. Call browser_navigate first."));
+    return this.#enqueue(session, signal, async () => {
+      const open = session.windows.get(window);
+      if (!open) {
+        const names = [...session.windows.keys()].join(", ") || "none";
+        throw new Error(`No browser window "${window}" is open. Open windows: ${names}. Call browser_navigate with this window first.`);
+      }
+      return this.#onPage(session, open, signal, (page) => action(open, page));
+    });
+  }
+
+  /** The abort of a running action closes the run's browser, because Playwright cannot take an action back. */
+  #enqueue<T>(session: BrowserSession, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
     const pending = session.queue.then(async () => {
       signal?.throwIfAborted();
-      const abort = () => { void this.close(runId).catch((error) => console.error("Browser stop failed:", errorText(error))); };
+      const abort = () => { void this.close(session.runId).catch((error) => console.error("Browser stop failed:", errorText(error))); };
       signal?.addEventListener("abort", abort, { once: true });
       try {
-        const page = await this.#page(session);
-        signal?.throwIfAborted();
-        const result = await action(session, page);
-        signal?.throwIfAborted();
-        if (session.closed) throw new Error("The browser was closed.");
-        return { result, page: this.#stateOf(session, page) };
+        return await work();
       } catch (error) {
         throw conciseFailure(error);
       } finally {
@@ -359,39 +451,51 @@ export class BrowserPages {
     return pending;
   }
 
-  #action(runId: string, target: BrowserTarget, signal: AbortSignal | undefined, action: (locator: Locator) => Promise<unknown>): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#pageAction(runId, signal, async (page, session) => {
-      const locator = await this.#target(session, page, target);
+  async #onPage<T>(session: BrowserSession, open: BrowserWindow, signal: AbortSignal | undefined, action: (page: Page) => Promise<T>): Promise<BrowserStep<T>> {
+    const page = await this.#page(session, open).catch(async (error: unknown) => {
+      if (!session.closed) await this.#closeWindow(session, open);
+      throw error;
+    });
+    signal?.throwIfAborted();
+    const result = await action(page);
+    signal?.throwIfAborted();
+    if (session.closed) throw new Error("The browser was closed.");
+    return { result, page: this.#stateOf(open, page) };
+  }
+
+  #action(runId: string, window: string | undefined, target: BrowserTarget, signal: AbortSignal | undefined, action: (locator: Locator) => Promise<unknown>): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#pageAction(runId, window, signal, async (page, open) => {
+      const locator = await this.#target(open, page, target);
       return action(locator).catch((error) => targetFailure(error, locator));
     });
   }
 
-  async #target(session: BrowserSession, page: Page, target: BrowserTarget): Promise<Locator> {
+  async #target(open: BrowserWindow, page: Page, target: BrowserTarget): Promise<Locator> {
     const locator = browserLocator(page, target);
     if (await locator.count() === 0) throw new Error(`0 matches for ${concise(JSON.stringify(target))}`);
-    session.matchedTargets.add(targetKey(target));
+    open.matchedTargets.add(targetKey(target));
     return locator;
   }
 
-  #pageAction(runId: string, signal: AbortSignal | undefined, action: (page: Page, session: BrowserSession) => Promise<unknown>): Promise<BrowserStep<BrowserSnapshot>> {
-    return this.#perform(runId, signal, async (session, page) => {
-      session.checked = false;
-      session.screenshots = [];
-      await action(page, session);
-      return this.#snapshot(session, page, true);
+  #pageAction(runId: string, window: string | undefined, signal: AbortSignal | undefined, action: (page: Page, open: BrowserWindow) => Promise<unknown>): Promise<BrowserStep<BrowserSnapshot>> {
+    return this.#perform(runId, window, signal, async (open, page) => {
+      open.checked = false;
+      open.screenshots = [];
+      await action(page, open);
+      return this.#snapshot(open, page, true);
     });
   }
 
-  #stateOf(session: BrowserSession, page: Page): BrowserPageState {
-    return { url: page.url(), checked: session.checked, errors: [...session.errors], screenshots: [...session.screenshots] };
+  #stateOf(open: BrowserWindow, page: Page): BrowserPageState {
+    return { url: page.url(), checked: open.checked, errors: [...open.errors], screenshots: [...open.screenshots] };
   }
 
-  async #snapshot(session: BrowserSession, page: Page, afterAction = false): Promise<BrowserSnapshot> {
+  async #snapshot(open: BrowserWindow, page: Page, afterAction = false): Promise<BrowserSnapshot> {
     const full = await page.locator("body").ariaSnapshot({ mode: "ai", timeout: this.#options.timeoutMs });
     const snapshot = afterAction
       ? full.split("\n").slice(0, 40).map((line) => line.slice(0, 300)).join("\n").slice(0, maxActionSnapshotLength)
       : full.slice(0, maxSnapshotLength);
     return { url: page.url(), title: await page.title(), snapshot,
-      truncated: snapshot !== full, errors: reportedErrors(session.errors) };
+      truncated: snapshot !== full, errors: reportedErrors(open.errors) };
   }
 }
