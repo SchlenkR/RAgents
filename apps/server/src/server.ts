@@ -422,7 +422,7 @@ async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   }
 }
 
-if (apiAddress && loopbackUrl(apiAddress)) {
+if (apiAddress && loopbackUrl(apiAddress) && process.env.RAGENTS_HOST_KIND !== "embedded") {
   const remove = registerHost({
     pid: process.pid, url: apiAddress, token: accessSessions.enabled ? undefined : process.env.ACCESS_TOKEN,
     kind: process.env.RAGENTS_HOST_KIND === "vscode" ? "vscode" : process.env.RAGENTS_HOST_KIND === "cli" ? "cli" : "server",

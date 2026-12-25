@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { promisify } from "node:util";
@@ -169,6 +169,38 @@ test("a killed host leaves a recoverable journal and registry, a clean stop remo
   await stopChild(next);
   assert.ok(!existsSync(path.join(root, "hosts", `${next.pid}.json`)));
   assert.ok(!existsSync(lock));
+});
+
+test("an embedded host keeps its data in the project and stays out of the host list", { timeout: 60_000 }, async (t) => {
+  const home = temporary(t);
+  const root = ragentsDataRoot(home, process.platform, { LOCALAPPDATA: home });
+  const project = path.join(home, "project");
+  const data = path.join(project, "data");
+  const profile = path.join(home, "ragents.config.demo.ts");
+  mkdirSync(project);
+  writeFileSync(path.join(project, "package.json"), "{}");
+  writeFileSync(profile, profileSource("demo", ["ragents.orchestration", "ragents.workspace", "ragents.product"]));
+  const start = (kind: string) => {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], {
+      env: {
+        ...process.env, HOME: home, LOCALAPPDATA: home, ACME_MODEL_KEY: "demo-key", PRODUCT_PROFILE: "demo",
+        PRODUCT_PROFILE_FILE: profile, DATA_DIR: data, RAGENTS_DEV: "1", BIND_ADDRESS: "127.0.0.1", RAGENTS_HOST_KIND: kind,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    t.after(() => stopChild(child));
+    return child;
+  };
+  const refused = start("server");
+  const [code] = await once(refused, "exit");
+  assert.notEqual(code, 0);
+  assert.ok(!existsSync(data));
+  const embedded = start("embedded");
+  await announcement(embedded, []);
+  assert.ok(existsSync(path.join(data, "runs")));
+  assert.deepEqual(await discoverHosts([], root), []);
+  assert.ok(!existsSync(root), "an embedded host writes nothing to the shared data folder");
+  await stopChild(embedded);
 });
 
 test("the agent tool checks access before discovery, excludes itself and limits run details", async () => {

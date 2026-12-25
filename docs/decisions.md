@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-25: An application can carry a host that stays out of sight
+
+Chapter `spec/profiles.md` (server start, host discovery, data path).
+
+An application that starts its own host put it into every user's local host list, together with its
+access token, and could not keep the data in its own checkout. `RAGENTS_HOST_KIND=embedded` turns off
+both the registration and the project check for the data directory. Redirecting `HOME` was rejected:
+the process sandbox blocks the home the host reports, so the user's real home would become readable
+for agents.
+
 ## 2026-12-25: Local run history merges every host on this computer
 
 Chapters `spec/plugins.md` (VS Code run history), `spec/profiles.md` (host discovery),

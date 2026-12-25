@@ -65,7 +65,7 @@ try {
   } else if (process.env.RAGENTS_NO_HTTP !== "1") {
     await assertServerPortAvailable(config.port, config.bindAddress);
   }
-  await assertDataDirectoryIsolated(config.dataDir);
+  if (process.env.RAGENTS_HOST_KIND !== "embedded") await assertDataDirectoryIsolated(config.dataDir);
   await import("./server.js");
 } catch (error) {
   startupFailure(error);

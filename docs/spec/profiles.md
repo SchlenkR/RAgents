@@ -633,6 +633,12 @@ an orderly way as soon as it no longer exists; the writer lock of the journal is
 as with SIGTERM. A set value that is not a positive integer aborts the start; without the variable
 there is no watcher.
 
+An application that carries a host of its own sets `RAGENTS_HOST_KIND=embedded`. Such a host does not
+register for local discovery, so other windows and `ragents hosts` do not list it. Its data directory
+may lie inside a Git or package project, because the application owns both; the application keeps it out
+of version control. The host stays in the user's real home: sandboxes protect the home the host reports,
+so redirecting `HOME` instead would expose the real one.
+
 VS Code scopes each local child to a profile and workspace. Its data folder is
 `<profile directory>/workspaces/<name>-<hash>`. The name comes from the folder or saved
 workspace file, and the hash is the first 16 hex digits of SHA-256 of its absolute path.
@@ -672,7 +678,7 @@ The shared data path resolution applies to the start script and to a direct serv
 `~/.local/share/ragents/<profile>` applies. Before build and server initialization, the start
 checks the physically resolved, already existing directories up to the file system root. A data
 directory inside a Git or package project (`.git`, `pnpm-workspace.yaml`, or `package.json`) is
-rejected with a cause. Symlinks do not bypass this check. Explicit external paths remain allowed.
+rejected with a cause, except for an embedded host. Symlinks do not bypass this check. Explicit external paths remain allowed.
 Below the data folder is `tools/<plugin-id>/`: the tools that `pnpm provision` fetches for the
 plugins of this profile (section Provisioning per plugin in [plugins.md](plugins.md)).
 
