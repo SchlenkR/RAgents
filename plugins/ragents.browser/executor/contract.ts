@@ -20,6 +20,9 @@ export const BROWSER_EXECUTABLE_VARIABLE = "BROWSER_EXECUTABLE_PATH";
 /** "0" starts Chromium without its own sandbox; like BROWSER_EXECUTABLE_PATH, a workspace takes it only from its own environment. */
 export const BROWSER_CHROMIUM_SANDBOX_VARIABLE = "BROWSER_CHROMIUM_SANDBOX";
 
+/** Hosts whose invalid certificates the browser accepts; like BROWSER_EXECUTABLE_PATH, a workspace takes it only from its own environment. */
+export const BROWSER_INSECURE_HOSTS_VARIABLE = "BROWSER_INSECURE_HOSTS";
+
 /** The window an operation without `window` works on. */
 export const BROWSER_MAIN_WINDOW = "main";
 export const BROWSER_MAX_WINDOWS = 6;

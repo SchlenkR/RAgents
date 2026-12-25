@@ -6158,6 +6158,16 @@ travel to a workstation. A container server's exception therefore does not chang
 behavior; Auto, Full-access and Windows launches use that workstation's own setting, while strict
 macOS and Linux launches keep the enclosing run sandbox.
 
+The browser always accepts invalid certificates of this machine's loopback addresses (`localhost`,
+`*.localhost`, `127.0.0.0/8`, `::1`). `BROWSER_INSECURE_HOSTS` comes from the environment of this
+machine like the settings above and adds hosts: exact names, `*.example.com` for the subdomains of a
+domain, or `*` for every host. A scheme, port or path is an error, on the server already at startup,
+which also logs a line for `*`. Listed hosts are decided per certificate error through the DevTools
+protocol, `*` through Playwright's `ignoreHTTPSErrors`. A page whose certificate is not accepted
+fails with an error that names the host and the setting. The browser runs with the run's `HOME`,
+so certificates trusted in the user's keychain do not count there. The setting changes no network
+policy: a restricted run still reaches only its allowed origins.
+
 For a restricted run, `WorkspaceProcessContext.browserNetwork` carries the server's
 allowed origins; an operation cannot replace it through model input. The browser uses
 an authenticated loopback HTTP/CONNECT proxy that resolves each destination once,

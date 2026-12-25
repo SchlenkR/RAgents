@@ -245,6 +245,7 @@ child.on("exit", code => process.exit(code ?? 1));
       await writeFile(executable, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(program)} "$@"\n`, { mode: 0o700 });
     }
     const args = [
+      "--allow-insecure-localhost",
       ...isolated ? ["--disable-gpu"] : [],
       ...proxy === undefined ? [] : ["--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
     ];
@@ -257,7 +258,7 @@ child.on("exit", code => process.exit(code ?? 1));
         ...isolated && process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {},
         ...isolated && process.platform === "darwin" ? { MAC_CHROMIUM_TMPDIR: launchTemporary, CFFIXED_USER_HOME: processContext.home } : {},
       },
-      ...args.length > 0 ? { args } : {},
+      args,
       ...(proxy === undefined ? {} : { proxy: proxy.settings }),
     };
     const persistent = profile === undefined ? undefined : await playwright.chromium.launchPersistentContext(profile, options);

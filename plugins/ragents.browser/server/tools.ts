@@ -54,12 +54,12 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   defineRunFunction({
     name: "browser_navigate",
     label: "Navigate browser",
-    description: "Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It does not show on the screen unless visible is true.",
+    description: "Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It runs without a window; that is enough for testing, screenshots and measurements. It accepts self-signed certificates on localhost.",
     schema: Type.Object({
       url: Type.String({ minLength: 1, description: "HTTP or HTTPS address; an error status of the response fails the call." }),
       window: Type.Optional(Type.String({ minLength: 1, maxLength: BROWSER_MAX_WINDOW_NAME, description: `Name of the browser window, a new one opens it; defaults to main. At most ${BROWSER_MAX_WINDOWS} windows. The other browser functions take the same name.` })),
       disconnectable: Type.Optional(Type.Boolean({ description: "true opens the window so that browser_network_state_set can cut its connections; it then ignores the proxy settings of the machine. An already open window is reopened and loses its cookies and sign-ins." })),
-      visible: Type.Optional(Type.Boolean({ description: "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops all windows, cookies and sign-ins." })),
+      visible: Type.Optional(Type.Boolean({ description: "Set true only when the user has asked to watch: it opens a window on the screen of the machine holding the run's workspace; false hides it. Omit it otherwise, which keeps the current mode. A change restarts the browser and drops all windows, cookies and sign-ins." })),
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
     available: alwaysAvailable,

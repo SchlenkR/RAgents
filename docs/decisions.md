@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-25: The run browser accepts self-signed certificates on localhost and on configured hosts
+
+Chapters `spec/plugins.md` (Browser checks) and `operations.md` (Provide a browser for browser checks).
+
+Local applications with a development certificate failed with `ERR_CERT_AUTHORITY_INVALID` even when
+the user trusted the certificate, because the browser runs with the run's own `HOME` and does not see
+the user's keychain. Agents then built their own browser or changed the certificate trust of the
+machine. Loopback addresses are now always accepted, and `BROWSER_INSECURE_HOSTS` adds hosts, domains
+or `*`. The browser keeps the run's `HOME`: the user's would only help where a certificate is already
+trusted and would open the user's files to it. The setting belongs to the profile or the workstation,
+not to a tool parameter, so a model cannot switch the check off.
+The description of `visible` now says to use it only when the user has asked to watch.
+
 ## 2026-12-25: npm releases are confirmed in the browser instead of with a token
 
 Chapter `development.md` (Releasing all channels).

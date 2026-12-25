@@ -2925,7 +2925,7 @@ Available in every model turn.
 
 Navigate browser
 
-Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It does not show on the screen unless visible is true.
+Navigate this run's isolated browser to an HTTP(S) page. Returns its accessible structure and browser errors. Reuses the current run browser; other runs have separate cookies and processes. A new name in window opens another window with its own cookies, such as a second user of the application. It runs without a window; that is enough for testing, screenshots and measurements. It accepts self-signed certificates on localhost.
 
 Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
 
@@ -2957,7 +2957,7 @@ Available in every model turn.
     },
     "visible": {
       "type": "boolean",
-      "description": "true shows the browser as a window on the screen of the machine holding the run's workspace, so the user can watch; false hides it. Omit to keep the current mode. A change restarts the browser and drops all windows, cookies and sign-ins."
+      "description": "Set true only when the user has asked to watch: it opens a window on the screen of the machine holding the run's workspace; false hides it. Omit it otherwise, which keeps the current mode. A change restarts the browser and drops all windows, cookies and sign-ins."
     }
   },
   "additionalProperties": false

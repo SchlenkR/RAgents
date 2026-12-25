@@ -21,7 +21,9 @@ applications you started.
 2. Open its HTTP address with `browser_navigate`. Every run has its own browser without an
    inherited sign-in. It runs on the machine of your workspace; you reach an application
    started there via `localhost`. Report missing services and browser prerequisites
-   explicitly. The browser has no window. Pass `visible: true` only when the user wants to
+   explicitly. Self-signed certificates on `localhost` are accepted. If another host's certificate is
+   refused, report it; do not build a replacement browser or change the machine's certificate trust.
+   The browser has no window. Pass `visible: true` only when the user has asked to
    watch; changing it restarts the browser and drops its windows and sign-ins.
 3. Read the snapshot and follow the actual user path. Choose targets by visible
    roles/names or field labels, for example `{ role: "button", name: "Save" }`.

@@ -17,7 +17,7 @@ const expected = {
   core: {
     chat: {
       system: "d2b17b2c1c20b7047a9316426f306bc00326d3662c4baa91015b153477bc9e13",
-      tools: "342d723bacc21ee4ccd0cab57d148c95706d2cfad8293b8969510a722255d97e",
+      tools: "949873e2dcedef4ce93e2831d363f6f08cc700c8fe9c767978962edd834435a1",
     },
     worker: {
       system: "85f5f2a9989d226c5543e0c012377c4a43abaf65022e82320418e8b33a53878a",
@@ -27,13 +27,13 @@ const expected = {
   developer: {
     chat: {
       system: "8d8c7a39f75d31d9fe53f86a02a98e6360d764a49de6c9ebacd4ede6e6587be9",
-      tools: "49ad93f09cd021a2f1bdded15eae7e747ffd2d9472e735fa69cfa79fb77cf030",
+      tools: "cd14d4877a2b37f6cdf2331101746e43d42ba549e028ddc51b4c14a63b517cf6",
     },
   },
   showcase: {
     chat: {
       system: "4b2b68ddd523a06500e921f22b06edcb997329fbe5ef52d3173402ec07ab36c8",
-      tools: "342d723bacc21ee4ccd0cab57d148c95706d2cfad8293b8969510a722255d97e",
+      tools: "949873e2dcedef4ce93e2831d363f6f08cc700c8fe9c767978962edd834435a1",
     },
   },
   "remote-check": {

@@ -1,4 +1,5 @@
 import type { BrowserContext, BrowserContextOptions, Locator, Page } from "playwright-core";
+import { acceptListedCertificates, certificateFailure, type InsecureHosts } from "./certificates.js";
 import { BROWSER_MAIN_WINDOW, BROWSER_MAX_WINDOWS } from "./contract.js";
 import type {
   BrowserCheck,
@@ -41,11 +42,13 @@ interface BrowserWindow {
   failedRequests: Set<string>;
   screenshots: string[];
   matchedTargets: Set<string>;
+  deniedCertificates: Set<string>;
 }
 
 export interface BrowserPagesOptions {
   launch: (runId: string, visible: boolean) => Promise<LaunchedBrowser>;
   contextOptions?: (runId: string) => Promise<BrowserContextOptions>;
+  insecureHosts?: () => InsecureHosts;
   timeoutMs: number;
   checkTimeoutMs: number;
 }
@@ -136,7 +139,12 @@ export class BrowserPages {
       const target = session.windows.get(window) ?? this.#openWindow(session, window, viewport, opening.disconnectable ?? false);
       return this.#onPage(session, target, signal, async (page) => {
         this.#resetEvidence(target);
-        const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded" });
+        target.deniedCertificates.clear();
+        const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded" }).catch((error: unknown) => {
+          const denied = errorText(error).includes("net::ERR_CERT_") ? parsed.hostname
+            : errorText(error).includes("net::ERR_ABORTED") ? [...target.deniedCertificates].at(-1) : undefined;
+          throw denied === undefined ? error : certificateFailure(denied, error);
+        });
         if (response && !response.ok()) throw new Error(`Browser navigation failed: HTTP ${response.status()} (${page.url()}).`);
         return this.#snapshot(target, page);
       });
@@ -340,7 +348,7 @@ export class BrowserPages {
     }
     const open: BrowserWindow = {
       name, viewport, disconnectable, offline: false, checked: false,
-      errors: [], failedRequests: new Set(), screenshots: [], matchedTargets: new Set(),
+      errors: [], failedRequests: new Set(), screenshots: [], matchedTargets: new Set(), deniedCertificates: new Set(),
     };
     session.windows.set(name, open);
     return open;
@@ -380,7 +388,12 @@ export class BrowserPages {
     if (open.page) return open.page;
     const browser = await session.browser;
     if (session.closed) throw new Error("The browser was closed.");
-    const options = { ...await this.#options.contextOptions?.(session.runId), viewport: open.viewport };
+    const insecureHosts = this.#options.insecureHosts?.() ?? { all: false, patterns: [] };
+    const options = {
+      ...await this.#options.contextOptions?.(session.runId),
+      viewport: open.viewport,
+      ...(insecureHosts.all ? { ignoreHTTPSErrors: true } : {}),
+    };
     if (open.disconnectable) {
       const { context, setOnline } = await browser.openDisconnectable(options);
       open.context = context;
@@ -401,6 +414,10 @@ export class BrowserPages {
       open.failedRequests.add(url);
       addError(text);
     };
+    await acceptListedCertificates(page, insecureHosts, (host) => {
+      open.deniedCertificates.add(host);
+      addError(`Certificate: ${host} is not trusted.`);
+    });
     page.on("console", (message) => {
       if (message.type() !== "error" || (open.offline && connectionFailure.test(message.text()))) return;
       const source = message.text().startsWith("Failed to load resource") ? message.location().url : "";

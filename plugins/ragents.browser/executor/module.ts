@@ -12,6 +12,7 @@ import {
   type BrowserTyping,
   type BrowserViewport,
 } from "./contract.js";
+import { browserInsecureHosts } from "./certificates.js";
 import { BrowserPages } from "./pages.js";
 import { launchChromium, type LaunchedBrowser } from "./playwright.js";
 
@@ -104,6 +105,7 @@ export const browserModule = (machine: WorkspaceExecutorMachine, options: Browse
       }, context.env, context, visible);
     }),
     contextOptions: async (runId) => (await host.contextFor(runId)).browserNetwork === undefined ? {} : { serviceWorkers: "block" },
+    insecureHosts: browserInsecureHosts,
     timeoutMs,
     checkTimeoutMs: options.checkTimeoutMs ?? Math.min(5_000, timeoutMs),
   });

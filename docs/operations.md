@@ -519,6 +519,19 @@ a cause that names `BROWSER_CHROMIUM_SANDBOX`. Only for a server in such an isol
 it renders are then confined only by the container, because the browser runs outside the
 [server process sandbox](#server-process-sandbox), while restricted runs keep their browser network policy.
 
+The browser accepts self-signed certificates on `localhost` without configuration. For test systems
+on other hosts, name them in the same section; `*.example.com` covers all subdomains, and
+`["*"]` accepts every invalid certificate:
+
+```ts
+"ragents.browser": {
+  BROWSER_INSECURE_HOSTS: ["test.example.com", "*.staging.example.com"],
+},
+```
+
+A workstation takes the same list as JSON from its own environment:
+`BROWSER_INSECURE_HOSTS='["test.example.com"]'`.
+
 A workstation gets none of this from the server's profile: it takes `BROWSER_EXECUTABLE_PATH`
 from its own environment, otherwise the Chromium that `pnpm provision --workspace` fetches when
 `pnpm workspace-client` and the VS Code extension start. With strict access, a macOS or Linux workstation

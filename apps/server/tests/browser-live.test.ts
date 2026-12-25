@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
+import { createServer as createSecureServer } from "node:https";
 import { createServer as createTcpServer } from "node:net";
 import { createSocket } from "node:dgram";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { WorkspaceOperationExecutor, executorMachine, sandboxToolsModule, workspaceProcessContext } from "@ragents/workspace-executor";
@@ -419,3 +421,41 @@ for (const restricted of [false, true]) {
     await reads("bob", "#socket", "open");
   });
 }
+
+test("a real browser accepts self-signed certificates on localhost, listed hosts or everywhere", { skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 60_000 }, async (t) => {
+  const address = Object.values(networkInterfaces()).flat().find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
+  assert.ok(address, "This test needs a network address besides localhost");
+  const directory = await mkdtemp(path.join(tmpdir(), "ragents-browser-certificate-"));
+  const [key, cert] = [path.join(directory, "key.pem"), path.join(directory, "cert.pem")];
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "2", "-subj", "/CN=fixture"], { stdio: "ignore" });
+  const server = createSecureServer({ key: await readFile(key), cert: await readFile(cert) }, (request, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end(`<!doctype html><head><link rel="icon" href="data:,"></head><body><p>Secure ${request.url}</p>${request.url === "/outer" ? `<iframe src="https://${address}:${port()}/inner"></iframe>` : ""}</body>`);
+  });
+  const port = (): number => (server.address() as { port: number }).port;
+  await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
+  const previous = process.env.BROWSER_INSECURE_HOSTS;
+  const { browser, executor } = serverBrowser(() => directory);
+  t.after(async () => {
+    await browser.shutdown();
+    await executor.shutdown();
+    if (previous === undefined) delete process.env.BROWSER_INSECURE_HOSTS; else process.env.BROWSER_INSECURE_HOSTS = previous;
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  });
+  const [local, remote] = [`https://localhost:${port()}/outer`, `https://${address}:${port()}/page`];
+  const configure = (configured: string | undefined): void => { if (configured === undefined) delete process.env.BROWSER_INSECURE_HOSTS; else process.env.BROWSER_INSECURE_HOSTS = configured; };
+  configure(undefined);
+  assert.match((await browser.navigate("default", local)).snapshot, /Secure \/outer/);
+  await assert.rejects(browser.navigate("default", remote), /is not trusted.*BROWSER_INSECURE_HOSTS/s);
+  configure('["other.example.com"]');
+  await assert.rejects(browser.navigate("unlisted", remote), /is not trusted.*BROWSER_INSECURE_HOSTS/s);
+  assert.match((await browser.navigate("unlisted", local)).snapshot, /Secure \/outer/);
+  for (const [run, configured] of [["listed", JSON.stringify([address])], ["everywhere", '["*"]']] as const) {
+    configure(configured);
+    assert.match((await browser.navigate(run, remote)).snapshot, /Secure \/page/);
+    await browser.navigate(run, local);
+    await browser.check(run, { text: "Secure /inner", frame: "iframe" });
+  }
+});

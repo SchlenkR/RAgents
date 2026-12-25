@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import type { LaunchOptions } from "playwright-core";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 import { executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
+import { acceptsInsecureHost, browserInsecureHosts } from "../../../plugins/ragents.browser/executor/certificates.ts";
 import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "../../../plugins/ragents.browser/executor/contract.ts";
 import { assertBrowserSocketPath, chromiumSandbox, launchChromium, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
 import { plugin } from "../../../plugins/ragents.browser/server/index.ts";
@@ -194,7 +195,7 @@ test("Chromium's own sandbox is on by default for unrestricted and restricted br
   assert.equal(stub.launches[1]!.chromiumSandbox, true);
   assert.equal(stub.launches[1]!.proxy?.bypass, "<-loopback>");
   assert.ok(stub.launches[1]!.proxy?.username && stub.launches[1]!.proxy?.password);
-  assert.deepEqual(stub.launches[1]!.args, ["--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]);
+  assert.deepEqual(stub.launches[1]!.args, ["--allow-insecure-localhost", "--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]);
   const temporary = stub.launches[1]!.env!.TMPDIR!;
   assert.deepEqual(stub.launches[1]!.env, { ...environment, TMPDIR: temporary, TMP: temporary, TEMP: temporary });
   const preferences = JSON.parse(await readFile(path.join(stub.profiles[0]!, "Default", "Preferences"), "utf8"));
@@ -248,7 +249,7 @@ test("BROWSER_CHROMIUM_SANDBOX false launches Chromium without its sandbox and k
   const restricted = await launchChromium(stub.machine, "/fixture", "member", 1000, async () => ({ allowedOrigins: [] }));
   assert.equal(stub.launches[1]!.chromiumSandbox, false);
   assert.equal(stub.launches[1]!.proxy?.bypass, "<-loopback>");
-  assert.deepEqual(stub.launches[1]!.args, ["--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]);
+  assert.deepEqual(stub.launches[1]!.args, ["--allow-insecure-localhost", "--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]);
   await restricted.close();
   stub.state.failure = sandboxCrash;
   await assert.rejects(launchChromium(stub.machine, "/fixture", "admin", 1000), (error: Error) => error.message === sandboxCrash);
@@ -303,5 +304,19 @@ test("an Electron workstation runs its trusted browser launcher as Node and remo
   } finally {
     await browser.close();
     if (options.env?.TMPDIR) await rm(options.env.TMPDIR, { force: true });
+  }
+});
+
+test("BROWSER_INSECURE_HOSTS names hosts, subdomains or every host, and localhost is always accepted", () => {
+  const accepts = (configured: string | undefined, host: string): boolean => acceptsInsecureHost(browserInsecureHosts({ BROWSER_INSECURE_HOSTS: configured }), host);
+  for (const host of ["localhost", "app.localhost", "127.0.0.1", "[::1]"]) assert.equal(accepts(undefined, host), true);
+  assert.equal(accepts(undefined, "test.example.com"), false);
+  assert.equal(accepts('["Test.Example.com"]', "test.example.com"), true);
+  assert.equal(accepts('["test.example.com"]', "sub.test.example.com"), false);
+  assert.equal(accepts('["*.example.com"]', "test.example.com"), true);
+  for (const host of ["example.com", "badexample.com", "example.com.invalid"]) assert.equal(accepts('["*.example.com"]', host), false);
+  assert.equal(accepts('["*"]', "anything.invalid"), true);
+  for (const configured of ["not-json", '"example.com"', "[12]", '[""]', '["https://example.com"]', '["example.com:8443"]', '["example.com/path"]', '["*example.com"]', '["a.*.com"]']) {
+    assert.throws(() => browserInsecureHosts({ BROWSER_INSECURE_HOSTS: configured }), /BROWSER_INSECURE_HOSTS is a list of host names/);
   }
 });
