@@ -5,7 +5,7 @@ import { folderOf } from "../run-overview";
 import { sharedWithYouLabel } from "../run-sharing";
 import { Button, Checkbox, InteractiveItem, RunStateIcon, shortTime } from "../ui";
 import { runStateLabel } from "@ragents/ui/ui/state-icon.tsx";
-import type { ConnectionRun, ConnectionView } from "./contract";
+import { originLabel, type ConnectionRun, type ConnectionView } from "./contract";
 import { ConfirmDialog } from "./PanelDialogs";
 
 export const canDeleteRun = (connection: ConnectionView, run: ConnectionRun): boolean => connection.canDelete !== false && run.sharedAccess === undefined;
@@ -14,7 +14,7 @@ const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).
 
 const matches = (value: string, query: string) => value.toLocaleLowerCase("en-US").includes(query);
 export const matchesRun = (run: ConnectionRun, query: string) =>
-  matches(run.title, query) || matches(run.owner ?? "", query) || (run.details ?? []).some((detail) => matches(detail.text, query));
+  matches(run.title, query) || matches(run.owner ?? "", query) || (run.origin !== undefined && matches(originLabel(run.origin), query)) || (run.details ?? []).some((detail) => matches(detail.text, query));
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -54,6 +54,7 @@ export function RunList({ label, runs, query, compact = false, selecting = false
   });
   const columns = selecting
     ? "grid-cols-[auto_auto_minmax(0,1fr)_fit-content(min(30%,11em))_max(3.5rem,4em)]"
+    : runs.some((run) => run.origin !== undefined) ? "grid-cols-[auto_minmax(0,1fr)_fit-content(40%)_max(3.5rem,4em)]"
     : "grid-cols-[auto_minmax(0,1fr)_fit-content(min(30%,11em))_max(3.5rem,4em)]";
   return <ul aria-label={label} className={cn("grid min-w-0 gap-x-2", columns)}>
     {rows.map(({ run, group, details, day }, index) => {
@@ -97,7 +98,7 @@ export function RunLine({ run, time, inline, current, menu = false, selecting = 
   const share = run.sharedAccess !== undefined ? sharedWithYouLabel(run.sharedAccess) : run.shared ? "Shared" : undefined;
   const ShareIcon = run.sharedAccess === "read" ? EyeIcon : UsersIcon;
   const description = [
-    locked ?? runStateLabel(run.state, run.pendingActions, run.notice), share,
+    locked ?? runStateLabel(run.state, run.pendingActions, run.notice), share, run.origin && `Host: ${originLabel(run.origin)}`,
     run.owner && `Owner: ${run.owner}`, ...(run.details ?? []).map((detail) => `${detail.label}: ${detail.text}`),
     date.format(run.updatedAt), clock.format(run.updatedAt),
   ].filter(Boolean).join(" / ");
@@ -123,9 +124,10 @@ export function RunLine({ run, time, inline, current, menu = false, selecting = 
         {share && <span className="flex flex-none text-muted-foreground" aria-label={share}><ShareIcon aria-hidden className="size-3.5" /><span className="sr-only">{share}</span></span>}
         {inline && <span data-cell="details" className="type-meta max-w-[45%] shrink-0 truncate text-muted-foreground">{inline}</span>}
       </span>
-      <span data-cell="folder" className="type-meta flex min-w-0 items-center gap-1 text-muted-foreground" aria-label={folder && `${folder.label}: ${folder.text}`}>
-        {folder && <><FolderIcon aria-hidden className="size-3 flex-none" /><span className="truncate">{folderName(folder.text)}</span></>}
-      </span>
+      {run.origin !== undefined ? <span data-cell="origin" className="type-meta min-w-0 truncate pr-px text-muted-foreground">{run.origin.profile}<span className="@max-[420px]/runs:hidden">, {run.origin.place}</span></span>
+        : <span data-cell="folder" className="type-meta flex min-w-0 items-center gap-1 text-muted-foreground" aria-label={folder && `${folder.label}: ${folder.text}`}>
+          {folder && <><FolderIcon aria-hidden className="size-3 flex-none" /><span className="truncate">{folderName(folder.text)}</span></>}
+        </span>}
       <span data-cell="time" className={cn("type-meta text-right whitespace-nowrap text-muted-foreground tabular-nums",
         actions && "group-hover/run:invisible group-focus-within/run:invisible pointer-coarse:invisible", actions && sharingOpen && "invisible")}>{time}</span>
     </InteractiveItem>

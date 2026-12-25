@@ -5,6 +5,8 @@ import { isPanelActionMessage, type PanelActionMessage, type PanelDropdown, type
 import { errorHtml, frameHtml, panelHtml, type PageAssets } from "./webview-html";
 
 export interface FrameSettings {
+  /** What the title and the page call the server. */
+  name: string;
   serverUrl: string;
   theme: RunPanelTheme;
   scheme: RunPanelScheme;
@@ -64,6 +66,10 @@ export class PanelView implements vscode.WebviewViewProvider {
     this.render();
   }
 
+  get visible(): boolean {
+    return this.#view?.visible ?? false;
+  }
+
   /** Redraws the panel page or builds the iframe; an unchanged iframe keeps its state. */
   render(): PanelRendering {
     const view = this.#view;
@@ -78,8 +84,8 @@ export class PanelView implements vscode.WebviewViewProvider {
     }
     this.#showsError = false;
     const selection = this.bridge.selection();
-    view.title = selection ? `${PANEL_TITLE}: ${selection.connection}` : PANEL_TITLE;
     const frame = selection ? this.bridge.frame(selection.connection) : undefined;
+    view.title = selection ? `${PANEL_TITLE}: ${frame?.name ?? selection.connection}` : PANEL_TITLE;
     if (!selection || !frame) {
       this.#renderPage(view, zoom.zoom);
       return "page";
@@ -90,7 +96,7 @@ export class PanelView implements vscode.WebviewViewProvider {
     this.#frameKey = key;
     view.webview.html = frameHtml({
       serverUrl: frame.serverUrl,
-      query: { run: selection.runId, host: "vscode", connection: selection.connection, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken },
+      query: { run: selection.runId, host: "vscode", connection: frame.name, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken },
       nonce: nonce(),
       title: PANEL_TITLE,
       zoom: zoom.zoom,
@@ -211,7 +217,7 @@ export class AppPanels {
     }
     entry.panel.webview.html = frameHtml({
       serverUrl: frame.serverUrl,
-      query: { layout: "app", run: entry.runId, element: entry.elementId, host: "vscode", connection: entry.connection, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken },
+      query: { layout: "app", run: entry.runId, element: entry.elementId, host: "vscode", connection: frame.name, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken },
       nonce: nonce(),
       title: entry.title,
       zoom: zoom.zoom,

@@ -6,7 +6,8 @@ import { MissingEnvironmentError } from "../../server/src/missing-environment";
 import type { Connection } from "../src/connections";
 import { hostEnvironmentSecretKey, provideMissingSecret } from "../src/settings";
 import { ConnectionSession, versionNotice, type LaunchedConnection, type SecretStore, type SessionServices } from "../src/sessions";
-import { startStubServer, STUB_VERSION, stubProfile, waitFor, type StubServer } from "./fixtures";
+import { LocalHostSession } from "../src/local-session";
+import { SESSION_TOKEN, startStubServer, STUB_VERSION, stubProfile, waitFor, type StubServer } from "./fixtures";
 
 const secrets = (initial: Record<string, string> = {}): SecretStore & { values: Map<string, string> } => {
   const values = new Map(Object.entries(initial));
@@ -587,5 +588,23 @@ test("joining and leaving the same workspace preserves the owner's workstation c
     assert.equal(server.workspaceConnection(id), connection);
   } finally {
     await closeAll([joined, owner], [server]);
+  }
+});
+
+test("a session with another local host reads its runs, registers no workstation, and reports the end of the host once", { timeout: 20_000 }, async () => {
+  const server = await startStubServer({ tokenGate: true });
+  let lost = 0;
+  const local = new LocalHostSession({ key: "pid:42", origin: { profile: "demo", place: "command line" } }, { url: server.url, token: SESSION_TOKEN }, () => { lost += 1; });
+  try {
+    await waitFor(() => local.store.runs.length === 1);
+    assert.equal(server.workspaceClients().size, 0);
+    assert.equal(lost, 0);
+    await server.close();
+    await waitFor(() => lost === 1, 8_000);
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    assert.equal(lost, 1, "each further attempt to reconnect stays silent");
+  } finally {
+    local.dispose();
+    await server.close().catch(() => undefined);
   }
 });

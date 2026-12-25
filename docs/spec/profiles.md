@@ -658,9 +658,12 @@ folders, package version, kind and start time. Private files are published by at
 Discovery accepts regular private files owned by the current user, validates literal loopback
 addresses and refuses redirects. On Windows, discovery uses Windows PowerShell to check
 owner SIDs and ACLs for the registry files. Dead PIDs and failed or mismatched health probes retire the
-record. A successful probe permits only `ragents.runs.list` for discovery. A denied list leaves
-the host visible without run details. The optional `runningTurns` count in each run list row
-counts running non-human actors. Discovery totals these counts across visible runs. Personal
+record. A probe that times out does not: the host is busy, stays visible as "Not responding" and keeps
+its record. A successful probe permits only `ragents.runs.list` for discovery. If the list is denied or
+unreadable, the host stays visible without runs and with a short `runError`. The optional `runningTurns`
+count in each run list row counts running non-human actors. Discovery totals these counts across visible
+runs. A caller can receive each host as soon as it answered. Addresses, data directories and tokens
+stay in the extension. Personal
 sign-in credentials are never registered.
 A stdio-only process or one bound exclusively to an external interface has no loopback endpoint.
 

@@ -3,6 +3,9 @@ import test from "node:test";
 import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract";
 import { connectedCount, connectionView, newRunChoices, panelState, pendingActions, preselectable, resolveConnection } from "../src/overview-model";
 import { workstationSecretKey } from "../src/settings";
+import { localHostViews } from "../src/local-hosts";
+import { originLabel } from "../../web/src/panel/contract";
+import type { DiscoveredHost } from "../../server/src/host-registry";
 import type { ConnectionSnapshot, SessionStatus } from "../src/sessions";
 import { defaultAppearance } from "@ragents/ui/appearance-options.ts";
 import { session } from "./fixtures";
@@ -39,6 +42,15 @@ const local = (overrides: Partial<ConnectionSnapshot> = {}): ConnectionSnapshot 
   canCreate: false,
   ...overrides,
 });
+
+const discovered = (overrides: Partial<DiscoveredHost> = {}): DiscoveredHost => ({
+  pid: 42, url: "http://127.0.0.1:4800", profile: "demo", dataDirectory: "/data", folders: ["/work/widget-shop"],
+  version: "1.2.3", kind: "vscode", startedAt: "2026-01-01T00:00:00.000Z",
+  runs: [{ id: "run-a", title: "Widget work", state: "idle", updatedAt: 10, pendingActions: 0 }], ...overrides,
+});
+
+const demoProfile = (name: string, overrides: Partial<ConnectionSnapshot> = {}) =>
+  connectionView(local({ connection: { kind: "profile", name, profileFile: "/x/ragents.config.demo.ts" }, ...overrides }));
 
 test("Start and New run omit unlisted templates, including an unlisted default", () => {
   const source = snapshot({ entries: [entries[0]!, { ...entries[1]!, listed: false }], defaultEntry: entries[1]!.id });
@@ -212,4 +224,31 @@ test("a version notice shows with level and text at the server; which side needs
   const notice = { level: "warning" as const, text: "RAgents server 0.1.8 predates the extension interface check - update the server to 0.1.9.", update: "server" as const };
   assert.deepEqual(connectionView(snapshot({ versionNotice: notice })).versionNotice, { level: "warning", text: notice.text });
   assert.equal("versionNotice" in connectionView(snapshot()), false);
+});
+
+test("every local host appears once: shared profiles, other hosts, but none that a configured server already shows", () => {
+  const live = session({ id: "run-a", title: "Live title" });
+  const views = localHostViews({
+    profiles: [{ view: demoProfile("Second", { status: { kind: "stopped" }, runs: [] }), pid: undefined }, { view: demoProfile("Dev", { status: { kind: "connected" }, runs: [live] }), pid: 42 }],
+    discovered: [discovered(), discovered({ pid: 43, url: "http://127.0.0.1:4801", kind: "cli" }), discovered({ pid: 44, url: "http://127.0.0.1:4802", profile: "notes", folders: [] }),
+      discovered({ pid: 45, url: "http://127.0.0.1:4803" })],
+    serverUrls: ["http://localhost:4803", "https://acme.example"],
+    folders: ["/work/widget-shop"],
+  });
+  assert.deepEqual(views.map(({ origin, connections, pid }) => [originLabel(origin), connections, pid]), [
+    ["Second, widget-shop", ["Second", "Dev"], undefined],
+    ["Second, command line", [], 43],
+    ["notes, no folder", [], 44],
+  ]);
+  assert.deepEqual(views[0]?.runs?.map(({ title }) => title), ["Live title"], "the connected session knows more about its runs than the discovery");
+  assert.doesNotMatch(JSON.stringify(views), /127\.0\.0\.1|\/data/);
+});
+
+test("a local host without readable runs names the reason, and an unconnected profile claims no empty list", () => {
+  const denied = discovered({ pid: 43, runs: undefined, runError: "Sign-in required" });
+  const [profile, other] = localHostViews({
+    profiles: [{ view: demoProfile("Dev", { status: { kind: "stopped" }, runs: [] }), pid: undefined }], discovered: [denied], serverUrls: [], folders: [],
+  });
+  assert.deepEqual([originLabel(profile!.origin), "runs" in profile!], ["Dev, no folder", false]);
+  assert.deepEqual([originLabel(other!.origin), other?.runError, "runs" in other!], ["Dev, widget-shop", "Sign-in required", false]);
 });

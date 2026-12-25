@@ -36,6 +36,8 @@ export interface ConnectionRun {
   readonly metadata?: Readonly<Record<string, unknown>>;
   /** Who created the run; missing for a run created without sign-in. */
   readonly owner?: string;
+  /** The local host that holds the run; only in the list of all local runs. */
+  readonly origin?: HostOrigin;
   /** Metadata for the run list and its row descriptions. */
   readonly details?: readonly RunListDetail[];
   /** Why the server locked the run; the row does not open it, deleting stays possible. */
@@ -77,6 +79,27 @@ export interface ConnectionEntry {
 export type ConnectionRoute =
   | { readonly kind: "profile"; readonly profile: string }
   | { readonly kind: "server"; readonly host: string; readonly localHost: boolean };
+
+export interface HostOrigin {
+  readonly profile: string;
+  /** Folder of the VS Code window or "command line". */
+  readonly place: string;
+}
+
+export const originLabel = ({ profile, place }: HostOrigin): string => `${profile}, ${place}`;
+
+/** A RAgents host on this computer: one of the configured local profiles or one that another window or the command line started. */
+export interface LocalHostView {
+  readonly key: string;
+  readonly pid?: number;
+  readonly origin: HostOrigin;
+  /** The configured local profiles this host serves; empty for a host that only runs on this computer. */
+  readonly connections: readonly string[];
+  /** Missing while they are unknown. */
+  readonly runs?: readonly ConnectionRun[];
+  /** Why the host did not provide its runs. */
+  readonly runError?: string;
+}
 
 export interface ConnectionView {
   readonly name: string;
@@ -136,6 +159,7 @@ export interface PanelState {
   readonly otherHosts?: readonly {
     pid: number; folders: readonly string[]; profile: string; kind: string; version: string; runningTurns?: number;
   }[];
+  readonly localHosts?: readonly LocalHostView[];
   /** The open sharing panel; without it, none is open. */
   readonly sharing?: PanelSharing;
   readonly revoking?: PanelSharing;
@@ -179,6 +203,7 @@ export type PanelAction =
   | { readonly action: "login"; readonly name: string; readonly user: string; readonly password: string }
   | { readonly action: "login"; readonly name: string; readonly token: string }
   | { readonly action: "openRun"; readonly name: string; readonly runId: string }
+  | { readonly action: "openLocalRun"; readonly pid: number; readonly runId: string }
   | { readonly action: "deleteRuns"; readonly name: string; readonly runIds: readonly string[] }
   /** Start shows it as starting until the next state; the host also sends one when the start opens no run. */
   | { readonly action: "newRun"; readonly name: string; readonly entryId?: string }
@@ -221,6 +246,7 @@ export const isPanelActionMessage = (value: unknown): value is PanelActionMessag
     case "setSecret": return text(value, "name") && ((value as { connection?: unknown }).connection === undefined || text(value, "connection"));
     case "login": return text(value, "name") && (text(value, "token") || (text(value, "user") && text(value, "password")));
     case "openRun": return text(value, "name") && text(value, "runId");
+    case "openLocalRun": return Number.isSafeInteger((value as { pid?: unknown }).pid) && text(value, "runId");
     case "deleteRuns": {
       const runIds = (value as { runIds?: unknown }).runIds;
       return text(value, "name") && Array.isArray(runIds) && runIds.every((runId) => typeof runId === "string");

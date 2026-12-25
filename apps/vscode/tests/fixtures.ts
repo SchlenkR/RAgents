@@ -127,6 +127,8 @@ export const startStubServer = async (options: {
   loginRequired?: boolean;
   userRights?: string[];
   tokenGate?: boolean;
+  /** The process the stub names as its own, as a host in the registry of local hosts does. */
+  pid?: number;
   logoutFails?: boolean;
   profile?: PublicPluginProfile;
   /** What the stub's plugins contribute to the executor; a workspace must bring exactly that. */
@@ -233,6 +235,7 @@ export const startStubServer = async (options: {
   const user = { id: "alice", label: "Alice", rights: options.userRights ?? ["runs.read", "runs.write", "runs.inspect"] };
   const authorized = (request: IncomingMessage) => request.headers.authorization === `Bearer ${SESSION_TOKEN}`;
   const route = async (request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> => {
+    if (options.pid !== undefined && url.pathname === "/health") return json(response, 200, { pid: options.pid });
     if (options.tokenGate && !authorized(request)) return json(response, 401, { error: "Access token missing" });
     if (options.loginRequired && !authorized(request)) {
       if (url.pathname === "/api/access") return json(response, 200, { enabled: true, user: null });

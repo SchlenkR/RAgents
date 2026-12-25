@@ -82,7 +82,9 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
 
 - Keep single-line runs, files and journal events compact, without rules. Align folder
   icons and times across groups. Cap the folder column, leave a gap before the time and
-  give the name the remaining width. Use `tabular-nums` for times and counts.
+  give the name the remaining width. Use `tabular-nums` for times and counts. In the
+  merged Local history the origin takes the folder column. Shorten long titles and origins; do not
+  wrap them.
   For data columns use `Table` or `DataGrid`.
 - Align steps with chat text and keep vertical gaps even. Put the step icon first, then
   its chevron. Show running work with a brightness wave across the text. Leave timestamps

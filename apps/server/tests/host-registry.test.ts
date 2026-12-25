@@ -7,7 +7,7 @@ import test, { type TestContext } from "node:test";
 import { promisify } from "node:util";
 import { hostsTool } from "../../../plugins/ragents.workspace/server/hosts-tool.ts";
 import { ragentsDataRoot } from "../src/data-directory.ts";
-import { discoverHosts, registerHost } from "../src/host-registry.ts";
+import { discoveredHostAccess, discoverHosts, registerHost } from "../src/host-registry.ts";
 import { hostRecordFile, readHostRecord, removeHostRecord, writeHostRecord, writePrivateRecord } from "../src/host-record.ts";
 import { announcement, isolatedDirectory, profileSource, stopChild } from "./foreign-plugin-fixture.ts";
 
@@ -37,18 +37,55 @@ test("only authenticated runs.list follows a matching health probe and private v
     }
     assert.equal(JSON.parse(String(init?.body)).method, "ragents.runs.list");
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer test-token");
-    return Response.json({ result: [{ title: "Test", state: "running", runningTurns: 2, updatedAt: 1234, metadata: { private: true } }] });
+    return Response.json({ result: [{ id: "run-a", title: "Test", state: "running", pendingActions: 0, runningTurns: 2, updatedAt: 1234, metadata: { private: true } }] });
   });
   assert.deepEqual(calls, [entry.url + "/health", entry.url + "/rpc"]);
   assert.equal(found[0]?.runningTurns, 2);
-  assert.deepEqual(found[0]?.runs, [{ title: "Test", state: "running", lastActivity: 1234 }]);
+  assert.deepEqual(found[0]?.runs, [{ id: "run-a", title: "Test", state: "running", pendingActions: 0, updatedAt: 1234 }]);
   assert.doesNotMatch(JSON.stringify(found), /token|private/);
   assert.deepEqual(await discoverHosts([entry.pid], root), []);
   const denied = await discoverHosts([], root, async (url) => String(url).endsWith("/health") ? Response.json({ pid: entry.pid }) : new Response("", { status: 401 }));
   assert.equal(denied.length, 1);
   assert.equal(denied[0]?.runs, undefined);
+  assert.equal(denied[0]?.runError, "Sign-in required");
   close();
   assert.ok(!existsSync(file));
+});
+
+test("discovery reports each host as soon as it answers and says why runs are missing", async (t) => {
+  const root = temporary(t);
+  const slowUrl = "http://127.0.0.1:4801";
+  registerHost(entry, root);
+  registerHost({ ...entry, pid: process.ppid, url: slowUrl }, root);
+  const slow = Promise.withResolvers<Response>();
+  const seen: number[] = [];
+  const discovery = discoverHosts([], root, async (url) => {
+    const isSlow = String(url).startsWith(slowUrl);
+    if (String(url).endsWith("/health")) return Response.json({ pid: isSlow ? process.ppid : process.pid });
+    return isSlow ? slow.promise : Response.json({ result: [] });
+  }, (host) => { seen.push(host.pid); });
+  const deadline = Date.now() + 2_000;
+  while (seen.length === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(seen, [process.pid], "the slow host does not hold back the other one");
+  slow.resolve(new Response("", { status: 403 }));
+  const hosts = await discovery;
+  const slowHost = hosts.find((host) => host.pid === process.ppid);
+  assert.deepEqual([slowHost?.runs, slowHost?.runError], [undefined, "No access to its runs"]);
+  assert.deepEqual(hosts.find((host) => host.pid === process.pid)?.runs, []);
+});
+
+test("a host that is too busy to answer keeps its record, and only the owner process learns its token", async (t) => {
+  const root = temporary(t);
+  const file = path.join(root, "hosts", `${entry.pid}.json`);
+  registerHost(entry, root);
+  const busy = async () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); };
+  const [host] = await discoverHosts([], root, busy);
+  assert.deepEqual([host?.runs, host?.runError], [undefined, "Not responding"]);
+  assert.ok(existsSync(file));
+  assert.deepEqual(await discoveredHostAccess(entry.pid, root, async () => Response.json({ pid: entry.pid })), { url: entry.url, token: "test-token" });
+  assert.equal(await discoveredHostAccess(entry.pid, root, async () => { throw new Error("connection refused"); }), undefined);
+  assert.ok(!existsSync(file));
+  assert.equal(await discoveredHostAccess(entry.pid, root), undefined);
 });
 
 test("readers discard dead or mismatched hosts and reject unsafe records before making requests", async (t) => {
@@ -141,7 +178,7 @@ test("the agent tool checks access before discovery, excludes itself and limits 
     calls++;
     assert.deepEqual(exclude, [process.pid]);
     return [{ ...entry, folders: [path.join("work", "project")],
-      runs: Array.from({ length: 11 }, () => ({ title: "Test", state: "idle", lastActivity: 1234 })) }];
+      runs: Array.from({ length: 11 }, (_, index) => ({ id: `run-${index}`, title: "Test", state: "idle", pendingActions: 0, updatedAt: 1234, ...(index === 0 ? { locked: "Damaged" } : {}) })) }];
   });
   const call = async () => tool.run({ caller: { runId: "test" } } as never, "test", {} as never);
   await assert.rejects(call, /administrator/);
@@ -150,7 +187,7 @@ test("the agent tool checks access before discovery, excludes itself and limits 
   const result = await call();
   assert.deepEqual(result, { moreHosts: false, hosts: [{
     profile: entry.profile, workspace: ["project"], kind: entry.kind, version: entry.version,
-    runs: Array.from({ length: 10 }, () => ({ title: "Test", state: "idle", lastActivity: "1970-01-01T00:00:01.234Z" })),
+    runs: Array.from({ length: 10 }, (_, index) => ({ title: "Test", state: index === 0 ? "locked" : "idle", lastActivity: "1970-01-01T00:00:01.234Z" })),
     moreRuns: true,
   }] });
 });

@@ -384,6 +384,28 @@ test("run history keeps the Runs trigger and lists compact rows before All runs"
   assert.match(empty, /No runs\..*>All runs</s);
 });
 
+test("the list of all local runs names each run's host instead of its folder and keeps notices and missing runs visible", () => {
+  const runs: ConnectionView["runs"] = [
+    { id: "a", title: "Widget work", state: "idle", pendingActions: 0, updatedAt: 20, origin: { profile: "Dev", place: "widget-shop" } },
+    { id: "b", title: "Widget work", state: "running", pendingActions: 0, updatedAt: 30, origin: { profile: "acme", place: "command line" } },
+  ];
+  const list = (props: object) => renderToStaticMarkup(createElement(RunSwitcherContent, {
+    current: "b", runs, inputRef: null, onClose: () => {}, onOpen: () => {}, notices: "notes: Sign-in required", ...props }));
+  const html = list({ allLabel: "All runs of Dev", onAll: () => {} });
+  assert.deepEqual([...html.matchAll(/data-cell="origin"[^>]*>([^<]*)</g)].map((match) => match[1]), ["acme", "Dev"]);
+  assert.doesNotMatch(html, /data-cell="folder"/);
+  assert.match(html, /notes: Sign-in required.*All runs of Dev/s);
+  assert.doesNotMatch(list({}), /data-all-runs/);
+  assert.match(list({ runs: [] }), /No runs\./);
+  assert.doesNotMatch(list({ runs: [], incomplete: true }), /No runs\./);
+  assert.ok(matchesRun(runs[1]!, "command line"));
+});
+
+test("a run of another local host is opened by process and run, never by address", () => {
+  const action = (fields: object) => isPanelActionMessage({ type: "ragents.panel", action: "openLocalRun", ...fields });
+  assert.deepEqual([{ pid: 42, runId: "run-a" }, { pid: "http://127.0.0.1:4800", runId: "run-a" }, { pid: 42 }].map(action), [true, false, false]);
+});
+
 const sharedRuns: ConnectionView["runs"] = [
   { id: "own", title: "Own review", state: "idle", pendingActions: 0, updatedAt: 3, canShare: true, shared: true },
   { id: "plain", title: "Plain run", state: "idle", pendingActions: 0, updatedAt: 2, canShare: true },

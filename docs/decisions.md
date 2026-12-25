@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-25: Local run history merges every host on this computer
+
+Chapters `spec/plugins.md` (VS Code run history), `spec/profiles.md` (host discovery),
+`spec/interface.md` (run rows), and `usage.md` (VS Code extension).
+
+One tab per configured profile hid the runs of other windows and of the command line. The Local tab now
+lists the runs of all hosts on this computer, newest first, and names the origin beside each run. Every
+configured server keeps its own tab. Rows stay on one line and shorten long titles and origins: wrapped
+rows made the list uneven and hid most of it.
+
+- The list shows each host as soon as it answers and refreshes only while the menu is open.
+- A host that does not answer in time keeps its registry record and shows "Not responding". Repeated
+  discovery would otherwise remove a busy host for good.
+- Hosts without readable runs and profiles that are not connected stay below the list, outside its
+  scrolling part, with their name, the reason and the available action.
+- A run of a discovered host opens in one temporary session that does not register the window as a
+  workstation. The extension reads the address and access token from the registry only at that moment;
+  the page never receives them. Selecting a configured server, Home or Runs ends the session.
+- New runs start only on configured servers. The host of another window or of the command line belongs
+  to whoever started it.
+
 ## 2026-12-25: The Servers page shows what a starting server is doing
 
 Chapters `spec/plugins.md` (Server; host package downloads), `spec/interface.md` (state icons, errors),

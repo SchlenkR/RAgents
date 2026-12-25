@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import test from "node:test";
-import {mkdir,mkdtemp,writeFile} from "node:fs/promises";
+import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
 import {tailwindPlugin} from "./tailwind-plugin";
 import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
@@ -159,4 +159,67 @@ function App(){const[state,setState]=useState(window.fixture.initial);window.fix
     }
     context.diagnostic(`Screenshots: ${shots}`);
   }finally{await browser.close()}
+});
+
+test("the Local run history stays readable and actionable at every width and theme",{skip:process.env.RAGENTS_BROWSER_TESTS!=="1",timeout:120_000},async(context)=>{
+  const directory=await mkdtemp(join(tmpdir(),"ragents-local-runs-"));const root=fileURLToPath(new URL("../../../",import.meta.url));
+  const now=Date.now();
+  const run=(id:string,title:string,minutes:number,state="idle")=>({id,title,state,pendingActions:0,updatedAt:now-minutes*60_000});
+  const profile=(name:string,state:unknown,runs:unknown[]=[])=>({name,kind:"profile",address:`/work/ragents.config.${name}.ts`,route:{kind:"profile",profile:name},state,runs,entries:[],canCreate:false});
+  const longTitle="A very long run title that has to end before the origin and the age begin";
+  const filler=Array.from({length:30},(_,index)=>run(`filler-${index}`,`Earlier run ${index}`,600+index));
+  const devRuns=[run("same",longTitle,200),...filler];
+  const state={theme:"dark",page:"start",profileSuggestions:[],connections:[
+    profile("Dev",{kind:"connected"},devRuns),profile("demo",{kind:"stopped"}),profile("lab",{kind:"starting",progress:{kind:"fetching",version:"0.1.8",downloadedBytes:46*1024*1024,totalBytes:118*1024*1024}}),
+    server("acme-server",{kind:"connected"},{runs:[run("remote-run","Remote run",4)]}),
+  ],localHosts:[
+    {key:"profile:dev",origin:{profile:"Dev",place:"widget-shop-with-a-very-long-folder-name"},connections:["Dev"],runs:devRuns},
+    {key:"pid:43",pid:43,origin:{profile:"Dev",place:"command line"},connections:[],runs:[run("same","Acme run",3,"running")]},
+    {key:"pid:44",pid:44,origin:{profile:"notes",place:"command line"},connections:[],runError:"Sign-in required"},
+    {key:"profile:demo",origin:{profile:"demo",place:"widget-shop"},connections:["demo"]},
+    {key:"profile:lab",origin:{profile:"lab",place:"widget-shop"},connections:["lab"]},
+  ]};
+  const initial={dropdown:{kind:"runs",state,current:{connection:"Dev",runId:"same"}}};
+  await build({stdin:{contents:`import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ViewDropdown}from'${root}apps/web/src/panel/ViewDropdown.tsx';import'${root}apps/web/src/ui/tailwind.css';
+function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropdown);window.fixture.setDropdown=setDropdown;return <ViewDropdown dropdown={dropdown} send={action=>window.fixture.sent.push(action)} onClose={()=>{}}/>};createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:`${root}apps/web`,loader:"tsx"},jsx:"automatic",bundle:true,platform:"browser",format:"iife",outfile:`${directory}/app.js`,plugins:[tailwindPlugin([])],logLevel:"silent"});
+  await writeFile(`${directory}/index.html`,`<!doctype html><html data-host="vscode" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="app.css"><script>window.fixture={initial:${JSON.stringify(initial)},sent:[]}</script></head><body><div id="root"></div><script src="app.js"></script></body></html>`);
+  const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});
+  try{
+    const page=await browser.newPage({viewport:{width:900,height:900}});await page.goto(`file://${directory}/index.html`);
+    await page.getByRole('tab',{name:'Local',exact:true}).waitFor();
+    await page.getByText(longTitle,{exact:true}).waitFor();
+    for(const theme of ['light','dark'])for(const width of [900,600,480,380,290]){
+      await page.setViewportSize({width,height:700});await page.evaluate((value)=>{document.documentElement.dataset.theme=value},theme);await page.waitForTimeout(100);
+      const layout=await page.evaluate(()=>{
+        const rows=[...document.querySelectorAll('ul[aria-label="Runs"] > li')].map((row)=>{
+          const[title,origin,time]=['.type-body','[data-cell="origin"]','[data-cell="time"]'].map((selector)=>row.querySelector(selector)!.getBoundingClientRect());
+          return{height:Math.round(row.getBoundingClientRect().height),overlaps:title!.right>origin!.left||origin!.right>time!.left,readable:origin!.left-title!.left>=row.getBoundingClientRect().width*0.3};
+        });
+        return{overflow:document.documentElement.scrollWidth>innerWidth,heights:[...new Set(rows.map(({height})=>height))],overlaps:rows.some(({overlaps})=>overlaps),readable:rows.every(({readable})=>readable)};
+      });
+      assert.equal(layout.overflow,false,`overflow at ${width} ${theme}`);
+      assert.equal(layout.heights.length,1,`every run takes one line at ${width} ${theme}`);
+      assert.equal(layout.overlaps,false,`overlap at ${width} ${theme}`);
+      assert.equal(layout.readable,true,`the title keeps enough room at ${width} ${theme}`);
+      for(const text of ['notes, command line: Sign-in required','demo: stopped','lab: Fetching host 0.1.8, 46 of 118 MB'])
+        assert.equal(await page.getByText(text,{exact:true}).evaluate((element)=>{const{top,bottom}=element.getBoundingClientRect();return top>=0&&bottom<=innerHeight}),true,`"${text}" stays in view at ${width} ${theme}`);
+      await page.screenshot({path:`${shots}local-runs-${width}-${theme}.png`});
+    }
+    assert.equal(await page.locator('ul[aria-label="Runs"] [aria-current=true]').count(),1,"equal run ids of two hosts mark only the open run");
+    const search=page.getByLabel('Search runs');await search.fill('command line');
+    assert.equal(await page.locator('ul[aria-label="Runs"] > li').count(),1);
+    await page.getByRole('button',{name:'Acme run',exact:true}).click();
+    assert.deepEqual(await sent(page),{action:'openLocalRun',pid:43,runId:'same'});
+    await search.fill('Earlier run 7');await search.press('Enter');
+    assert.deepEqual(await sent(page),{action:'openRun',name:'Dev',runId:'filler-7'});
+    await page.getByRole('button',{name:'Start',exact:true}).click();
+    assert.deepEqual(await sent(page),{action:'startProfile',name:'demo'});
+    await page.getByRole('button',{name:'All runs of Dev',exact:true}).click();
+    assert.deepEqual(await sent(page),{action:'showRuns',name:'Dev'});
+    await page.setViewportSize({width:480,height:700});
+    await page.getByRole('tab',{name:'acme-server',exact:true}).click();
+    await page.getByRole('button',{name:'Remote run',exact:true}).waitFor();
+    assert.equal(await page.locator('[data-cell="origin"]').count(),0);
+    context.diagnostic(`Screenshots: ${shots}`);
+  }finally{await browser.close();await rm(directory,{recursive:true,force:true})}
 });

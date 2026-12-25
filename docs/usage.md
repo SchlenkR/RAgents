@@ -1390,20 +1390,29 @@ The extension shows the selected server's home, Runs, plugin views, and run pane
 The view title bar holds only what reaches beyond the selected server: "Run history", "Switch server",
 and "New run" and "Refresh" behind "...". Home, Runs, plugin views, and Settings are in the header below it.
 
-"Run history" (history icon) opens the runs directly below the button, with one tab per
-configured server or local profile. It starts on the tab of the selected one.
-Type part of a title or folder to narrow the list. Each entry shows its status and last activity;
+"Run history" (history icon) opens the runs directly below the button. The first tab, "Local", lists the
+runs of all RAgents hosts on this computer, newest first: your local profiles, other VS Code windows and
+the command line. Beside each run stands where it comes from, for example "Dev, widget-shop" or "Dev,
+command line". Every configured server has its own tab.
+Type part of a title, folder or origin to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.
-Where a server is not connected, its tab offers Sign in, Connect, Start, or Retry instead of runs.
+Where a server is not connected, its tab offers Sign in, Connect, Start, or Retry instead of runs. On
+the Local tab, profiles that are not running and hosts whose runs cannot be read stand below the list.
 Press Enter to open the first match; Escape or the same button closes the list.
-"All runs" at the end of the list opens the complete Runs page.
+"All runs" at the end of the list opens the complete Runs page; on the Local tab it names the profile.
+
+A run of another window or of the command line opens in the same view. Your list of servers stays as it
+is, and this window does not become a workstation there. New runs start on your own servers: Home, Runs
+or another server in "Switch server" leads back to them. If that host ends while its run is open, a
+message offers "Back to local runs".
 
 The logo in the header opens the resolved home. The Servers page keeps a back action to the
 home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs on the selected server, and Refresh refreshes that server.
 
-"Switch server" (server icon) opens a small menu below the button with the configured servers and local
-profiles and their state; a check marks the current one. "Manage servers" opens the Servers page, where
+"Switch server" opens a small menu below the button with the configured servers and local
+profiles and their state; a check marks the current one. The button shows a laptop while you work on this
+computer and a server icon for a remote server. "Manage servers" opens the Servers page, where
 you add, edit and remove connections. The button is always there, also before the first server is set up.
 The title `RAgents: <name>` and the server name in the header identify the selection.
 The accessible name reads `Server <name>`.

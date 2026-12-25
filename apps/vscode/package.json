@@ -66,6 +66,15 @@
         "icon": "$(server)"
       },
       {
+        "command": "ragents.selectEnvironmentLocal",
+        "title": "Switch server",
+        "category": "RAgents",
+        "icon": {
+          "light": "media/laptop-light.svg",
+          "dark": "media/laptop-dark.svg"
+        }
+      },
+      {
         "command": "ragents.showStart",
         "title": "Home",
         "category": "RAgents",
@@ -176,7 +185,12 @@
         },
         {
           "command": "ragents.selectEnvironment",
-          "when": "view == ragents.runPanel",
+          "when": "view == ragents.runPanel && !ragents.localSelected",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ragents.selectEnvironmentLocal",
+          "when": "view == ragents.runPanel && ragents.localSelected",
           "group": "navigation@1"
         },
         {
@@ -197,6 +211,10 @@
         },
         {
           "command": "ragents.openJournal",
+          "when": "false"
+        },
+        {
+          "command": "ragents.selectEnvironmentLocal",
           "when": "false"
         }
       ]

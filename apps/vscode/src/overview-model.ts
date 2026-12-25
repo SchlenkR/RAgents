@@ -71,6 +71,7 @@ export interface PanelInput {
   secretKeys?: readonly string[];
   missingSecrets: readonly string[];
   otherHosts?: PanelState["otherHosts"];
+  localHosts?: PanelState["localHosts"];
   problem: string | undefined;
   pickedProfileFile: string | undefined;
   /** The open sharing panel of a run, with what the server returned or refused. */
@@ -86,6 +87,7 @@ export const panelState = (input: PanelInput): PanelState => ({
   looks: input.looks,
   page: input.page,
   otherHosts: input.otherHosts,
+  localHosts: input.localHosts,
   connections: input.connections.map((snapshot) => connectionView(snapshot, input.secretKeys)),
   profileSuggestions: [...input.profileSuggestions],
   ...(input.missingSecrets.length > 0 ? { missingSecrets: [...input.missingSecrets] } : {}),

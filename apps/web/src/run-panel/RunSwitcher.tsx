@@ -13,7 +13,8 @@ interface RunSwitcherProps {
   current: string | undefined;
   runs: readonly ConnectionRun[];
   onOpen: (id: string) => void;
-  onAll: () => void;
+  /** Without it the list ends without a way to the Runs page. */
+  onAll?: () => void;
 }
 
 export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) {
@@ -28,12 +29,17 @@ export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) 
   </HeaderDropdown>;
 }
 
-export function RunSwitcherContent({ current, inputRef, leading, runs, unavailable, onClose, onOpen, onAll }: RunSwitcherProps & {
+export function RunSwitcherContent({ current, inputRef, leading, runs, unavailable, notices, incomplete = false, allLabel = "All runs", onClose, onOpen, onAll }: RunSwitcherProps & {
   inputRef: Ref<HTMLInputElement>;
   /** Stands before the search field in the same row. */
   leading?: ReactNode;
   /** Replaces search and list while the runs cannot be read. */
   unavailable?: ReactNode;
+  /** Stands below the list and stays visible while the list scrolls. */
+  notices?: ReactNode;
+  /** Runs may be missing, so an empty list does not claim that there are none. */
+  incomplete?: boolean;
+  allLabel?: string;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -64,14 +70,15 @@ export function RunSwitcherContent({ current, inputRef, leading, runs, unavailab
       {leading}
       {!unavailable && <SearchInput aria-label="Search runs" className="min-w-[8em] flex-1" icon inputRef={inputRef} onValueChange={setQuery} placeholder="Search runs ..." plain size="sm" value={query} />}
     </div>}
-    {unavailable ?? <><div className="min-h-0 overflow-y-auto overscroll-contain">
-      {shown.length === 0 ? <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
+    {unavailable ?? <><div className="@container/runs min-h-0 overflow-y-auto overscroll-contain">
+      {shown.length === 0 ? (needle || !incomplete) && <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
         : <RunList compact label="Runs" query={needle} runs={shown}>
           {(row) => <RunLine {...row} menu current={row.run.id === current} onOpen={() => choose(row.run)} />}
         </RunList>}
     </div>
-    <button className={cn(menuItemStyle, dropdownItemStyle, "flex cursor-pointer items-center border-0 text-left")} data-all-runs onClick={() => { onClose(); onAll(); }} type="button">
-      <ListIcon aria-hidden className="size-3.5 text-muted-foreground" />All runs
-    </button></>}
+    {notices}
+    {onAll && <button className={cn(menuItemStyle, dropdownItemStyle, "flex cursor-pointer items-center border-0 text-left")} data-all-runs onClick={() => { onClose(); onAll(); }} type="button">
+      <ListIcon aria-hidden className="size-3.5 text-muted-foreground" />{allLabel}
+    </button>}</>}
   </div>;
 }

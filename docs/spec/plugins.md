@@ -3679,13 +3679,38 @@ server; "Manage servers" in "Switch server" opens management of all configured c
 The view's `view/title` menu repeats nothing from the server header. It holds only actions that reach
 beyond the selected server, plus New run and Refresh in its overflow menu.
 Its first action is "Run history" (`ragents.switchRun`, history icon).
-It opens the run history at the top right of the view, below the title bar's buttons, with one tab per entry of `ragents.connections`, read from
-the existing `RunStore` of each session, and opens a choice through `selectRun`, also on another
-server. The local page `panel.js` draws it, over a server's iframe as well; there it loads when the
+It opens the run history at the top right of the view, below the title bar's buttons. The first tab is
+"Local" with a laptop icon; it exists as soon as a local profile is configured or another local host is
+found. It merges the runs of all hosts on this computer, newest first. Each row names its origin before
+its age: the name of the configured entry or else the profile, then the VS Code folder, or "command line"
+for a host that no VS Code window started. The search covers title and origin. "All runs of <name>" opens
+the Runs page of the selected local profile or of the first one; without a local profile it is missing.
+Every configured server has its own tab with a server icon, also one with a loopback address. A host
+that such an entry reaches does not appear in Local, and a host behind several profiles appears once.
+The local page `panel.js` draws the dropdown, over a server's iframe as well; there it loads when the
 dropdown first opens. Its `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
-"environments"), names the runs of all servers and is never
-forwarded to the iframe, and the frame drops `ragents.panel` actions that come from the iframe.
-The second action is "Switch server"; it stays visible without a configured server, so the first one can be added from there. The shared server header exposes the logo, the view entries and Settings.
+"environments"), names the runs of all servers and is never forwarded to the iframe, and the frame drops
+`ragents.panel` actions that come from the iframe.
+
+`PanelState.localHosts` contains keys, PIDs, origins, runs and short reasons, never registry addresses,
+data directories or tokens. Discovery (`host-registry.ts`) reports each host as soon as it answered. It
+runs when the menu opens and every five seconds while the menu is open and the view is visible. A host
+whose runs cannot be read stands below the list with its origin and one of the reasons "Sign-in
+required", "No access to its runs", "Its runs cannot be read" or "Not responding". A configured profile
+that is not connected stands there with its name, state and Start, Retry or sign-in action. These lines
+stay visible while the list scrolls.
+
+A run of a discovered host opens through `LocalHostSession`. The extension reads the host's address and
+token from the registry only then. The session has no `WorkspaceClient`, so the window does not become a
+workstation there, and neither `ragents.connections` nor the remembered selection changes. The view title
+names the origin. A new run is refused with a hint to select a configured server. Selecting a configured
+server, Home, Runs or the Servers page ends the session, closes its editor tabs and returns to the
+remembered server. If the host stops answering, a message offers "Back to local runs".
+
+The second action is "Switch server". Its button shows a laptop while a local profile or a discovered
+host is selected and the server icon otherwise; its menu lists the configured entries only. It stays
+visible without a configured server, so the first one can be added from there. The shared server header
+exposes the logo, the view entries and Settings.
 `panel/PanelHeader.tsx` gives local connection management a back arrow and title; Runs needs no back
 arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` are in
 the Command Palette and also work while the server's iframe is shown. The server
@@ -3829,7 +3854,9 @@ column subgrids. Rows are at least 28 pixels high with a single line for state, 
 folder and a fixed right-aligned time in the UI font with tabular digits. A checkbox column
 precedes the state in selection mode. The first folder detail supplies its last path component.
 The longest name sizes the shared column up to the smaller of 30 percent and 11 em.
-Longer names truncate with an ellipsis. Missing folders leave the cell empty.
+Longer names truncate with an ellipsis. Missing folders leave the cell empty. In the merged Local
+history the origin replaces the folder cell, takes up to 40 percent and truncates the same way. In a
+list narrower than 420 pixels it shows only the profile, so the title keeps its room.
 
 The button's accessible name is the title. Its accessible description includes
 state or lock reason, sharing, owner, all full detail values and local date and time.

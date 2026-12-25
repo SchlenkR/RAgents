@@ -25,8 +25,8 @@ export const hostsTool = (allowed: (runId: string) => boolean, discover = discov
     return {
       hosts: hosts.slice(0, 20).map(({ profile, folders, kind, version, runs }) => ({
         profile, workspace: folders.slice(0, 8).map((folder) => path.basename(folder)), kind, version,
-        runs: runs?.slice(0, 10).map(({ title, state, lastActivity }) => ({
-          title: title.slice(0, 120), state, lastActivity: new Date(lastActivity).toISOString(),
+        runs: runs?.slice(0, 10).map(({ title, state, locked, updatedAt }) => ({
+          title: title.slice(0, 120), state: locked === undefined ? state : "locked", lastActivity: new Date(updatedAt).toISOString(),
         })) ?? null,
         moreRuns: (runs?.length ?? 0) > 10,
       })),

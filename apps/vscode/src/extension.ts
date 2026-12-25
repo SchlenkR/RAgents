@@ -1,7 +1,8 @@
 import { hostname } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import * as vscode from "vscode";
 import { workstationFullAccessOptions } from "./workstation-access";
-import { discoverHosts } from "../../server/src/host-registry";
+import { discoveredHostAccess, discoverHosts, type DiscoveredHost } from "../../server/src/host-registry";
 import { defaultDataDirectory } from "../../server/src/data-directory";
 import { coreContracts } from "../../server/src/api/contracts";
 import type { RunPanelHostMessage, RunPanelTheme, HostRunPanelMessage, RunService } from "@ragents/ui/run-panel/host-contract.ts";
@@ -17,12 +18,14 @@ import type { ServerClient } from "@ragents/rpc-client/server-client";
 import { hostProgressText, type HostStartProgressListener } from "@ragents/engine/src/runtime/host-progress";
 import { ServiceTunnels, serviceOnThisMachine } from "./service-tunnels";
 import { ConnectionSession, type ConnectionSnapshot, type LaunchedConnection, type SessionServices } from "./sessions";
+import { localHostViews } from "./local-hosts";
+import { LocalHostSession } from "./local-session";
 import { startOrJoin, workspaceDirectory } from "./shared-host";
 import { hostEnvironmentSecretKey, isEnvironmentName, missingHostEnvironmentSecrets, parseHostEnvironment, parseLooks, parseLookSetting, parseThemeSetting, parseZoomSetting, provideMissingSecret, resolveTheme, withHostEnvironmentSecrets, withRelaySession, workstationSecretEnvironment, workstationSecretKey, workstationSecretNames } from "./settings";
 import { appearanceChoiceIds, appearanceChoices } from "@ragents/ui/appearance-options.ts";
 import { connectionState, kindLabel } from "../../web/src/panel/connection-state";
 import { connectionStateWord } from "@ragents/ui/ui/state-vocabulary.ts";
-import type { PanelAction, PanelActionMessage, PanelDropdown, PanelPage, PanelSharing, PanelState } from "../../web/src/panel/contract";
+import { originLabel, type PanelAction, type PanelActionMessage, type PanelDropdown, type PanelPage, type PanelSharing, type PanelState } from "../../web/src/panel/contract";
 import { openSharing, revokeSharing, saveSharing, type SharingClient, type SharingStore } from "../../web/src/run-sharing";
 import { profileDistributionContracts, type ClientProfileDescription } from "../../../plugins/ragents.profile-distribution/contract";
 import { AppPanels, PanelView, type FrameSettings, type PanelRendering } from "./webviews";
@@ -32,6 +35,7 @@ import { WorkspaceClient, workstationRunsDirectory } from "../../../plugins/rage
 const HOST_PATH_KEY = "ragents.lastHostPath";
 const ENVIRONMENT_KEY = "ragents.activeEnvironment";
 const DEACTIVATE_TIMEOUT_MS = 4_000;
+const HOST_REFRESH_MS = 5_000;
 const OTHER_NAME = "Other name ...";
 
 /** What deactivate waits for: VS Code calls it before disposing the subscriptions and only on an orderly shutdown. */
@@ -90,9 +94,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const output = vscode.window.createOutputChannel("RAgents");
   const log = (line: string) => output.appendLine(line);
   const sessions = new Map<string, ConnectionSession>();
+  /** The session for a run of a local host outside ragents.connections; it ends when another server is selected. */
+  let localSession: LocalHostSession | undefined;
+  let discoveredHosts: readonly DiscoveredHost[] | undefined;
+  let discovery: Promise<void> | undefined;
+  let discoveryTimer: ReturnType<typeof setInterval> | undefined;
+  const stopDiscovery = () => clearInterval(discoveryTimer);
   let stopped: Promise<void> | undefined;
   /** Disconnects all sessions and thereby stops every own host; a second call waits for the same disconnect. */
   const stopAllSessions = (): Promise<void> => stopped ??= (async () => {
+    stopDiscovery();
+    localSession?.dispose();
     await Promise.all([...sessions.values()].map((session) => session.disconnect()
       .catch((cause) => log(`== Disconnect failed: ${message(cause)}`))));
   })();
@@ -101,7 +113,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   let page: PanelPage = "start";
   let configProblem: string | undefined;
   let pickedProfileFile: string | undefined;
-  let otherHosts: PanelState["otherHosts"];
   let missingSecrets: readonly string[] = [];
   let secretKeys: readonly string[] | undefined;
   let sharing: PanelSharing | undefined;
@@ -124,9 +135,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const messages = new vscode.EventEmitter<{ connection: string; message: RunPanelHostMessage }>();
 
   const frameFor = (connection: string): FrameSettings | undefined => {
+    const local = localSession?.host.key === connection ? localSession : undefined;
     const session = sessions.get(connection);
-    if (!session?.client || session.status.kind !== "connected") return undefined;
-    return { serverUrl: session.client.baseUrl, theme: resolveTheme(configuredTheme(), editorTheme()), scheme: configuredTheme(), looks: configuredLooks(), accessToken: session.client.accessToken };
+    const client = local?.client ?? (session?.status.kind === "connected" ? session.client : undefined);
+    if (!client) return undefined;
+    return { name: local ? originLabel(local.host.origin) : connection, serverUrl: client.baseUrl, theme: resolveTheme(configuredTheme(), editorTheme()), scheme: configuredTheme(), looks: configuredLooks(), accessToken: client.accessToken };
+  };
+
+  const localHosts = () => localHostViews({
+    profiles: [...sessions.values()].filter(({ connection }) => connection.kind === "profile")
+      .map((session) => ({ view: connectionView(session.snapshot()), pid: session.host?.pid })),
+    discovered: discoveredHosts ?? [],
+    serverUrls: [...sessions.values()].flatMap(({ connection, url }) => connection.kind === "server" ? [connection.url, ...(url === undefined ? [] : [url])] : []),
+    folders: workspaceFolders(),
+  });
+
+  const otherHosts = (): PanelState["otherHosts"] => {
+    const own = new Set([...sessions.values()].map(({ host }) => host?.pid));
+    return discoveredHosts?.filter(({ pid }) => !own.has(pid))
+      .map(({ pid, folders, profile, kind, version, runningTurns }) => ({ pid, folders, profile, kind, version, runningTurns }));
   };
 
   const statePage = (connections: readonly ConnectionSnapshot[]): PanelState => panelState({
@@ -137,7 +164,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     profileSuggestions: profileFilesIn(knownHost()),
     missingSecrets,
     secretKeys,
-    otherHosts,
+    otherHosts: otherHosts(),
+    localHosts: localHosts(),
     problem: configProblem,
     pickedProfileFile,
     sharing,
@@ -172,7 +200,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   };
 
   const requireClient = (connection: string): ServerClient => {
-    const client = requireSession(connection).client;
+    const client = localSession?.host.key === connection ? localSession.client : requireSession(connection).client;
     if (!client) throw new Error(`The server ${connection} is not connected.`);
     return client;
   };
@@ -238,6 +266,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
       ? "No server set up. Click: Home"
       : `${current.map((snapshot) => `${snapshot.connection.name}: ${stateOf(snapshot)}${snapshot.versionNotice ? `\n${snapshot.versionNotice.text}` : ""}`).join("\n")}\nClick: Home`;
     statusBar.show();
+    void vscode.commands.executeCommand("setContext", "ragents.localSelected", selection !== undefined
+      && (selection.connection === localSession?.host.key || sessions.get(selection.connection)?.connection.kind === "profile"));
   };
 
   let watching: (() => void) | undefined;
@@ -249,10 +279,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     selection = undefined;
   };
 
+  /** Without a selection, the server chosen last or the first one is selected. */
+  const selectDefault = () => {
+    if (selection) return;
+    const remembered = context.workspaceState.get<string>(ENVIRONMENT_KEY);
+    const initial = remembered && sessions.has(remembered) ? remembered : sessions.keys().next().value;
+    if (initial === undefined) return;
+    selection = { connection: initial, runId: undefined };
+    if (page !== "connections") page = "start";
+    void context.workspaceState.update(ENVIRONMENT_KEY, initial);
+  };
+
+  const endLocalSession = () => {
+    if (!localSession) return;
+    const { key } = localSession.host;
+    panels.closeConnection(key);
+    localSession.dispose();
+    localSession = undefined;
+    if (selection?.connection !== key) return;
+    clearSelection();
+    selectDefault();
+  };
+
   /** Shows the run in the panel and says what resulted; a freshly built iframe does not accept messages yet. */
   const selectRun = (connection: string, runId: string | undefined, { focusPanel = false } = {}): PanelRendering => {
-    const session = sessions.get(connection);
+    const local = localSession?.host.key === connection;
+    const session = local ? localSession : sessions.get(connection);
     if (!session) return "page";
+    if (!local) endLocalSession();
     closeDropdown();
     const changed = selection?.connection !== connection || selection.runId !== runId;
     if (!changed && page !== "connections") {
@@ -266,7 +320,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     startNotice = undefined;
     sharing = undefined;
     revoking = undefined;
-    void context.workspaceState.update(ENVIRONMENT_KEY, connection);
+    if (!local) void context.workspaceState.update(ENVIRONMENT_KEY, connection);
     if (runId !== undefined) watching = session.store?.watch(runId);
     const rendering = panel.render();
     if (rendering === "frame-kept") {
@@ -279,6 +333,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   /** Server pages stay on the selected server; connection management is local. */
   const showPage = (next: Exclude<PanelPage, "run">, { focusPanel = true, notice }: { focusPanel?: boolean; notice?: string } = {}) => {
+    endLocalSession();
     closeDropdown();
     page = next;
     startNotice = next === "start" ? notice : undefined;
@@ -306,7 +361,33 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     if (dropdown) panel.dropdown({ kind: dropdown, state: statePage(snapshots()), ...(selection ? { current: { connection: selection.connection, ...(selection.runId === undefined ? {} : { runId: selection.runId }) } } : {}) });
   };
 
+  const showHosts = (hosts: readonly DiscoveredHost[]) => {
+    const sorted = [...hosts].sort((left, right) => left.startedAt.localeCompare(right.startedAt) || left.pid - right.pid);
+    if (isDeepStrictEqual(sorted, discoveredHosts)) return;
+    discoveredHosts = sorted;
+    panel.render();
+    renderDropdown();
+  };
+
+  /** Reads the other hosts of this computer; each one shows as soon as it answered. */
+  const refreshHosts = (): Promise<void> => discovery ??= discoverHosts([], undefined, fetch,
+    (host) => showHosts([...(discoveredHosts ?? []).filter(({ pid }) => pid !== host.pid), host]))
+    .then(showHosts).finally(() => { discovery = undefined; });
+
+  /** Keeps the list of local runs current while it is open. */
+  const startDiscovery = () => {
+    stopDiscovery();
+    const refresh = () => void refreshHosts().catch((cause: unknown) => {
+      stopDiscovery();
+      log(`== Local hosts: ${message(cause)}`);
+      void vscode.window.showErrorMessage(`RAgents: the local hosts cannot be read: ${message(cause)}`);
+    });
+    discoveryTimer = setInterval(() => { if (panel.visible) refresh(); }, HOST_REFRESH_MS);
+    refresh();
+  };
+
   const closeDropdown = () => {
+    stopDiscovery();
     if (!dropdown) return;
     dropdown = undefined;
     panel.dropdown(undefined);
@@ -316,6 +397,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   const toggleDropdown = (kind: PanelDropdown["kind"]) => {
     if (dropdown === kind) { closeDropdown(); return; }
     dropdown = kind;
+    if (kind === "runs") startDiscovery();
+    else stopDiscovery();
     panel.reveal({ focus: true });
     renderDropdown();
   };
@@ -698,31 +781,37 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     const started = [...kept.values()].filter((session) => sessions.get(session.name) !== session);
     sessions.clear();
     for (const [name, session] of kept) sessions.set(name, session);
-    if (selection && !sessions.has(selection.connection)) clearSelection();
-    if (!selection) {
-      const remembered = context.workspaceState.get<string>(ENVIRONMENT_KEY);
-      const initial = remembered && sessions.has(remembered) ? remembered : sessions.keys().next().value;
-      if (initial !== undefined) {
-        selection = { connection: initial, runId: undefined };
-        if (page !== "connections") page = "start";
-        void context.workspaceState.update(ENVIRONMENT_KEY, initial);
-      }
-    }
+    if (selection && !sessions.has(selection.connection) && selection.connection !== localSession?.host.key) clearSelection();
+    selectDefault();
     sessionChanged();
     await Promise.all(closing);
     // Everything starts on activation: a server connects, a local profile starts up silently so its templates are there right away.
     for (const session of started) void session.connect();
   };
 
+  /** Opens a run of a local host outside ragents.connections; the host gets a session of its own only now. */
+  const openLocalRun = async (pid: number, runId: string) => {
+    const host = localHosts().find((candidate) => candidate.pid === pid && candidate.runs?.some(({ id }) => id === runId));
+    const access = host && await discoveredHostAccess(pid);
+    if (!access) throw new Error("The local host of this run is no longer running.");
+    if (localSession?.host.key !== host.key) {
+      endLocalSession();
+      localSession = new LocalHostSession(host, access, () => void localHostLost(originLabel(host.origin)));
+    }
+    selectRun(host.key, runId, { focusPanel: true });
+  };
+
+  const localHostLost = async (origin: string) => {
+    const back = "Back to local runs";
+    if (await vscode.window.showErrorMessage(`RAgents: ${origin} no longer answers.`, back) !== back) return;
+    showPage("start");
+    toggleDropdown("runs");
+  };
+
   const runPanelAction = async (incoming: PanelActionMessage): Promise<void> => {
     switch (incoming.action) {
       case "page": showPage(incoming.page, { focusPanel: false }); return;
-      case "refreshHosts": {
-        const hosts = await discoverHosts([...sessions.values()].flatMap(({ host }) => host ? [host.pid] : []));
-        otherHosts = hosts.map(({ pid, folders, profile, kind, version, runningTurns }) => ({ pid, folders, profile, kind, version, runningTurns }));
-        panel.render();
-        return;
-      }
+      case "refreshHosts": await refreshHosts(); return;
       case "settingsFile": await openConnectionsSetting(); return;
       case "setSecret": await setHostSecret(incoming.name, incoming.connection); return;
       case "setWorkstationSecret": case "removeWorkstationSecret":
@@ -757,6 +846,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         return;
       }
       case "openRun": selectRun(incoming.name, incoming.runId, { focusPanel: true }); return;
+      case "openLocalRun": await openLocalRun(incoming.pid, incoming.runId); return;
       case "deleteRuns": await deleteRuns(incoming.name, incoming.runIds); return;
       // Start marks the tile as starting until the next state; a cancelled or failed start still sends one.
       case "newRun":
@@ -778,7 +868,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         return;
       case "closeSharing": sharingStore.set(undefined); return;
       case "dropdownReady": renderDropdown(); return;
-      case "closeDropdown": dropdown = undefined; return;
+      case "closeDropdown": stopDiscovery(); dropdown = undefined; return;
       case "selectEnvironment": await selectEnvironment(incoming.name); return;
       case "showRuns":
         selectRun(incoming.name, undefined, { focusPanel: true });
@@ -991,8 +1081,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   /** A service on this machine opens directly: on this window's workstation or on the extension's own host. Otherwise a local tunnel streams it through the run's server. */
   const openService = async (connection: string, service: RunService): Promise<void> => {
-    const session = requireSession(connection);
-    if (serviceOnThisMachine(service, { ownHost: session.host !== undefined, workstation: session.workspaceClient?.id })) {
+    const session = localSession?.host.key === connection ? undefined : requireSession(connection);
+    if (serviceOnThisMachine(service, { ownHost: session === undefined || session.host !== undefined, workstation: session?.workspaceClient?.id })) {
       log(`== Port ${service.port} of run ${service.runId} is on this machine; opened directly`);
       await vscode.env.openExternal(vscode.Uri.parse(`http://localhost:${service.port}/`));
       return;
@@ -1003,6 +1093,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
 
   const handleRunPanelMessage = (connection: string, incoming: RunPanelHostMessage) => {
     const session = sessions.get(connection);
+    const store = session?.store ?? (localSession?.host.key === connection ? localSession.store : undefined);
     switch (incoming.type) {
       case "ready": {
         const current = selection?.connection === connection ? selection : undefined;
@@ -1025,7 +1116,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
           selection = { connection, runId: incoming.runId ?? undefined, ...(startOptions === undefined ? {} : { startOptions }) };
           if (incoming.runId !== null) {
             page = "run";
-            watching = session?.store?.watch(incoming.runId);
+            watching = store?.watch(incoming.runId);
           } else if (page === "run") page = "start";
           syncContext();
         }
@@ -1041,10 +1132,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         syncContext();
         return;
       case "newRun":
-        void newRun(connection, incoming.entryId).catch(reportNewRunFailure);
+        if (session) void newRun(connection, incoming.entryId).catch(reportNewRunFailure);
+        else reportNewRunFailure(new Error("Select one of your servers first; a new run does not start on another window's or the command line's host."));
         return;
       case "openInCenter":
-        panels.open(connection, incoming.runId, incoming.elementId, incoming.title, session?.store?.run(incoming.runId)?.title);
+        panels.open(connection, incoming.runId, incoming.elementId, incoming.title, store?.run(incoming.runId)?.title);
         return;
       case "showStart":
         showPage("start", { notice: incoming.notice });
@@ -1119,6 +1211,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     vscode.commands.registerCommand("ragents.showRuns", () => showPage("runs")),
     vscode.commands.registerCommand("ragents.showConnections", () => showPage("connections")),
     vscode.commands.registerCommand("ragents.selectEnvironment", () => toggleDropdown("environments")),
+    vscode.commands.registerCommand("ragents.selectEnvironmentLocal", () => toggleDropdown("environments")),
     vscode.commands.registerCommand("ragents.openConnectionsSetting", () => openConnectionsSetting()),
     context.secrets.onDidChange(() => void refreshSecrets()),
     vscode.commands.registerCommand("ragents.setSecret", () => secretCommand("set")),

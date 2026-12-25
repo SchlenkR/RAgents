@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { processAlive } from "@ragents/engine/src/runtime/owner-lock.ts";
 import type { ListedSession } from "./chat-handler.js";
 import { ragentsDataRoot } from "./data-directory.js";
-import { hostPidAt, loopbackUrl, readPrivateRecord, removeIfUnchanged, writePrivateRecord } from "./host-record.js";
+import { hostAnswerAt, loopbackUrl, readPrivateRecord, removeIfUnchanged, writePrivateRecord } from "./host-record.js";
 
 interface Entry {
   pid: number;
@@ -19,9 +19,13 @@ interface Entry {
   startedAt: string;
 }
 
+export type DiscoveredRun = Pick<ListedSession, "id" | "title" | "state" | "pendingActions" | "updatedAt" | "locked">;
+
 export interface DiscoveredHost extends Omit<Entry, "token"> {
   runningTurns?: number;
-  runs?: { title: string; state: string; lastActivity: number }[];
+  runs?: DiscoveredRun[];
+  /** Why the host did not provide its runs. */
+  runError?: string;
 }
 
 const registry = (root: string, create: boolean) => {
@@ -41,7 +45,14 @@ export const registerHost = (host: Entry, root = ragentsDataRoot()): (() => void
   return () => removeIfUnchanged(file, original);
 };
 
-const inspect = async (file: string, probe: typeof fetch): Promise<DiscoveredHost | undefined> => {
+const isListedRun = (run: Partial<ListedSession> | null): run is ListedSession => typeof run?.id === "string" && typeof run.title === "string"
+  && typeof run.state === "string" && Number.isSafeInteger(run.pendingActions) && Number.isFinite(run.updatedAt);
+
+const discoveredRun = ({ id, title, state, pendingActions, updatedAt, locked }: ListedSession): DiscoveredRun =>
+  ({ id, title, state, pendingActions, updatedAt, ...(locked === undefined ? {} : { locked }) });
+
+/** The record of a live host; one whose process has ended or whose address belongs to another process is removed. */
+const readEntry = async (file: string, probe: typeof fetch): Promise<{ entry: Entry; silent: boolean } | undefined> => {
   const text = readPrivateRecord(file);
   if (text === undefined) return;
   let entry: Entry;
@@ -51,34 +62,53 @@ const inspect = async (file: string, probe: typeof fetch): Promise<DiscoveredHos
     removeIfUnchanged(file, text);
     return;
   }
-  if (!entry || typeof entry.url !== "string" || (entry.token !== undefined && typeof entry.token !== "string")
-    || path.basename(file) !== `${entry.pid}.json` || !processAlive(entry.pid)
-    || !loopbackUrl(entry.url) || typeof entry.profile !== "string" || typeof entry.dataDirectory !== "string"
-    || !Array.isArray(entry.folders) || !entry.folders.every((folder) => typeof folder === "string")
-    || !["vscode", "cli", "server"].includes(entry.kind) || typeof entry.version !== "string" || typeof entry.startedAt !== "string"
-    || await hostPidAt(entry.url, probe) !== entry.pid) {
+  const valid = entry && typeof entry.url === "string" && (entry.token === undefined || typeof entry.token === "string")
+    && path.basename(file) === `${entry.pid}.json` && processAlive(entry.pid)
+    && loopbackUrl(entry.url) && typeof entry.profile === "string" && typeof entry.dataDirectory === "string"
+    && Array.isArray(entry.folders) && entry.folders.every((folder) => typeof folder === "string")
+    && ["vscode", "cli", "server"].includes(entry.kind) && typeof entry.version === "string" && typeof entry.startedAt === "string";
+  const answer = valid ? await hostAnswerAt(entry.url, probe) : undefined;
+  if (answer === undefined || answer !== "silent" && answer !== entry.pid) {
     removeIfUnchanged(file, text);
     return;
   }
-  const { pid, url, profile, dataDirectory, folders, version, kind, startedAt, token } = entry;
-  const host: DiscoveredHost = { pid, url, profile, dataDirectory, folders, version, kind, startedAt };
+  return { entry, silent: answer === "silent" };
+};
+
+const readRuns = async (url: string, token: string | undefined, probe: typeof fetch): Promise<Pick<DiscoveredHost, "runs" | "runningTurns" | "runError">> => {
   try {
     const response = await probe(`${url}/rpc`, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(4_000),
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ jsonrpc: "2.0", method: "ragents.runs.list", params: {}, id: 1 }),
     });
-    const result = response.ok ? (await response.json() as { result?: ListedSession[] }).result : undefined;
-    if (Array.isArray(result) && result.every((run) => typeof run?.title === "string" && typeof run.state === "string"
-      && Number.isFinite(new Date(run.updatedAt).getTime()))) {
-      host.runs = result.map((run) => ({ title: run.title, state: run.locked ? "locked" : run.state, lastActivity: run.updatedAt }));
-      if (result.every((run) => Number.isSafeInteger(run.runningTurns) || run.runningTurns === undefined && !run.running && run.state !== "running"))
-        host.runningTurns = result.reduce((sum, run) => sum + (run.runningTurns ?? 0), 0);
-    }
+    if (response.status === 401) return { runError: "Sign-in required" };
+    if (response.status === 403) return { runError: "No access to its runs" };
+    const result = response.ok ? (await response.json() as { result?: unknown }).result : undefined;
+    if (!Array.isArray(result) || !result.every(isListedRun)) return { runError: "Its runs cannot be read" };
+    const counted = result.every((run) => Number.isSafeInteger(run.runningTurns) || run.runningTurns === undefined && !run.running && run.state !== "running");
+    return {
+      runs: result.map(discoveredRun),
+      ...(counted ? { runningTurns: result.reduce((sum, run) => sum + (run.runningTurns ?? 0), 0) } : {}),
+    };
   } catch {
-    // An unavailable or restricted run list does not invalidate a healthy host.
+    return { runError: "Its runs cannot be read" };
   }
-  return host;
+};
+
+const inspect = async (file: string, probe: typeof fetch): Promise<DiscoveredHost | undefined> => {
+  const found = await readEntry(file, probe);
+  if (!found) return;
+  const { pid, url, profile, dataDirectory, folders, version, kind, startedAt, token } = found.entry;
+  return { pid, url, profile, dataDirectory, folders, version, kind, startedAt,
+    ...(found.silent ? { runError: "Not responding" } : await readRuns(url, token, probe)) };
+};
+
+/** Address and access token of a discovered host, for the process that opens a session there. */
+export const discoveredHostAccess = async (pid: number, root = ragentsDataRoot(), probe = fetch): Promise<{ url: string; token: string | undefined } | undefined> => {
+  const directory = registry(root, false);
+  const found = directory === undefined ? undefined : await readEntry(path.join(directory, `${pid}.json`), probe);
+  return found && { url: found.entry.url, token: found.entry.token };
 };
 
 /** Node exposes neither file owner SIDs nor ACLs. Check all Windows records in one pass. */
@@ -104,13 +134,17 @@ const registryFiles = async (directory: string): Promise<string[]> => {
   return stdout.split(/\r?\n/);
 };
 
-export const discoverHosts = async (exclude: readonly number[] = [], root = ragentsDataRoot(), probe = fetch): Promise<DiscoveredHost[]> => {
+/** onHost receives each host as soon as it answered, so a slow one does not hold back the others. */
+export const discoverHosts = async (exclude: readonly number[] = [], root = ragentsDataRoot(), probe = fetch,
+  onHost?: (host: DiscoveredHost) => void): Promise<DiscoveredHost[]> => {
   const directory = registry(root, false);
   if (!directory) return [];
   const files = (await registryFiles(directory)).filter((file) => /^[1-9]\d*\.json$/.test(file) && !exclude.includes(Number(file.slice(0, -5))));
   const found = await Promise.all(files.map(async (file) => {
     try {
-      return await inspect(path.join(directory, file), probe);
+      const host = await inspect(path.join(directory, file), probe);
+      if (host) onHost?.(host);
+      return host;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`Cannot read local host record ${file}`);
       return undefined;

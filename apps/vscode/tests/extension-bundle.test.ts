@@ -11,8 +11,10 @@ import { DomainError } from "@ragents/engine";
 import type { RunSharing } from "../../../packages/ragents/src/domain/model";
 import type { HostStartProgress } from "../../../packages/ragents/src/runtime/host-progress";
 import type { RunSharingResult } from "../../server/src/api/contracts";
+import { registerHost } from "../../server/src/host-registry";
 import { session, SESSION_TOKEN, startStubServer, stubProfile, waitFor } from "./fixtures";
 import { hostEnvironmentSecretKey, workstationSecretKey } from "../src/settings";
+import { ragentsDataRoot } from "../../server/src/data-directory";
 import { findExecutable } from "../src/host-process";
 import { machineTarget, recordingNode, serveReleases, writeRelease, type ReleaseFile } from "./release-fixture";
 import { workspaceClientContracts } from "../../../plugins/ragents.workspace/contract.ts";
@@ -418,7 +420,7 @@ const check = async () => {
   assert.deepEqual(history.state.connections.map((entry) => entry.name), ["first", "second"], "every configured server is a tab");
   assert.ok(history.state.connections.every((entry) => entry.runs.length > 0));
   assert.deepEqual(history.current, { connection: "first", runId: "run-a" });
-  assert.equal(posted.length, 1, "opening history leaves the run in place");
+  assert.ok(posted.every(({ type }) => type === "ragents.dropdown"), "opening history leaves the run in place");
   receive({ type: "ragents.panel", action: "dropdownReady" });
   assert.deepEqual(posted.at(-1), { type: "ragents.dropdown", dropdown: history }, "a page loaded later gets the open history");
   await toggle();
@@ -823,11 +825,15 @@ test("the title bar selects one server for Start, Runs, plugin sources, and new-
   const version = manifest.version as string;
   assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.switchRun" && entry.icon === "$(history)"));
   assert.deepEqual(manifest.contributes.menus["view/title"][0], { command: "ragents.switchRun", when: "view == ragents.runPanel", group: "navigation@0" });
-  assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.selectEnvironment" && entry.icon));
+  assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: string }) => entry.command === "ragents.selectEnvironment" && entry.icon === "$(server)"));
+  assert.ok(manifest.contributes.commands.some((entry: { command: string; icon?: { light?: string; dark?: string } }) => entry.command === "ragents.selectEnvironmentLocal"
+    && entry.icon?.light === "media/laptop-light.svg" && entry.icon?.dark === "media/laptop-dark.svg"));
   assert.ok(manifest.contributes.menus["view/title"].some((entry: { command: string; when: string; group: string }) =>
-    entry.command === "ragents.selectEnvironment" && entry.when === "view == ragents.runPanel" && entry.group.startsWith("navigation@")), "environment selection is a visible button in the view title bar");
+    entry.command === "ragents.selectEnvironment" && entry.when === "view == ragents.runPanel && !ragents.localSelected" && entry.group.startsWith("navigation@")), "remote selection is a visible button in the view title bar");
+  assert.ok(manifest.contributes.menus["view/title"].some((entry: { command: string; when: string; group: string }) =>
+    entry.command === "ragents.selectEnvironmentLocal" && entry.when === "view == ragents.runPanel && ragents.localSelected" && entry.group.startsWith("navigation@")), "local selection has its own laptop button");
   assert.deepEqual(manifest.contributes.menus["view/title"].map((entry: { command: string }) => entry.command),
-    ["ragents.switchRun", "ragents.selectEnvironment", "ragents.newRun", "ragents.refresh"], "the view title bar repeats nothing from the server header");
+    ["ragents.switchRun", "ragents.selectEnvironment", "ragents.selectEnvironmentLocal", "ragents.newRun", "ragents.refresh"], "the view title bar repeats nothing from the server header");
   const first = await startStubServer({ version, profile: stubProfile({
     product: { id: "first", title: "First workshop" },
     plugins: [{ id: "ragents.example-first", web: { entry: "/plugins/ragents.example-first/web/index.js" } }],
@@ -1263,4 +1269,83 @@ test("a new run in VS Code binds an open folder, waits for the workstation regis
   }).catch((cause: unknown) => { assert.fail(cause instanceof Error ? cause.message : String(cause)); });
   assert.equal(result.stderr, "");
   assert.equal(host.served.downloads().length, 1, "the host is downloaded once");
+});
+
+const CHECK_LOCAL_RUNS = `${LOAD_EXTENSION}
+const fs = require("node:fs");
+const { acme, local, token } = JSON.parse(process.env.RAGENTS_TEST_LOCAL_RUNS);
+settings["ragents.connections"] = [{ name: "acme", url: acme }];
+vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(path.join(process.cwd(), "workspace")) }];
+const posted = [];
+const ignore = () => ({ dispose() {} });
+const view = { visible: true, onDidDispose: ignore, show() {}, webview: { options: {}, html: "", cspSource: "vscode-webview:", asWebviewUri: (uri) => uri,
+  onDidReceiveMessage: ignore, postMessage: (message) => { posted.push(message); return Promise.resolve(true); } } };
+const dropdown = () => posted.findLast((message) => message.type === "ragents.dropdown")?.dropdown;
+vscode.window.showErrorMessage = (message, ...choices) => { vscode.notifications.push(message); return Promise.resolve(choices[0]); };
+const localSelected = () => vscode.contextValues.get("ragents.localSelected");
+const check = async () => {
+  const api = await extension.activate(context);
+  await waitFor(() => api.session("acme")?.status.kind === "connected");
+  vscode.providers.get("ragents.runPanel").resolveWebviewView(view);
+  await vscode.commands.executeCommand("ragents.switchRun");
+  await waitFor(() => dropdown()?.state.localHosts.length === 1);
+  const [host] = dropdown().state.localHosts;
+  assert.deepEqual([host.origin, host.connections, host.runs.map(({ id }) => id)], [{ profile: "demo", place: "command line" }, [], ["run-a"]], "the configured loopback server keeps to its own tab");
+  assert.equal(localSelected(), false);
+  assert.ok(!JSON.stringify(posted).includes(token) && !JSON.stringify(posted).includes(local), "neither token nor address reaches the page");
+
+  await assert.rejects(api.panelAction({ action: "openLocalRun", pid: host.pid, runId: "unknown" }), /no longer running/);
+  await api.panelAction({ action: "openLocalRun", pid: host.pid, runId: "run-a" });
+  assert.equal(view.title, "RAgents: demo, command line");
+  assert.ok(view.webview.html.includes(local));
+  assert.equal(localSelected(), true);
+  assert.equal(dropdown(), undefined);
+  assert.deepEqual(vscode.configurationWrites, []);
+  await vscode.workspace.getConfiguration("ragents").update("connections", settings["ragents.connections"]);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(view.title, "RAgents: demo, command line", "a changed setting leaves the open run alone");
+
+  await vscode.commands.executeCommand("ragents.showStart");
+  assert.equal(view.title, "RAgents: acme", "Home leads back to the configured server");
+  assert.equal(localSelected(), false);
+  assert.equal(context.workspaceState.get("ragents.activeEnvironment"), "acme");
+
+  await api.panelAction({ action: "openLocalRun", pid: host.pid, runId: "run-a" });
+  await waitFor(() => fs.existsSync("connected"));
+  fs.writeFileSync("close-host", "");
+  await waitFor(() => vscode.notifications.includes("RAgents: demo, command line no longer answers."));
+  await waitFor(() => dropdown()?.kind === "runs" && dropdown().state.localHosts.length === 0);
+  assert.equal(view.title, "RAgents: acme", "the way back shows the configured server with the list open");
+  await extension.deactivate();
+};
+process.on("unhandledRejection", (cause) => { console.error(cause); process.exit(4); });
+check().then(() => process.exit(0), (cause) => { console.error(cause.stack ?? cause); process.exit(6); });
+`;
+
+test("the run history lists the runs of other local hosts and opens them without touching settings or registering a workstation", { timeout: 60_000 }, async (t) => {
+  const version = JSON.parse(readFileSync(path.join(extensionRoot, "package.json"), "utf8")).version as string;
+  const directory = mkdtempSync(path.join(tmpdir(), "ragents-local-runs-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const host = await workstationHosts(t, directory, [version]);
+  const acme = await startStubServer({ version, pid: process.ppid });
+  const local = await startStubServer({ version, pid: process.pid, tokenGate: true });
+  t.after(() => Promise.all([acme.close(), local.close().catch(() => undefined)]));
+  const root = ragentsDataRoot(directory, process.platform, { LOCALAPPDATA: directory });
+  const entry = { profile: "demo", dataDirectory: directory, folders: [], version, kind: "cli" as const, startedAt: new Date().toISOString() };
+  registerHost({ ...entry, pid: process.ppid, url: acme.url }, root);
+  registerHost({ ...entry, pid: process.pid, url: local.url, token: SESSION_TOKEN }, root);
+  writeFileSync(path.join(directory, "check.cjs"), CHECK_LOCAL_RUNS);
+  const control = setInterval(() => {
+    if (local.subscribed().has("run:run-a") && !existsSync(path.join(directory, "connected"))) writeFileSync(path.join(directory, "connected"), "");
+    if (!existsSync(path.join(directory, "close-host"))) return;
+    clearInterval(control);
+    void local.close();
+  }, 20);
+  t.after(() => clearInterval(control));
+  const result = await execute(process.execPath, ["check.cjs"], {
+    cwd: directory, timeout: 45_000,
+    env: { ...host.environment, LOCALAPPDATA: directory, RAGENTS_TEST_LOCAL_RUNS: JSON.stringify({ acme: acme.url, local: local.url, token: SESSION_TOKEN }) },
+  }).catch((cause: unknown) => { assert.fail(cause instanceof Error ? cause.message : String(cause)); });
+  assert.equal(result.stderr.replaceAll("The server ended the event stream.\n", ""), "", "only the closed host is reported");
+  assert.equal(local.workspaceClients().size, 0);
 });

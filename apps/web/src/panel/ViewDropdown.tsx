@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { CheckIcon, FolderIcon, ServerIcon, SettingsIcon } from "lucide-react";
+import { CheckIcon, FolderIcon, LaptopIcon, ServerIcon, SettingsIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { RunSwitcherContent } from "../run-panel/RunSwitcher";
 import { Button, ConnectionStateIcon, HeaderDropdown, OverflowTabs, OverflowTabsList } from "../ui";
@@ -8,7 +8,7 @@ import { menuItemStyle } from "@ragents/ui/ui/interaction.ts";
 import { connectionStateWord } from "@ragents/ui/ui/state-vocabulary.ts";
 import { RowActions } from "./ConnectionsPage";
 import { busyState, busyStep, connectionState, routeLabel, stateDetail } from "./connection-state";
-import type { ConnectionView, PanelAction, PanelDropdown } from "./contract";
+import { originLabel, type ConnectionView, type LocalHostView, type PanelAction, type PanelDropdown } from "./contract";
 import { LoginDialog } from "./PanelDialogs";
 
 interface ViewDropdownProps {
@@ -35,29 +35,72 @@ function TitleDropdown({ label, variant, initialFocus, onClose, children }: {
     onOpenChange={(open) => { if (!open) onClose(); }} open variant={variant}>{children}</HeaderDropdown>;
 }
 
-/** The runs of every configured server, one tab per server. */
+// Names of configured servers are trimmed, so this tab never collides with one.
+const LOCAL_TAB = " local";
+
+/** The runs of this computer in one tab, then one tab per configured remote server. */
 function RunsDropdown({ dropdown, send, onClose }: ViewDropdownProps) {
-  const { state: { connections }, current } = dropdown;
+  const { state: { connections, localHosts = [] }, current } = dropdown;
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState(current?.connection);
   const [login, setLogin] = useState<string>();
-  const connection = connections.find(({ name }) => name === chosen) ?? connections[0];
+  const servers = connections.filter(({ kind }) => kind === "server");
+  const connection = servers.find(({ name }) => name === chosen) ?? (localHosts.length === 0 ? servers[0] : undefined);
   const signingIn = connections.find(({ name }) => name === login);
   if (signingIn) return <LoginDialog connection={signingIn} onClose={() => setLogin(undefined)} send={send} />;
-  const tabs = connections.length > 1 && connection && <OverflowTabs className="contents" onValueChange={setChosen} value={connection.name}>
-    <OverflowTabsList aria-label="Servers" fit items={connections.map((item) => ({
-      value: item.name,
-      label: item.name,
-      ...(item.state.kind === "connected" ? {} : { icon: <ConnectionStateIcon state={connectionState(item)} /> }),
-    }))} listClassName="h-9" />
+  const tabs = localHosts.length + servers.length > 0 && <OverflowTabs className="contents" onValueChange={setChosen} value={connection?.name ?? LOCAL_TAB}>
+    <OverflowTabsList aria-label="Servers" fit items={[
+      ...(localHosts.length > 0 ? [{ value: LOCAL_TAB, label: "Local", icon: <LaptopIcon aria-hidden className="size-3.5" /> }] : []),
+      ...servers.map((item) => ({
+        value: item.name,
+        label: item.name,
+        icon: item.state.kind === "connected" ? <ServerIcon aria-hidden className="size-3.5" /> : <ConnectionStateIcon state={connectionState(item)} />,
+      })),
+    ]} listClassName="h-9" />
   </OverflowTabs>;
   return <TitleDropdown initialFocus={input} label="Runs" onClose={onClose} variant="search">
-    {connection === undefined ? <p className="px-2 text-muted-foreground">No server set up.</p>
-      : <RunSwitcherContent current={current?.connection === connection.name ? current.runId : undefined} inputRef={input} leading={tabs}
-        onAll={() => send({ action: "showRuns", name: connection.name })} onClose={onClose}
-        onOpen={(runId) => send({ action: "openRun", name: connection.name, runId })} runs={connection.runs}
-        unavailable={connection.state.kind === "connected" ? undefined : <ServerState connection={connection} onLogin={setLogin} send={send} />} />}
+    {connection ? <RunSwitcherContent current={current?.connection === connection.name ? current.runId : undefined} inputRef={input} leading={tabs}
+      onAll={() => send({ action: "showRuns", name: connection.name })} onClose={onClose}
+      onOpen={(runId) => send({ action: "openRun", name: connection.name, runId })} runs={connection.runs}
+      unavailable={connection.state.kind === "connected" ? undefined : <ServerState connection={connection} onLogin={setLogin} send={send} />} />
+      : localHosts.length > 0 ? <LocalRuns connections={connections} current={current} hosts={localHosts} inputRef={input} leading={tabs}
+        onClose={onClose} onLogin={setLogin} send={send} />
+        : <p className="px-2 text-muted-foreground">No server set up.</p>}
   </TitleDropdown>;
+}
+
+/** The runs of every local host in one list; run ids are only unique within a host. */
+function LocalRuns({ hosts, connections, current, inputRef, leading, send, onClose, onLogin }: {
+  hosts: readonly LocalHostView[];
+  connections: readonly ConnectionView[];
+  current: PanelDropdown["current"];
+  inputRef: RefObject<HTMLInputElement | null>;
+  leading: ReactNode;
+  send: (action: PanelAction) => void;
+  onClose: () => void;
+  onLogin: (name: string) => void;
+}) {
+  const profiles = connections.filter(({ kind }) => kind === "profile");
+  const allRuns = profiles.find(({ name }) => name === current?.connection) ?? profiles[0];
+  const rows = hosts.flatMap((host) => (host.runs ?? []).map((run) => ({ host, run, key: `${host.key} ${run.id}` })));
+  const open = (key: string) => {
+    const { host, run } = rows.find((row) => row.key === key)!;
+    const connected = profiles.find(({ name, state }) => host.connections.includes(name) && state.kind === "connected");
+    const name = connected?.name ?? host.connections[0];
+    if (name !== undefined) send({ action: "openRun", name, runId: run.id });
+    else if (host.pid !== undefined) send({ action: "openLocalRun", pid: host.pid, runId: run.id });
+  };
+  const unreadable = hosts.filter(({ runError }) => runError !== undefined);
+  const unconnected = profiles.filter(({ state }) => state.kind !== "connected");
+  return <RunSwitcherContent
+    current={rows.find(({ host, run }) => run.id === current?.runId && (host.key === current.connection || host.connections.includes(current.connection)))?.key}
+    incomplete={hosts.some(({ runs }) => runs === undefined)} inputRef={inputRef} leading={leading}
+    notices={unreadable.length + unconnected.length > 0 && <div className="grid min-w-0 flex-none gap-1">
+      {unreadable.map(({ key, origin, runError }) => <p className="px-2 py-1 wrap-anywhere text-muted-foreground" key={key}>{originLabel(origin)}: {runError}</p>)}
+      {unconnected.map((profile) => <ServerState connection={profile} key={profile.name} named onLogin={onLogin} send={send} />)}
+    </div>}
+    onClose={onClose} onOpen={open} runs={rows.map(({ host, run, key }) => ({ ...run, id: key, origin: host.origin, details: undefined }))}
+    {...(allRuns ? { allLabel: `All runs of ${allRuns.name}`, onAll: () => send({ action: "showRuns", name: allRuns.name }) } : {})} />;
 }
 
 function ServersDropdown({ dropdown, send, onClose }: ViewDropdownProps) {
@@ -112,11 +155,20 @@ function ServerLine({ connection, current, onChoose, ref }: {
   </li>;
 }
 
-function ServerState({ connection, send, onLogin }: { connection: ConnectionView; send: (action: PanelAction) => void; onLogin: (name: string) => void }) {
+function ServerState({ connection, named = false, send, onLogin }: {
+  connection: ConnectionView;
+  /** Among other servers the line names its own. */
+  named?: boolean;
+  send: (action: PanelAction) => void;
+  onLogin: (name: string) => void;
+}) {
   const busy = busyState(connection);
-  const detail = stateDetail(connection) ?? connection.problem ?? busyStep(connection);
+  const state = connectionState(connection);
+  const detail = stateDetail(connection) ?? connection.problem ?? busyStep(connection) ?? connectionStateWord(state);
   return <div className="flex flex-wrap items-center gap-2 px-2 py-1 text-muted-foreground">
-    <span className="inline-block first-letter:uppercase" role="status">{detail ?? connectionStateWord(connectionState(connection))}</span>
+    {named ? <span className="flex min-w-0 items-center gap-2">
+      <ConnectionStateIcon state={state} /><span className="min-w-0 wrap-anywhere" role={busy ? undefined : "status"}>{connection.name}: {detail}</span>
+    </span> : <span className="inline-block first-letter:uppercase" role={busy ? undefined : "status"}>{detail}</span>}
     {connection.kind === "profile" && connection.state.kind === "stopped"
       ? <Button onClick={() => send({ action: "startProfile", name: connection.name })} size="xs" variant="secondary">Start</Button>
       : <RowActions busy={busy} connection={connection} onLogin={onLogin} send={send} />}

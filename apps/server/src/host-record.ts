@@ -53,14 +53,20 @@ export const loopbackUrl = (url: string): boolean => {
   }
 };
 
-export const hostPidAt = async (url: string, probe = fetch): Promise<number | undefined> => {
+/** The PID that answers at the address; "silent" when the address accepts the request but does not answer in time. */
+export const hostAnswerAt = async (url: string, probe = fetch): Promise<number | "silent" | undefined> => {
   try {
     const response = await probe(new URL("/health", url), { redirect: "error", signal: AbortSignal.timeout(2_000) });
     const body = response.ok ? await response.json() as { pid?: unknown } : undefined;
     return typeof body?.pid === "number" ? body.pid : undefined;
-  } catch {
-    return undefined;
+  } catch (error) {
+    return error instanceof Error && error.name === "TimeoutError" ? "silent" : undefined;
   }
+};
+
+export const hostPidAt = async (url: string, probe = fetch): Promise<number | undefined> => {
+  const answer = await hostAnswerAt(url, probe);
+  return answer === "silent" ? undefined : answer;
 };
 
 export const hostRecordFile = (dataDirectory: string): string => path.join(dataDirectory, "host.json");
