@@ -306,7 +306,7 @@ export const startProfile = async (started: StartedProfile): Promise<number> => 
     ...(started.bindAddress !== undefined ? ["--bind-address", started.bindAddress] : []),
     ...(started.noWeb ? ["--no-web"] : []),
   ];
-  return run(hostScript("apps/server/src/main.ts", serverArguments), { ...env, RAGENTS_HOST_KIND: "cli" });
+  return run(hostScript("apps/server/src/main.ts", serverArguments), { ...env, RAGENTS_HOST_KIND: env.RAGENTS_HOST_KIND === "embedded" ? "embedded" : "cli" });
 };
 
 // In the extension's bundle import.meta is empty; then there is no command line entry.

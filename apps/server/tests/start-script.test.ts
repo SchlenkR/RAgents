@@ -32,6 +32,7 @@ interface StartOptions {
   dev?: boolean;
   signIn?: boolean;
   selection?: string;
+  embedded?: boolean;
   dataMode?: "default" | "configured" | "override" | "unsafe" | "reference" | "missing-reference";
   webProblem?: string;
 }
@@ -99,6 +100,8 @@ appendFileSync(process.env.RAGENTS_START_PROBE, JSON.stringify({args:process.arg
   };
   delete environment.RAGENTS_DEV;
   delete environment.RAGENTS_LAUNCH;
+  delete environment.RAGENTS_HOST_KIND;
+  if (options.embedded) environment.RAGENTS_HOST_KIND = "embedded";
   if (options.dataMode === "default" || options.dataMode === "configured" || options.dataMode === "reference" || options.dataMode === "missing-reference") delete environment.DATA_DIR;
   if (options.dataMode === "reference") environment.RAGENTS_TEST_REFERENCED_DATA = configuredDataDirectory;
   else delete environment.RAGENTS_TEST_REFERENCED_DATA;
@@ -319,6 +322,12 @@ test("runtime data inside a project aborts normal and dev startup before any bui
     assert.match(result.output, /DATA_DIR|data directory|runtime data/);
     assert.match(result.output, /package\.json/);
   }
+});
+
+test("an embedded host starts with runtime data inside a project", { timeout: 15_000 }, async (t) => {
+  const result = await probe(t, { configuredPort: await freePort(), dataMode: "unsafe", embedded: true });
+  assert.equal(result.code, 0, result.output);
+  assert.equal(result.calls.length, 3, result.output);
 });
 
 test("startup resolves a profile DATA_DIR environment reference", { timeout: 15_000 }, async (t) => {

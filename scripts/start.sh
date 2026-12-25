@@ -111,7 +111,7 @@ try {
     const value = reference ? process.env[configured.name] : configured;
     if (reference && value === undefined) throw new Error(`host.DATA_DIR refers to the unset environment variable ${configured.name}.`);
     const directory = path.resolve(process.env.DATA_DIR ?? value ?? defaultDataDirectory(process.env.PRODUCT_PROFILE));
-    await assertDataDirectoryIsolated(directory);
+    if (process.env.RAGENTS_HOST_KIND !== "embedded") await assertDataDirectoryIsolated(directory);
     console.log(directory);
 } catch (error) {
     console.error(`RAgents does not start: ${error.message}`);

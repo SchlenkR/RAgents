@@ -59,3 +59,28 @@ test("a server distributes a profile with a foreign bundle; connect fetches it i
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("ragents start keeps an embedded host out of the host list and accepts its data folder inside a project", { timeout: 60_000 }, async () => {
+  const directory = isolatedDirectory("ragents-embedded-start-");
+  let host: ChildProcess | undefined;
+  try {
+    const project = path.join(directory, "project");
+    const home = path.join(directory, "home");
+    mkdirSync(home);
+    mkdirSync(project);
+    writeFileSync(path.join(project, "package.json"), '{"type":"module"}');
+    const profile = path.join(project, "ragents.config.workshop.ts");
+    writeFileSync(profile, profileSource("workshop", ["ragents.orchestration", "ragents.workspace", "ragents.product"]));
+    host = spawn(process.execPath, ["--import", "tsx", "../../scripts/remote/start.ts", profile, "--port", "0", "--no-web"], {
+      cwd: path.join(root, "apps/server"),
+      env: { ...process.env, ACME_MODEL_KEY: "not-a-real-key", RAGENTS_DEV: "", HOME: home, DATA_DIR: path.join(project, "data"), RAGENTS_HOST_KIND: "embedded" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    await announcement(host, []);
+    assert.equal(existsSync(path.join(project, "data")), true);
+    assert.equal(existsSync(path.join(home, ".local/share/ragents/hosts")), false);
+  } finally {
+    if (host) await stopChild(host);
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
