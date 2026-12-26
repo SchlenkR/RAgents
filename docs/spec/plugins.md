@@ -3688,7 +3688,7 @@ the Runs page of the selected local profile or of the first one; without a local
 Every configured server has its own tab with a server icon, also one with a loopback address. A host
 that such an entry reaches does not appear in Local, and a host behind several profiles appears once.
 The local page `panel.js` draws the dropdown, over a server's iframe as well; there it loads when the
-dropdown first opens. The Runs button of an open run opens the same history: with `runsMenu=host` in the
+dropdown first opens. The Runs button of the server header opens the same history: with `runsMenu=host` in the
 frame's address, the panel draws no menu of its own and sends `openRuns` with the button's lower left
 corner as shares of the panel's size. The history then starts below that button (`PanelDropdown.anchor`).
 Without the parameter, as from an older extension, the panel lists its own server's runs; an older server
@@ -3837,13 +3837,13 @@ stays full width. The Runs search field and run rows share the same bounded colu
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the
 document and moving focus scrolls only the page.
 
-**Runs** is the first header entry even when a plugin page is home. In VS Code the button of an open
-run opens the extension's run history below itself, see "Run history" in the section on the VS Code
-extension. In the browser it anchors a popover with a focused search field, a scrollable list and "All runs" (`page=runs`).
+**Runs** is the first header entry even when a plugin page is home. In VS Code the button
+opens the extension's run history below itself on every page and in every run, see "Run history" in the
+section on the VS Code extension; "All runs" there leads to the Runs page. In the browser, an open run anchors a popover with a focused search field, a scrollable list and "All runs" (`page=runs`).
 `RunSwitcher` filters the current connection's runs with `matchesRun` and displays `RunLine`
 rows with the latest activity first. A check marks the current run. Arrow keys move focus.
 Enter opens a choice through the same navigation as the full list. Escape dismisses the popover.
-On other pages the entry opens Runs directly.
+On other pages the entry opens Runs directly in the browser.
 At every width, `RunsPage` places `StartMenu` beside the view tabs. Below 1200 pixels the
 "Runs" heading remains available to screen readers. With `canCreate`, the primary action
 starts the listed default template, otherwise "New chat" if `canCreateFree` allows it,

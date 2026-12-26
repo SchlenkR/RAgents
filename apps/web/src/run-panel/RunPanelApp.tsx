@@ -255,6 +255,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
   const viewingPage = launch === undefined && (activePage !== undefined || currentPageId === "runs");
   const hasRunTitle = readRuns && !viewingPage && Boolean(runId || launch);
   const switching = readRuns && !viewingPage && !launch && runId !== undefined;
+  const hostRuns = readRuns ? host.openRuns : undefined;
   const runs = useMemo(() => readRuns ? sessions.map(connectionRunOf) : [], [readRuns, sessions]);
   const listed = sessions.find((entry) => entry.id === runId);
   const session = useRetainedSession(sessions, runId);
@@ -392,9 +393,9 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           <BrandLogo className="text-foreground" title={registry.brand.title} />
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
-          <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching ? pages : [runsPage, ...pages]}>
-            {switching && (host.openRuns ? <HostRunsButton onOpen={host.openRuns} />
-              : <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />)}
+          <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching || hostRuns ? pages : [runsPage, ...pages]}>
+            {hostRuns ? <HostRunsButton active={viewingPage && currentPageId === "runs"} onOpen={hostRuns} />
+              : switching && <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />}
           </PageButtons>
           <PanelContributions registry={registry} userLocation={chatUserLocation(viewingPage ? undefined : runId, false, runLocation)} />
         </div>

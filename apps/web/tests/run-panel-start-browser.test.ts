@@ -52,6 +52,35 @@ const chooseTemplate = async (page: Page, name: string) => {
   await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
+test("where the host draws the menu, the Runs button opens it on the Runs page, on a plugin page and in a run", {
+  skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 60_000,
+}, async () => {
+  const url = await (fixtureUrl ??= buildFixture());
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 700, height: 700 } });
+    await page.goto(`${url}?host-runs&pages`);
+    const button = page.getByRole("button", { name: "Runs", exact: true });
+    const opened = () => page.evaluate(() => window.runStartFixture.notifications.filter(({ type }) => type === "openRuns").length);
+    const check = async (current: string | null, count: number) => {
+      assert.equal(await button.count(), 1, "one Runs button");
+      assert.equal(await button.getAttribute("aria-current"), current);
+      await button.click();
+      assert.equal(await opened(), count);
+    };
+    const existing = page.getByRole("list", { name: "Runs", exact: true }).getByRole("button", { name: /Existing run/ });
+    await existing.waitFor();
+    await check("page", 1);
+    await page.getByRole("button", { name: "Reports", exact: true }).click();
+    await page.getByRole("heading", { name: "Reports", exact: true }).waitFor();
+    await check(null, 2);
+    assert.equal(await page.getByRole("heading", { name: "Reports", exact: true }).count(), 1, "the page stays below the menu");
+    await page.getByRole("button", { name: "Open existing run", exact: true }).click();
+    await page.getByRole("heading", { name: "Reports", exact: true }).waitFor({ state: "detached" });
+    await check(null, 3);
+  } finally { await browser.close(); }
+});
+
 for (const host of ["browser", "vscode"] as const) {
   test(`a plugin page lists metadata from all visible runs and opens the selected run in ${host}`, {
     skip: process.env.RAGENTS_BROWSER_TESTS !== "1", timeout: 90_000,

@@ -20,9 +20,9 @@ interface RunSwitcherProps {
 
 const runsButton = <><ListIcon /><HeaderLabel collapse="pages">Runs</HeaderLabel></>;
 
-/** The Runs button where the host draws the menu. */
-export function HostRunsButton({ onOpen }: { onOpen: (anchor: RunPanelAnchor) => void }) {
-  return <Button aria-haspopup="dialog" aria-label="Runs" onClick={({ currentTarget }) => {
+/** The Runs button where the host draws the menu; it opens the menu everywhere, also on the Runs page. */
+export function HostRunsButton({ active, onOpen }: { active: boolean; onOpen: (anchor: RunPanelAnchor) => void }) {
+  return <Button aria-current={active ? "page" : undefined} aria-haspopup="dialog" aria-label="Runs" onClick={({ currentTarget }) => {
     const { left, bottom } = currentTarget.getBoundingClientRect();
     onOpen({ x: left / window.innerWidth, y: bottom / window.innerHeight });
   }} variant="ghost">{runsButton}</Button>;

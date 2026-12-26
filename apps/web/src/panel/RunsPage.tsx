@@ -103,7 +103,7 @@ export function RunsPage({ state, send }: PanelPageProps) {
           </div>
           <TabsContent value="all">
             {shown.length === 0
-              ? <p className="type-body py-4 text-muted-foreground" role="status">{all.length === 0 ? "No runs yet." : "No matching run."}</p>
+              ? <p className="type-body py-4 text-muted-foreground" role="status">{all.length === 0 ? "No runs on this server yet." : "No matching run."}</p>
               : <RunList label="Runs" query={needle} runs={shown} selecting={selecting}>
                 {({ run, ...row }) => <RunLine {...row} run={run}
                   onDelete={!selecting && canDeleteRun(connection, run) ? () => send({ action: "deleteRuns", name: connection.name, runIds: [run.id] }) : undefined}

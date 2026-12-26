@@ -29,6 +29,7 @@ const host: RunPanelHost = {
   openExternal() {},
   openPage() {},
   openService() {},
+  ...(query.has("host-runs") ? { openRuns: (anchor) => fixture.notifications.push({ type: "openRuns", anchor }) } : {}),
   onCommand(listener) { commands.add(listener); return () => { commands.delete(listener); }; },
   notify(message) {
     fixture.notifications.push(message);

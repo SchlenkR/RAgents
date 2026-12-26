@@ -11,6 +11,8 @@ page would learn the titles of local runs. The panel only reports the click and 
 The extension announces in the frame's address that it draws the menu, so every mix of older and newer
 versions keeps a working button and `EXTENSION_API_VERSION` stays at 4. The title bar button stays,
 because it also works while no server is connected.
+The button does this on every page, not only in a run: a button that opened a menu in one place and a page
+in another was not understandable. "All runs" in the menu and the logo lead to the Runs page.
 
 ## 2026-12-26: The chat shows small scenes while an agent works
 

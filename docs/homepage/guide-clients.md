@@ -515,9 +515,10 @@ then continue over the full width in further rows. VS Code opens mini-apps in ed
 browser opens them in its workspace. A narrow panel shows labelled buttons as icons before it
 wraps anything, in the same order as in the browser.
 
-In an open run, "Runs" beside the logo opens a search field above the runs, most recent first. In VS Code
-this is the same list as "Run history", with the runs of every host on this computer under "Local" and a
-tab per configured server; in the browser it holds the current server's runs. A check marks the open run. Type to filter, move with the Up and Down keys,
+"Runs" beside the logo opens a search field above the runs, most recent first. In VS Code it does so
+everywhere and shows the same list as "Run history", with the runs of every host on this computer under
+"Local" and a tab per configured server. In the browser it does so in an open run, with the current
+server's runs; elsewhere it opens the Runs page. A check marks the open run. Type to filter, move with the Up and Down keys,
 and press Enter to open a run in the same panel. Escape closes the list. Choose "All runs"
 at the bottom to see the full page with templates and sharing controls.
 
