@@ -26,6 +26,7 @@ Plugins import the public subset from `@ragents/web/ui`. Check value exports in
   Back returns to the previous view. Close dismisses the whole surface.
 - Use `Card` for a standalone block and `InteractiveItem framed` for a clickable card.
   The host gives pages an 8 px inset. A panel body takes `p-2` once.
+- In the header a visible label stands 4 px beside its icon and 8 px from the edge of its button.
 - Use the 4 px grid. Keep a title and its description 2 px apart (`gap-0.5`), related
   controls 4 px (`gap-1`), icon and text 8 px, blocks 12 px and dialog sections 16 px.
 - Separate page sections by 32 px (`gap-8`) so a new list cannot read as part of the last

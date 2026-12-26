@@ -341,7 +341,7 @@ The fixed Runs view combines `StartMenu` with the full `RunsPage` list. It is al
 header entry (`page=runs`, a reserved page ID). Plugin `pages` follow it; `PageContribution.home`
 can make a readable plugin page the home. Among visible pages with `home: true`, the smallest
 `order` wins, then `id` in case-sensitive lexical string order, independent of plugin loading
-order and browser locale. Without a visible claim the home is Runs. The logo and VS Code's Home action open that home; Runs remains reachable.
+order and browser locale. Without a visible claim the home is Runs. The house and VS Code's Home action open that home; Runs remains reachable.
 Page history uses the existing `page=<id>` navigation. `ragents.global-apps` contributes its own
 Apps page with the existing app frames, controls, and permissions, without claiming the home.
 Host API 20 requires older plugins to rebuild after removal of the configurable home API and its

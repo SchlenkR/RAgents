@@ -1,5 +1,23 @@
 # Decisions
 
+## 2026-12-26: Pages are icons in VS Code and in narrow windows
+
+Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.
+
+"Runs", "Apps" and "Global coordinator" took the space of the run title, although their labels are known
+after the first use. They are now icons in VS Code at every width and in the browser below 1200 pixels.
+Collapsing them only when the row overflows made the header change its look from run to run.
+
+The coordinator had the common chat robot of the icon library. It now has a drawing of its own, the skull
+with sunglasses from the product logo, reduced to the grid of the other icons. The logo at the left gave
+way to a house, because two skulls side by side were hard to tell apart and a house says where it leads.
+A control tower for the coordinator beside the unchanged logo was the alternative.
+
+The Chat window has a speech bubble for the same reason: it had the skull in a colored circle, while
+every other window has a plain icon. Labels in the header get more room to the next button than to
+their own icon, because equal distances left open which icon a label belongs to. The server name keeps
+an icon at every width. The Runs menu grows to 1200 pixels, since the titles are what one looks for.
+
 ## 2026-12-26: The Runs button in VS Code opens the history of all servers
 
 Chapters `spec/plugins.md` and `usage.md`.

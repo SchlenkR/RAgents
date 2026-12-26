@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { headerCollapse, headerCollapseOrder, type HeaderCollapse, type HeaderCollapseGroup } from "./header-collapse";
+import { headerCollapse, headerCollapseOrder, PAGE_LABELS_MIN_WIDTH, type HeaderCollapse, type HeaderCollapseGroup } from "./header-collapse";
 import { headerWindowLayout, type HeaderWindowBounds } from "./header-window-layout";
 
 // The run title keeps this much of its text, or all of a shorter one, before labels give way.
@@ -42,7 +42,13 @@ const labelsOf = (row: HTMLElement) => headerCollapseOrder([...row.querySelector
   (label) => label.dataset.headerLabel as HeaderCollapseGroup);
 
 /** One row whenever possible: when the items do not fit, labels give way one by one in a fixed order (`header-collapse.ts`), and only then does the row wrap. */
-export function RunHeader({ leading, trailing, children }: { leading: ReactNode; trailing?: ReactNode; children: ReactNode }) {
+export function RunHeader({ leading, trailing, pageIcons = false, children }: {
+  leading: ReactNode;
+  trailing?: ReactNode;
+  /** The page buttons show only their icons at every width. */
+  pageIcons?: boolean;
+  children: ReactNode;
+}) {
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [fixed, setFixed] = useState<HTMLDivElement | null>(null);
   const [start, setStart] = useState<HTMLDivElement | null>(null);
@@ -82,11 +88,13 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
         reserve.hidden = !next.windows;
         reserve.style.width = next.windows ? `${windowsWidth()}px` : "0px";
       };
+      const iconsOnly = pageIcons || fixed.clientWidth < PAGE_LABELS_MIN_WIDTH;
+      const pageLabels = iconsOnly ? labels.filter((label) => label.dataset.headerLabel === "pages").length : 0;
       apply(headerCollapse((count, inRow) => {
         apply({ count, windows: inRow, wrap: false });
         return !overflows(fixed) && !overflows(start) && !overflows(end)
           && titles().every((title) => title.clientWidth + 1 >= Math.min(title.scrollWidth, titleMinimum));
-      }, labels.length, buttons().length > 0));
+      }, labels.length, buttons().length > 0, pageLabels));
       const row = fixed.getBoundingClientRect();
       const first = start.getBoundingClientRect();
       const last = end.getBoundingClientRect();
@@ -133,7 +141,7 @@ export function RunHeader({ leading, trailing, children }: { leading: ReactNode;
       observer.disconnect();
       windowsChanged.current = () => {};
     };
-  }, [header, fixed, start, reserve, end, windows]);
+  }, [header, fixed, start, reserve, end, windows, pageIcons]);
   const context = useMemo(() => ({ controls, windows, bounds, onWindowsHeight: setWindowsHeight, onWindowsChange }), [controls, windows, bounds, onWindowsChange]);
   return <RunHeaderContext.Provider value={context}>
     <header className="group/run-header panel-header relative z-[80] flex-none border-b border-border data-measuring:**:transition-none" ref={setHeader}>

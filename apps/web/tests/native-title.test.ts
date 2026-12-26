@@ -26,11 +26,10 @@ export const view = <><span title="Full text">Text</span><Action title="Action" 
 
 test("namespaced UI controls fail while accessible SVG and semantic headings keep their titles", async () => {
   assert.equal((await messages(`import * as Ui from "@ragents/web/ui"; export const view = <Ui.Button title="Action" />;`)).length, 1);
-  assert.deepEqual(await messages(`import { BrandLogo } from "./ui/brand-logo";
-import { SectionHeading } from "./ui/SectionLabel";
+  assert.deepEqual(await messages(`import { SectionHeading } from "./ui/SectionLabel";
 import { RenderBoundary } from "./RenderBoundary";
 document.title = "Run";
-export const view = <><svg role="img"><title>Diagram</title></svg><BrandLogo title="Product" />
+export const view = <><svg role="img"><title>Diagram</title></svg>
 <SectionHeading title="Workspace" /><RenderBoundary title="The view failed"><span aria-label="Full text">Text</span></RenderBoundary></>;`), []);
 });
 

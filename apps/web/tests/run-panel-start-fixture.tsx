@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { BotMessageSquareIcon, FileTextIcon, ScrollTextIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { FileTextIcon, ScrollTextIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
 import { createAccessContext } from "../../../packages/ragents/src/access";
 import { OrchestrationRunPanel } from "../../../plugins/ragents.orchestration/web/run-panel/RunPanel";
+import { CoordinatorIcon } from "../../../plugins/ragents.overseer/web/CoordinatorIcon";
 import { AccessContext } from "../src/AccessContext";
 import type { PluginActivationState } from "../src/PluginActivation";
 import { PluginRegistry, type SurfaceElementAdditionContext, type SurfaceElementDefinition, type EntryGuideContext, type PageContext, type WebPlugin } from "../src/PluginRegistry";
@@ -74,7 +75,7 @@ const dropdownPlugin: WebPlugin = {
   startOptions: [{ id: "start.dropdown.mode", Badge: () => <DetailRow label="Mode">Careful review</DetailRow> }],
 };
 const coordinatorPanel = { id: "start.coordinator.panel", order: 0, placement: "toolbar" as const,
-  Panel: () => <Button aria-label="Global coordinator" size="lg" variant="ghost"><BotMessageSquareIcon /><HeaderLabel collapse="pages">Global coordinator</HeaderLabel></Button> };
+  Panel: () => <Button aria-label="Global coordinator" size="lg" variant="ghost"><CoordinatorIcon /><HeaderLabel collapse="pages">Global coordinator</HeaderLabel></Button> };
 const coordinatorPlugin: WebPlugin = { id: "start.coordinator", overviewPanels: [coordinatorPanel] };
 const growingHeaderPlugin: WebPlugin = {
   id: "start.growing-header",

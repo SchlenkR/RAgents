@@ -43,6 +43,7 @@ export function HeaderDropdown({ open, onOpenChange, label, heading, headerActio
     return bounds.left + bounds.width / 2 < (frame?.left ?? 0) + (frame?.width ?? window.innerWidth) / 2 ? "start" : "end";
   };
   const width = variant === "menu" ? "w-[min(420px,var(--available-width))]"
+    : variant === "search" ? "w-[min(1200px,var(--available-width))]"
     : variant !== "default" ? "w-[min(800px,var(--available-width))]"
     : "w-[min(800px,max(320px,calc(var(--anchor-width)-16px)),var(--available-width))]";
   return <Popover modal={false} onOpenChange={(next, details) => {

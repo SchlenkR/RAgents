@@ -254,8 +254,10 @@ The overview and the open run share a compact header. The run title uses the sam
 as the controls and appears in semibold. Actions such as "Share", "Run script" and "Show app..."
 always use icons.
 
+In VS Code and in a browser window narrower than 1200 pixels, the views and "Global coordinator" appear
+only as icons. The server name always has an icon: a laptop for this computer, a server for any other.
 When space gets short, a long title shortens to a few words. Page labels then give way from
-left to right, including "Global coordinator", followed by the server name and finally the
+left to right, followed by the server name and finally the
 status texts beside the title. Their icons stay visible. Click the title for the full name and
 status in Run details. Window buttons keep their titles and continue on further rows when needed.
 In very narrow panels even the fixed controls wrap, pushing the workspace down. All actions
@@ -488,7 +490,7 @@ is, and this window does not become a workstation there. New runs start on your 
 or another server in "Switch server" leads back to them. If that host ends while its run is open, a
 message offers "Back to local runs".
 
-The logo in the header opens the resolved home. The Servers page keeps a back action to the
+The house in the header opens the resolved home. The Servers page keeps a back action to the
 home. There is no Explorer tree in the activity bar. The view
 badge counts pending inputs on the selected server, and Refresh refreshes that server.
 
@@ -508,24 +510,24 @@ appropriate sign-in, connect, or retry action on a Servers page showing only thi
 Runs in both hosts and Server in VS Code share a centered content area up to 1280 pixels wide.
 Plugin pages use the available width, with equal top and side insets. All panel pages leave 12
 spacing units (`pb-12`, the page step, 48 px) below their last content; this space
-scales with zoom. The outer header remains full width. Logo, Runs, plugin views, global coordinator,
+scales with zoom. The outer header remains full width. Home, Runs, plugin views, global coordinator,
 Settings, and Help share the header. An open run places its layout actions in its own header,
 without a separate toolbar row. Mini-app buttons use the remaining width between fixed controls,
 then continue over the full width in further rows. VS Code opens mini-apps in editor tabs; the
 browser opens them in its workspace. A narrow panel shows labelled buttons as icons before it
 wraps anything, in the same order as in the browser.
 
-"Runs" beside the logo opens a search field above the runs, most recent first. In VS Code it does so
+"Runs" beside the house opens a search field above the runs, most recent first. In VS Code it does so
 everywhere and shows the same list as "Run history", with the runs of every host on this computer under
 "Local" and a tab per configured server. In the browser it does so in an open run, with the current
 server's runs; elsewhere it opens the Runs page. A check marks the open run. Type to filter, move with the Up and Down keys,
 and press Enter to open a run in the same panel. Escape closes the list. Choose "All runs"
 at the bottom to see the full page with templates and sharing controls.
 
-Runs is always the first view beside the logo. A plugin can add further views with an icon and
-title; the open entry is highlighted, and a tight header shows only the icons. A plugin view
+Runs is always the first view beside the house. A plugin can add further views with an icon and
+title; the open entry is highlighted, and VS Code or a narrow window shows only the icons. A plugin view
 replaces Runs or the open run as plain content on the normal background, and the main area scrolls
-as a whole. The logo opens the home; opening a run leaves the view. In the browser the address
+as a whole. The house opens the home; opening a run leaves the view. In the browser the address
 names Runs as `?page=runs` and a plugin view as `?page=<id>`, so reloading, bookmarking, back, and
 forward keep it. A page that does not exist or that you may not see shows the home with a notice.
 A run hidden behind a view keeps its input, layout, scroll position, and frames. Plugin pages

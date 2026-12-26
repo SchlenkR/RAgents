@@ -464,7 +464,7 @@ the same website under `docs/homepage/dist`.
 ## Create your first run
 
 Runs is the standard home in both the browser and VS Code. The Runs entry stays first in the
-header. The logo opens the home, which a plugin can also provide.
+header. The house opens the home, which a plugin can also provide.
 To start work, choose the server's default template or "New chat" beside the run views.
 "New chat" opens an empty run where you can write your task. Open "Templates" for other
 permitted skills and scripts.

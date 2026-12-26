@@ -1,5 +1,5 @@
 import { useAccess } from "@ragents/web/AccessContext";
-import { BotMessageSquareIcon, RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, HeaderDropdown, HeaderLabel, Spinner } from "@ragents/web/ui";
 import { ComposerNotice, ComposerToolbar } from "@ragents/web/chat/ComposerNotice";
 import { RunModalContext } from "@ragents/web/ui/dialog";
@@ -16,6 +16,7 @@ import { interruptActorTurn } from "@ragents/web/api";
 import { runContracts } from "@ragents/engine/src/http/contracts";
 import { OVERSEER_PLUGIN_ID, overseerContracts } from "../contract";
 import { ModelSettings, useModelSettings } from "./ModelSettings";
+import { CoordinatorIcon } from "./CoordinatorIcon";
 import { overseerChatDisplayPolicy, overseerChatStorageKeyPrefix } from "./chat-display";
 
 const toolbarClass = "flex flex-none items-center gap-0.5";
@@ -127,7 +128,7 @@ function OverseerConversation({ open, onOpen, onClose, onBusy, userLocation, reg
         </Button>
       } />}
       trigger={<Button aria-label="Global coordinator" aria-busy={chat.running} data-working={chat.running} size="lg" variant="ghost">
-        <BotMessageSquareIcon /><HeaderLabel collapse="pages" working={chat.running}>Global coordinator</HeaderLabel>
+        <CoordinatorIcon /><HeaderLabel collapse="pages" working={chat.running}>Global coordinator</HeaderLabel>
       </Button>}>
         {confirmReset && dialogContainer && <RunModalContext.Provider value={dialogContainer}>
           <Dialog open onOpenChange={(next) => { if (!next && !resetting) setConfirmReset(false); }} modal="trap-focus" disablePointerDismissal>

@@ -12,6 +12,9 @@ export interface HeaderCollapse {
   readonly wrap: boolean;
 }
 
+/** Below this header width the page buttons show only their icons; VS Code does so at every width. */
+export const PAGE_LABELS_MIN_WIDTH = 1200;
+
 /** The order in which labels give way: group by group, and within a group from left to right. */
 export const headerCollapseOrder = <T>(labels: readonly T[], group: (label: T) => HeaderCollapseGroup): readonly T[] =>
   headerCollapseGroups.flatMap((current) => labels.filter((label) => group(label) === current));
@@ -23,10 +26,10 @@ const fewest = (low: number, high: number, fits: (count: number) => boolean): nu
   return fits(middle) ? fewest(low, middle, fits) : fewest(middle + 1, high, fits);
 };
 
-/** The fewest collapsed labels with which controls and windows fit in one row; when the windows never fit, the fewest for the controls alone, with the windows below; wrapping comes last, with every label collapsed. */
-export function headerCollapse(fits: (count: number, windows: boolean) => boolean, labels: number, hasWindows: boolean): HeaderCollapse {
+/** The fewest collapsed labels, but at least `minimum`, with which controls and windows fit in one row; when the windows never fit, the fewest for the controls alone, with the windows below; wrapping comes last, with every label collapsed. */
+export function headerCollapse(fits: (count: number, windows: boolean) => boolean, labels: number, hasWindows: boolean, minimum = 0): HeaderCollapse {
   const fitting = (hasWindows ? [true, false] : [false]).find((windows) => fits(labels, windows));
   return fitting === undefined
     ? { count: labels, windows: false, wrap: true }
-    : { count: fewest(0, labels, (count) => fits(count, fitting)), windows: fitting, wrap: false };
+    : { count: fewest(minimum, labels, (count) => fits(count, fitting)), windows: fitting, wrap: false };
 }

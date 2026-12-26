@@ -2,13 +2,13 @@ import { runAppAdditions, runApps, useRunAppAddition } from "@ragents/web/run-ap
 import { DockWindowActions, DockWorkspace, useDockActivePanel } from "@ragents/web/run-panel/DockWorkspace";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { LayoutGridIcon, PlusIcon } from "lucide-react";
+import { LayoutGridIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
 import { useAccess } from "@ragents/web/AccessContext";
 import { ChatPanel } from "@schlenkr/quassel";
 import { useRunPanelHost } from "@ragents/web/run-panel/host";
 import { inputBarFor, useSurfaceController, type SurfaceCenterContext, type CardSectionContribution, type InputBarEntryContribution, type SessionContext, type SessionNavigation } from "@ragents/web/PluginRegistry";
 import { INSPECTION_TAB_ID } from "../InspectionPanel";
-import { RobotHeadIcon, StartupNotice } from "@ragents/web/ui";
+import { StartupNotice } from "@ragents/web/ui";
 import { ActorChat } from "../ActorChat";
 import { ActorChatControls } from "../ActorChatControls";
 import { surfaceStartupState, type SurfaceStartupState } from "../surface-startup";
@@ -91,7 +91,7 @@ function RunPanel({ autoFocusChat, onAutoFocusChatSettled, surfaceElements, card
       })}
     </section>
   );
-  if (host.kind === "browser") return <DockWorkspace additions={additions} apps={elements} chat={chat} chatIcon={<span className="grid size-5 flex-none place-items-center rounded-full bg-glass-primary text-foreground [&>svg]:size-3"><RobotHeadIcon /></span>}
+  if (host.kind === "browser") return <DockWorkspace additions={additions} apps={elements} chat={chat} chatIcon={<MessageSquareIcon />}
     navigation={navigation} session={session} panels={view ? actors.map((actor) => ({
       id: `actor:${actor.id}`,
       title: `@${actorAddress(actor)}`,

@@ -672,6 +672,9 @@
   .w-\[min\(860px\,calc\(100\%-1rem\)\)\] {
     width: min(860px, calc(100% - 1rem));
   }
+  .w-\[min\(1200px\,var\(--available-width\)\)\] {
+    width: min(1200px, var(--available-width));
+  }
   .w-\[min\(var\(--container-page\)\,calc\(100\%-1rem\)\)\] {
     width: min(var(--container-page), calc(100% - 1rem));
   }

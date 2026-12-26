@@ -1,5 +1,5 @@
 import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ListIcon, ServerIcon } from "lucide-react";
+import { HouseIcon, LaptopIcon, ListIcon, ServerIcon } from "lucide-react";
 import { canStartEntry, type AccessContext } from "../../../../packages/ragents/src/access";
 import { deleteSession, getStartOptions, markRunViewed, revokeRunShare, setStartOption, stopRun } from "../api";
 import { scriptParameters, startEntryDirectly } from "../chat/requests";
@@ -33,13 +33,13 @@ import { SERVER_SHARING } from "./RunShareButton";
 import { useRunPanelHost } from "./host";
 import { useRetainedSession, useSessionList } from "./use-session-list";
 import { viewedReporter } from "./viewed-runs";
-import { BrandLogo } from "../ui/brand-logo";
 import { headerGroupClass, RunHeader } from "./RunHeader";
 
 const headerClass = "relative z-[80] panel-header panel-header-row flex flex-none flex-wrap items-center border-b border-border";
 // The run title is the one header item that shrinks; the header measures how far (RunHeader).
 const runBarClass = "flex min-w-0 max-w-[22rem] flex-[0_1_auto] items-stretch group-data-wrap/run-header:max-w-full group-data-wrap/run-header:shrink-0";
-const connectionClass = "flex min-w-4 flex-none items-center justify-center text-muted-foreground [&>svg]:hidden has-[[data-collapsed]]:[&>svg]:block";
+const connectionClass = "flex flex-none items-center gap-1 px-2 text-muted-foreground has-[[data-collapsed]]:px-1";
+const ConnectionIcon = ["localhost", "127.0.0.1", "[::1]"].includes(globalThis.location?.hostname) ? LaptopIcon : ServerIcon;
 const pendingTitleClass = "min-w-0 flex-1 self-center truncate px-1 text-base font-semibold";
 const STOP_REASON = "Stopped in the run panel";
 const statusBarClass = "relative flex min-h-statusbar flex-none items-stretch border-t border-border bg-shell";
@@ -387,10 +387,10 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
     );
   };
   return <WorkspaceModalContext.Provider value={workspaceContainer}><div className="flex h-full flex-col">
-    <RunHeader leading={<>
+    <RunHeader pageIcons={host.kind === "vscode"} leading={<>
       <div className={headerGroupClass}>
         <Button aria-label="Home" className="self-center" onClick={showHome} size="icon" variant="ghost">
-          <BrandLogo className="text-foreground" title={registry.brand.title} />
+          <HouseIcon />
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
           <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching || hostRuns ? pages : [runsPage, ...pages]}>
@@ -405,7 +405,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
           : <div aria-label="Run title bar" className="flex min-w-0 flex-1 items-stretch" ref={setHeaderContainer} role="region" />}
       </div>}
     </>} trailing={<div className={`${headerGroupClass} ml-auto justify-end`}>
-        {connection && <span className={connectionClass} aria-label={`Server ${connection}`} role="img"><ServerIcon aria-hidden /><HeaderLabel collapse="environment">{connection}</HeaderLabel></span>}
+        {connection && <span className={connectionClass} aria-label={`Server ${connection}`} role="img"><ConnectionIcon aria-hidden /><HeaderLabel collapse="environment">{connection}</HeaderLabel></span>}
         {readRuns && runId && !viewingPage && <>
           <RunStateIcon className="self-center px-1" state={session?.state === "stopped" ? "stopped" : session?.running ? "running" : "idle"} />
           {session?.sharedAccess !== "read" && <StopButton className="self-center" disabled={!writeRuns} label="Stop run" onClick={stop} size="icon-lg" aria-description="Stop the run with all agents and flows" />}

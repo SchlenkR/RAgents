@@ -11,7 +11,7 @@ import { RunShareButton } from "./RunShareButton";
 import { HeaderControls, useRunHeader } from "./RunHeader";
 
 const titleClass = "flex min-w-0 max-w-full flex-1 cursor-pointer items-center gap-1 self-center rounded-md px-1 text-left text-base";
-const statusBadgeClass = "inline-flex flex-none items-center gap-0.5 font-normal";
+const statusBadgeClass = "inline-flex flex-none items-center gap-1 px-1 font-normal";
 
 /** The run title with its status, and the run's controls for the panel header; bar actions stay direct and run details sit behind the title. */
 export function RunPanelHeader({ actionsRef, attention, contributions, navigation, registry, runError, session, working }: {

@@ -58,6 +58,10 @@ test("only controls that do not fit even without labels wrap, with every label c
   assert.deepEqual(attempts, ["5+windows", "5"]);
 });
 
+test("labels that are always icons stay collapsed with room to spare", () => {
+  assert.deepEqual(headerCollapse(() => true, order.length, true, 2), { count: 2, windows: true, wrap: false });
+});
+
 test("the search tries few counts even for many labels", () => {
   const many = Array.from({ length: 64 }, () => 10);
   const attempts: number[] = [];

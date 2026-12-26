@@ -1898,14 +1898,14 @@ Instead, plugins fill typed slots for:
   content and receives `PageContext` with `onOpenRun(runId)`. The registry sorts pages by `order` and
   then `id`, rejects a duplicate or empty `id`, an `id` with whitespace around it, the reserved ID
   `runs`, and a blank `title`. `PluginRegistry.pagesFor(access)` filters by `readRight`.
-  The header always starts with the standard Runs entry beside the logo; `PageButtons` in
+  The header always starts with the standard Runs entry beside the house; `PageButtons` in
   `run-panel/PluginPages.tsx` places the readable plugin pages after it, in that sorted order.
-  Entries show their icon and title; the titles are the first labels a tight header collapses,
-  from left to right (section on the web host below). The open entry carries
+  Entries show their icon and title; VS Code and a header below 1200px show only the icons, and
+  a tight header collapses the titles first, from left to right (section on the web host below). The open entry carries
   `aria-current="page"`; clicking it changes nothing.
   `home: true` claims the home for that page. Among visible claims, the smallest `order` wins,
   then the smallest `id` in case-sensitive lexical string order, using the same sort as the page
-  list. Plugin registration order and browser locale have no effect. Without a visible claim, home is Runs. The logo and VS Code's Home action always
+  list. Plugin registration order and browser locale have no effect. Without a visible claim, home is Runs. The house and VS Code's Home action always
   open the resolved home; Runs remains the first header entry regardless of that choice.
   A plugin page replaces Runs or the open run in the main area (`PluginPage`) as plain content on
   the application background, without dialog or frame, centered within `max-w-page` (1280 px).
@@ -1993,7 +1993,7 @@ iframe use the same `PanelPage` and `RunsPage` with one current-server adapter. 
 address selects that server; in VS Code the server selected in the extension does. Runs combines permitted
 new-run templates with the complete run list, search, selection, deletion with confirmation, and
 "Shared by me". It contains no server chips and never combines servers. Plugins add separate views
-through `pages`; the logo opens the resolved home described above.
+through `pages`; the house opens the resolved home described above.
 Runs stays mounted in a hidden React `Activity` behind an open run; returning preserves its state
 and scroll position, which `PanelPage` restores when it becomes visible again.
 Free creation, template access, reading, and deletion retain their independent rights.
@@ -2648,7 +2648,7 @@ of its portal. `container` moves the portal into a given
 element, and `backdropClassName` places the dimming surface (header dropdowns start it below their header).
 
 Settings and Help are icon buttons in the shared header. The run title opens metadata, start
-options, and contributed run controls. The logo at the left of the header is the button
+options, and contributed run controls. The house at the left of the header is the button
 "Home"; Run details provides "Stop run" in its footer.
 `ShareContent` in `panel/SharePanel.tsx` owns loading, access choices, and errors;
 `SharePanel` presents it in the same dropdown shell for run headers and run-list actions.
@@ -3086,7 +3086,8 @@ As a result, the start dialog does not hang even with slow responses. Already cl
 start dialogs ignore late send responses, so that these cannot close a newly opened draft.
 
 The shared header always contains the brand and view entries, plus the active title for an open run. In VS Code,
-muted text shows the selected server's name on every page, with the accessible name `Server <name>`. The global
+muted text shows the selected server's name on every page, with the accessible name `Server <name>` and
+a laptop for a server on this computer or a server icon for any other. The global
 coordinator stays mounted beside it across navigation. Run layout actions share the run header
 and wrap when needed; run details and plugin header contributions without bar placement open
 from the title. Status and the menu
@@ -3166,9 +3167,9 @@ still take precedence; stored automatic titles are kept when the model changes.
 Runs offers start controls beside the view tabs. Single and multiple deletion with All/None, confirmation, and
 visible errors are kept; the profile rights determine whether opening, creating, or
 deleting is offered. Without a run read right and without a visible contribution there is no corner.
-The global header contains the logo, Runs first, plugin page entries, the global coordinator, and
-its actions. Controls wrap as the available width requires. The logo is a ghost button with the accessible name "Home"
-(`showStart`), with hover background and focus ring and the same footprint as the bare logo. Run layout actions share the run title row. `PanelPage` centers Runs
+The global header contains Home, Runs first, plugin page entries, the global coordinator, and
+its actions. Controls wrap as the available width requires. Home is a ghost button with a house icon, the accessible name "Home"
+(`showStart`), hover background and focus ring. Run layout actions share the run title row. `PanelPage` centers Runs
 and Server in the same 1280-pixel column. Runs uses a smaller top inset below 1200 pixels.
 Long titles truncate within the available space; the menu remains reachable.
 
@@ -3344,7 +3345,7 @@ Vite emits an identical `run-panel.html` alias for the iframe host contract; bot
 same assets and initialize host modules, access, theme, and host navigation once. The server
 rejects a build whose entry pages differ. `?run=<id>` chooses a run, `?page=runs` opens Runs, and
 `?page=<id>` opens a plugin page (web contributions, `pages`). Without either selection, both hosts
-open this server's resolved home. The logo returns to that home. VS Code selects the server
+open this server's resolved home. The house returns to that home. VS Code selects the server
 and embeds its interface for the home, Runs, plugin pages, and the run;
 connection management and unavailable-server states remain in the extension's local shell.
 `?layout=app&run=<id>&element=<id>` renders one app through the same catalog and renderer.
@@ -3415,19 +3416,21 @@ Its tab remains stored under `ragents.run-panel.workspace-tab:<runId>`; unavaila
 closed until available. The browser instead uses the docking state described above. The
 `app` layout never has a views menu in either host. The chat reports the active inspection
 tab through the existing navigation and user-location contract.
-The panel header (`RunHeader` in `RunPanelPage`) keeps fixed controls in a leading group (logo,
+The panel header (`RunHeader` in `RunPanelPage`) keeps fixed controls in a leading group (Home,
 page buttons, global coordinator, and run title) and a trailing group (bar contributions,
 Share, Run script, server name, run state, Appearance, Settings, Help, browser, and sign-out).
 The same row serves the overview and the run, with a minimum height of 32px, padding of
 2px vertically and 8px horizontally and 2px gaps. Borderless buttons are 24px high or taller
-for a larger line height, at least 24px wide, with 16px icons. The title is semibold. All
+for a larger line height, at least 24px wide, with 16px icons. A visible label stands 4px beside its
+icon and has 8px to the edge of its button, so it reads as part of that icon and not of the next. The title is semibold. All
 text, including the server and status labels, uses the host base size.
 `HeaderLabel` renders actions as icons with screen reader labels at every width.
 This includes window extras, bar actions, Share and Run script. The run title shrinks to
-6rem of text or its natural width if shorter. If necessary, `run-panel/header-collapse.ts`
-then collapses page labels from left to right, including the global coordinator, followed by
+6rem of text or its natural width if shorter. Page labels, including the global coordinator, are
+only icons in VS Code and below a header width of 1200px (`PAGE_LABELS_MIN_WIDTH`). If necessary,
+`run-panel/header-collapse.ts` then collapses the remaining page labels from left to right, followed by
 the server name and finally the title's status labels (connection, attention and sharing).
-The header collapses the fewest labels that make the
+Beyond that the header collapses the fewest labels that make the
 row fit, marking each with `data-collapsed`; `HeaderLabel` (`ui/header-label.tsx`, in the host
 API) then keeps its text only for screen readers, so the item keeps its icon and accessible name,
 and the shared `icon-only` variant gives it the look of an icon button. The header measures
@@ -3714,7 +3717,7 @@ remembered server. If the host stops answering, a message offers "Back to local 
 The second action is "Switch server". Its button shows a laptop while a local profile or a discovered
 host is selected and the server icon otherwise; its menu lists the configured entries only. It stays
 visible without a configured server, so the first one can be added from there. The shared server header
-exposes the logo, the view entries and Settings.
+exposes Home, the view entries and Settings.
 `panel/PanelHeader.tsx` gives local connection management a back arrow and title; Runs needs no back
 arrow. The commands `ragents.showStart`, `ragents.showRuns`, and `ragents.showConnections` are in
 the Command Palette and also work while the server's iframe is shown. The server
@@ -3956,7 +3959,7 @@ server's default first, or "New chat" when none is configured, followed by its o
 The extension sends `newRun` to the selected server iframe, waiting for `ready` when it is new.
 The pending start keeps its template title or "New run" and shows preparation progress in the
 chat area until content appears. A refusal remains visible with "Back to home".
-Home, the logo, and Runs keep the selected server; they preserve its mounted
+Home and Runs keep the selected server; they preserve its mounted
 toolbar contributions across run navigation.
 
 **Server** has "New server" and the shortcut to `settings.json` in its header. Each connection is a
