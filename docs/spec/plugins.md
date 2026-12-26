@@ -2789,7 +2789,7 @@ placement in regular and compact views.
   sender label including its own name resolution. Without defaults, message defaults,
   owner presentation, and existing sender labels are kept. An explicit owner stays without a
   speech bubble; bubble content is at most 86 percent on wide surfaces, full width on mobile. A user
-  background fits its text by default, with uniform corners and compact padding.
+  background takes 80 percent of the row by default; `userBackgroundFullWidth: false` fits it to its text.
   `userBackgroundFullWidth: true` fills the available row while preserving text alignment and width;
   a width such as `"80%"` gives the box of every user message that share of the row. Every RAgents
   chat uses `chatBubbles` with 80 percent, in plugins through `useChatViewSettings().bubbleOptions`.

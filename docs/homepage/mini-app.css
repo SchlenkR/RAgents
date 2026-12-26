@@ -4060,11 +4060,17 @@
   .qsl\:-ml-1\.5 {
     margin-left: calc(var(--qsl-spacing) * -1.5);
   }
+  .qsl\:-ml-\[2px\] {
+    margin-left: calc(2px * -1);
+  }
   .qsl\:-ml-\[4px\] {
     margin-left: calc(4px * -1);
   }
   .qsl\:ml-1 {
     margin-left: var(--qsl-spacing);
+  }
+  .qsl\:ml-\[3px\] {
+    margin-left: 3px;
   }
   .qsl\:ml-\[6px\] {
     margin-left: 6px;
@@ -4198,6 +4204,9 @@
   .qsl\:h-9 {
     height: calc(var(--qsl-spacing) * 9);
   }
+  .qsl\:h-\[1em\] {
+    height: 1em;
+  }
   .qsl\:h-\[1lh\] {
     height: 1lh;
   }
@@ -4266,17 +4275,11 @@
   .qsl\:w-72 {
     width: calc(var(--qsl-spacing) * 72);
   }
-  .qsl\:w-\[1\.35em\] {
-    width: 1.35em;
-  }
-  .qsl\:w-\[2\.4em\] {
-    width: 2.4em;
-  }
   .qsl\:w-\[12px\] {
     width: 12px;
   }
-  .qsl\:w-\[15rem\] {
-    width: 15rem;
+  .qsl\:w-\[60px\] {
+    width: 60px;
   }
   .qsl\:w-\[190px\] {
     width: 190px;
@@ -4660,10 +4663,10 @@
   .qsl\:bg-\[var\(--qsl-avatar-background\,var\(--qsl-secondary\)\)\] {
     background-color: var(--qsl-avatar-background,var(--qsl-secondary));
   }
-  .qsl\:bg-\[var\(--qsl-highlight-background\,color-mix\(in_srgb\,var\(--qsl-warning\)_12\%\,transparent\)\)\] {
-    background-color: var(--qsl-highlight-background,var(--qsl-warning));
+  .qsl\:bg-\[var\(--qsl-highlight-background\,color-mix\(in_srgb\,var\(--qsl-primary\)_10\%\,transparent\)\)\] {
+    background-color: var(--qsl-highlight-background,var(--qsl-primary));
     @supports (color: color-mix(in lab, red, red)) {
-      background-color: var(--qsl-highlight-background,color-mix(in srgb,var(--qsl-warning) 12%,transparent));
+      background-color: var(--qsl-highlight-background,color-mix(in srgb,var(--qsl-primary) 10%,transparent));
     }
   }
   .qsl\:bg-\[var\(--qsl-mention-background\,color-mix\(in_srgb\,var\(--qsl-primary\)_14\%\,transparent\)\)\] {
@@ -4822,8 +4825,8 @@
   .qsl\:px-\[12px\] {
     padding-inline: 12px;
   }
-  .qsl\:px-\[var\(--qsl-bubble-padding-x\,10px\)\] {
-    padding-inline: var(--qsl-bubble-padding-x,10px);
+  .qsl\:px-\[var\(--qsl-bubble-padding-x\,12px\)\] {
+    padding-inline: var(--qsl-bubble-padding-x,12px);
   }
   .qsl\:px-\[var\(--qsl-chat-inset\)\] {
     padding-inline: var(--qsl-chat-inset);
@@ -4852,8 +4855,8 @@
   .qsl\:py-\[3px\] {
     padding-block: 3px;
   }
-  .qsl\:py-\[var\(--qsl-bubble-padding-y\,3px\)\] {
-    padding-block: var(--qsl-bubble-padding-y,3px);
+  .qsl\:py-\[var\(--qsl-bubble-padding-y\,6px\)\] {
+    padding-block: var(--qsl-bubble-padding-y,6px);
   }
   .qsl\:py-\[var\(--qsl-party-row-padding\,8px\)\] {
     padding-block: var(--qsl-party-row-padding,8px);
@@ -4929,9 +4932,6 @@
   }
   .qsl\:pl-\[13px\] {
     padding-left: 13px;
-  }
-  .qsl\:text-center {
-    text-align: center;
   }
   .qsl\:text-left {
     text-align: left;
@@ -5055,6 +5055,9 @@
   .qsl\:underline-offset-4 {
     text-underline-offset: 4px;
   }
+  .qsl\:caret-primary {
+    caret-color: var(--qsl-primary);
+  }
   .qsl\:opacity-0 {
     opacity: 0%;
   }
@@ -5069,10 +5072,6 @@
   }
   .qsl\:opacity-100 {
     opacity: 100%;
-  }
-  .qsl\:shadow-\[inset_2px_0_0_var\(--qsl-highlight-edge\,var\(--qsl-warning\)\)\] {
-    --tw-shadow: inset 2px 0 0 var(--tw-shadow-color, var(--qsl-highlight-edge,var(--qsl-warning)));
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .qsl\:shadow-\[var\(--qsl-reaction-shadow\,0_0_0_1px_var\(--qsl-border-soft\)\)\] {
     --tw-shadow: var(--qsl-reaction-shadow,0 0 0 1px var(--qsl-border-soft));
@@ -5176,9 +5175,6 @@
   }
   .qsl\:\[-webkit-mask-image\:linear-gradient\(to_bottom\,\#000_calc\(var\(--qsl-fade-edge\)_-_40px\)\,transparent_calc\(var\(--qsl-fade-edge\)_\+_var\(--qsl-fade-overlap\,16px\)\)\)\] {
     -webkit-mask-image: linear-gradient(to bottom,#000 calc(var(--qsl-fade-edge) - 40px),transparent calc(var(--qsl-fade-edge) + var(--qsl-fade-overlap,16px)));
-  }
-  .qsl\:\[font-variant-ligatures\:none\] {
-    font-variant-ligatures: none;
   }
   :is(.qsl\:\*\:mx-auto > *) {
     margin-inline: auto;
@@ -5489,10 +5485,10 @@
   .qsl\:aria-pressed\:bg-muted[aria-pressed="true"] {
     background-color: var(--qsl-secondary);
   }
-  .qsl\:data-self\:bg-\[var\(--qsl-mention-self-background\,color-mix\(in_srgb\,var\(--qsl-warning\)_22\%\,transparent\)\)\][data-self] {
-    background-color: var(--qsl-mention-self-background,var(--qsl-warning));
+  .qsl\:data-self\:bg-\[var\(--qsl-mention-self-background\,color-mix\(in_srgb\,var\(--qsl-primary\)_24\%\,transparent\)\)\][data-self] {
+    background-color: var(--qsl-mention-self-background,var(--qsl-primary));
     @supports (color: color-mix(in lab, red, red)) {
-      background-color: var(--qsl-mention-self-background,color-mix(in srgb,var(--qsl-warning) 22%,transparent));
+      background-color: var(--qsl-mention-self-background,color-mix(in srgb,var(--qsl-primary) 24%,transparent));
     }
   }
   .qsl\:data-self\:text-\[var\(--qsl-mention-self-foreground\,inherit\)\][data-self] {
@@ -5579,9 +5575,6 @@
   @media (prefers-reduced-motion: reduce) {
     .qsl\:motion-reduce\:animate-none {
       animation: none;
-    }
-    .qsl\:motion-reduce\:opacity-60 {
-      opacity: 60%;
     }
     .qsl\:motion-reduce\:data-\[working\=true\]\:animate-none[data-working="true"] {
       animation: none;
@@ -5767,6 +5760,9 @@
     .qsl\:forced-colors\:animate-none {
       animation: none;
     }
+    .qsl\:forced-colors\:bg-\[CanvasText\] {
+      background-color: CanvasText;
+    }
     .qsl\:forced-colors\:transition-none {
       transition-property: none;
     }
@@ -5849,6 +5845,12 @@
   }
   .qsl\:\[\&\>\[data-chat\=message-actions\]\]\:mt-0 > [data-chat=message-actions] {
     margin-top: 0px;
+  }
+  .qsl\:\[\&\>canvas\]\:h-\[1em\] > canvas {
+    height: 1em;
+  }
+  .qsl\:\[\&\>canvas\]\:w-\[2\.5em\] > canvas {
+    width: 2.5em;
   }
   .qsl\:\[\&\>svg\]\:size-\[14px\] > svg {
     width: 14px;
@@ -6389,11 +6391,8 @@
   --qsl-radius-panel: var(--radius-panel);
   --qsl-avatar-background: var(--secondary);
   --qsl-avatar-foreground: var(--muted-foreground);
-  --qsl-highlight-background: var(--warning-soft);
-  --qsl-highlight-edge: var(--warning);
   --qsl-mention-background: var(--selected);
   --qsl-mention-foreground: var(--selected-foreground);
-  --qsl-mention-self-background: var(--warning-soft);
   --qsl-mention-self-foreground: var(--foreground);
   --qsl-reaction-background: var(--background);
   --qsl-reaction-mine-background: var(--selected);

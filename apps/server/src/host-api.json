@@ -1014,6 +1014,7 @@
       "RunModalContext"
     ],
     "@schlenkr/quassel": [
+      "ActivityIndicator",
       "Avatar",
       "ChatInputToolbar",
       "ChatMessages",
@@ -1034,6 +1035,7 @@
       "TimestampSwitch",
       "TranscriptModeSwitch",
       "WorkingScenes",
+      "activityScenes",
       "announce",
       "appearanceStyle",
       "applyEvent",
@@ -1072,6 +1074,7 @@
       "validateAttachmentSelection"
     ],
     "quassel": [
+      "ActivityIndicator",
       "Avatar",
       "ChatInputToolbar",
       "ChatMessages",
@@ -1092,6 +1095,7 @@
       "TimestampSwitch",
       "TranscriptModeSwitch",
       "WorkingScenes",
+      "activityScenes",
       "announce",
       "appearanceStyle",
       "applyEvent",

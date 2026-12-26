@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-26: The chat shows small scenes while an agent works
+
+Chapter `spec/plugins.md` (Web as plugin host: `bubbleOptions`). quassel 0.20.0 replaces the text
+"Working ..." with an animated dot.
+
+The row below the last message showed only a dot during steps, which looked like a leftover. It now
+plays one of 135 short scenes at a time for the whole run, without pauses, and screen readers still
+get the text. `WorkingScenes` keeps its name for plugins and plays the same scenes instead of emoji,
+so no built bundle breaks. Messages addressed to the reader follow quassel's tint of the primary
+color; the separate warning background with a colored edge is gone.
+
 ## 2026-12-25: The run browser accepts self-signed certificates on localhost and on configured hosts
 
 Chapters `spec/plugins.md` (Browser checks) and `operations.md` (Provide a browser for browser checks).

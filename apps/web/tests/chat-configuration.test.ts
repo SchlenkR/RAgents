@@ -68,7 +68,7 @@ test("default chat appearance keeps timestamps hidden and copies user messages a
   assert.equal(buttons(html, "Copy with formatting").length, 1);
   assert.doesNotMatch(html, /data-chat="day-separator"|data-chat="sender"/);
   assert.match(html, /data-message="user"/);
-  assert.match(html, /data-background-width="content"/);
+  assert.match(html, /data-background-width="fixed"/);
   assert.doesNotMatch(html, /data-chat="bubble-background"/);
   assert.match(html, /data-message="answer"/);
 });

@@ -155,7 +155,7 @@ test("only waiting or hidden work needs a separate status in each detail mode", 
       const waiting = !messages.length || messages === completed || (detailMode === "off" && messages !== answer);
       const html = show(true);
       assert.equal(html.includes('data-chat="working" role="status"'), waiting, detailMode);
-      if (waiting) assert.match(html, /qsl:text-wave/);
+      if (waiting) assert.doesNotMatch(html, /qsl:text-wave/);
       assert.doesNotMatch(show(false), /data-chat="working"/, detailMode);
     }
   }
