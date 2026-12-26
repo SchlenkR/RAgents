@@ -25,12 +25,14 @@ interface RunRow {
   inline: string;
 }
 
-export function RunList({ label, runs, query, compact = false, selecting = false, children }: {
+export function RunList({ label, runs, query, compact = false, selecting = false, sectionOf, children }: {
   label: string;
   runs: readonly ConnectionRun[];
   query: string;
   compact?: boolean;
   selecting?: boolean;
+  /** Names the section of a run; the runs already come in the order of their sections. */
+  sectionOf?: (run: ConnectionRun) => string;
   children: (row: RunRow) => ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -63,7 +65,12 @@ export function RunList({ label, runs, query, compact = false, selecting = false
       const differences = group.count > 1 ? details.filter((value) => !group.common.has(value)) : [];
       const context = differences.length ? differences : details;
       const inline = hits.length ? hits : query || group.count > 1 ? context : [];
+      const section = sectionOf?.(run);
+      const previous = rows[index - 1];
       return <Fragment key={run.id}>
+        {section !== undefined && (!previous || sectionOf?.(previous.run) !== section) && <li className="col-span-full" role="presentation">
+          <h3 className={cn("type-meta mb-1 px-2 font-semibold text-muted-foreground", previous && "mt-3")}>{section}</h3>
+        </li>}
         {!compact && day !== rows[index - 1]?.day && <li className="col-span-full" role="presentation">
           <h3 className="type-meta mt-3 mb-1 px-2 font-semibold text-muted-foreground">
             {day === today ? "Today" : day === yesterday ? "Yesterday" : date.format(run.updatedAt)}

@@ -20,9 +20,9 @@ interface RunSwitcherProps {
 
 const runsButton = <><ListIcon /><HeaderLabel collapse="pages">Runs</HeaderLabel></>;
 
-/** The Runs button where the host draws the menu; it opens the menu everywhere, also on the Runs page. */
-export function HostRunsButton({ active, onOpen }: { active: boolean; onOpen: (anchor: RunPanelAnchor) => void }) {
-  return <Button aria-current={active ? "page" : undefined} aria-haspopup="dialog" aria-label="Runs" onClick={({ currentTarget }) => {
+/** The Runs button where the host draws the menu; it opens the menu everywhere, so it never marks a page as open. */
+export function HostRunsButton({ onOpen }: { onOpen: (anchor: RunPanelAnchor) => void }) {
+  return <Button aria-haspopup="dialog" aria-label="Runs" onClick={({ currentTarget }) => {
     const { left, bottom } = currentTarget.getBoundingClientRect();
     onOpen({ x: left / window.innerWidth, y: bottom / window.innerHeight });
   }} variant="ghost">{runsButton}</Button>;
@@ -37,7 +37,7 @@ export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) 
   </HeaderDropdown>;
 }
 
-export function RunSwitcherContent({ current, inputRef, leading, runs, unavailable, notices, incomplete = false, allLabel = "All runs", onClose, onOpen, onAll }: RunSwitcherProps & {
+export function RunSwitcherContent({ current, inputRef, leading, runs, unavailable, notices, incomplete = false, isOwn, allLabel = "All runs", onClose, onOpen, onAll }: RunSwitcherProps & {
   inputRef: Ref<HTMLInputElement>;
   /** Stands before the search field in the same row. */
   leading?: ReactNode;
@@ -47,12 +47,15 @@ export function RunSwitcherContent({ current, inputRef, leading, runs, unavailab
   notices?: ReactNode;
   /** Runs may be missing, so an empty list does not claim that there are none. */
   incomplete?: boolean;
+  /** Splits the list: the runs of this window first, then those of the other hosts. */
+  isOwn?: (run: ConnectionRun) => boolean;
   allLabel?: string;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLocaleLowerCase("en-US");
-  const shown = newestRuns(runs).filter((run) => !needle || matchesRun(run, needle));
+  const found = newestRuns(runs).filter((run) => !needle || matchesRun(run, needle));
+  const shown = isOwn ? [...found.filter(isOwn), ...found.filter((run) => !isOwn(run))] : found;
   const choose = (run: ConnectionRun) => {
     onClose();
     if (run.id !== current) onOpen(run.id);
@@ -78,9 +81,9 @@ export function RunSwitcherContent({ current, inputRef, leading, runs, unavailab
       {leading}
       {!unavailable && <SearchInput aria-label="Search runs" className="min-w-[8em] flex-1" icon inputRef={inputRef} onValueChange={setQuery} placeholder="Search runs ..." plain size="sm" value={query} />}
     </div>}
-    {unavailable ?? <><div className="@container/runs min-h-0 overflow-y-auto overscroll-contain">
+    {unavailable ?? <><div className="@container/runs slim-scrollbar min-h-0 overflow-y-auto overscroll-contain">
       {shown.length === 0 ? (needle || !incomplete) && <p className="px-2 text-muted-foreground">{needle ? "No matching runs." : "No runs."}</p>
-        : <RunList compact label="Runs" query={needle} runs={shown}>
+        : <RunList compact label="Runs" query={needle} runs={shown} sectionOf={isOwn && ((run) => isOwn(run) ? "This window" : "Other hosts on this computer")}>
           {(row) => <RunLine {...row} menu current={row.run.id === current} onOpen={() => choose(row.run)} />}
         </RunList>}
     </div>

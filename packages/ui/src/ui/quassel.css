@@ -119,14 +119,7 @@
 }
 
 [data-quassel-transcript] {
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-    scrollbar-gutter: stable;
-
-    &::-webkit-scrollbar { display: block; width: var(--spacing-scrollbar); }
-    &::-webkit-scrollbar-track { background: transparent; }
-    &::-webkit-scrollbar-thumb { border-radius: var(--spacing-scrollbar); background: var(--border-strong); }
-    &::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+    @apply slim-scrollbar;
 }
 
 /* Arguments and result of a tool call read as code blocks, like code in an answer (the marker comes from chat/QuasselHost.tsx). */

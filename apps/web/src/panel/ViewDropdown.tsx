@@ -77,7 +77,7 @@ function RunsDropdown({ dropdown, send, onClose }: ViewDropdownProps) {
   </TitleDropdown>;
 }
 
-/** The runs of every local host in one list; run ids are only unique within a host. */
+/** The runs of every local host in one list, those of this window's own hosts first; run ids are only unique within a host. */
 function LocalRuns({ hosts, connections, current, inputRef, leading, send, onClose, onLogin }: {
   hosts: readonly LocalHostView[];
   connections: readonly ConnectionView[];
@@ -98,11 +98,12 @@ function LocalRuns({ hosts, connections, current, inputRef, leading, send, onClo
     if (name !== undefined) send({ action: "openRun", name, runId: run.id });
     else if (host.pid !== undefined) send({ action: "openLocalRun", pid: host.pid, runId: run.id });
   };
+  const own = new Set(rows.filter(({ host }) => host.connections.length > 0).map(({ key }) => key));
   const unreadable = hosts.filter(({ runError }) => runError !== undefined);
   const unconnected = profiles.filter(({ state }) => state.kind !== "connected");
   return <RunSwitcherContent
     current={rows.find(({ host, run }) => run.id === current?.runId && (host.key === current.connection || host.connections.includes(current.connection)))?.key}
-    incomplete={hosts.some(({ runs }) => runs === undefined)} inputRef={inputRef} leading={leading}
+    incomplete={hosts.some(({ runs }) => runs === undefined)} isOwn={own.size < rows.length ? ({ id }) => own.has(id) : undefined} inputRef={inputRef} leading={leading}
     notices={unreadable.length + unconnected.length > 0 && <div className="grid min-w-0 flex-none gap-1">
       {unreadable.map(({ key, origin, runError }) => <p className="px-2 py-1 wrap-anywhere text-muted-foreground" key={key}>{originLabel(origin)}: {runError}</p>)}
       {unconnected.map((profile) => <ServerState connection={profile} key={profile.name} named onLogin={onLogin} send={send} />)}

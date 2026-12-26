@@ -2916,7 +2916,9 @@ owner stay with their callers.
 
 Every chat history shows a thin, theme-colored native scrollbar when its content overflows,
 with a stable gutter and transparent track. This applies to main, actor, preparation, inspection,
-and global coordinator chats through the shared quassel transcript styling.
+and global coordinator chats through the shared quassel transcript styling. The list of the Runs menu
+has the same scrollbar through the shared `slim-scrollbar` utility, also in the extension's panel,
+where the page drops the scrollbar colors VS Code sets for its webviews.
 Every chat history reserves two normal text lines of free scroll space below the last contribution,
 at least the 40 pixels of the bottom fade zone. A visible input box
 additionally reserves its measured height. The spacing belongs to the content padding of the
@@ -3684,7 +3686,9 @@ beyond the selected server, plus New run and Refresh in its overflow menu.
 Its first action is "Run history" (`ragents.switchRun`, history icon).
 It opens the run history at the top right of the view, below the title bar's buttons. The first tab is
 "Local" with a laptop icon; it exists as soon as a local profile is configured or another local host is
-found. It merges the runs of all hosts on this computer, newest first. Each row names its origin before
+found. It merges the runs of all hosts on this computer: first "This window" with the hosts of the configured
+local profiles, which belong to the open folder, then "Other hosts on this computer", each newest first. Without
+other hosts' runs there are no headings. Each row names its origin before
 its age: the name of the configured entry or else the profile, then the VS Code folder, or "command line"
 for a host that no VS Code window started. The search covers title and origin. "All runs of <name>" opens
 the Runs page of the selected local profile or of the first one; without a local profile it is missing.
@@ -3693,7 +3697,7 @@ that such an entry reaches does not appear in Local, and a host behind several p
 The local page `panel.js` draws the dropdown, over a server's iframe as well; there it loads when the
 dropdown first opens. The Runs button of the server header opens the same history: with `runsMenu=host` in the
 frame's address, the panel draws no menu of its own and sends `openRuns` with the button's lower left
-corner as shares of the panel's size. The history then starts below that button (`PanelDropdown.anchor`).
+corner as shares of the panel's size. As a menu button it never carries `aria-current`. The history then starts below that button (`PanelDropdown.anchor`).
 Without the parameter, as from an older extension, the panel lists its own server's runs; an older server
 ignores the parameter and does the same. The `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
 "environments"), names the runs of all servers and is never forwarded to the iframe, and the frame drops

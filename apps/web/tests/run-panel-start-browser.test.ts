@@ -62,22 +62,22 @@ test("where the host draws the menu, the Runs button opens it on the Runs page, 
     await page.goto(`${url}?host-runs&pages`);
     const button = page.getByRole("button", { name: "Runs", exact: true });
     const opened = () => page.evaluate(() => window.runStartFixture.notifications.filter(({ type }) => type === "openRuns").length);
-    const check = async (current: string | null, count: number) => {
+    const check = async (count: number) => {
       assert.equal(await button.count(), 1, "one Runs button");
-      assert.equal(await button.getAttribute("aria-current"), current);
+      assert.equal(await button.getAttribute("aria-current"), null, "a menu button marks no page as open");
       await button.click();
       assert.equal(await opened(), count);
     };
     const existing = page.getByRole("list", { name: "Runs", exact: true }).getByRole("button", { name: /Existing run/ });
     await existing.waitFor();
-    await check("page", 1);
+    await check(1);
     await page.getByRole("button", { name: "Reports", exact: true }).click();
     await page.getByRole("heading", { name: "Reports", exact: true }).waitFor();
-    await check(null, 2);
+    await check(2);
     assert.equal(await page.getByRole("heading", { name: "Reports", exact: true }).count(), 1, "the page stays below the menu");
     await page.getByRole("button", { name: "Open existing run", exact: true }).click();
     await page.getByRole("heading", { name: "Reports", exact: true }).waitFor({ state: "detached" });
-    await check(null, 3);
+    await check(3);
   } finally { await browser.close(); }
 });
 

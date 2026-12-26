@@ -1393,8 +1393,9 @@ The view title bar holds only what reaches beyond the selected server: "Run hist
 and "New run" and "Refresh" behind "...". Home, Runs, plugin views, and Settings are in the header below it.
 
 "Run history" (history icon) opens the runs directly below the button. The first tab, "Local", lists the
-runs of all RAgents hosts on this computer, newest first: your local profiles, other VS Code windows and
-the command line. Beside each run stands where it comes from, for example "Dev, widget-shop" or "Dev,
+runs of all RAgents hosts on this computer. "This window" comes first with the runs of your local profiles
+in the open folder, then "Other hosts on this computer" with those of other VS Code windows and the command
+line, each newest first. Beside each run stands where it comes from, for example "Dev, widget-shop" or "Dev,
 command line". Every configured server has its own tab.
 Type part of a title, folder or origin to narrow the list. Each entry shows its status and last activity;
 a check mark shows the open run. Choosing a run on another tab also switches to its server.

@@ -10,8 +10,9 @@
         height: 100%;
     }
 
-    /* As offset parent of the popups, body keeps anchors in the scaled page. */
+    /* As offset parent of the popups, body keeps anchors in the scaled page; VS Code colors the scrollbars of its webviews on html, with a track in the editor color. */
     body {
+        scrollbar-color: auto;
         position: relative;
         overflow: hidden;
         scrollbar-width: none;

@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-26: The run history shows this window's runs first
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+The Local tab mixed the runs of all hosts by time, so the runs of the open folder were lost among those of
+other windows and the command line. They now stand first under their own heading. A switch for the grouping
+and further orders, such as running or unseen runs first, were left out: the state icons already show both.
+
+## 2026-12-26: The Runs button in VS Code marks no page and its list has the chat's scrollbar
+
+Chapter `spec/plugins.md`.
+
+The button was highlighted on the Runs page, as if it led there. In VS Code it only opens a menu, so it
+stays plain like every other menu button. In the browser it still opens the page and still marks it.
+
+VS Code sets scrollbar colors on `html` in its webviews, with a track in the editor color. That property
+switches off the `::-webkit-scrollbar` rules, so the menu showed a wide bar on a black strip. The page
+now drops the inherited colors, and the menu's list uses the thin bar without a track that the chats have.
+
 ## 2026-12-26: Pages are icons in VS Code and in narrow windows
 
 Chapters `spec/plugins.md`, `spec/interface.md` and `usage.md`.

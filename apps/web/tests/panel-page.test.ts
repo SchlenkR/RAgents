@@ -396,6 +396,9 @@ test("the list of all local runs names each run's host instead of its folder and
   assert.doesNotMatch(html, /data-cell="folder"/);
   assert.match(html, /notes: Sign-in required.*All runs of Dev/s);
   assert.doesNotMatch(list({}), /data-all-runs/);
+  const split = list({ isOwn: ({ id }: { id: string }) => id === "a" });
+  assert.match(split, />This window<\/h3>.*>Dev<.*>Other hosts on this computer<\/h3>.*>acme</s, "this window comes first, even with older runs");
+  assert.doesNotMatch(html, /<h3/);
   assert.match(list({ runs: [] }), /No runs\./);
   assert.doesNotMatch(list({ runs: [], incomplete: true }), /No runs\./);
   assert.ok(matchesRun(runs[1]!, "command line"));

@@ -182,8 +182,8 @@ test("the Local run history stays readable and actionable at every width and the
   const initial={dropdown:{kind:"runs",state,current:{connection:"Dev",runId:"same"}}};
   await build({stdin:{contents:`import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ViewDropdown}from'${root}apps/web/src/panel/ViewDropdown.tsx';import'${root}apps/web/src/ui/tailwind.css';
 function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropdown);window.fixture.setDropdown=setDropdown;return dropdown&&<ViewDropdown dropdown={dropdown} send={action=>window.fixture.sent.push(action)} onClose={()=>{}}/>};createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:`${root}apps/web`,loader:"tsx"},jsx:"automatic",bundle:true,platform:"browser",format:"iife",outfile:`${directory}/app.js`,plugins:[tailwindPlugin([])],logLevel:"silent"});
-  await writeFile(`${directory}/index.html`,`<!doctype html><html data-host="vscode" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="app.css"><script>window.fixture={initial:${JSON.stringify(initial)},sent:[]}</script></head><body><div id="root"></div><script src="app.js"></script></body></html>`);
-  const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});
+  await writeFile(`${directory}/index.html`,`<!doctype html><html data-host="vscode" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>html{scrollbar-color:rgb(90,90,90) rgb(0,0,0)}::-webkit-scrollbar{width:10px;height:10px}</style><link rel="stylesheet" href="app.css"><script>window.fixture={initial:${JSON.stringify(initial)},sent:[]}</script></head><body><div id="root"></div><script src="app.js"></script></body></html>`);
+  const browser=await chromium.launch({headless:true,ignoreDefaultArgs:["--hide-scrollbars"],executablePath:process.env.BROWSER_EXECUTABLE_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});
   try{
     const page=await browser.newPage({viewport:{width:900,height:900}});await page.goto(`file://${directory}/index.html`);
     await page.getByRole('tab',{name:'Local',exact:true}).waitFor();
@@ -191,7 +191,7 @@ function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropd
     for(const theme of ['light','dark'])for(const width of [900,600,480,380,290]){
       await page.setViewportSize({width,height:700});await page.evaluate((value)=>{document.documentElement.dataset.theme=value},theme);await page.waitForTimeout(100);
       const layout=await page.evaluate(()=>{
-        const rows=[...document.querySelectorAll('ul[aria-label="Runs"] > li')].map((row)=>{
+        const rows=[...document.querySelectorAll('ul[aria-label="Runs"] > li:not([role=presentation])')].map((row)=>{
           const[title,origin,time]=['.type-body','[data-cell="origin"]','[data-cell="time"]'].map((selector)=>row.querySelector(selector)!.getBoundingClientRect());
           return{height:Math.round(row.getBoundingClientRect().height),overlaps:title!.right>origin!.left||origin!.right>time!.left,readable:origin!.left-title!.left>=row.getBoundingClientRect().width*0.3};
         });
@@ -205,9 +205,13 @@ function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropd
         assert.equal(await page.getByText(text,{exact:true}).evaluate((element)=>{const{top,bottom}=element.getBoundingClientRect();return top>=0&&bottom<=innerHeight}),true,`"${text}" stays in view at ${width} ${theme}`);
       await page.screenshot({path:`${shots}local-runs-${width}-${theme}.png`});
     }
+    assert.deepEqual(await page.locator('ul[aria-label="Runs"] h3').allTextContents(),['This window','Other hosts on this computer']);
+    const scrollbars=await page.evaluate(()=>({page:getComputedStyle(document.body).scrollbarColor,list:getComputedStyle(document.querySelector('ul[aria-label="Runs"]')!.parentElement!).scrollbarColor}));
+    assert.equal(scrollbars.page,'auto','the scrollbar colors VS Code sets on html do not reach the page');
+    assert.match(scrollbars.list,/rgba\(0, 0, 0, 0\)$/,'the list scrollbar has no track');
     assert.equal(await page.locator('ul[aria-label="Runs"] [aria-current=true]').count(),1,"equal run ids of two hosts mark only the open run");
     const search=page.getByLabel('Search runs');await search.fill('command line');
-    assert.equal(await page.locator('ul[aria-label="Runs"] > li').count(),1);
+    assert.equal(await page.locator('ul[aria-label="Runs"] > li:not([role=presentation])').count(),1);
     await page.getByRole('button',{name:'Acme run',exact:true}).click();
     assert.deepEqual(await sent(page),{action:'openLocalRun',pid:43,runId:'same'});
     await search.fill('Earlier run 7');await search.press('Enter');
@@ -244,7 +248,8 @@ function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropd
       await page.waitForTimeout(300);
       const box=(await page.locator('[data-slot="header-dropdown"]').boundingBox())!;
       context.diagnostic(`zoom ${zoom}: ${JSON.stringify(box)}`);
-      assert.ok(Math.abs(box.x-60*zoom)<=2,`left edge ${box.x} at zoom ${zoom}`);
+      const left=Math.min(60*zoom,1400-8*zoom-box.width);
+      assert.ok(Math.abs(box.x-left)<=2,`left edge ${box.x} at zoom ${zoom}`);
       assert.ok(box.y>=36*zoom-1&&box.y<=36*zoom+16,`top edge ${box.y} at zoom ${zoom}`);
       await page.screenshot({path:`${shots}local-runs-anchored-${zoom}.png`});
     }

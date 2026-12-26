@@ -394,7 +394,7 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
           <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching || hostRuns ? pages : [runsPage, ...pages]}>
-            {hostRuns ? <HostRunsButton active={viewingPage && currentPageId === "runs"} onOpen={hostRuns} />
+            {hostRuns ? <HostRunsButton onOpen={hostRuns} />
               : switching && <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />}
           </PageButtons>
           <PanelContributions registry={registry} userLocation={chatUserLocation(viewingPage ? undefined : runId, false, runLocation)} />

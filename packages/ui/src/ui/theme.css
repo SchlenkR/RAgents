@@ -295,6 +295,18 @@
     }
 }
 
+/* The one visible scrollbar for long lists and chats: theme-colored without a track. */
+@utility slim-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-gutter: stable;
+
+    &::-webkit-scrollbar { display: block; width: var(--spacing-scrollbar); }
+    &::-webkit-scrollbar-track { background: transparent; }
+    &::-webkit-scrollbar-thumb { border-radius: var(--spacing-scrollbar); background: var(--border-strong); }
+    &::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+}
+
 /* Semantic roles share the text scale; their names survive beside text color utilities. */
 @utility type-title {
     font-size: var(--text-xl);
