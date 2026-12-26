@@ -425,6 +425,12 @@ const check = async () => {
   assert.deepEqual(posted.at(-1), { type: "ragents.dropdown", dropdown: history }, "a page loaded later gets the open history");
   await toggle();
   assert.deepEqual(posted.at(-1), { type: "ragents.dropdown" }, "the same button closes it");
+  assert.equal(framedUrl().searchParams.get("runsMenu"), "host");
+  receive({ type: "openRuns", anchor: { x: 0.1, y: 0.05 } });
+  assert.deepEqual(posted.at(-1).dropdown.anchor, { x: 0.1, y: 0.05 }, "the Runs button of the server's interface opens the same history below itself");
+  assert.deepEqual(posted.at(-1).dropdown.state.connections.map((entry) => entry.name), ["first", "second"]);
+  receive({ type: "openRuns", anchor: { x: 0.1, y: 0.05 } });
+  assert.deepEqual(posted.at(-1), { type: "ragents.dropdown" });
   await toggle();
   posted.length = 0;
   receive({ type: "ragents.panel", action: "openRun", name: "first", runId: "run-b" });

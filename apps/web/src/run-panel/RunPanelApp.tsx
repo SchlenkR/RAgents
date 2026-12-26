@@ -27,7 +27,7 @@ import { SettingsModal } from "../SettingsModal";
 import { Alert, Button, HeaderLabel, RunStateIcon, StartupNotice, StopButton, type StartupNoticeState } from "../ui";
 import type { RunPanelLocation } from "./run-panel-location";
 import type { RunPanelWorkstation } from "@ragents/ui/run-panel/host-contract.ts";
-import { RunSwitcher } from "./RunSwitcher";
+import { HostRunsButton, RunSwitcher } from "./RunSwitcher";
 import { RunPanelActions } from "./RunPanelActions";
 import { SERVER_SHARING } from "./RunShareButton";
 import { useRunPanelHost } from "./host";
@@ -393,7 +393,8 @@ function RunPanelPage({ connection, initialPageId, initialRunId, registry }: { c
         </Button>
         <div className={`${headerGroupClass} empty:hidden group-data-wrap/run-header:flex-1`}>
           <PageButtons active={viewingPage ? currentPageId : undefined} onOpen={openPage} pages={switching ? pages : [runsPage, ...pages]}>
-            {switching && <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />}
+            {switching && (host.openRuns ? <HostRunsButton onOpen={host.openRuns} />
+              : <RunSwitcher key={runId} current={runId} runs={runs} onOpen={openPageRun} onAll={() => openPage("runs")} />)}
           </PageButtons>
           <PanelContributions registry={registry} userLocation={chatUserLocation(viewingPage ? undefined : runId, false, runLocation)} />
         </div>

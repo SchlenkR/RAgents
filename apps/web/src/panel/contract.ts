@@ -2,7 +2,7 @@ import type { RunShareAccess, RunSharing } from "@ragents/engine/src/domain/mode
 import type { HostStartProgress } from "@ragents/engine/src/runtime/host-progress";
 import type { RunListDetail, WorkstationSecret } from "@ragents/engine/src/plugin-types";
 import type { RunShareTarget, RunSharingResult } from "@ragents/host/api/contracts";
-import type { RunPanelLooks, RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
+import type { RunPanelAnchor, RunPanelLooks, RunPanelTheme } from "@ragents/ui/run-panel/host-contract.ts";
 
 /** A server of the extension: a RAgents server by address or a local profile that the extension starts itself. */
 export type ConnectionKind = "server" | "profile";
@@ -173,11 +173,13 @@ export interface PanelStateMessage {
   readonly state: PanelState;
 }
 
-/** What a button in the view's title bar opens over the view; without it the dropdown closes. */
+/** What a button in the view's title bar or the Runs button of the server's interface opens over the view; without it the dropdown closes. */
 export interface PanelDropdown {
   readonly kind: "runs" | "environments";
   readonly state: PanelState;
   readonly current?: { readonly connection: string; readonly runId?: string };
+  /** The Runs button in the iframe that opened it; without it the dropdown belongs to the title bar. */
+  readonly anchor?: RunPanelAnchor;
 }
 
 export interface PanelDropdownMessage {

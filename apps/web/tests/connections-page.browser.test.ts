@@ -181,7 +181,7 @@ test("the Local run history stays readable and actionable at every width and the
   ]};
   const initial={dropdown:{kind:"runs",state,current:{connection:"Dev",runId:"same"}}};
   await build({stdin:{contents:`import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ViewDropdown}from'${root}apps/web/src/panel/ViewDropdown.tsx';import'${root}apps/web/src/ui/tailwind.css';
-function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropdown);window.fixture.setDropdown=setDropdown;return <ViewDropdown dropdown={dropdown} send={action=>window.fixture.sent.push(action)} onClose={()=>{}}/>};createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:`${root}apps/web`,loader:"tsx"},jsx:"automatic",bundle:true,platform:"browser",format:"iife",outfile:`${directory}/app.js`,plugins:[tailwindPlugin([])],logLevel:"silent"});
+function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropdown);window.fixture.setDropdown=setDropdown;return dropdown&&<ViewDropdown dropdown={dropdown} send={action=>window.fixture.sent.push(action)} onClose={()=>{}}/>};createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:`${root}apps/web`,loader:"tsx"},jsx:"automatic",bundle:true,platform:"browser",format:"iife",outfile:`${directory}/app.js`,plugins:[tailwindPlugin([])],logLevel:"silent"});
   await writeFile(`${directory}/index.html`,`<!doctype html><html data-host="vscode" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="app.css"><script>window.fixture={initial:${JSON.stringify(initial)},sent:[]}</script></head><body><div id="root"></div><script src="app.js"></script></body></html>`);
   const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});
   try{
@@ -220,6 +220,34 @@ function App(){const[dropdown,setDropdown]=useState(window.fixture.initial.dropd
     await page.getByRole('tab',{name:'acme-server',exact:true}).click();
     await page.getByRole('button',{name:'Remote run',exact:true}).waitFor();
     assert.equal(await page.locator('[data-cell="origin"]').count(),0);
+
+    // Opened by the Runs button inside the server's iframe, the list starts below that button at every zoom.
+    await page.setViewportSize({width:1400,height:700});
+    const button=`<body style="margin:0"><button style="position:absolute;left:60px;top:8px;width:80px;height:28px">Runs</button></body>`;
+    await page.evaluate(async(content)=>{
+      const frame=Object.assign(document.createElement('iframe'),{id:'frame',srcdoc:content});
+      Object.assign(frame.style,{display:'block',width:'100%',height:'100%',border:'0'});
+      document.documentElement.style.height='100%';Object.assign(document.body.style,{margin:'0',height:'100%'});
+      document.body.prepend(frame);await new Promise((resolve)=>frame.addEventListener('load',resolve,{once:true}));
+    },button);
+    for(const zoom of [1,1.25,0.8]){
+      const anchor=await page.evaluate(async(value)=>{
+        document.body.style.zoom=String(value);await new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const view=(document.getElementById('frame') as HTMLIFrameElement).contentWindow!;
+        const{left,bottom}=view.document.querySelector('button')!.getBoundingClientRect();
+        return{x:left/view.innerWidth,y:bottom/view.innerHeight};
+      },zoom);
+      const show=(dropdown:unknown)=>page.evaluate((value)=>(window as unknown as {fixture:{setDropdown(value:unknown):void}}).fixture.setDropdown(value),dropdown);
+      await show(undefined);
+      await page.locator('[data-slot="header-dropdown"]').waitFor({state:'detached'});
+      await show({...initial.dropdown,anchor});
+      await page.waitForTimeout(300);
+      const box=(await page.locator('[data-slot="header-dropdown"]').boundingBox())!;
+      context.diagnostic(`zoom ${zoom}: ${JSON.stringify(box)}`);
+      assert.ok(Math.abs(box.x-60*zoom)<=2,`left edge ${box.x} at zoom ${zoom}`);
+      assert.ok(box.y>=36*zoom-1&&box.y<=36*zoom+16,`top edge ${box.y} at zoom ${zoom}`);
+      await page.screenshot({path:`${shots}local-runs-anchored-${zoom}.png`});
+    }
     context.diagnostic(`Screenshots: ${shots}`);
   }finally{await browser.close();await rm(directory,{recursive:true,force:true})}
 });

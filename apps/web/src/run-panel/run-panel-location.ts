@@ -8,6 +8,8 @@ interface RunPanelLocationCommon {
   scheme: RunPanelScheme | undefined;
   looks: RunPanelLooks;
   access: string | undefined;
+  /** The host draws the menu of the Runs button. */
+  hostRunsMenu: boolean;
 }
 
 export type RunPanelLocation =
@@ -34,6 +36,8 @@ export function parseRunPanelLocation(search: string): RunPanelLocation {
   if (themeValue !== undefined && !isRunPanelTheme(themeValue)) throw new Error(`Unknown theme ${JSON.stringify(themeValue)}. Allowed are light and dark.`);
   const schemeValue = text(query.get("scheme"));
   if (schemeValue !== undefined && !isRunPanelScheme(schemeValue)) throw new Error(`Unknown scheme ${JSON.stringify(schemeValue)}. Allowed are auto, light, and dark.`);
+  const runsMenu = text(query.get("runsMenu"));
+  if (runsMenu !== undefined && runsMenu !== "host") throw new Error(`Unknown runsMenu ${JSON.stringify(runsMenu)}. Allowed is host.`);
   const common: RunPanelLocationCommon = {
     host: hostKind(text(query.get("host")) ?? "browser"),
     connection: text(query.get("connection")),
@@ -49,6 +53,7 @@ export function parseRunPanelLocation(search: string): RunPanelLocation {
       timestampIndent: text(query.get("timestampIndent")),
     },
     access: text(query.get(ACCESS_TOKEN_QUERY)),
+    hostRunsMenu: runsMenu === "host",
   };
   const runId = text(query.get("run"));
   if (layout === "panel") return { layout, runId, pageId: text(query.get(PAGE_QUERY)), ...common };

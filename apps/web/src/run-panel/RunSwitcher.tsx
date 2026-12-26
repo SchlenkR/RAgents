@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { ListIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import type { RunPanelAnchor } from "@ragents/ui/run-panel/host-contract.ts";
 import type { ConnectionRun } from "../panel/contract";
 import { matchesRun, RunLine, RunList } from "../panel/RunLine";
 import { newestRuns } from "../run-overview";
@@ -17,14 +18,21 @@ interface RunSwitcherProps {
   onAll?: () => void;
 }
 
+const runsButton = <><ListIcon /><HeaderLabel collapse="pages">Runs</HeaderLabel></>;
+
+/** The Runs button where the host draws the menu. */
+export function HostRunsButton({ onOpen }: { onOpen: (anchor: RunPanelAnchor) => void }) {
+  return <Button aria-haspopup="dialog" aria-label="Runs" onClick={({ currentTarget }) => {
+    const { left, bottom } = currentTarget.getBoundingClientRect();
+    onOpen({ x: left / window.innerWidth, y: bottom / window.innerHeight });
+  }} variant="ghost">{runsButton}</Button>;
+}
+
 export function RunSwitcher({ current, runs, onOpen, onAll }: RunSwitcherProps) {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   return <HeaderDropdown initialFocus={input} label="Runs" open={open} onOpenChange={setOpen} variant="search"
-    trigger={<Button aria-label="Runs" variant="ghost">
-      <ListIcon />
-      <HeaderLabel collapse="pages">Runs</HeaderLabel>
-    </Button>}>
+    trigger={<Button aria-label="Runs" variant="ghost">{runsButton}</Button>}>
     <RunSwitcherContent current={current} inputRef={input} runs={runs} onClose={() => setOpen(false)} onOpen={onOpen} onAll={onAll} />
   </HeaderDropdown>;
 }

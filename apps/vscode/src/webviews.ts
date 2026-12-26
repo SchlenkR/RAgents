@@ -96,7 +96,7 @@ export class PanelView implements vscode.WebviewViewProvider {
     this.#frameKey = key;
     view.webview.html = frameHtml({
       serverUrl: frame.serverUrl,
-      query: { run: selection.runId, host: "vscode", connection: frame.name, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken },
+      query: { run: selection.runId, host: "vscode", connection: frame.name, theme: frame.theme, scheme: frame.scheme, ...frame.looks, access: frame.accessToken, runsMenu: "host" },
       nonce: nonce(),
       title: PANEL_TITLE,
       zoom: zoom.zoom,

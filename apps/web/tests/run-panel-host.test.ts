@@ -62,6 +62,17 @@ test("the vscode host relays messages to the parent and only accepts valid comma
   ]);
 });
 
+test("the Runs button reaches the host's history only where the host draws it, with a position inside the panel", () => {
+  const { browser, posted } = fakeWindow();
+  assert.equal(createVsCodeHost(browser).openRuns, undefined);
+  assert.equal(createBrowserHost(browser).openRuns, undefined);
+  createVsCodeHost(browser, true).openRuns!({ x: 0.1, y: 0.2 });
+  assert.deepEqual(posted.map((entry) => entry.message), [{ type: "openRuns", anchor: { x: 0.1, y: 0.2 } }]);
+  assert.equal(isRunPanelHostMessage({ type: "openRuns", anchor: { x: 0, y: 1 } }), true);
+  for (const anchor of [undefined, null, {}, { x: 0 }, { x: -1, y: 0 }, { x: 0, y: 2 }, { x: Number.NaN, y: 0 }, { x: "0", y: 0 }])
+    assert.equal(isRunPanelHostMessage({ type: "openRuns", anchor }), false, JSON.stringify(anchor));
+});
+
 test("server page commands accept Start and Runs with a notice, and a start request carries only its template", () => {
   assert.equal(isHostRunPanelMessage({ type: "showPage", page: "start" }), true);
   assert.equal(isHostRunPanelMessage({ type: "showPage", page: "runs", notice: "The run was removed." }), true);

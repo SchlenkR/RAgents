@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-26: The Runs button in VS Code opens the history of all servers
+
+Chapters `spec/plugins.md` and `usage.md`.
+
+An open run had two run lists: the title bar's history with every host of the computer, and the Runs
+button below it with only the host's own runs. Both buttons now open the history that the extension
+draws. Passing the other hosts' runs into the server's interface was rejected again: a remote server's
+page would learn the titles of local runs. The panel only reports the click and where the button is.
+The extension announces in the frame's address that it draws the menu, so every mix of older and newer
+versions keeps a working button and `EXTENSION_API_VERSION` stays at 4. The title bar button stays,
+because it also works while no server is connected.
+
 ## 2026-12-26: The chat shows small scenes while an agent works
 
 Chapter `spec/plugins.md` (Web as plugin host: `bubbleOptions`). quassel 0.20.0 replaces the text

@@ -3606,7 +3606,7 @@ navigation values are a hard error.
 The run panel talks to its host through `apps/web/src/run-panel/host.ts`. The host `browser`
 (default) opens links itself, navigates apps locally, and offers only the server for new runs; the host `vscode` (`?host=vscode`, only
 embedded) sends `ready`, `runChanged`, `showStart`, `openInCenter`, `login`, `logout`,
-`openExternal`, `openPage`, `appearanceChanged`, and `openService` (a service of a run, section Workspace, sandbox tools,
+`openExternal`, `openPage`, `openRuns`, `appearanceChanged`, and `openService` (a service of a run, section Workspace, sandbox tools,
 and processes) through `postMessage` to the surrounding window and receives from there `selectRun`, `newRun`
 (with preset start options and optionally the ID of a template, which then starts right away or
 opens its guide), `theme`, and `appearance`; the
@@ -3688,7 +3688,11 @@ the Runs page of the selected local profile or of the first one; without a local
 Every configured server has its own tab with a server icon, also one with a loopback address. A host
 that such an entry reaches does not appear in Local, and a host behind several profiles appears once.
 The local page `panel.js` draws the dropdown, over a server's iframe as well; there it loads when the
-dropdown first opens. Its `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
+dropdown first opens. The Runs button of an open run opens the same history: with `runsMenu=host` in the
+frame's address, the panel draws no menu of its own and sends `openRuns` with the button's lower left
+corner as shares of the panel's size. The history then starts below that button (`PanelDropdown.anchor`).
+Without the parameter, as from an older extension, the panel lists its own server's runs; an older server
+ignores the parameter and does the same. The `ragents.dropdown` message carries `PanelDropdown` (`kind` "runs" or
 "environments"), names the runs of all servers and is never forwarded to the iframe, and the frame drops
 `ragents.panel` actions that come from the iframe.
 
@@ -3833,8 +3837,9 @@ stays full width. The Runs search field and run rows share the same bounded colu
 scroller (`main[data-page]`) is the containing block, so visually hidden labels cannot extend the
 document and moving focus scrolls only the page.
 
-**Runs** is the first header entry even when a plugin page is home. In an open run it anchors
-a popover with a focused search field, a scrollable list and "All runs" (`page=runs`).
+**Runs** is the first header entry even when a plugin page is home. In VS Code the button of an open
+run opens the extension's run history below itself, see "Run history" in the section on the VS Code
+extension. In the browser it anchors a popover with a focused search field, a scrollable list and "All runs" (`page=runs`).
 `RunSwitcher` filters the current connection's runs with `matchesRun` and displays `RunLine`
 rows with the latest activity first. A check marks the current run. Arrow keys move focus.
 Enter opens a choice through the same navigation as the full list. Escape dismisses the popover.

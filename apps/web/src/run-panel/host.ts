@@ -1,8 +1,8 @@
 import type { RunAppNavigation } from "../run-apps";
 import { createContext, createElement, useContext, type PropsWithChildren } from "react";
 import { OfferedMachinesProvider, type OfferedMachines } from "../offered-machines";
-import type { RunPanelHostKind } from "./run-panel-location";
-import { isHostRunPanelMessage, type RunPanelHostMessage, type RunPanelTheme, type HostRunPanelMessage, type RunService } from "@ragents/ui/run-panel/host-contract.ts";
+import type { RunPanelHostKind, RunPanelLocation } from "./run-panel-location";
+import { isHostRunPanelMessage, type RunPanelHostMessage, type RunPanelAnchor, type RunPanelTheme, type HostRunPanelMessage, type RunService } from "@ragents/ui/run-panel/host-contract.ts";
 
 export interface RunPanelHost extends RunAppNavigation {
   readonly kind: RunPanelHostKind;
@@ -16,6 +16,8 @@ export interface RunPanelHost extends RunAppNavigation {
   openPage(url: string, title: string): void;
   /** Opens a service of a run in the browser; VS Code reaches it directly on its own machine, otherwise through the server. */
   openService(service: RunService): void;
+  /** Opens the run history of the host, which covers more servers than this one; missing where the panel lists its own server's runs. */
+  openRuns?(anchor: RunPanelAnchor): void;
   onCommand(listener: (message: HostRunPanelMessage) => void): () => void;
   /** Tells the host that the panel is ready, has switched its run, or wants to go back to the Start page. */
   notify(message: Extract<RunPanelHostMessage, { type: "ready" | "runChanged" | "pageChanged" | "showStart" | "newRun" | "appearanceChanged" }>): void;
@@ -41,7 +43,7 @@ export function createBrowserHost(browser: Window): RunPanelHost {
 }
 
 /** The panel in the iframe of a VS Code webview: messages go through the surrounding webview to the extension. */
-export function createVsCodeHost(browser: Window): RunPanelHost {
+export function createVsCodeHost(browser: Window, hostRunsMenu = false): RunPanelHost {
   const parent = browser.parent;
   if (parent === browser) throw new Error("The panel runs with host=vscode but is not embedded in a webview.");
   const commandListeners = new Set<(message: HostRunPanelMessage) => void>();
@@ -60,6 +62,7 @@ export function createVsCodeHost(browser: Window): RunPanelHost {
     openExternal: (url) => post({ type: "openExternal", url }),
     openPage: (url, title) => post({ type: "openPage", url, title }),
     openService: (service) => post({ type: "openService", ...service }),
+    ...(hostRunsMenu ? { openRuns: (anchor: RunPanelAnchor) => post({ type: "openRuns", anchor }) } : {}),
     onCommand: (listener) => {
       commandListeners.add(listener);
       return () => { commandListeners.delete(listener); };
@@ -68,8 +71,8 @@ export function createVsCodeHost(browser: Window): RunPanelHost {
   };
 }
 
-export const createRunPanelHost = (kind: RunPanelHostKind, browser: Window): RunPanelHost =>
-  kind === "vscode" ? createVsCodeHost(browser) : createBrowserHost(browser);
+export const createRunPanelHost = ({ host, hostRunsMenu }: Pick<RunPanelLocation, "host" | "hostRunsMenu">, browser: Window): RunPanelHost =>
+  host === "vscode" ? createVsCodeHost(browser, hostRunsMenu) : createBrowserHost(browser);
 
 const RunPanelHostContext = createContext<RunPanelHost | undefined>(undefined);
 

@@ -5,11 +5,11 @@ import { pageIn, parseRunPanelLocation, withPage } from "../src/run-panel/run-pa
 const noLooks = { palette: undefined, codeStyle: undefined, corners: undefined, density: undefined, timestampAlign: undefined, timestampGap: undefined, timestampIndent: undefined };
 
 test("the run panel reads run, host, connection, theme and token from its address and defaults to the browser run panel", () => {
-  assert.deepEqual(parseRunPanelLocation(""), { layout: "panel", runId: undefined, pageId: undefined, host: "browser", connection: undefined, theme: undefined, scheme: undefined, looks: noLooks, access: undefined });
+  assert.deepEqual(parseRunPanelLocation(""), { layout: "panel", runId: undefined, pageId: undefined, host: "browser", connection: undefined, theme: undefined, scheme: undefined, looks: noLooks, access: undefined, hostRunsMenu: false });
   assert.deepEqual(parseRunPanelLocation("?run=run-a&host=vscode&connection=workshop&theme=dark&access=tok"),
-    { layout: "panel", runId: "run-a", pageId: undefined, host: "vscode", connection: "workshop", theme: "dark", scheme: undefined, looks: noLooks, access: "tok" });
+    { layout: "panel", runId: "run-a", pageId: undefined, host: "vscode", connection: "workshop", theme: "dark", scheme: undefined, looks: noLooks, access: "tok", hostRunsMenu: false });
   assert.deepEqual(parseRunPanelLocation("?layout=app&run=run-a&element=board--main"),
-    { layout: "app", runId: "run-a", elementId: "board--main", host: "browser", connection: undefined, theme: undefined, scheme: undefined, looks: noLooks, access: undefined });
+    { layout: "app", runId: "run-a", elementId: "board--main", host: "browser", connection: undefined, theme: undefined, scheme: undefined, looks: noLooks, access: undefined, hostRunsMenu: false });
 });
 
 test("the run panel reads the scheme setting and the looks a host keeps in settings", () => {
@@ -17,6 +17,12 @@ test("the run panel reads the scheme setting and the looks a host keeps in setti
   assert.equal(location.scheme, "auto");
   assert.equal(location.theme, "light");
   assert.deepEqual(location.looks, { palette: "midnight", codeStyle: "outlined", corners: "tight", density: "spacious", timestampAlign: "left", timestampGap: "0", timestampIndent: "8" });
+});
+
+test("only a host that names it draws the menu of the Runs button", () => {
+  assert.equal(parseRunPanelLocation("?host=vscode").hostRunsMenu, false, "an older extension keeps the panel's own menu");
+  assert.equal(parseRunPanelLocation("?host=vscode&runsMenu=host").hostRunsMenu, true);
+  assert.throws(() => parseRunPanelLocation("?runsMenu=panel"), /Allowed is host/);
 });
 
 test("unknown layouts, hosts and themes and an app page without element are hard errors", () => {

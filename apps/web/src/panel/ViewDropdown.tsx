@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { CheckIcon, FolderIcon, LaptopIcon, ServerIcon, SettingsIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import type { RunPanelAnchor } from "@ragents/ui/run-panel/host-contract.ts";
 import { RunSwitcherContent } from "../run-panel/RunSwitcher";
 import { Button, ConnectionStateIcon, HeaderDropdown, OverflowTabs, OverflowTabsList } from "../ui";
 import { dropdownItemStyle, dropdownSeparatorStyle } from "@ragents/ui/ui/dropdown-panel.ts";
@@ -24,14 +25,21 @@ export function ViewDropdown(props: ViewDropdownProps) {
 // The buttons lie outside the page, at the right end of the view's title bar; the dropdown opens right below them.
 const belowTitleButtons = () => ({ contextElement: document.body, getBoundingClientRect: () => new DOMRect(window.innerWidth - 8, 0, 0, 0) });
 
-function TitleDropdown({ label, variant, initialFocus, onClose, children }: {
+const belowFrameButton = ({ x, y }: RunPanelAnchor) => () => ({ contextElement: document.body, getBoundingClientRect: () => {
+  const { left, top, width, height } = document.getElementById("frame")!.getBoundingClientRect();
+  return new DOMRect(left + x * width, top + y * height, 0, 0);
+} });
+
+function TitleDropdown({ label, variant, initialFocus, button, onClose, children }: {
   label: string;
   variant: "search" | "menu";
   initialFocus: RefObject<HTMLElement | null>;
+  /** The button in the server's interface below which it opens instead. */
+  button?: RunPanelAnchor;
   onClose: () => void;
   children: ReactNode;
 }) {
-  return <HeaderDropdown align="end" anchor={belowTitleButtons} initialFocus={initialFocus} label={label}
+  return <HeaderDropdown align={button ? "start" : "end"} anchor={button ? belowFrameButton(button) : belowTitleButtons} initialFocus={initialFocus} label={label}
     onOpenChange={(open) => { if (!open) onClose(); }} open variant={variant}>{children}</HeaderDropdown>;
 }
 
@@ -58,7 +66,7 @@ function RunsDropdown({ dropdown, send, onClose }: ViewDropdownProps) {
       })),
     ]} listClassName="h-9" />
   </OverflowTabs>;
-  return <TitleDropdown initialFocus={input} label="Runs" onClose={onClose} variant="search">
+  return <TitleDropdown button={dropdown.anchor} initialFocus={input} label="Runs" onClose={onClose} variant="search">
     {connection ? <RunSwitcherContent current={current?.connection === connection.name ? current.runId : undefined} inputRef={input} leading={tabs}
       onAll={() => send({ action: "showRuns", name: connection.name })} onClose={onClose}
       onOpen={(runId) => send({ action: "openRun", name: connection.name, runId })} runs={connection.runs}

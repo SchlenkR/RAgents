@@ -118,7 +118,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   let sharing: PanelSharing | undefined;
   let revoking: PanelSharing | undefined;
   let startNotice: string | undefined;
-  let dropdown: PanelDropdown["kind"] | undefined;
+  let dropdown: Pick<PanelDropdown, "kind" | "anchor"> | undefined;
   const pendingNewRun = new Map<string, Extract<HostRunPanelMessage, { type: "newRun" }>>();
   /** The start options of the new run a frame is opening; the selection keeps them until the frame starts it, also across a reload. */
   const startingOptions = new Map<string, Record<string, unknown>>();
@@ -358,7 +358,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
   };
 
   const renderDropdown = () => {
-    if (dropdown) panel.dropdown({ kind: dropdown, state: statePage(snapshots()), ...(selection ? { current: { connection: selection.connection, ...(selection.runId === undefined ? {} : { runId: selection.runId }) } } : {}) });
+    if (dropdown) panel.dropdown({ ...dropdown, state: statePage(snapshots()), ...(selection ? { current: { connection: selection.connection, ...(selection.runId === undefined ? {} : { runId: selection.runId }) } } : {}) });
   };
 
   const showHosts = (hosts: readonly DiscoveredHost[]) => {
@@ -393,10 +393,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
     panel.dropdown(undefined);
   };
 
-  /** Opens below the title bar's buttons and closes with the same button. */
-  const toggleDropdown = (kind: PanelDropdown["kind"]) => {
-    if (dropdown === kind) { closeDropdown(); return; }
-    dropdown = kind;
+  /** Opens below the title bar's buttons or the given button of the server's interface and closes with the next click on either. */
+  const toggleDropdown = (kind: PanelDropdown["kind"], anchor?: PanelDropdown["anchor"]) => {
+    if (dropdown?.kind === kind) { closeDropdown(); return; }
+    dropdown = { kind, ...(anchor === undefined ? {} : { anchor }) };
     if (kind === "runs") startDiscovery();
     else stopDiscovery();
     panel.reveal({ focus: true });
@@ -1130,6 +1130,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<RAgent
         sharing = undefined;
         revoking = undefined;
         syncContext();
+        return;
+      case "openRuns":
+        if (selection?.connection === connection) toggleDropdown("runs", incoming.anchor);
         return;
       case "newRun":
         if (session) void newRun(connection, incoming.entryId).catch(reportNewRunFailure);

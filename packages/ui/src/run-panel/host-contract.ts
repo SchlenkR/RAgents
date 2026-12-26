@@ -28,6 +28,8 @@ export interface RunPanelPageQuery extends RunPanelLooks {
   theme?: RunPanelTheme;
   scheme?: RunPanelScheme;
   access?: string;
+  /** The host draws the menu of the Runs button itself and accepts openRuns; without it the panel lists its server's runs. */
+  runsMenu?: "host";
 }
 
 export const runPanelPageUrl = (serverUrl: string, query: RunPanelPageQuery): string => {
@@ -35,6 +37,12 @@ export const runPanelPageUrl = (serverUrl: string, query: RunPanelPageQuery): st
   for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, value);
   return url.toString();
 };
+
+/** The lower left corner of a control, as shares of the panel's width and height, so the host's zoom does not matter. */
+export interface RunPanelAnchor {
+  x: number;
+  y: number;
+}
 
 /** A service of a run that the panel asks its host to open. */
 export interface RunService {
@@ -69,6 +77,8 @@ export type RunPanelHostMessage =
   | { type: "ragents.typography.request" }
   | { type: "runChanged"; runId: string | null }
   | { type: "pageChanged"; page: "start" | "runs" }
+  /** Opens the host's run history below the Runs button. */
+  | { type: "openRuns"; anchor: RunPanelAnchor }
   | { type: "newRun"; entryId?: string }
   /** With notice, Start shows it, such as for a run that is no longer shared with the user. */
   | { type: "showStart"; notice?: string }
@@ -131,6 +141,7 @@ export type HostRunPanelMessage =
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isPort = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535;
+const isShare = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
 const isStartOptions = (value: unknown): boolean => value === undefined || (isObject(value) && !Array.isArray(value));
 
 const isWorkstation = (value: unknown): value is RunPanelWorkstation =>
@@ -157,6 +168,8 @@ export const isRunPanelHostMessage = (value: unknown): value is RunPanelHostMess
       return value.runId === null || isText(value.runId);
     case "pageChanged":
       return value.page === "start" || value.page === "runs";
+    case "openRuns":
+      return isObject(value.anchor) && isShare(value.anchor.x) && isShare(value.anchor.y);
     case "newRun":
       return value.entryId === undefined || isText(value.entryId);
     case "openInCenter":

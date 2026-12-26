@@ -28,7 +28,7 @@ try {
   const location = parseRunPanelLocation(window.location.search);
   document.documentElement.dataset.host = location.host;
   if (location.access !== undefined) installAccessToken(location.access);
-  const host = createRunPanelHost(location.host, window);
+  const host = createRunPanelHost(location, window);
   if (location.host === "vscode") {
     const disposeTypography = bindHostTypography(window);
     import.meta.hot?.dispose(disposeTypography);
