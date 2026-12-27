@@ -4081,6 +4081,36 @@
   .qsl\:ml-auto {
     margin-left: auto;
   }
+  .qsl\:thin-scrollbar {
+    --qsl-scrollbar-thumb: var(--qsl-muted-foreground);
+    @supports (color: color-mix(in lab, red, red)) {
+      --qsl-scrollbar-thumb: color-mix(in srgb, var(--qsl-muted-foreground) 35%, transparent);
+    }
+    --qsl-scrollbar-thumb-hover: var(--qsl-muted-foreground);
+    @supports (color: color-mix(in lab, red, red)) {
+      --qsl-scrollbar-thumb-hover: color-mix(in srgb, var(--qsl-muted-foreground) 60%, transparent);
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--qsl-scrollbar-thumb) transparent;
+    }
+    &::-webkit-scrollbar {
+      display: block;
+      width: 10px;
+      height: 10px;
+    }
+    &::-webkit-scrollbar-track, &::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--qsl-scrollbar-thumb) padding-box;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+      background-color: var(--qsl-scrollbar-thumb-hover);
+    }
+  }
   .qsl\:pill-slot {
     display: flex;
     flex: none;
@@ -4400,9 +4430,6 @@
   }
   .qsl\:resize-none {
     resize: none;
-  }
-  .qsl\:\[scrollbar-width\:thin\] {
-    scrollbar-width: thin;
   }
   .qsl\:grid-cols-\[var\(--qsl-avatar-size\,32px\)_minmax\(0\,1fr\)\] {
     grid-template-columns: var(--qsl-avatar-size,32px) minmax(0,1fr);
@@ -5824,18 +5851,6 @@
   .qsl\:\[\&_svg\:not\(\[class\*\=\'size-\'\]\)\]\:size-4 svg:not([class*='size-']) {
     width: calc(var(--qsl-spacing) * 4);
     height: calc(var(--qsl-spacing) * 4);
-  }
-  .qsl\:\[\&\:\:-webkit-scrollbar\]\:block::-webkit-scrollbar {
-    display: block;
-  }
-  .qsl\:\[\&\:\:-webkit-scrollbar\]\:h-2::-webkit-scrollbar {
-    height: calc(var(--qsl-spacing) * 2);
-  }
-  .qsl\:\[\&\:\:-webkit-scrollbar-thumb\]\:rounded-full::-webkit-scrollbar-thumb {
-    border-radius: calc(infinity * 1px);
-  }
-  .qsl\:\[\&\:\:-webkit-scrollbar-thumb\]\:bg-border::-webkit-scrollbar-thumb {
-    background-color: var(--qsl-border);
   }
   :is(.qsl\:\*\:\[img\:first-child\]\:rounded-t-xl > *):is(img:first-child) {
     border-top-left-radius: var(--qsl-radius-xl, calc(var(--qsl-radius) * 1.4));
