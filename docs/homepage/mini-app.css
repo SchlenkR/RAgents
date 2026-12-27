@@ -4243,6 +4243,9 @@
   .qsl\:h-\[1lh\] {
     height: 1lh;
   }
+  .qsl\:h-\[18px\] {
+    height: 18px;
+  }
   .qsl\:h-\[24px\] {
     height: 24px;
   }
@@ -4297,6 +4300,9 @@
   }
   .qsl\:min-h-0 {
     min-height: 0px;
+  }
+  .qsl\:min-h-\[18px\] {
+    min-height: 18px;
   }
   .qsl\:min-h-\[24px\] {
     min-height: 24px;
@@ -5863,8 +5869,8 @@
   .qsl\:\[\&\>\[data-chat\=message-actions\]\]\:mt-0 > [data-chat=message-actions] {
     margin-top: 0px;
   }
-  .qsl\:\[\&\>canvas\]\:h-\[1em\] > canvas {
-    height: 1em;
+  .qsl\:\[\&\>canvas\]\:h-\[0\.75em\] > canvas {
+    height: 0.75em;
   }
   .qsl\:\[\&\>canvas\]\:w-\[2\.5em\] > canvas {
     width: 2.5em;
