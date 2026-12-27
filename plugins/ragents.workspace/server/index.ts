@@ -18,7 +18,7 @@ import {
 } from "@ragents/host/ragents/host-services.js";
 import { pluginAsset } from "@ragents/host/plugin-support/plugin-folder.js";
 import { ServerProcessSandbox } from "@ragents/host/plugin-support/process-sandbox.js";
-import { ragentsDataRoot, ripgrepAvailable, type WorkspaceGrantPolicy } from "@ragents/workspace-executor";
+import { protectedDataRoots, ripgrepAvailable, type WorkspaceGrantPolicy } from "@ragents/workspace-executor";
 import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js";
 import { boundToTools, handlebarsPrompt } from "@ragents/host/plugin-support/prompt.js";
 import { shellPlatformPrompt } from "./shell-platform.js";
@@ -99,7 +99,7 @@ const ragentsWorkspacePlugin: RAgentsPlugin = {
     const localGrantPolicy = async (runId: string, requireReadable = false): Promise<WorkspaceGrantPolicy> => ({
       homeDirectories: [homedir()],
       dataDirectory: path.dirname(host.storage.sessionsRoot),
-      protectedPaths: [ragentsDataRoot(), ...await otherRunFolders(runId, false, requireReadable)],
+      protectedPaths: [...protectedDataRoots(), ...await otherRunFolders(runId, false, requireReadable)],
     });
     const requestGrantPolicy = async (runId: string): Promise<WorkspaceGrantPolicy> => {
       const state = runState(runId);

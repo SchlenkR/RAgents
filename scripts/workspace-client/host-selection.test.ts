@@ -11,7 +11,7 @@ import { ServerClient } from "@ragents/rpc-client/server-client";
 import { hostNode, hostPackageFolder, releaseArchive, releaseHostFolder } from "../package/host-package.ts";
 import { archiveName, nodeRuntime } from "../release/build-standalone.mjs";
 import { hostFiles, machineTarget, serveReleases, writeRelease } from "../../apps/vscode/tests/release-fixture.ts";
-import { selectWorkspaceHost } from "./run-workspace-client.ts";
+import { selectWorkspaceHost, workstationHostStorage } from "./run-workspace-client.ts";
 
 const temporary = (t: TestContext): string => {
   const directory = mkdtempSync(path.join(tmpdir(), "ragents-cli-host-selection-"));
@@ -25,6 +25,12 @@ const host = (directory: string, version: string): string => {
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "@schlenkr/ragents", version }));
   return root;
 };
+
+test("host packages of a workstation with an own home lie in that home", () => {
+  const home = path.resolve("/srv/acme/ragents");
+  assert.ok(workstationHostStorage({ RAGENTS_HOME: home, LOCALAPPDATA: "C:\\local" }).startsWith(home + path.sep));
+  assert.ok(!workstationHostStorage({ LOCALAPPDATA: "C:\\local" }).startsWith(home));
+});
 
 const archive = Buffer.from("the exact host package archive");
 const archiveIntegrity = `sha512-${createHash("sha512").update(archive).digest("base64")}`;

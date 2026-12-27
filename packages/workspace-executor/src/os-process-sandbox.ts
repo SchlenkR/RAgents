@@ -7,6 +7,7 @@ import { SandboxManager, type SandboxRuntimeConfig } from "@anthropic-ai/sandbox
 import { wrapCommandWithSandboxMacOS } from "@anthropic-ai/sandbox-runtime/dist/sandbox/macos-sandbox-utils.js";
 import { cleanupBwrapMountPoints, wrapCommandWithSandboxLinux } from "@anthropic-ai/sandbox-runtime/dist/sandbox/linux-sandbox-utils.js";
 import { matchesDomainPatternWithPort } from "@anthropic-ai/sandbox-runtime/dist/sandbox/domain-pattern.js";
+import { canonicalPath } from "./canonical-path.js";
 import { containsWorkspacePath } from "./paths.js";
 import { safeProcessEnvironment, withoutProcessStartupHooks } from "./safe-environment.js";
 import { WorkspaceOperationError } from "./errors.js";
@@ -135,27 +136,6 @@ const serverTarget = (address: string | undefined): readonly string[] => {
 export const sandboxHomeRoots = (platform: NodeJS.Platform): readonly string[] =>
   platform === "darwin" ? ["/Users"] : ["/home", "/root"];
 
-/** The real path, even for a folder that does not exist yet: its nearest existing ancestor is resolved. */
-export const canonicalSandboxPath = (entry: string): string => {
-  try {
-    return realpathSync(entry);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
-    const info = (() => {
-      try { return lstatSync(entry); }
-      catch (cause) {
-        const code = (cause as NodeJS.ErrnoException).code;
-        if (code !== "ENOENT" && code !== "ENOTDIR") throw cause;
-        return undefined;
-      }
-    })();
-    if (info?.isSymbolicLink()) throw error;
-    const parent = path.dirname(entry);
-    return parent === entry ? entry : path.join(canonicalSandboxPath(parent), path.basename(entry));
-  }
-};
-
 const linkedWorktree = (root: string): readonly { readonly gitdir: string; readonly common: string }[] => {
   try {
     const file = path.join(root, ".git");
@@ -190,7 +170,7 @@ const withGitWorktrees = <T extends Pick<WorkspaceAccessRule, "writable" | "read
 
 /** An entry is often a symlink (fnm, Homebrew, /tmp on macOS); the sandbox checks the target. */
 const resolvedTarget = (entry: string): readonly string[] => {
-  const target = canonicalSandboxPath(entry);
+  const target = canonicalPath(entry);
   return target === entry ? [] : [target];
 };
 
@@ -200,16 +180,16 @@ export const sandboxHostSockets = (platform: NodeJS.Platform): readonly string[]
 
 /** What all runs must share: on macOS .NET creates its named mutexes and MSBuild the sockets of its build nodes at fixed places under /tmp; on Linux /tmp is a separate empty folder per command. */
 const sharedWritable = (platform: NodeJS.Platform): readonly string[] => platform === "darwin"
-  ? [".dotnet", `.dotnet-uid${os.userInfo().uid}`, "MSBuild*"].map((name) => path.join(canonicalSandboxPath("/tmp"), name))
+  ? [".dotnet", `.dotnet-uid${os.userInfo().uid}`, "MSBuild*"].map((name) => path.join(canonicalPath("/tmp"), name))
   : [];
 
 /** Where sandbox processes create and reach Unix sockets: in the data folder (temp of the runs) and on macOS in /tmp for the MSBuild build nodes. */
 const socketRoots = (dataDirectory: string, platform: NodeJS.Platform): readonly string[] =>
-  [dataDirectory, ...platform === "darwin" ? ["/tmp"] : []].map(canonicalSandboxPath);
+  [dataDirectory, ...platform === "darwin" ? ["/tmp"] : []].map(canonicalPath);
 
 /** The sandbox does not read a symlink in a blocked folder (such as fnm under ~/.local/state); PATH therefore names the targets. */
 export const sandboxSearchPath = (environment: NodeJS.ProcessEnv): string =>
-  [...new Set((environment.PATH ?? "").split(path.delimiter).filter((entry) => entry !== "").map(canonicalSandboxPath))].join(path.delimiter);
+  [...new Set((environment.PATH ?? "").split(path.delimiter).filter((entry) => entry !== "").map(canonicalPath))].join(path.delimiter);
 
 const isInside = (root: string, candidate: string): boolean => containsWorkspacePath(root, candidate);
 
@@ -429,8 +409,8 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
         const checked = checkedTargets(forwards, checkedPorts);
         if (this.#platform === "linux") {
           const forwarding = this.#forRun(folders, [...checkedPorts, ...checked.map((target) => target.insidePort)]);
-          return publishLoopbackPorts(canonicalSandboxPath(folders.temporary), {
-            ...launch, command: path.isAbsolute(launch.command) ? canonicalSandboxPath(launch.command) : launch.command,
+          return publishLoopbackPorts(canonicalPath(folders.temporary), {
+            ...launch, command: path.isAbsolute(launch.command) ? canonicalPath(launch.command) : launch.command,
           }, checkedPorts, forwarding.wrap, checked);
         }
         await checkAvailablePorts(checkedPorts);
@@ -443,16 +423,16 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
           await checkAvailablePorts(checked);
           return { launch: await publishing.wrap(launch), close: async () => undefined };
         }
-        return publishLoopbackPorts(canonicalSandboxPath(folders.temporary), {
-          ...launch, command: path.isAbsolute(launch.command) ? canonicalSandboxPath(launch.command) : launch.command,
+        return publishLoopbackPorts(canonicalPath(folders.temporary), {
+          ...launch, command: path.isAbsolute(launch.command) ? canonicalPath(launch.command) : launch.command,
         }, checked, publishing.wrap);
       },
     };
   }
 
   #forRun(folders: RunSandboxFolders, ports: readonly number[] = [], forwardPorts: readonly number[] = []): ProcessSandbox {
-    const temporary = canonicalSandboxPath(folders.temporary);
-    const commandFor = (launch: ProcessLaunch): string => path.isAbsolute(launch.command) ? canonicalSandboxPath(launch.command) : launch.command;
+    const temporary = canonicalPath(folders.temporary);
+    const commandFor = (launch: ProcessLaunch): string => path.isAbsolute(launch.command) ? canonicalPath(launch.command) : launch.command;
     if (folders.isolated) return {
       cleanup: () => this.#cleanup(temporary),
       wrap: async (launch) => {
@@ -462,12 +442,12 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
           ...this.#platform === "darwin"
             ? ["/System/Library", "/usr/lib", "/usr/bin/env", "/bin/sh", "/bin/bash", "/dev/null", "/dev/urandom", "/dev/random", "/private/etc/localtime"]
             : ["/usr/lib", "/usr/bin/env", "/bin/sh", "/bin/bash", "/lib", "/lib64", "/proc", "/etc/ld.so.cache"],
-        ].map(canonicalSandboxPath);
+        ].map(canonicalPath);
         const parameters = {
           command: sandboxShellCommand(["env", ...processSandboxEnvironment(temporary, this.#searchPath, this.#platform), commandFor(launch), ...launch.args]),
           needsNetworkRestriction: true,
           readConfig: { denyOnly: ["/"], allowWithinDeny: readable },
-          writeConfig: { allowOnly: [...folders.writable, temporary].map(canonicalSandboxPath), denyWithinAllow: [...folders.readOnly ?? []] },
+          writeConfig: { allowOnly: [...folders.writable, temporary].map(canonicalPath), denyWithinAllow: [...folders.readOnly ?? []] },
           allowAllUnixSockets: this.#platform === "linux" && ports.length > 0,
           enableWeakerNestedSandbox: false,
           unsetEnvVars: ["JAVA_TOOL_OPTIONS"],
@@ -479,7 +459,7 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
     const bridges = [SandboxManager.getLinuxHttpSocketPath(), SandboxManager.getLinuxSocksSocketPath()]
       .filter((socket): socket is string => socket !== undefined);
     const environment = processSandboxEnvironment(temporary, this.#searchPath, this.#platform);
-    const allowed = (entries: readonly string[]): readonly string[] => entries.map(canonicalSandboxPath)
+    const allowed = (entries: readonly string[]): readonly string[] => entries.map(canonicalPath)
       .flatMap((entry) => sandboxBesideProtected(entry, this.#protected.filter((root) => !isInside(root, entry))));
     const writable = allowed([...folders.writable, temporary, ...sharedWritable(this.#platform)]);
     const writeGrants = (folders.grants ?? []).filter((grant) => grant.access === "write").map((grant) => grant.path);
@@ -489,9 +469,9 @@ export class MachineProcessSandbox implements RunProcessSandboxes {
       processNamespaces: PROCESS_RESOURCE_PATHS,
       readable: [...bridges, ...readable],
       writable,
-      readOnly: (folders.readOnly ?? []).map(canonicalSandboxPath),
+      readOnly: (folders.readOnly ?? []).map(canonicalPath),
       grants: folders.grants,
-      writeProtected: [{ root: canonicalSandboxPath(process.cwd()), names: mandatoryWriteNames }],
+      writeProtected: [{ root: canonicalPath(process.cwd()), names: mandatoryWriteNames }],
     };
     return {
       rule,
@@ -548,12 +528,12 @@ export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSan
     }
   };
   const wrap = async (launch: ProcessLaunch): Promise<ProcessLaunch> => {
-    const temporary = canonicalSandboxPath(options.temporary);
+    const temporary = canonicalPath(options.temporary);
     const aliases = (launch.directoryAliases ?? []).map((alias) => {
-      const target = canonicalSandboxPath(alias.target);
-      const parent = canonicalSandboxPath(path.dirname(alias.path));
+      const target = canonicalPath(alias.target);
+      const parent = canonicalPath(path.dirname(alias.path));
       const lexical = path.join(parent, path.basename(alias.path));
-      if (/[*?\[\]\r\n]/.test(alias.path + alias.target) || canonicalSandboxPath(alias.path) !== target || !statSync(target).isDirectory() || !isInside(temporary, target)
+      if (/[*?\[\]\r\n]/.test(alias.path + alias.target) || canonicalPath(alias.path) !== target || !statSync(target).isDirectory() || !isInside(temporary, target)
         || ruleAllowsPath(rule, parent, "write") || !ruleAllowsPath(rule, target, "read") || !ruleAllowsPath(rule, target, "write")
         || rule.blocked.some((entry) => isInside(target, entry))
         || (rule.writeProtected ?? []).some((entry) => isInside(target, entry.root))
@@ -570,7 +550,7 @@ export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSan
     const variables = processSandboxEnvironment(temporary, sandboxSearchPath(options.environment ?? process.env), platform)
       .filter((entry) => !/^(?:NO_PROXY|no_proxy|NODE_USE_ENV_PROXY|DOTNET_SYSTEM_NET_DISABLEIPV6)=/.test(entry));
     const command = sandboxShellCommand(["env", ...variables,
-      path.isAbsolute(launch.command) ? canonicalSandboxPath(launch.command) : launch.command, ...launch.args]);
+      path.isAbsolute(launch.command) ? canonicalPath(launch.command) : launch.command, ...launch.args]);
     const parameters = {
       command,
       needsNetworkRestriction: false,
@@ -626,7 +606,7 @@ export const createUnrestrictedNetworkSandbox = (options: UnrestrictedNetworkSan
 };
 
 export const sandboxAllowedPaths = (entries: readonly string[], blocked: readonly string[]): readonly string[] =>
-  entries.map(canonicalSandboxPath).flatMap((entry) => sandboxBesideProtected(entry, blocked.filter((root) => !isInside(root, entry))));
+  entries.map(canonicalPath).flatMap((entry) => sandboxBesideProtected(entry, blocked.filter((root) => !isInside(root, entry))));
 
 export const sandboxSharedWritable = sharedWritable;
 

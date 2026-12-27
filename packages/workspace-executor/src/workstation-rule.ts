@@ -4,7 +4,8 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PROCESS_RESOURCE_PATHS, type WorkspaceAccessRule } from "./access-rule.js";
 import type { WorkspaceGrant } from "./grants.js";
-import { canonicalSandboxPath, sandboxHomeRoots, sandboxSharedWritable, sandboxToolchainDirectories, sandboxWriteProtectedNames } from "./os-process-sandbox.js";
+import { canonicalPath } from "./canonical-path.js";
+import { sandboxHomeRoots, sandboxSharedWritable, sandboxToolchainDirectories, sandboxWriteProtectedNames } from "./os-process-sandbox.js";
 import { containsWorkspacePath } from "./paths.js";
 
 export interface WorkstationRuleOptions {
@@ -31,10 +32,10 @@ export const workstationAccessRule = async (options: WorkstationRuleOptions): Pr
   const platform = options.platform ?? process.platform;
   const home = options.home ?? homedir();
   const literal = [options.root, options.storage, home, ...options.offered, ...options.data, ...options.readable ?? []];
-  const canonical = (entries: readonly string[]): readonly string[] => [...new Set(entries.map(canonicalSandboxPath))];
+  const canonical = (entries: readonly string[]): readonly string[] => [...new Set(entries.map(canonicalPath))];
   const data = canonical(options.data);
-  const root = canonicalSandboxPath(options.root);
-  const runFolder = options.runFolder === undefined ? undefined : canonicalSandboxPath(options.runFolder);
+  const root = canonicalPath(options.root);
+  const runFolder = options.runFolder === undefined ? undefined : canonicalPath(options.runFolder);
   if (data.some((entry) => containsWorkspacePath(root, entry)
     || containsWorkspacePath(entry, root) && !(runFolder && containsWorkspacePath(runFolder, root)))) {
     throw new Error("The working folder of a run with strict or auto access must be separate from workstation data and other run storage. Move the workstation data and runs folders outside the project, choose another working folder, or switch the run to Full access.");
@@ -44,7 +45,7 @@ export const workstationAccessRule = async (options: WorkstationRuleOptions): Pr
     ...platform === "darwin" ? ["/var/folders"] : [],
     ...platform === "linux" ? ["/run/user", "/var/run/docker.sock", "/run/docker.sock"].filter(existsSync) : [],
   ]);
-  const storage = canonicalSandboxPath(options.storage);
+  const storage = canonicalPath(options.storage);
   const caches = [options.environment.NUGET_PACKAGES ?? path.join(home, ".nuget", "packages"),
     path.join(home, "Library", "Caches", "ms-playwright"), path.join(home, ".cache", "ms-playwright"),
     ...options.environment.PLAYWRIGHT_BROWSERS_PATH && options.environment.PLAYWRIGHT_BROWSERS_PATH !== "0" ? [options.environment.PLAYWRIGHT_BROWSERS_PATH] : []].filter(existsSync);
@@ -70,7 +71,7 @@ export const workstationAccessRule = async (options: WorkstationRuleOptions): Pr
     grants,
     readOnly: canonical([...caches, ...options.readable ?? [], ...toolchains,
       path.dirname(path.dirname(process.execPath)), ...(options.environment.PATH ?? "").split(path.delimiter).filter((entry) => path.isAbsolute(entry))]),
-    writeProtected: [{ root: canonicalSandboxPath(process.cwd()), names: sandboxWriteProtectedNames }],
+    writeProtected: [{ root: canonicalPath(process.cwd()), names: sandboxWriteProtectedNames }],
   };
 };
 
@@ -82,12 +83,12 @@ export const prepareWorkstationFolders = async (storage: string): Promise<{ read
     await mkdir(directory, { recursive: directory === parent, mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error;
     });
-    if (!(await lstat(directory)).isDirectory() || directory !== parent && !containsWorkspacePath(canonicalSandboxPath(storage), canonicalSandboxPath(directory))) {
+    if (!(await lstat(directory)).isDirectory() || directory !== parent && !containsWorkspacePath(canonicalPath(storage), canonicalPath(directory))) {
       throw new Error("The run's workstation storage must contain real home and temp directories. Remove the redirected directory before retrying strict access.");
     }
     await chmod(directory, 0o700);
   }
-  return { home: canonicalSandboxPath(home), temporary: canonicalSandboxPath(temporary) };
+  return { home: canonicalPath(home), temporary: canonicalPath(temporary) };
 };
 
 export const workstationCacheEnvironment = (home: string, temporary: string, source: NodeJS.ProcessEnv): Readonly<Record<string, string>> => {

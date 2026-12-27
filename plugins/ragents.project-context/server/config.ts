@@ -55,12 +55,12 @@ export const settingsFrom = (env = declaredEnvironment(descriptors)): Settings =
     return invalid("MODE", "must be claude-md-or-agents-md, claude-md-and-agents-md or claude-md");
   const inbox = relative("INBOX", value("INBOX") ?? "ragents-inbox");
   if (inbox.includes("/") || inbox.toLowerCase() === "memory.md") invalid("INBOX", "needs one folder name");
-  const userDirectory = optionalDirectory("USER_DIRECTORY", "~/.claude");
+  const userDirectory = value("USER_DIRECTORY") === undefined ? undefined : optionalDirectory("USER_DIRECTORY");
   const memoryRoot = optionalDirectory("MEMORY_ROOT");
   const memoryDirectory = optionalDirectory("MEMORY_DIRECTORY");
-  const memory = !!(userDirectory || memoryDirectory || memoryRoot);
+  const memory = userDirectory !== null || !!(memoryDirectory || memoryRoot);
   return {
-    userDirectory, mode, inbox, memoryRoot, memoryDirectory,
+    ...(userDirectory === undefined ? {} : { userDirectory }), mode, inbox, memoryRoot, memoryDirectory,
     instructions: enabled("INSTRUCTIONS"),
     instructionFiles: files("INSTRUCTION_FILES", ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]),
     agentsFiles: files("AGENTS_FILES", ["AGENTS.md", ".claude/AGENTS.md"]),

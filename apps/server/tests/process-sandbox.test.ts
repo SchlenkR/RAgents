@@ -6,7 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { NativeTypeScriptRequest, PluginContext, ToolScope } from "@ragents/engine";
-import { COMMAND_OPERATIONS, WORKSPACE_EXECUTOR_VERSION, type CommandResult, type WorkspaceExecutor } from "@ragents/workspace-executor";
+import { COMMAND_OPERATIONS, ruleAllowsPath, WORKSPACE_EXECUTOR_VERSION, type CommandResult, type WorkspaceExecutor } from "@ragents/workspace-executor";
 import { scriptProgram } from "../../../packages/ragents/tests/native-executor.ts";
 import { NodeTypeScriptExecutor } from "../src/plugin-support/native-typescript-executor.ts";
 import { PROCESS_SANDBOX_DEFAULT_NETWORK, ServerProcessSandbox, type RunSandboxFolders } from "../src/plugin-support/process-sandbox.ts";
@@ -78,6 +78,18 @@ test("job process context grants only its package and build and keeps temporary 
     await writeFile(path.join(context.env.TMPDIR!, "cache.txt"), "temporary data");
     assert.deepEqual(await projectSourceFiles(own), []);
   } finally { await host.shutdownAll(); await rm(base, { recursive: true, force: true }); }
+});
+
+test("an own home outside the user's folder stays closed for agents", async () => {
+  process.env.RAGENTS_HOME = "/srv/acme/ragents";
+  try {
+    const environment = { PATH: `${path.join(homedir(), ".local/bin")}${path.delimiter}/usr/bin` };
+    const sandbox = new ServerProcessSandbox({ network: [], serverAddress: undefined, dataDirectory: "/srv/acme/data", disableSetting: SANDBOX_OFF, platform: "darwin", environment });
+    const { rule } = sandbox.forRun({ writable: ["/srv/acme/job"], readable: [], temporary: "/srv/acme/job/tmp" });
+    assert.ok(rule!.blocked.includes("/srv/acme/ragents"));
+    assert.equal(ruleAllowsPath(rule!, path.join(homedir(), ".local/share/ragents/hosts/42.json"), "read"), false);
+    await sandbox.stop();
+  } finally { delete process.env.RAGENTS_HOME; }
 });
 
 test("sandbox policies resolve executable and temporary symlinks and reject broken targets", { skip: !supported }, async () => {

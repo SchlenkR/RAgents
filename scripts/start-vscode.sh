@@ -34,7 +34,7 @@ if [ ! -x "$code_binary" ]; then
 fi
 
 # Own user folder so that layout and sign-in of the test instance are kept; short because VS Code creates a Unix socket in it.
-user_dir="${RAGENTS_VSCODE_USER_DIR:-$HOME/.local/share/ragents/vscode}"
+user_dir="${RAGENTS_VSCODE_USER_DIR:-${RAGENTS_HOME:-$HOME/.local/share/ragents}/vscode}"
 mkdir -p "$user_dir/User" "$user_dir/extensions"
 
 # Server and instance must not inherit variables of the surrounding VS Code (task terminal, extension host), otherwise they attach to the caller.

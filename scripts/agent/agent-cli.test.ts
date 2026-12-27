@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,7 +14,8 @@ import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { runContracts } from "../../packages/ragents/src/http/contracts.ts";
 import type { RunSharing, RunView } from "../../packages/ragents/src/domain/model.ts";
 import type { PublicStartEntry } from "../../packages/ragents/src/plugin-types.ts";
-import { noteHost, hostRecordFile, readHostRecord, writeHostRecord } from "../../apps/server/src/host-record.ts";
+import { noteHost, hostRecordFile, readHostRecord, removeHostRecord, writeHostRecord } from "../../apps/server/src/host-record.ts";
+import { registerHost } from "../../apps/server/src/host-registry.ts";
 import { callerDirectory } from "../../apps/server/src/profile-target.ts";
 import { startRpcServer } from "../../apps/server/tests/rpc-fixture.ts";
 import { WORKSPACE_ACCESS_OPTION_ID, WORKSPACE_BINDING_OPTION_ID, type WorkspaceBindingPresentation, type WorkspaceClientInfo } from "../../plugins/ragents.workspace/contract.ts";
@@ -357,6 +360,30 @@ test("script lists the run scripts of a run and starts one inside it, errors com
   assert.deepEqual(context.entries, ['demo.review:{"topic":"Launch"}']);
   await assert.rejects(execute({ kind: "script", profile: "developer", runId, entry: "demo.setup", parameters: undefined, json: false }, collect([])), /already running/);
   assert.deepEqual(context.entries, ['demo.review:{"topic":"Launch"}', "demo.setup"], "without --parameters the request carries none");
+});
+
+test("an application with its own home reaches only its own host, not one that uses the same port", { timeout: 20_000 }, async (t) => {
+  const context = await harness(t, "completed");
+  const home = await mkdtemp(path.join(tmpdir(), "ragents-agent-cli-home-"));
+  t.after(async () => { delete process.env.RAGENTS_HOME; await rm(home, { recursive: true, force: true }); });
+  removeHostRecord(context.directory, process.pid);
+  process.env.RAGENTS_HOME = home;
+  const command = { kind: "run", profile: "developer", folder: context.directory, text: "Build", entry: undefined, json: false } as const;
+  await assert.rejects(execute(command, collect(context.lines)), /does not belong to RAGENTS_HOME/);
+  writeHostRecord(context.directory, { profile: "developer", url: context.server.url, pid: process.pid, log: "log", startedAt: new Date().toISOString() });
+  await assert.rejects(execute(command, collect(context.lines)), /does not belong to RAGENTS_HOME/, "a record in a shared data folder is no proof");
+  removeHostRecord(context.directory, process.pid);
+  const silent = createServer(() => undefined);
+  await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  t.after(() => { silent.closeAllConnections(); silent.close(); });
+  const port = process.env.PORT;
+  process.env.PORT = String((silent.address() as AddressInfo).port);
+  await assert.rejects(execute(command, collect(context.lines)), /does not answer in time/);
+  process.env.PORT = port;
+  assert.equal(context.messages.length, 0);
+  registerHost({ pid: process.pid, url: context.server.url, profile: "developer", dataDirectory: context.directory, folders: [], version: "1.0.0", kind: "server", startedAt: new Date().toISOString() }, home);
+  assert.equal(await execute(command, collect(context.lines)), 0);
+  assert.equal(context.messages.length, 1);
 });
 
 test("stop --host stops the remembered host and removes the record", { timeout: 20_000 }, async (t) => {

@@ -203,6 +203,35 @@ test("an embedded host keeps its data in the project and stays out of the host l
   await stopChild(embedded);
 });
 
+test("a host with RAGENTS_HOME keeps everything there, and it and the user's hosts do not see each other", { timeout: 60_000 }, async (t) => {
+  const user = temporary(t);
+  const shared = ragentsDataRoot(user, process.platform, { LOCALAPPDATA: user });
+  const project = path.join(user, "project");
+  const home = path.join(project, "ragents-home");
+  const profile = path.join(project, "ragents.config.demo.ts");
+  mkdirSync(project);
+  writeFileSync(path.join(project, "package.json"), '{"type":"module"}');
+  writeFileSync(profile, profileSource("demo", ["ragents.orchestration", "ragents.workspace", "ragents.product"]));
+  const { DATA_DIR: _, RAGENTS_HOST_KIND: __, ...environment } = process.env;
+  const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--port", "0"], {
+    env: {
+      ...environment, HOME: user, LOCALAPPDATA: user, RAGENTS_HOME: home, ACME_MODEL_KEY: "demo-key", PRODUCT_PROFILE: "demo",
+      PRODUCT_PROFILE_FILE: profile, RAGENTS_DEV: "1", BIND_ADDRESS: "127.0.0.1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => stopChild(child));
+  await announcement(child, []);
+  assert.ok(existsSync(path.join(home, "demo", "runs")));
+  assert.ok(!existsSync(shared), "the user's shared data folder stays untouched");
+  const own = await discoverHosts([], home);
+  assert.deepEqual(own.map((host) => [host.pid, host.profile]), [[child.pid, "demo"]]);
+  registerHost(entry, shared);
+  assert.deepEqual((await discoverHosts([], home)).map(({ pid }) => pid), [child.pid]);
+  await stopChild(child);
+  assert.deepEqual(await discoverHosts([], home), []);
+});
+
 test("the agent tool checks access before discovery, excludes itself and limits run details", async () => {
   let allowed = false;
   let calls = 0;

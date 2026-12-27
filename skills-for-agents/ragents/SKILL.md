@@ -24,6 +24,10 @@ side, for example two solutions, and `<language>_close` shuts one of them down a
 The `developer` profile runs without sign-in on loopback port 4715, with data under
 `~/.local/share/ragents/developer`. `PORT` and `DATA_DIR` override both.
 
+An application that carries RAgents sets `RAGENTS_HOME=<absolute path>` for all its RAgents commands.
+Its data, tools and running hosts then lie in that folder and stay out of the user's VS Code and
+`ragents hosts`; with the same variable, `ragents hosts`, `send` and `journal` address them.
+
 ## Commands
 
 ```sh

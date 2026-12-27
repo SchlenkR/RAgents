@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Settings } from "../contract.js";
-import { ancestors, expand, type Files } from "./files.js";
+import { ancestors, expand, personalDirectory, type Files } from "./files.js";
 
 export const projectSlug = (folder: string) => folder.replace(/[^A-Za-z0-9]/gu, "-");
 
@@ -33,7 +33,7 @@ export async function memoryFolder(files: Files, root: string, settings: Setting
     return entry?.real ?? fixed;
   }
   const base = settings.memoryRoot ? expand(files.home, settings.memoryRoot)
-    : path.join(expand(files.home, settings.userDirectory!), "projects");
+    : path.join(personalDirectory(files, settings)!, "projects");
   const candidates = await projects(files, root);
   if (create) await files.mkdir(base);
   const baseEntry = await files.lookup(base);

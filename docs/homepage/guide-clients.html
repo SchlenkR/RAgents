@@ -1537,7 +1537,9 @@ scope. Unknown methods, validation failures, domain errors and connection failur
 code 1 and put the error message on stderr. <code>call</code> never starts a host, creates a run or opens
 an event stream. It uses the same <code>--profile</code>, <code>RAGENTS_PROFILE</code>, remembered host, <code>RAGENTS_URL</code>,
 <code>PORT</code> and <code>RAGENTS_TOKEN</code> resolution described below; the default request deadline is 30 seconds.</p>
-<p>Use <code>ragents hosts</code> to find local host PIDs, addresses and active turn counts.
+<p>Use <code>ragents hosts</code> to find local host PIDs, addresses and active turn counts. Hosts of an application
+with its own <code>RAGENTS_HOME</code> appear only when the command runs with the same variable; see
+<a href="../operations.md#ragents-inside-your-own-application">RAgents inside your own application</a>.
 <code>ragents hosts --json</code> also includes the data directory and start time. Neither form prints
 tokens. A host that needs sign-in can show up without a turn count. Agents with the workspace
 plugin and administrator access can call <code>ragents_hosts</code> to see other hosts and the titles,
@@ -1628,7 +1630,7 @@ the turn may continue on the server.</p>
 <p>The address comes from the profile&#39;s <code>host.json</code>, then <code>RAGENTS_URL</code>, then <code>host.PORT</code> and
 <code>host.BIND_ADDRESS</code> in the profile file. When authentication is required, <code>RAGENTS_TOKEN</code> is sent as
 a bearer token. The data directory is the server&#39;s <code>DATA_DIR</code>, then <code>host.DATA_DIR</code>, then
-<code>~/.local/share/ragents/&lt;profile&gt;</code>; only <code>journal</code> without <code>RAGENTS_URL</code> reads from it directly
+<code>~/.local/share/ragents/&lt;profile&gt;</code> or <code>$RAGENTS_HOME/&lt;profile&gt;</code>; only <code>journal</code> without <code>RAGENTS_URL</code> reads from it directly
 (<code>&lt;data-directory&gt;/runs/&lt;runId&gt;/journal.jsonl</code>). When <code>ragents run</code> starts a host, you can
 open it later in a browser or VS Code. For command line use without the web interface,
 start <code>ragents start developer --no-web</code> first. <code>ragents run</code> reuses that host.

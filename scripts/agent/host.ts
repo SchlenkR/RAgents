@@ -1,9 +1,11 @@
 import "../../apps/server/src/host-resolution.ts";
 import { processAlive } from "../../packages/ragents/src/runtime/owner-lock.ts";
+import { ownHome } from "../../packages/workspace-executor/src/tools.ts";
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { hostPidAt, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
+import { hostAnswerAt, hostPidAt, readHostRecord, removeHostRecord } from "../../apps/server/src/host-record.ts";
+import { discoveredHostAccess } from "../../apps/server/src/host-registry.ts";
 import { hostRoot } from "../../apps/server/src/host-version.ts";
 import { selectProfileTarget, type ProfileTarget } from "../../apps/server/src/profile-target.ts";
 import { RpcClient, RpcError } from "@ragents/rpc-client";
@@ -31,14 +33,29 @@ export const note = (line: string): void => { process.stderr.write(`${line}\n`);
 const tail = (file: string, lines: number): string =>
   (statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, "utf8") : "").split("\n").slice(-lines).join("\n");
 
+/** An application with its own home hands its runs only to a host registered there, not to one that shares a port or a data folder. */
+const assertOwnHost = async (url: string): Promise<void> => {
+  const home = ownHome();
+  if (home === undefined) return;
+  const answer = await hostAnswerAt(url);
+  if (answer === undefined && !await healthy(url)) return;
+  if (typeof answer === "number" && await discoveredHostAccess(answer) !== undefined) return;
+  throw new Error(`The host at ${url} does not belong to RAGENTS_HOME ${home}${answer === "silent" ? " or does not answer in time" : ""}. Give the profile another port, or address the host with RAGENTS_URL.`);
+};
+
 /** The remembered host, otherwise RAGENTS_URL, otherwise the address from host.PORT and host.BIND_ADDRESS of the profile. */
 export const addressOf = async (target: ProfileTarget): Promise<string> => {
   const noted = readHostRecord(target.dataDirectory);
   if (noted) {
-    if (processAlive(noted.pid) && await hostPidAt(noted.url) === noted.pid) return noted.url;
+    if (processAlive(noted.pid) && await hostPidAt(noted.url) === noted.pid) {
+      await assertOwnHost(noted.url);
+      return noted.url;
+    }
     removeHostRecord(target.dataDirectory, noted.pid);
   }
-  return process.env.RAGENTS_URL ?? target.baseUrl;
+  if (process.env.RAGENTS_URL) return process.env.RAGENTS_URL;
+  await assertOwnHost(target.baseUrl);
+  return target.baseUrl;
 };
 
 const startHost = async (target: ProfileTarget, folder?: string): Promise<void> => {

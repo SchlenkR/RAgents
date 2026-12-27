@@ -53,7 +53,7 @@ try {
   const { log, info } = console;
   console.log = console.info = console.error.bind(console);
   await loadConfigFile();
-  const { assertServerPortAvailable, assertDataDirectoryIsolated } = await import("./startup.js");
+  const { assertServerPortAvailable, assertDataDirectoryIsolated, ownedByApplication } = await import("./startup.js");
   const { config } = await import("./config.js");
   if (config.port !== 0 && process.env.RAGENTS_ANNOUNCE !== "1" && process.env.RAGENTS_STDIO !== "1") {
     console.log = log;
@@ -65,7 +65,7 @@ try {
   } else if (process.env.RAGENTS_NO_HTTP !== "1") {
     await assertServerPortAvailable(config.port, config.bindAddress);
   }
-  if (process.env.RAGENTS_HOST_KIND !== "embedded") await assertDataDirectoryIsolated(config.dataDir);
+  if (!ownedByApplication()) await assertDataDirectoryIsolated(config.dataDir);
   await import("./server.js");
 } catch (error) {
   startupFailure(error);

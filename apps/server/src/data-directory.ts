@@ -1,14 +1,22 @@
 import { lstat, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { ragentsDataRoot } from "@ragents/workspace-executor/src/tools.ts";
+import { outsideSharedData, ownHome, ragentsDataRoot } from "@ragents/workspace-executor/src/tools.ts";
 
 export { ragentsDataRoot };
+
+/** An application owns its host with an own home or as an embedded host, and may keep the data in its own project. */
+export const ownedByApplication = (environment: NodeJS.ProcessEnv = process.env): boolean =>
+  ownHome(environment) !== undefined || environment.RAGENTS_HOST_KIND === "embedded";
 
 export function defaultDataDirectory(profile: string, home = homedir()): string {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(profile)) throw new Error("PRODUCT_PROFILE must be a simple profile name.");
   return path.join(ragentsDataRoot(home), profile);
 }
+
+/** The data folder from DATA_DIR or the profile, otherwise the default. */
+export const dataDirectoryFor = (profile: string, configured: string | undefined, environment: NodeJS.ProcessEnv = process.env): string =>
+  outsideSharedData(path.resolve(configured ?? defaultDataDirectory(profile)), environment);
 
 async function physicalDirectory(directory: string): Promise<string> {
   try {

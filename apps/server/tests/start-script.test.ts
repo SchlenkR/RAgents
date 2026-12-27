@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
@@ -33,6 +34,7 @@ interface StartOptions {
   signIn?: boolean;
   selection?: string;
   embedded?: boolean;
+  ownHome?: boolean;
   dataMode?: "default" | "configured" | "override" | "unsafe" | "reference" | "missing-reference";
   webProblem?: string;
 }
@@ -101,6 +103,8 @@ appendFileSync(process.env.RAGENTS_START_PROBE, JSON.stringify({args:process.arg
   delete environment.RAGENTS_DEV;
   delete environment.RAGENTS_LAUNCH;
   delete environment.RAGENTS_HOST_KIND;
+  delete environment.RAGENTS_HOME;
+  if (options.ownHome) environment.RAGENTS_HOME = path.join(project, "ragents-home");
   if (options.embedded) environment.RAGENTS_HOST_KIND = "embedded";
   if (options.dataMode === "default" || options.dataMode === "configured" || options.dataMode === "reference" || options.dataMode === "missing-reference") delete environment.DATA_DIR;
   if (options.dataMode === "reference") environment.RAGENTS_TEST_REFERENCED_DATA = configuredDataDirectory;
@@ -328,6 +332,14 @@ test("an embedded host starts with runtime data inside a project", { timeout: 15
   const result = await probe(t, { configuredPort: await freePort(), dataMode: "unsafe", embedded: true });
   assert.equal(result.code, 0, result.output);
   assert.equal(result.calls.length, 3, result.output);
+});
+
+test("RAGENTS_HOME may lie inside a project and holds the data of each profile", { timeout: 15_000 }, async (t) => {
+  const result = await probe(t, { configuredPort: await freePort(), dataMode: "default", ownHome: true });
+  assert.equal(result.code, 0, result.output);
+  assert.equal(result.calls.length, 3, result.output);
+  assert.ok(result.calls.every((call) => call.dataDirectory.endsWith(path.join("project", "ragents-home", "core"))), result.output);
+  assert.equal(existsSync(path.join(result.home, ".local")), false);
 });
 
 test("startup resolves a profile DATA_DIR environment reference", { timeout: 15_000 }, async (t) => {

@@ -9,7 +9,9 @@ import {
   bashLaunch,
   hasProcessTable,
   inheritedProcessEnvironment,
+  ownHome,
   processTableForPlatform,
+  protectedDataRoots,
   ragentsDataRoot,
   ripgrepAvailable,
   safeProcessEnvironment,
@@ -165,6 +167,20 @@ test("the data folder is in %LOCALAPPDATA% on Windows, otherwise under ~/.local/
   assert.equal(ragentsDataRoot("C:\\Users\\dev", "win32", { LOCALAPPDATA: local }), path.join(local, "ragents"));
   assert.throws(() => ragentsDataRoot("C:\\Users\\dev", "win32", {}), /LOCALAPPDATA is not set/);
   assert.equal(ragentsDataRoot("/home/dev", "linux", {}), "/home/dev/.local/share/ragents");
+});
+
+test("RAGENTS_HOME replaces the shared data folder, and agents reach neither of the two", () => {
+  const home = path.resolve("/srv/acme/ragents");
+  assert.equal(ownHome({}), undefined);
+  assert.equal(ownHome({ RAGENTS_HOME: home }), home);
+  for (const relative of ["", "data", "./data", "~/data"]) assert.throws(() => ownHome({ RAGENTS_HOME: relative }), /RAGENTS_HOME must be an absolute path/, relative);
+  for (const driveless of ["\\data", "/data", "C:data"]) assert.throws(() => ownHome({ RAGENTS_HOME: driveless }, path.win32), /RAGENTS_HOME must be an absolute path/, driveless);
+  for (const full of ["C:\\acme\\ragents", "\\\\server\\share\\ragents"]) assert.equal(ownHome({ RAGENTS_HOME: full }, path.win32), full);
+  assert.equal(ragentsDataRoot("/home/dev", "linux", { RAGENTS_HOME: home }), home);
+  assert.equal(ragentsDataRoot("C:\\Users\\dev", "win32", { RAGENTS_HOME: home }), home);
+  const shared = ragentsDataRoot("/home/dev", "linux", {});
+  assert.deepEqual(protectedDataRoots("/home/dev", "linux", { RAGENTS_HOME: home }), [home, shared]);
+  assert.deepEqual(protectedDataRoots("/home/dev", "linux", {}), [shared]);
 });
 
 test("the workspace inherits the whole environment except editor variables and bash startup files, the server only the safe selection", () => {

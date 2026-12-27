@@ -26,6 +26,7 @@ import {
   workstationAccessRule,
   workstationCacheEnvironment,
   validateWorkspaceGrants,
+  protectedDataRoots,
   ragentsDataRoot,
   type WorkspaceGrantPolicy,
   type ExecutorContributionRevision,
@@ -457,7 +458,7 @@ export class WorkspaceClient {
     const grantPolicy: WorkspaceGrantPolicy = {
       homeDirectories: [homedir()],
       dataDirectory: ragentsDataRoot(),
-      protectedPaths: [hostDataDirectory(), attachment.runsDirectory, join(dirname(attachment.runsDirectory), "run-storage"), join(dirname(attachment.runsDirectory), "full-access"), join(tmpdir(), "ragents-workspace-logs"),
+      protectedPaths: [...protectedDataRoots(), hostDataDirectory(), attachment.runsDirectory, join(dirname(attachment.runsDirectory), "run-storage"), join(dirname(attachment.runsDirectory), "full-access"), join(tmpdir(), "ragents-workspace-logs"),
         ...protectedPaths,
         ...[...attachment.runs].flatMap(([runId, context]) => runId === input.runId ? [] : [context.root])],
     };
@@ -476,7 +477,7 @@ export class WorkspaceClient {
       offered: this.#identity.folders,
       storage,
       runFolder: runFolderOf(attachment.runsDirectory, input.runId),
-      data: [ragentsDataRoot(), hostDataDirectory(), attachment.runsDirectory, join(dirname(attachment.runsDirectory), "run-storage"),
+      data: [...protectedDataRoots(), hostDataDirectory(), attachment.runsDirectory, join(dirname(attachment.runsDirectory), "run-storage"),
         join(dirname(attachment.runsDirectory), "full-access"), join(tmpdir(), "ragents-workspace-logs"), ...protectedPaths],
       grants,
       environment: source,

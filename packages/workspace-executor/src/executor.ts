@@ -7,7 +7,7 @@ import type { ProcessSandbox } from "./process-sandbox.js";
 import { validateWorkspaceGrants } from "./grants.js";
 
 /** The version of the executor; server and workspace must carry the same one. */
-export const WORKSPACE_EXECUTOR_VERSION = "21";
+export const WORKSPACE_EXECUTOR_VERSION = "22";
 
 export interface WorkspaceExecuteOptions {
   browserNetwork?: BrowserNetworkPolicy;

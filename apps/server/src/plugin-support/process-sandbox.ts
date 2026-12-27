@@ -1,14 +1,13 @@
 import os from "node:os";
 import {
   MachineProcessSandbox,
-  canonicalSandboxPath,
   sandboxHomeRoots,
   sandboxHostSockets,
   sandboxSearchPath,
   sandboxToolchainDirectories,
   type MachineProcessSandboxOptions,
 } from "@ragents/workspace-executor/src/os-process-sandbox.ts";
-import { safeProcessEnvironment } from "@ragents/workspace-executor";
+import { canonicalPath, protectedDataRoots, safeProcessEnvironment } from "@ragents/workspace-executor";
 import { hostRoot } from "../host-version.js";
 
 export { PROCESS_SANDBOX_DEFAULT_NETWORK } from "@ragents/workspace-executor/src/os-process-sandbox.ts";
@@ -21,8 +20,8 @@ export interface ServerProcessSandboxOptions extends Omit<MachineProcessSandboxO
 export class ServerProcessSandbox extends MachineProcessSandbox {
   constructor(options: ServerProcessSandboxOptions) {
     const platform = options.platform ?? process.platform;
-    const blocked = [os.homedir(), ...sandboxHomeRoots(platform), os.tmpdir(), "/tmp", options.dataDirectory,
-      ...sandboxHostSockets(platform)].map(canonicalSandboxPath);
+    const blocked = [os.homedir(), ...sandboxHomeRoots(platform), os.tmpdir(), "/tmp", ...protectedDataRoots(), options.dataDirectory,
+      ...sandboxHostSockets(platform)].map(canonicalPath);
     const environment = options.environment ?? process.env;
     super({
       ...options,

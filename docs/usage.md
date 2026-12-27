@@ -1830,7 +1830,9 @@ code 1 and put the error message on stderr. `call` never starts a host, creates 
 an event stream. It uses the same `--profile`, `RAGENTS_PROFILE`, remembered host, `RAGENTS_URL`,
 `PORT` and `RAGENTS_TOKEN` resolution described below; the default request deadline is 30 seconds.
 
-Use `ragents hosts` to find local host PIDs, addresses and active turn counts.
+Use `ragents hosts` to find local host PIDs, addresses and active turn counts. Hosts of an application
+with its own `RAGENTS_HOME` appear only when the command runs with the same variable; see
+[RAgents inside your own application](operations.md#ragents-inside-your-own-application).
 `ragents hosts --json` also includes the data directory and start time. Neither form prints
 tokens. A host that needs sign-in can show up without a turn count. Agents with the workspace
 plugin and administrator access can call `ragents_hosts` to see other hosts and the titles,
@@ -1934,7 +1936,7 @@ the turn may continue on the server.
 The address comes from the profile's `host.json`, then `RAGENTS_URL`, then `host.PORT` and
 `host.BIND_ADDRESS` in the profile file. When authentication is required, `RAGENTS_TOKEN` is sent as
 a bearer token. The data directory is the server's `DATA_DIR`, then `host.DATA_DIR`, then
-`~/.local/share/ragents/<profile>`; only `journal` without `RAGENTS_URL` reads from it directly
+`~/.local/share/ragents/<profile>` or `$RAGENTS_HOME/<profile>`; only `journal` without `RAGENTS_URL` reads from it directly
 (`<data-directory>/runs/<runId>/journal.jsonl`). When `ragents run` starts a host, you can
 open it later in a browser or VS Code. For command line use without the web interface,
 start `ragents start developer --no-web` first. `ragents run` reuses that host.

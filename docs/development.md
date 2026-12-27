@@ -419,7 +419,8 @@ interface and API, the users of a profile share models and plugins; runs belong 
 user who created them.
 Set environment variables override the file defaults. A profile's data is stored
 under `~/.local/share/ragents/<profile>`; `DATA_DIR` overrides `host.DATA_DIR` and this
-default. The data storage must be outside a Git or package project. A deliberate move
+default, and `RAGENTS_HOME` replaces the folder above the profiles for an application with its own
+RAgents. Without it, the data storage must be outside a Git or package project. A deliberate move
 happens while the server is stopped; startup neither takes over nor deletes previous profile folders.
 
 There is NO `.env`. Secrets come from the process environment, for example the shell's startup

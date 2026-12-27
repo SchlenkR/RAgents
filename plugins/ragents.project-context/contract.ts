@@ -2,7 +2,8 @@ export const id = "ragents.project-context";
 export const operation = id + ".execute";
 
 export type Settings = Readonly<{
-  userDirectory: string | null;
+  /** Missing means the default of the machine that reads the files, which can have a home of its own. */
+  userDirectory?: string | null;
   instructions: boolean;
   instructionFiles: readonly string[];
   agentsFiles: readonly string[];

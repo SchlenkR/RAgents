@@ -802,6 +802,32 @@ appropriate location:</p>
 identifies a checkout by <code>pnpm-workspace.yaml</code>, it should test for something the package shares
 instead, such as <code>apps/server/src/main.ts</code> beside <code>package.json</code>. Start with <code>ragents start &lt;path-to-profile&gt;</code>;
 the symlink is used only by scripts and tsconfig files in the external repository.</p>
+<h3 id="ragents-inside-your-own-application">RAgents inside your own application</h3>
+<p>An application that ships or starts RAgents gives it a home of its own with one variable:</p>
+<pre><code class="language-sh">export RAGENTS_HOME=/srv/acme/ragents
+ragents start ./ragents.config.acme.ts
+</code></pre>
+<p>Runs, provisioned tools, fetched profiles, host packages and the list of running hosts then lie in that
+folder. Only plain download caches stay in the user&#39;s cache folders, such as Chromium. The application&#39;s runs do not appear in the user&#39;s VS Code or in
+<code>ragents hosts</code>, and the application does not see the user&#39;s runs. With the project context plugin,
+the agents read personal instructions and memory from <code>$RAGENTS_HOME/.claude</code> instead of the user&#39;s
+<code>~/.claude</code>.</p>
+<ul>
+<li>Set the variable for every RAgents command of the application, including <code>ragents provision</code>. To
+look at the application&#39;s hosts and runs, set it for <code>ragents hosts</code>, <code>send</code> and <code>journal</code> too.</li>
+<li>The path must be absolute, on Windows with a drive or a network share; anything else stops the start.</li>
+<li>Do not combine it with a <code>DATA_DIR</code> in the user&#39;s own data folder; the start rejects that.</li>
+<li>Give the profile a port no other profile uses. The application&#39;s commands refuse a host on that port
+that is not theirs. The user&#39;s own commands cannot tell the difference.</li>
+<li>The folder may lie in the application&#39;s own project. Exclude it from version control. A run gets no
+server folder that overlaps it or the user&#39;s data folder, so let agents work in a folder beside it.</li>
+<li>A workstation has its own <code>RAGENTS_HOME</code>. Set the variable there too if the application starts it.</li>
+<li>Tools are downloaded again into the new folder, because nothing is shared with other installations.</li>
+<li>Do not redirect <code>HOME</code> for this purpose: the sandbox protects the home folder the host reports, and
+the user&#39;s real one would become readable for agents.</li>
+</ul>
+<p>The model keys still come from the environment, as named in the profile. Port, sign-in and interface
+stay settings of the profile; see <a href="#custom-profiles-and-plugins">Custom profiles and plugins</a>.</p>
 <p>The VS Code extension starts the same profile from the standalone release archive of its own
 version, with the Node.js included there. For workstation registration, it fetches the host in the
 server&#39;s version as described under Run panel and VS Code extension in <a href="../usage.md">usage.md</a>.</p>

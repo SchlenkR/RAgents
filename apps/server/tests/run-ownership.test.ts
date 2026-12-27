@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -39,7 +39,7 @@ import { attachmentContentRoute } from "../src/api/delivery.ts";
 import { assertRunAccess, assertRunRights, runIdInPath, runOwned, runReachable, runVisible, type RunAccessPolicy } from "../src/api/rights.ts";
 import { runOwnerOf, runOwnerOnly, runSharingOf } from "../src/ragents/run-owner.ts";
 import { WORKSPACE_BINDING_OPTION_ID } from "../../../plugins/ragents.workspace/contract.ts";
-import { workspaceBindingOption } from "../../../plugins/ragents.workspace/server/binding.ts";
+import { permittedServerDirectory, workspaceBindingOption } from "../../../plugins/ragents.workspace/server/binding.ts";
 import { WorkspaceClientRegistry } from "../../../plugins/ragents.workspace/server/clients.ts";
 import { RpcConnection, RpcDispatcher } from "../src/rpc/dispatcher.ts";
 import { coreSources, startRpcServer } from "./rpc-fixture.ts";
@@ -448,6 +448,30 @@ test("a run that only its owner operates can be read and stopped by everyone wit
     assert.doesNotThrow(() => assertRunRights(anonymous, BOUND, kind, policy), "without sign-in there is exactly one access");
     assert.throws(() => assertRunRights(bob, BOUND, kind, policy), /does not exist/);
   }
+});
+
+test("with an own home a run gets no server folder that overlaps it or the user's data folder, neither at its start nor by import", (t) => {
+  const project = realpathSync(mkdtempSync(path.join(tmpdir(), "ragents-own-home-")));
+  const [home, beside, user] = [path.join(project, "ragents-home"), path.join(project, "source"), path.join(project, "user")];
+  const shared = path.join(user, ".local/share/ragents/hosts");
+  const previous = process.env.HOME;
+  mkdirSync(shared, { recursive: true });
+  mkdirSync(path.join(home, "hosts"), { recursive: true });
+  mkdirSync(beside);
+  symlinkSync(home, path.join(beside, "link"));
+  process.env.RAGENTS_HOME = home;
+  process.env.HOME = user;
+  t.after(() => { delete process.env.RAGENTS_HOME; process.env.HOME = previous; rmSync(project, { recursive: true, force: true }); });
+  const option = workspaceBindingOption(new WorkspaceClientRegistry([]), () => undefined, () => admin);
+  const accept = (folder: string) => option.accept({ machine: "server", folder: { path: folder } }, { runId: OWN, userId: null } as never);
+  for (const folder of [project, home, path.join(home, "hosts"), path.join(beside, "link"), user, shared]) {
+    const refused = (error: unknown): boolean => failure(error).code === "workspace-path-protected";
+    assert.throws(() => accept(folder), refused, folder);
+    assert.throws(() => permittedServerDirectory(folder, undefined), refused, folder);
+  }
+  assert.deepEqual(accept(beside), { machine: "server", folder: { path: beside } });
+  delete process.env.RAGENTS_HOME;
+  assert.deepEqual(accept(project), { machine: "server", folder: { path: project } });
 });
 
 test("a run bound to a workstation is only readable and stoppable for someone else through the runtime methods", async () => {

@@ -2,10 +2,13 @@ import { constants } from "node:fs";
 import { mkdir, open, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import type { Settings } from "../contract.js";
 
 export type Entry = Readonly<{ real: string; directory: boolean; modified: number }>;
 export type Files = Readonly<{
   home: string;
+  /** The home that belongs to this RAgents: the user's, or the one an application gave it. */
+  own: string;
   lookup: (file: string) => Promise<Entry | undefined>;
   names: (folder: string) => Promise<string[]>;
   read: (file: string) => Promise<string>;
@@ -13,8 +16,9 @@ export type Files = Readonly<{
   create: (file: string, text: string) => Promise<void>;
 }>;
 
-export const disk = (): Files => ({
+export const disk = (own = homedir()): Files => ({
   home: homedir(),
+  own,
   async lookup(file) {
     try {
       const real = await realpath(file);
@@ -47,6 +51,10 @@ export const expand = (home: string, file: string) => {
   if (!path.isAbsolute(file)) throw new Error(`Expected an absolute path on this machine: ${file}`);
   return path.normalize(file);
 };
+
+/** The folder with personal instructions and memory, or null when it is switched off. */
+export const personalDirectory = (files: Files, { userDirectory }: Pick<Settings, "userDirectory">): string | null =>
+  userDirectory === undefined ? path.join(files.own, ".claude") : userDirectory && expand(files.home, userDirectory);
 
 export const display = (root: string, home: string, file: string) =>
   (inside(root, file) ? path.relative(root, file) : inside(home, file) ? "~/" + path.relative(home, file) : file)

@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import { Type } from "typebox";
 import { DomainError, type AccessContext, type JsonValue, type RunListDetail, type RunState, type StartOptionContribution, type StartOptionContext } from "@ragents/engine";
-import type { ShellTools } from "@ragents/workspace-executor";
+import { canonicalPath, containsWorkspacePath, ownHome, protectedDataRoots, type ShellTools } from "@ragents/workspace-executor";
 import { shellPlatformChapter } from "./shell-platform.js";
 import { storedStartOption } from "@ragents/host/ragents/start-option-state.js";
 import type { WorkspaceResolver } from "@ragents/host/ragents/workspace-runtime.js";
@@ -140,11 +140,21 @@ export const workspaceListDetail = ({ binding, summary }: WorkspaceSessionMetada
 
 const unsupported = (message: string): DomainError => new DomainError("workspace-binding-unsupported", message, 400);
 
+/** The own home of an application may lie in its project; as part of a workspace, a run could read tokens and journals there. */
+const assertOutsideDataRoots = ({ path: directory }: ExistingWorkspaceFolder): void => {
+  if (ownHome() === undefined) return;
+  const folder = canonicalPath(directory);
+  const root = protectedDataRoots().find((entry) => containsWorkspacePath(canonicalPath(entry), folder) || containsWorkspacePath(folder, canonicalPath(entry)));
+  if (root) throw new DomainError("workspace-path-protected", `The folder ${directory} overlaps the RAgents data folder ${root}. Choose a folder beside it.`, 403);
+};
+
 export const permittedServerDirectory = (directory: string, contribution: WorkspaceResolver | undefined): ExistingWorkspaceFolder => {
   if (!(contribution?.kind?.serverFolders ?? true)) {
     throw unsupported(`An existing folder on the server machine is not a binding here; choose ${freshLabels(contribution).server} or a workstation.`);
   }
-  return serverDirectoryFolder(directory);
+  const folder = serverDirectoryFolder(directory);
+  assertOutsideDataRoots(folder);
+  return folder;
 };
 
 /** A workstation of the acting user that offers the folder; a new folder per run gets its path there below its folder for runs. */

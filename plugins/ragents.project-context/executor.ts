@@ -16,12 +16,12 @@ export async function execute(files: Files, folder: string, runId: string, { set
   return queryNotes((await readNotes(files, directory, settings.inbox)).notes, request);
 }
 
-export const executor: WorkspaceExecutorContribution = () => ({
+export const executor: WorkspaceExecutorContribution = (machine) => ({
   modules: [(host) => ({
     operations: {
       [operation]: async ({ runId, input }) => {
         const { root } = await host.contextFor(runId);
-        try { return await execute(disk(), root, runId, input as Command); }
+        try { return await execute(disk(machine.ragentsHome), root, runId, input as Command); }
         catch (error) {
           const { code, syscall } = error as NodeJS.ErrnoException;
           if (!code || !syscall) throw error;

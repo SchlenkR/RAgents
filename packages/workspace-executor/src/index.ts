@@ -123,7 +123,8 @@ export { bashLaunch, ripgrepAvailable, type BashLaunch, type BashPrograms } from
 export { createSandboxTools, sandboxToolsModule, withAnnotation, type SeenFile } from "./sandbox-tools.js";
 export { type SessionIdent } from "./session-ident.js";
 export { shellPlatformText, type ShellTools } from "./shell-platform.js";
-export { hostDataDirectory, pluginToolsDirectory, ragentsDataRoot, workspaceDataDirectory } from "./tools.js";
+export { canonicalPath } from "./canonical-path.js";
+export { hostDataDirectory, ownHome, pluginToolsDirectory, protectedDataRoots, ragentsDataRoot, workspaceDataDirectory } from "./tools.js";
 export {
   LanguageServerHost,
   changedWorkspaceFiles,

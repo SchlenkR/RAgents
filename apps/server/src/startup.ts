@@ -1,6 +1,6 @@
 import { createServer } from "node:net";
 export { configuredBindAddress, localHttpUrl, parseBindAddress } from "./bind-address.js";
-export { assertDataDirectoryIsolated, defaultDataDirectory } from "./data-directory.js";
+export { assertDataDirectoryIsolated, dataDirectoryFor, defaultDataDirectory, ownedByApplication } from "./data-directory.js";
 
 const cannotOpen = (port: number, bindAddress: string | undefined, error: NodeJS.ErrnoException): Error => {
   if (error.code === "EADDRINUSE") return new Error(`Port ${port} is already in use. Stop the other service or explicitly set PORT to another fixed port.`, { cause: error });

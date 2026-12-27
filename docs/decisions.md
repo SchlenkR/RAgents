@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-27: An application gives its RAgents a home of its own
+
+Chapters `spec/profiles.md` (server start, data path), `spec/plugins.md` (project context) and
+`operations.md` (RAgents inside your own application).
+
+An application that carried RAgents shared the user's data root. Its runs appeared in the user's VS Code,
+its agents could list the user's hosts, and they read the user's personal instructions and memory.
+`RAGENTS_HOST_KIND=embedded` hid the host in one direction only and had to be combined with `DATA_DIR`.
+`RAGENTS_HOME` now replaces the data root as a whole, so every present and future path below it is
+separate without a switch of its own. Personal instructions move along, because they belong to the
+person, not to the application.
+
+Contradictions stop with an error instead of being resolved quietly: a `DATA_DIR` in the user's data
+root, a foreign host on the profile's port, a run bound to a folder that overlaps the own home. The
+user's own commands do not detect an application's host on the same port; that remains an ordinary port
+conflict.
+
+Redirecting `HOME` stays rejected for the reason given on 2026-12-25. Turning only the registration off
+was not enough, and separate variables for registry, tools and instructions would have to be set together
+every time. `RAGENTS_HOST_KIND=embedded` stays for hosts that use the user's data root on purpose.
+
 ## 2026-12-26: The run history shows this window's runs first
 
 Chapters `spec/plugins.md` and `usage.md`.

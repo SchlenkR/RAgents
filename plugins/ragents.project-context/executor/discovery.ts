@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { FileAccess, Settings } from "../contract.js";
-import { ancestors, display, expand, inside, markdown, type Entry, type Files } from "./files.js";
+import { ancestors, display, expand, inside, markdown, personalDirectory, type Entry, type Files } from "./files.js";
 import { frontmatter, matches, rulePaths } from "./markdown.js";
 
 export type Source = {
@@ -14,7 +14,7 @@ export type Source = {
 export async function locations(files: Files, folder: string, settings: Settings) {
   const root = await files.lookup(folder);
   if (!root?.directory) throw new Error("The bound project folder is missing.");
-  const user = settings.userDirectory && expand(files.home, settings.userDirectory);
+  const user = personalDirectory(files, settings);
   const roots = [root.real];
   for (const candidate of [...user ? [user] : [], ...settings.importRoots.map((dir) => expand(files.home, dir))]) {
     const entry = await files.lookup(candidate);
@@ -49,10 +49,12 @@ export async function discover(files: Files, settings: Settings, location: Locat
   const nested = new Set(targets?.flatMap((file) => ancestors(path.dirname(file)).filter((dir) => dir !== root && inside(root, dir))));
   const directories = [...startup, ...nested];
   const sources: Source[] = [];
-  const defaultUser = path.join(files.home, ".claude");
+  // The ancestors of the project are real paths, so a linked home folder is compared by its real path too.
+  const defaultUser = path.join((await files.lookup(files.home))?.real ?? files.home, ".claude");
   const userRoot = user || defaultUser;
   const userFile = path.join(userRoot, settings.instructionFiles[0]);
   const userRules = path.join(userRoot, "rules");
+  const isolated = files.own !== files.home;
 
   const permitted = (file: string, real: string) => {
     if (file === real || allowed(real)) return true;
@@ -63,7 +65,7 @@ export async function discover(files: Files, settings: Settings, location: Locat
     const found: Source[] = [];
     for (const name of names) {
       const file = path.join(dir, name);
-      if (file === userFile || file === path.join(defaultUser, settings.instructionFiles[0])) continue;
+      if (file === userFile || file === path.join(defaultUser, settings.instructionFiles[0]) || isolated && inside(defaultUser, file)) continue;
       const entry = await files.lookup(file);
       if (entry && !entry.directory) found.push({ file, entry, role: "project instructions", trusted: false });
     }

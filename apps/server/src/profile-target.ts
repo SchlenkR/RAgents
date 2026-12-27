@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { configuredBindAddress, localHttpUrl } from "./bind-address.js";
 import { isEnvironmentReference } from "./config-definition.js";
 import { profileFileName } from "./config-file.js";
-import { defaultDataDirectory } from "./data-directory.js";
+import { dataDirectoryFor } from "./data-directory.js";
 import { hostRoot } from "./host-version.js";
 
 export interface ProfileTarget {
@@ -51,7 +51,7 @@ export const readProfileTarget = async (profile: string, profileFile: string, en
     throw new Error(`host.DATA_DIR of profile ${profile} refers to the unset environment variable ${configured.name}.`);
   }
   const fromFile = isEnvironmentReference(configured) ? environment[configured.name] : typeof configured === "string" ? configured : undefined;
-  const dataDirectory = path.resolve(environment.DATA_DIR ?? fromFile ?? defaultDataDirectory(profile));
+  const dataDirectory = dataDirectoryFor(profile, environment.DATA_DIR ?? fromFile, environment);
   return { profile, profileFile, port, bindAddress, dataDirectory, baseUrl: localHttpUrl(bindAddress, port) };
 };
 

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import test, { type TestContext } from "node:test";
 import { Value } from "typebox/value";
 import type { JournalEvent, ToolScope } from "@ragents/engine";
+import { executorMachine } from "../../../packages/workspace-executor/src/contributions.ts";
 import { deferred, postTo, setupRun } from "../../../packages/ragents/tests/support.ts";
 import { id, type Request, type Settings } from "../../../plugins/ragents.project-context/contract.ts";
 import { execute } from "../../../plugins/ragents.project-context/executor.ts";
@@ -30,7 +31,7 @@ async function fixture(t: TestContext) {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text);
   };
-  const files: Files = { ...disk(), home };
+  const files: Files = { ...disk(), home, own: home };
   const settings = settingsFrom();
   const run = (request: Extract<Request, { kind: "start" | "access" }>, changes: Partial<Settings> = {}) =>
     load(files, root, { ...settings, ...changes }, request);
@@ -479,6 +480,34 @@ test("memory function schemas reserve attribution for the host and return bounde
     results: [{ name: input.name, file: basename(note.file), type: input.type, inbox: true, preview: input.body }],
   });
   assert.deepEqual(await call("memory_links", { name: input.name }), { results: [] });
+});
+
+test("an own home replaces the personal instructions and memory of the user", () => {
+  assert.equal(executorMachine("/tools").ragentsHome, homedir());
+  process.env.RAGENTS_HOME = "/srv/acme/ragents";
+  try {
+    assert.equal(executorMachine("/tools").ragentsHome, "/srv/acme/ragents");
+    assert.equal("userDirectory" in settingsFrom(), false, "the machine that reads the files decides, not the server");
+  } finally { delete process.env.RAGENTS_HOME; }
+});
+
+test("with an own home a project below the user's home reads nothing from the user's .claude", async (t) => {
+  const { temp, home, user, root, put, files, settings } = await fixture(t);
+  const own = join(temp, "acme");
+  for (const name of ["CLAUDE.md", "AGENTS.md", "rules/a.md"]) await put(join(user, name), "Private to the user");
+  await put(join(root, "../AGENTS.md"), "Parent");
+  await put(join(own, ".claude/CLAUDE.md"), "Acme");
+  const isolated = await load({ ...files, own }, root, settings, { kind: "start" });
+  assert.match(isolated.text, /Acme/);
+  assert.match(isolated.text, /Parent/);
+  assert.doesNotMatch(isolated.text, /Private to the user/);
+  const link = join(temp, "linked-home");
+  await symlink(home, link);
+  assert.doesNotMatch((await load({ ...files, home: link, own }, root, settings, { kind: "start" })).text, /Private to the user/);
+  const explicit = await load({ ...files, own }, root, { ...settings, userDirectory: "~/.claude" }, { kind: "start" });
+  assert.match(explicit.text, /Private to the user/);
+  assert.equal(await memoryFolder({ ...files, own }, root, settings, false), join(own, ".claude", "projects", projectSlug(root), "memory"));
+  assert.equal(await memoryFolder(files, root, settings, false), join(home, ".claude", "projects", projectSlug(root), "memory"));
 });
 
 test("invalid settings fail by key, and a disabled user directory removes default memory functions", () => {

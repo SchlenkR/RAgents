@@ -38,7 +38,7 @@ client_id() {
 }
 
 data_directory() {
-    echo "${DATA_DIR:-$HOME/.local/share/ragents/developer}"
+    echo "${DATA_DIR:-${RAGENTS_HOME:-$HOME/.local/share/ragents}/developer}"
 }
 
 up() {

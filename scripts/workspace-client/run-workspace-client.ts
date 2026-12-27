@@ -4,6 +4,7 @@ import { homedir, hostname } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveBundledTools } from "../../packages/workspace-executor/src/bundled-tools.ts";
+import { ownHome } from "../../packages/workspace-executor/src/tools.ts";
 import { exitWorkspaceProcess, watchOwnerLifetime } from "../../packages/workspace-executor/src/owner-lifetime.mjs";
 import { isCheckout } from "../../apps/server/src/host-web.ts";
 import { hostRoot, readPackageVersion } from "../../apps/server/src/host-version.ts";
@@ -124,6 +125,8 @@ export const resolvedFolders = (folders: readonly string[], caller = callerDirec
 };
 
 export const workstationHostStorage = (environment: NodeJS.ProcessEnv = process.env): string => {
+  const own = ownHome(environment);
+  if (own !== undefined) return path.join(own, "workspace", "hosts");
   const cache = process.platform === "win32" ? environment.LOCALAPPDATA ?? path.join(homedir(), "AppData", "Local")
     : process.platform === "darwin" ? path.join(homedir(), "Library", "Caches")
     : environment.XDG_CACHE_HOME ?? path.join(homedir(), ".cache");

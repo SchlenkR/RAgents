@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promis
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import { assertDataDirectoryIsolated, defaultDataDirectory } from "../src/data-directory.ts";
+import { hostDataDirectory } from "@ragents/workspace-executor";
+import { assertDataDirectoryIsolated, dataDirectoryFor, defaultDataDirectory, ownedByApplication } from "../src/data-directory.ts";
 
 const fixture = async (t: TestContext) => {
   const directory = await mkdtemp(path.join(process.platform === "darwin" ? "/private/tmp" : tmpdir(), "ragents-data-directory-"));
@@ -17,6 +18,36 @@ test("the default isolates profiles below the user data directory", () => {
   for (const profile of ["", ".", "..", "../team", "core/other", "/team", "core\\other"]) {
     assert.throws(() => defaultDataDirectory(profile, "/test/user"), undefined, profile);
   }
+});
+
+test("with an own home DATA_DIR must not lead back to the user's data folder", () => {
+  const shared = path.join(homedir(), ".local/share/ragents/team");
+  const environment = { RAGENTS_HOME: "/srv/acme/ragents" };
+  assert.throws(() => dataDirectoryFor("team", shared, environment), /DATA_DIR points to the user's data folder/);
+  assert.equal(dataDirectoryFor("team", shared, {}), shared);
+  assert.equal(dataDirectoryFor("team", "/srv/acme/data", environment), "/srv/acme/data");
+  assert.equal(dataDirectoryFor("team", shared, { RAGENTS_HOME: shared }), shared);
+});
+
+test("a link does not lead an own home back into the user's data folder", async (t) => {
+  const directory = await fixture(t);
+  const [user, home, link] = [path.join(directory, "user"), path.join(directory, "acme"), path.join(directory, "data")];
+  const previous = process.env.HOME;
+  t.after(() => { process.env.HOME = previous; });
+  await mkdir(path.join(user, ".local/share/ragents"), { recursive: true });
+  await symlink(path.join(user, ".local/share/ragents"), link);
+  process.env.HOME = user;
+  const environment = { RAGENTS_HOME: home, DATA_DIR: path.join(link, "core") };
+  assert.throws(() => dataDirectoryFor("core", environment.DATA_DIR, environment), /DATA_DIR points to the user's data folder/);
+  assert.throws(() => hostDataDirectory(environment), /DATA_DIR points to the user's data folder/);
+  assert.equal(hostDataDirectory({ DATA_DIR: environment.DATA_DIR }), environment.DATA_DIR);
+});
+
+test("an own home or an embedded host belongs to an application", () => {
+  assert.equal(ownedByApplication({}), false);
+  assert.equal(ownedByApplication({ RAGENTS_HOST_KIND: "server" }), false);
+  assert.equal(ownedByApplication({ RAGENTS_HOST_KIND: "embedded" }), true);
+  assert.equal(ownedByApplication({ RAGENTS_HOME: "/srv/acme/ragents" }), true);
 });
 
 test("an isolated directory and its nonexistent descendants are accepted without creating them", async (t) => {

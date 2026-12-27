@@ -2147,7 +2147,7 @@ languages maps file extensions to language identifiers. resolveRoot checks the p
 
 solutionExtensions is optional and names the extensions of the solutions, such as .sln and .slnx; with it, the plugin gets the tool <id>_solutions, the solution list, and switching in the tab. A directory adapter like this one omits it.
 
-executor is a function of the machine and returns languageServers and modules; modules are further modules with their own operations, such as the browser of ragents.browser. The machine provides the plugin's tool folder (toolsDirectory), files from the host's packages (hostPackageFile), the checked root resolution (resolveRootFile, resolveRootDirectory), domain errors (operationError), and the environment of its own processes (processEnvironment).
+executor is a function of the machine and returns languageServers and modules; modules are further modules with their own operations, such as the browser of ragents.browser. The machine provides the plugin's tool folder (toolsDirectory), the home of this RAgents (ragentsHome), files from the host's packages (hostPackageFile), the checked root resolution (resolveRootFile, resolveRootDirectory), domain errors (operationError), and the environment of its own processes (processEnvironment).
 
 machine.toolResultMaxBytes names the shared 32 KiB result cap. machine.boundToolResult(text, notice) returns an unchanged small result or a bounded excerpt with the supplied notice; external runtime callbacks use it to explain truncation and how to read more without importing host code.
 
@@ -2157,7 +2157,7 @@ The required server programs come through the plugin's provisioning or from the 
 
 Required imports: path from node:path, pathToFileURL from node:url, the types LanguageServerDescription and WorkspaceExecutorContribution from @ragents/workspace-executor, and in the server half createLanguageServerPlugin as well as PluginModule. The host handles the LSP initialization; open afterwards adds only server-specific steps.
 
-Contract fields: lsp.id, lsp.label, lsp.languages, lsp.rootDescription, lsp.solutionExtensions, lsp.resolveRoot, lsp.rootDirectory, lsp.launch, lsp.open, executorParts.languageServers, executorParts.modules, executorMachine.toolsDirectory, executorMachine.hostPackageFile, executorMachine.resolveRootFile, executorMachine.resolveRootDirectory, executorMachine.resolveRootPath, executorMachine.operationError, executorMachine.processEnvironment, executorMachine.toolResultMaxBytes, executorMachine.boundToolResult.
+Contract fields: lsp.id, lsp.label, lsp.languages, lsp.rootDescription, lsp.solutionExtensions, lsp.resolveRoot, lsp.rootDirectory, lsp.launch, lsp.open, executorParts.languageServers, executorParts.modules, executorMachine.toolsDirectory, executorMachine.ragentsHome, executorMachine.hostPackageFile, executorMachine.resolveRootFile, executorMachine.resolveRootDirectory, executorMachine.resolveRootPath, executorMachine.operationError, executorMachine.processEnvironment, executorMachine.toolResultMaxBytes, executorMachine.boundToolResult.
 
 ### Run a managed service
 
@@ -3282,6 +3282,8 @@ Source in the repository: packages/workspace-executor/src/contributions.ts
 export interface WorkspaceExecutorMachine {
   /** The tools folder of the plugin on this machine, where its provisioning downloads to. */
   readonly toolsDirectory: string;
+  /** The home of this RAgents: the user's home folder, or the folder an application gave it in RAGENTS_HOME. */
+  readonly ragentsHome: string;
   readonly toolResultMaxBytes: number;
   readonly boundToolResult: (text: string, notice: string) => string;
   /** A file from a package in the node_modules of the host of this machine; without a host or package the call fails with a cause. */

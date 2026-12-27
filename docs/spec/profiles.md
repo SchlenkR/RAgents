@@ -633,11 +633,28 @@ an orderly way as soon as it no longer exists; the writer lock of the journal is
 as with SIGTERM. A set value that is not a positive integer aborts the start; without the variable
 there is no watcher.
 
-An application that carries a host of its own sets `RAGENTS_HOST_KIND=embedded`. Such a host does not
-register for local discovery, so other windows and `ragents hosts` do not list it. Its data directory
-may lie inside a Git or package project, because the application owns both; the application keeps it out
-of version control. The host stays in the user's real home: sandboxes protect the home the host reports,
-so redirecting `HOME` instead would expose the real one.
+An application that carries RAgents gives it a home of its own: `RAGENTS_HOME=<absolute path>`
+replaces the ragents data root for every command and process started with it (`ownHome` and
+`ragentsDataRoot` in `packages/workspace-executor/src/tools.ts`). Profile data, provisioned tools,
+fetched profiles, workstation data and the host registry all lie below it, so the application's hosts
+and the user's own ones do not find each other: not in VS Code, not in `ragents hosts`, not through the
+hosts tool of an agent. The same variable makes `ragents hosts`, `send` and `journal` address the
+application's hosts. A relative or empty value stops the start, on Windows also a path without a drive
+or network share. So does a `DATA_DIR` that leads back into the user's data root (`dataDirectoryFor`).
+With an own home, `run`, `send`, `call` and ACP refuse a host at the profile's address that is not
+registered in it, unless `RAGENTS_URL` names it. The project context plugin reads
+personal instructions and memory from `<RAGENTS_HOME>/.claude` instead of `~/.claude`, so the user's
+own settings do not reach the application's agents. The machine that reads the files decides, so a
+workstation follows its own variable, not the server's. Sandboxes and path grants protect the own home
+and the user's data root alike (`protectedDataRoots`). With an own home a run gets no server folder that
+overlaps one of the two, neither at its start nor by import. Host packages of a command line workstation lie in the own home too; Playwright's
+browsers stay in the shared download cache. The home may lie inside a Git or package project,
+because the application owns both; the application keeps it out of version control.
+
+`RAGENTS_HOST_KIND=embedded` is the smaller switch: the host uses the user's data root but does not
+register for local discovery, and its data directory may lie inside a project. In both cases the host
+stays in the user's real `HOME`: sandboxes protect the home the host reports, so redirecting `HOME`
+instead would expose the real one.
 
 VS Code scopes each local child to a profile and workspace. Its data folder is
 `<profile directory>/workspaces/<name>-<hash>`. The name comes from the folder or saved
@@ -675,10 +692,11 @@ A stdio-only process or one bound exclusively to an external interface has no lo
 
 The shared data path resolution applies to the start script and to a direct server start:
 `DATA_DIR` from the environment overrides `host.DATA_DIR` of the profile; without both,
-`~/.local/share/ragents/<profile>` applies. Before build and server initialization, the start
+`<ragents data root>/<profile>` applies. The root is `RAGENTS_HOME` when set, otherwise
+`~/.local/share/ragents`, on Windows `%LOCALAPPDATA%\ragents`. Before build and server initialization, the start
 checks the physically resolved, already existing directories up to the file system root. A data
 directory inside a Git or package project (`.git`, `pnpm-workspace.yaml`, or `package.json`) is
-rejected with a cause, except for an embedded host. Symlinks do not bypass this check. Explicit external paths remain allowed.
+rejected with a cause, except with `RAGENTS_HOME` or for an embedded host. Symlinks do not bypass this check. Explicit external paths remain allowed.
 Below the data folder is `tools/<plugin-id>/`: the tools that `pnpm provision` fetches for the
 plugins of this profile (section Provisioning per plugin in [plugins.md](plugins.md)).
 

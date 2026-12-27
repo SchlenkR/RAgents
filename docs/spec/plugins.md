@@ -5221,7 +5221,8 @@ and `modules` (modules with their own operations, section Browser checks). Contr
 in `packages/workspace-executor/src/contributions.ts`. The contribution imports only types from the host;
 everything it needs from the machine it receives through `WorkspaceExecutorMachine`: the
 tools folder of its plugin on this machine (`toolsDirectory`, where its
-provisioning downloads to), a file from the packages of this machine's host (`hostPackageFile`, without a host
+provisioning downloads to), the home of this RAgents (`ragentsHome`: the user's home folder, or the folder
+from `RAGENTS_HOME`), a file from the packages of this machine's host (`hostPackageFile`, without a host
 or package an error with a cause), the checked resolution of a root in the workspace
 (`resolveRootFile`, `resolveRootDirectory`, `resolveRootPath`), domain errors (`operationError`, at the caller a
 `DomainError` like every error of the executor), and the environment of a process it starts itself
@@ -5578,7 +5579,7 @@ contribution is called.
 A profile names a provisioned file with `provisioned("<plugin-id>", "<path>")` instead of an
 absolute path; when the profile file is loaded, this becomes `<data folder>/tools/<plugin-id>/<path>`.
 The data folder is the same as at startup (`DATA_DIR`, otherwise `host.DATA_DIR`, otherwise
-`~/.local/share/ragents/<profile>`). An absolute path stays permitted, such as for a self-installed
+`<ragents data root>/<profile>`, see [profiles.md](profiles.md)). An absolute path stays permitted, such as for a self-installed
 server.
 
 ## Language server plugins
@@ -6504,7 +6505,7 @@ the profile. Directories are absolute or begin with `~/`. Invalid settings fail 
 
 | Key after the prefix | Default | Meaning |
 | --- | --- | --- |
-| `USER_DIRECTORY` | `~/.claude` | User instructions, rules and default memory location. Empty or null disables these. |
+| `USER_DIRECTORY` | `~/.claude`, with `RAGENTS_HOME` its `.claude` folder | User instructions, rules and default memory location. Empty or null disables these. |
 | `INSTRUCTIONS` | `true` | Discover instruction files. |
 | `INSTRUCTION_FILES` | `["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]` | Ordered relative paths per directory. The first is also the user file. |
 | `AGENTS_FILES` | `["AGENTS.md", ".claude/AGENTS.md"]` | Ordered alternative files. |

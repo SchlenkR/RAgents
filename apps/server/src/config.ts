@@ -7,7 +7,7 @@ import { parseAllowedOrigins } from "./request-origin.js";
 import { modelAliasEnvDescriptors } from "./plugin-support/model-aliases.js";
 import { modelProviderEnvDescriptors } from "./plugin-support/model-providers.js";
 import { declaredEnvironment } from "./plugin-support/plugin-config.js";
-import { defaultDataDirectory } from "./data-directory.js";
+import { dataDirectoryFor } from "./data-directory.js";
 import { hostWebDirectory } from "./host-web.js";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -43,7 +43,7 @@ const resumeAfterRestart = env.value("RESUME_AFTER_RESTART", "true");
 if (resumeAfterRestart !== "true" && resumeAfterRestart !== "false")
   throw new Error("RESUME_AFTER_RESTART must be true or false");
 
-const dataDir = path.resolve(env.value("DATA_DIR", defaultDataDirectory(env.required("PRODUCT_PROFILE"))));
+const dataDir = dataDirectoryFor(env.required("PRODUCT_PROFILE"), env.optional("DATA_DIR"));
 
 export const config = Object.freeze({
   port: Number(env.value("PORT", "4710")),
