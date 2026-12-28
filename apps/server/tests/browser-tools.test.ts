@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import type { LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import type { LaunchedBrowser } from "../../../packages/browser/src/launch.ts";
 import { isNativeTool, type ToolScope } from "@ragents/engine";
 import { Value } from "typebox/value";
 import { WorkspaceOperationExecutor, executorMachine, sandboxToolsModule, workspaceProcessContext } from "@ragents/workspace-executor";
@@ -53,12 +53,16 @@ test("browser tools carry the Playwright MCP names, declare typed results and th
   const fields = (name: string) => Object.keys((functions.find((entry) => entry.name === name)!.schema as { properties: object }).properties);
   assert.deepEqual(functions.map((entry) => entry.name), [
     "browser_navigate", "browser_snapshot", "browser_click", "browser_drag", "browser_type", "browser_select_option", "browser_press_key",
+    "browser_operate", "browser_compare", "browser_save_video",
     "browser_check", "browser_resize", "browser_network_state_set", "browser_take_screenshot", "browser_view_screenshot", "browser_close",
   ]);
   assert.deepEqual(fields("browser_navigate"), ["url", "window", "disconnectable", "visible"]);
   assert.deepEqual(fields("browser_type"), ["target", "text", "submit", "slowly", "window"]);
   assert.deepEqual(fields("browser_select_option"), ["target", "values", "window"]);
   assert.deepEqual(fields("browser_press_key"), ["key", "target", "window"]);
+  assert.deepEqual(fields("browser_operate"), ["do", "at", "target", "amount", "text", "key", "seconds", "look", "caption", "show", "window"]);
+  assert.deepEqual(fields("browser_compare"), ["time", "against", "region", "window"]);
+  assert.deepEqual(fields("browser_save_video"), ["filename", "window"]);
   assert.deepEqual(fields("browser_resize"), ["width", "height", "window"]);
   assert.deepEqual(fields("browser_take_screenshot"), ["label", "filename", "fullPage", "window"]);
   assert.deepEqual(fields("browser_check"), ["target", "text", "frame", "url", "count", "measure", "noErrors", "window"]);

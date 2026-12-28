@@ -512,6 +512,9 @@ Playwright version and, on Linux, its system libraries; it ends up in Playwright
 cache, not in the tools folder. If `BROWSER_EXECUTABLE_PATH` points nowhere, provisioning reports
 this as a gap it must not close.
 
+The program `browser-control` works without a profile: `browser-control install` fetches the same Chromium,
+and `BROWSER_EXECUTABLE_PATH` in its environment names an existing Chrome instead.
+
 Chromium starts with its own sandbox, which a hardened container (all capabilities dropped,
 `no-new-privileges`, a strict seccomp profile) does not permit: the browser check then fails with
 a cause that names `BROWSER_CHROMIUM_SANDBOX`. Only for a server in such an isolated container,

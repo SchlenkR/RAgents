@@ -24,7 +24,7 @@ import { useDocumentGrants, type GrantSnapshot } from "./grants";
 import { useBlobAddress, useDocumentContent, type DocumentContent as LoadedContent } from "./content";
 import { baseAddressOf, documentUrlResolver, htmlWithBase, type DocumentBase } from "./links";
 
-export type DocumentFormat = "markdown" | "text" | "html" | "image" | "binary";
+export type DocumentFormat = "markdown" | "text" | "html" | "image" | "video" | "binary";
 
 const copyClass = "grid min-w-0 gap-0.5 whitespace-normal wrap-anywhere";
 const titleClass = "text-base font-semibold";
@@ -58,6 +58,7 @@ const formatLabels: Record<DocumentFormat, string> = {
   text: "Text",
   html: "HTML",
   image: "Image",
+  video: "Video",
   binary: "File",
 };
 
@@ -72,6 +73,8 @@ const formatByExtension: Record<string, DocumentFormat> = {
   ".gif": "image",
   ".svg": "image",
   ".webp": "image",
+  ".mp4": "video",
+  ".webm": "video",
   ".pdf": "binary",
   ".zip": "binary",
   ".gz": "binary",
@@ -93,9 +96,11 @@ export const formatOf = (mediaType: string): DocumentFormat =>
       ? "markdown"
       : mediaType.startsWith("image/")
         ? "image"
-        : mediaType.startsWith("text/") || mediaType.includes("json") || mediaType.includes("xml")
-          ? "text"
-          : "binary";
+        : mediaType.startsWith("video/")
+          ? "video"
+          : mediaType.startsWith("text/") || mediaType.includes("json") || mediaType.includes("xml")
+            ? "text"
+            : "binary";
 
 const formatTime = (iso: string) => {
   const date = new Date(iso);
@@ -235,12 +240,13 @@ function DocumentContent({ document, loaded }: { document: RunDocument; loaded: 
   const blob = loaded && "blob" in loaded ? loaded.blob : undefined;
   const file = useBlobAddress(blob, document.format === "image");
   const grant = useFrameGrant(document, grants, loaded && "text" in loaded ? loaded.text : undefined);
-  if (document.format === "image" || document.format === "binary") {
+  if (document.format === "image" || document.format === "video" || document.format === "binary") {
     if (file.url === undefined) return file.error === undefined ? <ContentLoading /> : <ContentFailure failure={file.error} />;
     if (blob === undefined) return <ContentLoading />;
     if (document.format === "image") {
       return <>{file.error && <Alert variant="destructive">{file.error}</Alert>}<ImagePreview className="block max-w-full border border-border" fileName={document.title} src={file.url} /></>;
     }
+    if (document.format === "video") return <video aria-label={document.title} className="block max-h-full max-w-full" controls src={file.url} />;
     return (
       <Empty className="min-h-30 gap-2 p-6">
         <EmptyHeader>

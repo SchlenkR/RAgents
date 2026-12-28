@@ -67,7 +67,7 @@ export const useDocumentContent = (entry: RunDocument | undefined) => {
           throw new Error(typeof body?.error === "string" ? body.error : `Status ${response.status}`);
         }
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const content = format === "image" || format === "binary"
+        const content = format === "image" || format === "video" || format === "binary"
           ? { blob: new Blob([bytes], { type: response.headers.get("content-type") ?? "application/octet-stream" }) }
           : { text: new TextDecoder().decode(bytes) };
         if (alive) setState((current) => ({

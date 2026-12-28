@@ -3,7 +3,7 @@ import { createServer, request, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
-import { browserDestination, browserOrigin, browserPublicAddress, directRouting, policyRouting, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "../../../plugins/ragents.browser/executor/network.ts";
+import { browserDestination, browserOrigin, browserPublicAddress, directRouting, policyRouting, startBrowserProxy, type BrowserNetworkPolicy, type BrowserProxy } from "../../../packages/browser/src/network.ts";
 import { browserAllowedOrigins, browserConfigDescriptors, plugin } from "../../../plugins/ragents.browser/server/index.ts";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 

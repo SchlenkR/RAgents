@@ -6,10 +6,9 @@ import type { PluginModule } from "@ragents/host/plugin-support/plugin-module.js
 import { sandboxServicesToken } from "@ragents/host/plugin-support/workspace-sandbox-host.js";
 import { documentStoreToken } from "@ragents/host/ragents/document-store.js";
 import { hostAddressToken } from "@ragents/host/ragents/host-services.js";
-import { browserInsecureHosts } from "../executor/certificates.js";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE, BROWSER_INSECURE_HOSTS_VARIABLE } from "../executor/contract.js";
-import { browserOrigin } from "../executor/network.js";
-import { chromiumSandbox } from "../executor/playwright.js";
+import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE, BROWSER_INSECURE_HOSTS_VARIABLE } from "@ragents/browser/contract";
+import { browserOrigin } from "@ragents/browser/network";
+import { browserInsecureHosts, chromiumSandbox } from "../executor/settings.js";
 import { RunBrowser } from "./browser.js";
 import { browserRuntimeToken } from "./contract.js";
 import { createBrowserFunctions, createBrowserImageContribution } from "./tools.js";

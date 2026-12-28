@@ -2741,6 +2741,65 @@ Available in every model turn.
 }
 ```
 
+### browser_compare
+
+Compare browser pictures
+
+Put the page as it was at an earlier time next to the page now, or next to another earlier time, in one picture. Use it before you claim that something changed, moved or stayed the same: name what differs and what is equal, then decide. Knows the pictures of browser_operate since the last video.
+
+Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "time"
+  ],
+  "properties": {
+    "time": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds as named with the earlier picture."
+    },
+    "against": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds of the picture to compare it with; without it the page now. Name it when a picture looked wrong: by now the page may have recovered."
+    },
+    "region": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "[left, top, right, bottom] from 0 to 1000; shown enlarged."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "string"
+}
+```
+
 ### browser_drag
 
 Drag in browser
@@ -3082,6 +3141,215 @@ Available in every model turn.
 }
 ```
 
+### browser_operate
+
+Operate browser
+
+Do one thing with a real mouse and keyboard, like a person who sees the screen, and get pictures of what happened. Use it for charts, canvas, 3D views, sliders and animations, and to demonstrate something in a video. Every picture shows the mouse pointer; a blue ring around it means the left button is held. press holds the button at a place, move travels while it stays held, release lets go: turn or drag in pieces, look, correct, and release only when it is right. By default you get the state after the action and up to three pictures on the way. Every action is filmed for browser_save_video. Invoke this native tool directly; through TypeScript it returns no pictures. Requires an image-capable model.
+
+Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "required": [
+    "do",
+    "caption",
+    "show"
+  ],
+  "properties": {
+    "do": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "click"
+        },
+        {
+          "type": "string",
+          "const": "double_click"
+        },
+        {
+          "type": "string",
+          "const": "hover"
+        },
+        {
+          "type": "string",
+          "const": "press"
+        },
+        {
+          "type": "string",
+          "const": "move"
+        },
+        {
+          "type": "string",
+          "const": "release"
+        },
+        {
+          "type": "string",
+          "const": "wheel"
+        },
+        {
+          "type": "string",
+          "const": "type"
+        },
+        {
+          "type": "string",
+          "const": "key"
+        },
+        {
+          "type": "string",
+          "const": "wait"
+        }
+      ]
+    },
+    "at": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[x, y] on the page, each from 0 to 1000: [0, 0] is the top left corner, [1000, 1000] the bottom right. click, double_click, hover, press and move need at or target; release and wheel stay where the pointer is without them."
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "testId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "css": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Element whose center to use instead of at; same fields and rules as target of browser_click."
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": -15,
+      "maximum": 15,
+      "description": "wheel: notches, positive turns up."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "type: text for the focused element."
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "key: key or chord such as Enter, Escape or ControlOrMeta+A."
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5,
+      "description": "wait: how long."
+    },
+    "look": {
+      "type": "object",
+      "required": [
+        "perSecond"
+      ],
+      "properties": {
+        "perSecond": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10,
+          "description": "Pictures per second while something changes."
+        },
+        "region": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "[left, top, right, bottom] from 0 to 1000; shown enlarged."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Look more closely at this action: a series of small pictures with their times on one sheet, at most 24, then the whole page. Set it for movement, animation and small details, together with wait to only watch."
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "What a viewer reads below the video during this action: one short sentence in the user's language, matter-of-fact."
+    },
+    "show": {
+      "type": "boolean",
+      "description": "false leaves this action out of the video, for trying out and correcting."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "object",
+  "required": [
+    "held"
+  ],
+  "properties": {
+    "changed": {
+      "type": "boolean",
+      "description": "Whether the page looks different."
+    },
+    "held": {
+      "type": "boolean",
+      "description": "Whether the left button is held."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
 ### browser_press_key
 
 Press browser key
@@ -3283,6 +3551,46 @@ Available in every model turn.
     }
   },
   "additionalProperties": false
+}
+```
+
+### browser_save_video
+
+Save browser video
+
+Save the browser_operate actions with show: true since the last video as one video, each with its caption below the picture; the time between actions is cut out. Takes as long as the video plays. The next browser_operate starts a new video.
+
+Owner: ragents.browser. Scope: per-turn. Native model tool: yes. Availability: always.
+
+Available in every model turn.
+
+#### Input
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Where the video goes, ending in .mp4 or .webm, named as read names a file: relative to the working directory on the machine where the browser runs, or starting with @documents; defaults to a new .mp4 under @documents/browser/."
+    },
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Browser window; defaults to main."
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### Result
+
+```json
+{
+  "type": "string"
 }
 ```
 
@@ -3600,7 +3908,7 @@ Available in every model turn.
     },
     "text": {
       "type": "string",
-      "description": "Text that replaces the content of the field, unless slowly is set."
+      "description": "Text that replaces the content of the field."
     },
     "submit": {
       "type": "boolean",
@@ -3608,7 +3916,7 @@ Available in every model turn.
     },
     "slowly": {
       "type": "boolean",
-      "description": "Type one character at a time without clearing the field first, to trigger key handlers."
+      "description": "Select the content and type one character at a time, as a person does. Needed for date, time and other masked fields, which drop text set at once, and to trigger key handlers."
     },
     "window": {
       "type": "string",

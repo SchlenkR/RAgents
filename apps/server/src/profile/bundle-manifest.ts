@@ -88,12 +88,13 @@ const sourceFiles = (folder: string, skipped: ReadonlySet<string>, prefix = ""):
 
 const fileDigest = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-/** Host files that shape every bundle besides its sources: the build tool, the host API and the versions of the bundled libraries. */
+/** Host files that shape every bundle besides its sources: the build tool, the host API, the bundled browser core and the versions of the bundled libraries. */
 const buildInputsOf = (root: string): readonly string[] => [
   "apps/server/src/host-api.ts",
   "apps/server/src/host-api.json",
   "apps/server/src/plugin-build/build.ts",
   "apps/server/src/plugin-build/plugin-description.ts",
+  ...filesBelow(path.join(root, "packages/browser/src")).map((file) => `packages/browser/src/${file}`),
   isCheckout(root) ? "pnpm-lock.yaml" : "package.json",
 ];
 

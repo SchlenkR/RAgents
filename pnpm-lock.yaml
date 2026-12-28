@@ -20,6 +20,9 @@ importers:
       '@ragents/ai':
         specifier: workspace:*
         version: link:packages/ai
+      '@ragents/browser':
+        specifier: workspace:*
+        version: link:packages/browser
       '@ragents/engine':
         specifier: workspace:*
         version: link:packages/ragents
@@ -345,6 +348,19 @@ importers:
         version: 24.12.4
       typescript:
         specifier: 5.9.3
+        version: 5.9.3
+
+  packages/browser:
+    dependencies:
+      playwright-core:
+        specifier: 1.61.1
+        version: 1.61.1
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.0
+        version: 24.13.3
+      typescript:
+        specifier: ^5.9.0
         version: 5.9.3
 
   packages/ragents:
@@ -3834,7 +3850,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 24.12.4
+      '@types/node': 24.13.3
 
   '@typescript-eslint/eslint-plugin@8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:

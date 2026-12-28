@@ -9,9 +9,11 @@ import { pathToFileURL } from "node:url";
 import type { LaunchOptions } from "playwright-core";
 import type { PluginHost, PluginRegistration } from "@ragents/engine";
 import { executorMachine, workspaceProcessContext } from "@ragents/workspace-executor";
-import { acceptsInsecureHost, browserInsecureHosts } from "../../../plugins/ragents.browser/executor/certificates.ts";
-import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "../../../plugins/ragents.browser/executor/contract.ts";
-import { assertBrowserSocketPath, chromiumSandbox, launchChromium, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { acceptsInsecureHost } from "../../../packages/browser/src/certificates.ts";
+import { BROWSER_CHROMIUM_SANDBOX_VARIABLE, BROWSER_EXECUTABLE_VARIABLE } from "../../../packages/browser/src/contract.ts";
+import { assertBrowserSocketPath } from "../../../packages/browser/src/launch.ts";
+import { launchChromium, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { browserInsecureHosts, chromiumSandbox } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { plugin } from "../../../plugins/ragents.browser/server/index.ts";
 
 const sandboxCrash = [

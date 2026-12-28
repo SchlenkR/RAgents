@@ -1,7 +1,7 @@
 import { serviceToken } from "@ragents/engine";
-import type { BrowserOpening, BrowserSnapshot } from "../executor/contract.js";
+import type { BrowserOpening, BrowserSnapshot } from "@ragents/browser/contract";
 
-export type { BrowserOpening, BrowserSnapshot, BrowserTarget } from "../executor/contract.js";
+export type { BrowserOpening, BrowserSnapshot, BrowserTarget } from "@ragents/browser/contract";
 
 export interface BrowserEvidence {
   checkedAt?: string;

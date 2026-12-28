@@ -12,7 +12,8 @@ Use `ragents call --list` to inspect the running host and `ragents help` for all
 Supply the provider credentials required by your profile before starting a run.
 Server plugins and TypeScript actor backends work here. For a web interface, VS Code,
 `ragents connect`, plugin web builds or React views, install `@schlenkr/ragents` instead.
-Install only one globally because both provide `ragents`.
+`browser-control help` lists the commands of the browser program, which needs no host.
+Install only one globally because both provide `ragents` and `browser-control`.
 
 See the [operations guide](https://github.com/SchlenkR/RAgents/blob/main/docs/operations.md)
 for profiles, sign-in and remote access.

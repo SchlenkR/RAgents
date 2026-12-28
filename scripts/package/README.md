@@ -5,7 +5,8 @@ Agents can start workers and equip actors with TypeScript functions and their ow
 append-only journal, and the state of a run is always rebuilt by replaying that journal.
 
 This package is the RAgents host - server, engine, plugins and the scripts behind the subcommands -
-so the host runs without a source checkout. Installing it gives you one command, `ragents`.
+so the host runs without a source checkout. Installing it gives you the command `ragents`, and
+`browser-control` to operate a browser from the command line without a host.
 
 ## Install
 
@@ -15,7 +16,7 @@ npm install -g @schlenkr/ragents
 
 This package includes the web interface and is used by the VS Code extension.
 For an API-only server, install `@schlenkr/ragents-headless` instead.
-Install only one globally because both provide the `ragents` command.
+Install only one globally because both provide the same commands.
 
 ## Commands
 
@@ -115,6 +116,18 @@ Install only one globally because both provide the `ragents` command.
   ```
 
 - `--version` or `-v` - print the installed version.
+
+`browser-control <name> <command>` is a program of its own. It opens a browser under a name you choose,
+keeps it open between the commands, clicks and drags like a person, writes pictures of what happened,
+and saves a captioned video. It needs neither a host nor a model.
+
+```sh
+browser-control install
+browser-control demo open http://localhost:3000
+browser-control demo act wheel --at 500,400 --amount 2 --caption "The chart zooms in."
+browser-control demo video zoom.mp4
+browser-control demo close
+```
 
 ## Requirements
 

@@ -207,8 +207,8 @@ export const hostApiAliases: Readonly<Record<HostApiHalf, Readonly<Record<string
 
 export const aliasTarget = (half: HostApiHalf, specifier: string): string => hostApiAliases[half][specifier] ?? specifier;
 
-/** Host code and libraries whose module state, context or class identity the host shares; a plugin never carries its own copy. */
-export const hostOnly = (specifier: string): boolean => /^(react|react-dom)(\/|$)|^@ragents\/(?!plugins\/)/.test(specifier);
+/** Host code and libraries whose module state, context or class identity the host shares; a plugin never carries its own copy. The browser core shares none, so it is bundled like any library. */
+export const hostOnly = (specifier: string): boolean => /^(react|react-dom)(\/|$)|^@ragents\/(?!(plugins|browser)\/)/.test(specifier);
 
 export const providedByHost = (half: HostApiHalf, specifier: string): boolean =>
   Object.hasOwn(hostApi[half], specifier.replace(/\.(js|ts|tsx)$/, ""));

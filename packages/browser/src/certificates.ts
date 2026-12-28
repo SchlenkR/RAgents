@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core";
 import { BROWSER_INSECURE_HOSTS_VARIABLE } from "./contract.js";
+import type { BrowserWording } from "./wording.js";
 
 export interface InsecureHosts {
   readonly all: boolean;
@@ -19,11 +20,11 @@ const hostPattern = (entry: unknown): string | undefined => {
 };
 
 /** Hosts whose invalid certificates the browser accepts besides this machine's own loopback addresses. */
-export const browserInsecureHosts = (environment: NodeJS.ProcessEnv = process.env): InsecureHosts => {
+export const insecureHostsOf = (wording: Pick<BrowserWording, "insecureHostsSetting">, environment: NodeJS.ProcessEnv = process.env): InsecureHosts => {
   const configured = environment[BROWSER_INSECURE_HOSTS_VARIABLE];
   if (configured === undefined || configured === "") return { all: false, patterns: [] };
   const invalid = (): Error => new Error(`${BROWSER_INSECURE_HOSTS_VARIABLE} is a list of host names without scheme or port, such as ["test.example.com", "*.example.com"], or ["*"] for every host; `
-    + "a server takes it from the profile section ragents.browser, a workstation as JSON from its own environment.");
+    + wording.insecureHostsSetting);
   const entries: unknown = (() => {
     try { return JSON.parse(configured); }
     catch { throw invalid(); }
@@ -54,6 +55,6 @@ export const acceptListedCertificates = async (page: Page, hosts: InsecureHosts,
   await session.send("Security.setOverrideCertificateErrors", { override: true });
 };
 
-export const certificateFailure = (host: string, cause: unknown): Error => new Error(`The certificate of ${host} is not trusted. `
-  + `The person who runs this machine can allow the host with ${BROWSER_INSECURE_HOSTS_VARIABLE} in the profile section ragents.browser, on a workstation in its environment. `
+export const certificateFailure = (host: string, wording: Pick<BrowserWording, "insecureHostsPlace">, cause: unknown): Error => new Error(`The certificate of ${host} is not trusted. `
+  + `The person who runs this machine can allow the host with ${BROWSER_INSECURE_HOSTS_VARIABLE} ${wording.insecureHostsPlace}. `
   + "Do not change the certificate trust of this machine.", { cause });

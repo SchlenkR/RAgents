@@ -52,6 +52,9 @@ applications you started.
    started with `task_stop` when you are done; screenshots are kept. Stopping the run and shutting
    down the server end both as well.
 
+What has no element to name, such as a chart, a canvas, a 3D view or an animation, you operate and watch with
+`browser_operate`; the skill `browser-video` describes it and how to save the actions as a video.
+
 ## Several users and lost connections
 
 `browser_navigate` with a new `window` name opens another window with its own cookies, such as a

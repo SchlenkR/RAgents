@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { access, constants } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,8 +8,9 @@ import {
   provisionReady,
   type PluginProvision,
 } from "@ragents/host/plugin-support/provision.js";
-import { BROWSER_EXECUTABLE_VARIABLE } from "./executor/contract.js";
-import { headlessShellPath, type PlaywrightBundle } from "./executor/headless-shell.js";
+import { BROWSER_EXECUTABLE_VARIABLE } from "@ragents/browser/contract";
+import { headlessShellPath, type PlaywrightBundle } from "@ragents/browser/headless-shell";
+import { installChromium } from "@ragents/browser/install";
 
 const executable = async (file: string): Promise<boolean> => access(file, constants.X_OK).then(() => true, () => false);
 
@@ -22,13 +22,6 @@ const bundledBrowsers = async (): Promise<readonly string[]> => {
   const bundle = await import(pathToFileURL(path.join(hostPackageFolder("playwright-core"), "lib", "coreBundle.js")).href) as PlaywrightBundle;
   return [chromium.executablePath(), headlessShellPath(bundle)];
 };
-
-const install = (log: (line: string) => void): Promise<void> => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [playwrightCli(), "install", ...(process.platform === "linux" ? ["--with-deps"] : []), "chromium"], { stdio: ["ignore", "pipe", "pipe"] });
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk: Buffer) => log(chunk.toString().trimEnd()));
-  child.once("error", reject);
-  child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`playwright-core install chromium exited with code ${code}`)));
-});
 
 // Playwright manages its browser cache itself; the plugin's tool folder stays empty.
 export const createBrowserProvision = (): PluginProvision => ({
@@ -52,7 +45,7 @@ export const createBrowserProvision = (): PluginProvision => ({
     if (state.kind === "ready") return;
     if (!state.installable) throw new Error(state.instruction);
     log("Downloading Chromium for playwright-core");
-    await install(log);
+    await installChromium(playwrightCli(), log);
   },
 });
 

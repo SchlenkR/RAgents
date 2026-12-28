@@ -52,6 +52,7 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@ragents/agent": "workspace:*",
     "@ragents/ai": "workspace:*",
+    "@ragents/browser": "workspace:*",
     "@ragents/engine": "workspace:*",
     "@ragents/host": "workspace:*",
     "@ragents/plugins": "workspace:*",

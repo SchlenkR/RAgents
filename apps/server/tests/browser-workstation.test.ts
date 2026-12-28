@@ -16,9 +16,11 @@ import {
   workstationCacheEnvironment,
   workspaceProcessContext,
 } from "@ragents/workspace-executor";
-import { BROWSER_OPERATIONS, type BrowserSnapshot, type BrowserStep } from "../../../plugins/ragents.browser/executor/contract.ts";
+import { BROWSER_OPERATIONS, type BrowserSnapshot, type BrowserStep } from "../../../packages/browser/src/contract.ts";
 import { browserModule } from "../../../plugins/ragents.browser/executor/module.ts";
-import { assertBrowserSocketPath, browserExecutable, hostPlaywright, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { assertBrowserSocketPath, browserExecutable } from "../../../packages/browser/src/launch.ts";
+import { hostPlaywright, windowlessExecutable } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { browserWording } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { hostRoot } from "../src/host-version.ts";
 
 const supported = process.platform === "darwin" || process.platform === "linux";
@@ -41,7 +43,7 @@ test("an isolated workstation browser keeps its profile in the run, reads and wr
   const folders = await prepareWorkstationFolders(storage);
   const machine = executorMachine("/unused");
   const playwright = await hostPlaywright(machine, hostRoot());
-  const executable = process.platform === "darwin" ? await windowlessExecutable(machine, hostRoot()) : await browserExecutable(playwright);
+  const executable = process.platform === "darwin" ? await windowlessExecutable(machine, hostRoot()) : await browserExecutable(playwright, browserWording);
   const source = strictWorkstationEnvironment(process.env);
   const rule = await workstationAccessRule({ root, offered: [root], storage, data: [data], grants: [], environment: source, readable: [hostRoot()] });
   const sandbox = createUnrestrictedNetworkSandbox({ rule, temporary: folders.temporary, environment: source });

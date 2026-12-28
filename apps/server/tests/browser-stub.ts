@@ -1,4 +1,4 @@
-import type { LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import type { LaunchedBrowser } from "../../../packages/browser/src/launch.ts";
 
 /** What a test page shows; a click can change the page, navigate, or raise a console error. */
 export interface StubElement {
@@ -72,6 +72,7 @@ const stubLocator = (description: string, match: () => StubElement[], parts: Stu
       log.actions.push(`drag ${start.name} to ${end.description}${targetPosition ? ` at ${targetPosition.x},${targetPosition.y}` : ""}`);
     },
     fill: async (value: string) => { log.actions.push(`fill ${single().name}=${value}`); },
+    selectText: async () => { log.actions.push(`select text ${single().name}`); },
     pressSequentially: async (text: string) => { log.actions.push(`type ${single().name}=${text}`); },
     selectOption: async (values: string[]) => { log.actions.push(`select ${single().name}=${values.join(",")}`); },
     press: async (key: string) => { log.actions.push(`press ${single().name} ${key}`); },

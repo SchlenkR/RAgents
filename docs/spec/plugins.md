@@ -922,7 +922,8 @@ It still opens what it showed, even when the list leaves that version out.
 The document buttons in the primary chat, in the actor conversations and inspector use the same registered tool presenter and open the Documents view.
 Its chat collection takes all loaded actor histories into account and lists the same
 tool call from the main history and an actor history only once.
-Image documents use the host's `ImagePreview`; Markdown images use `ImagePreviewGroup`.
+Image documents use the host's `ImagePreview`; Markdown images use `ImagePreviewGroup`. Videos
+(`.mp4`, `.webm`) play in the document display.
 Clicking a preview opens the shared full-window image viewer. Text documents keep their
 "Expand document" action.
 
@@ -1074,7 +1075,8 @@ additional assets that go into the bundle:
 
 **Imports.** Host code comes only from the modules of the host API list in
 `apps/server/src/host-api.ts`: `@ragents/engine`, `@ragents/host/...`, `@ragents/web/...`,
-`react`, `typebox`, and the other entries there. From a host module a plugin imports only the
+`react`, `typebox`, and the other entries there. The one exception is `@ragents/browser/<file>`: it shares
+no state with the host, so the build bundles it into the plugin like any other library. From a host module a plugin imports only the
 values the list names; types are free. A library such as `react` or `typebox` counts whole. The
 chat building blocks of the web half come from the host as `@schlenkr/quassel`; the earlier name
 `quassel` still works for one more release as a deprecated alias for the same module, so existing
@@ -6069,21 +6071,56 @@ application's own code are.
 triggers native drag and drop as well as pointer-based libraries. `endPosition` names the drop point
 relative to the end target, in CSS pixels.
 
+`browser_operate`, `browser_compare`, and `browser_save_video` let a model operate a page by sight, for
+what the other functions do not show: charts, canvas, 3D views, dragging in pieces, animations. An action (`do`)
+is a real mouse or keyboard input at a position from 0 to 1000 in both directions, independent of the
+viewport, or at the center of an element named by `target`, which is scrolled into view first. Naming a
+button avoids estimating its position. `press`, `move`, and `release` are separate, so the button stays held between calls and the
+model can look and correct; a navigation releases it. While an action runs, the module records the page from
+Chromium's own picture stream (`Page.startScreencast`), which delivers a picture only when something
+changes. Afterwards it waits until requests started by the action have finished and 0.9 seconds more for their
+result to be drawn, at most 5 seconds.
+The pictures lie in a temporary folder of the browser's machine until the video is saved or the window closes.
+
+The model decides how closely it looks. Without `look` it receives the state after the action and up to
+three pictures on the way. `look` with `perSecond` (0.5 to 10) and an optional `region` returns up to 24
+close-ups on one or two sheets, plus the whole page. They are taken at even intervals from the start to the
+end of the action, so equal movement looks equal; a longer action spreads them further apart. A picture
+whose region is identical to the one before, compared by pixel, is marked `unchanged`, because a model does
+not reliably see a standstill by itself. Independently of `look`, the module searches the action for a look
+of the page that lasted at least 0.1 seconds and resembles neither its beginning nor its end while those two
+resemble each other. If there is one, the result says so and shows before, in between, and after in one
+picture; the model decides whether it is a loading display or a defect. Sheets keep the call within the
+shared limit for tool results. `browser_compare` puts the page at an earlier `time` next to the page now or,
+with `against`, next to another earlier moment. It says whether both are identical by pixel and whether the
+page changed by itself since the last action.
+The pictures go to the model as image content; a model without image support receives an explicit error.
+The mouse pointer is drawn into the pictures and the video, never into the page.
+
+`browser_save_video` turns the actions with `show: true` since the last video into one file, each with its
+`caption` below the picture, and cuts out the time between them. The browser itself encodes it in real
+time, `.mp4` (H.264) or `.webm` (VP9) by the ending of `filename`, without a further program; a browser
+that cannot encode the format says so and names the other one. Drawing and encoding happen in a browser
+context of their own, because a second tab of the same window changes the size of the filmed page. The
+file goes where `filename` names it, as with screenshots, otherwise to `@documents/browser/<id>.mp4`.
+
 The names and input fields of the browser functions follow Microsoft's Playwright MCP server, the de-facto standard of
 agent harnesses: `browser_navigate`, `browser_snapshot`, `browser_click`,
 `browser_drag` (`startTarget`, `endTarget`), `browser_network_state_set` (`state`), `browser_type`
 (`text`, optional `submit` and `slowly`), `browser_select_option` (`values`),
 `browser_press_key`, `browser_resize`, `browser_take_screenshot` (`filename`, `fullPage`), and
-`browser_close`. `browser_check`, `browser_view_screenshot`, and `actor_view_snapshot` have no
-counterpart there and keep their own names. `window`, `disconnectable`, and `endPosition` are additions.
+`browser_close`. `browser_check`, `browser_view_screenshot`, `browser_operate`, `browser_compare`,
+`browser_save_video`, and `actor_view_snapshot` have no counterpart there and keep their own names.
+`window`, `disconnectable`, and `endPosition` are additions.
 The ARIA snapshot contains accessible roles, names, and element references; actions resolve
 role/name, label, text, test ID, or CSS in the run's browser. Unlike upstream, `target` is
 therefore an object with these fields instead of a snapshot reference. Models copy no snapshot IDs,
 and a screenshot goes where the model names it with `filename`. An optional target iframe is chosen by CSS.
 For a pure text check, top-level `frame` chooses the iframe without inventing an element target;
 with an element target, only `target.frame` is used.
-`browser_type` replaces the field content, or with `slowly` types key by key without clearing it,
-and with `submit` presses Enter afterwards. `browser_select_option` matches each value against an
+`browser_type` replaces the field content, with `slowly` by selecting it and typing key by key, and with
+`submit` presses Enter afterwards. Masked date and time fields need `slowly`: they restore the old value
+on Enter when the text was set at once. `browser_select_option` matches each value against an
 option's value or visible label. `browser_press_key` presses on the focused element, or on
 `target` after focusing it.
 `browser_click` clicks once; `clickCount` (an integer from 1 to 3, default 1) clicks the resolved
@@ -6102,10 +6139,24 @@ and the browser errors. It is only available where `ragents.actor-programs` exis
 without sign-in that the machine of the run's workspace can reach; otherwise it fails with the page it found.
 The run's browser stays on the view for `browser_take_screenshot` and frame-targeted actions.
 
+Launch, pages, actions, pictures, comparison, and video are in `packages/browser`, which knows neither
+runs nor plugins. It takes an owner (here the run ID), the launch, and a `BrowserWording` with the names
+its messages use for operations and settings, so an error names the function the caller really has.
+`browserOperations` in it checks every input and calls the page; the browser module and the program
+`browser-control` are two thin accesses to it. A new ability goes into `packages/browser`; then each
+access gets its tool or command.
+
+`browser-control` (`scripts/browser-control/`) keeps the browser of a name in a background process. Every
+command connects to its socket in a folder that only the user can access (`/tmp/browser-control-<uid>/<name>/`,
+on Windows a named pipe), sends one operation, and prints the result. The folder also holds the process ID,
+the log, and the pictures; creating it claims the name, so two simultaneous `open` commands give one browser
+and one error. A folder whose process is gone is replaced. The browser is unrestricted, like one the user
+opens; `close`, 30 minutes without a command, or an `open` whose page does not load end the process.
+
 The browser runs where the run's workspace lies. Browser, page, and everything the
 page touches are the browser module that `ragents.browser` brings along as a contribution to the executor
 (`plugins/ragents.browser/executor/`, `modules` in the section Contributions to the executor), with the
-operations `browser.navigate`, `browser.snapshot`, `browser.resize`, `browser.click`, `browser.drag`, `browser.type`, `browser.selectOption`, `browser.pressKey`, `browser.check`, `browser.takeScreenshot`,
+operations `browser.navigate`, `browser.snapshot`, `browser.resize`, `browser.click`, `browser.drag`, `browser.type`, `browser.selectOption`, `browser.pressKey`, `browser.operate`, `browser.compare`, `browser.saveVideo`, `browser.check`, `browser.takeScreenshot`,
 `browser.setNetworkState`, `browser.state`, and `browser.close`; the module's `stopRun` and `shutdown` close the browser,
 and after `shutdown` the module starts no more browsers but rejects every operation on the page with
 a cause.

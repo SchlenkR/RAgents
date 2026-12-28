@@ -1,7 +1,21 @@
 import { Type } from "typebox";
-import { defineRunFunction, type AgentContribution, type RunFunction } from "@ragents/engine";
+import { defineRunFunction, type AgentContribution, type RunFunction, type ToolResultPart } from "@ragents/engine";
 import { alwaysAvailable } from "@ragents/host/plugin-support/tool-availability.js";
-import { BROWSER_MAX_CLICK_COUNT, BROWSER_MAX_WINDOW_NAME, BROWSER_MAX_WINDOWS } from "../executor/contract.js";
+import {
+  BROWSER_ACTS,
+  BROWSER_MAX_CLICK_COUNT,
+  BROWSER_MAX_PICTURE_RATE,
+  BROWSER_MAX_WAIT_SECONDS,
+  BROWSER_MAX_WHEEL_NOTCHES,
+  BROWSER_MAX_WINDOW_NAME,
+  BROWSER_MAX_WINDOWS,
+  BROWSER_MIN_PICTURE_RATE,
+  BROWSER_POSITION_RANGE,
+  type BrowserPoint,
+  type BrowserRegion,
+  type BrowserTarget,
+} from "@ragents/browser/contract";
+import { pictureNotes } from "@ragents/browser/notes";
 import { RunBrowser } from "./browser.js";
 
 const targetSchema = Type.Object({
@@ -41,6 +55,8 @@ const emptySchema = Type.Object({}, { additionalProperties: false });
 const windowField = {
   window: Type.Optional(Type.String({ minLength: 1, maxLength: BROWSER_MAX_WINDOW_NAME, description: "Browser window; defaults to main." })),
 };
+const positionSchema = Type.Number({ minimum: 0, maximum: BROWSER_POSITION_RANGE });
+const regionSchema = Type.Array(positionSchema, { minItems: 4, maxItems: 4, description: `[left, top, right, bottom] from 0 to ${BROWSER_POSITION_RANGE}; shown enlarged.` });
 const measurementSchema = Type.Object({
   box: Type.Object({ x: Type.Number(), y: Type.Number(), width: Type.Number(), height: Type.Number() }, { additionalProperties: false }),
   clientWidth: Type.Number(),
@@ -49,6 +65,8 @@ const measurementSchema = Type.Object({
 }, { additionalProperties: false, description: "Target dimensions in CSS pixels; box coordinates are relative to the main viewport, including iframe targets. overflowX is max(0, scrollWidth - clientWidth)." });
 const screenshotDescription = "Capture the real browser page as a PNG file where filename names it, by default a new file under @documents/browser/. "
   + "Name filename next to the report that shows it and embed it with a path relative to the report. Call browser_view_screenshot to see the latest capture as an image.";
+
+const imageTools: ReadonlySet<string> = new Set(["browser_view_screenshot", "browser_operate", "browser_compare"]);
 
 export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   defineRunFunction({
@@ -117,9 +135,9 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     description: "Type text into an input or textarea chosen by accessible label or another semantic target, firing the normal input events. Returns a short page snapshot; browser_snapshot reads the full structure.",
     schema: Type.Object({
       target: targetSchema,
-      text: Type.String({ description: "Text that replaces the content of the field, unless slowly is set." }),
+      text: Type.String({ description: "Text that replaces the content of the field." }),
       submit: Type.Optional(Type.Boolean({ description: "Press Enter afterwards, for example to submit a form." })),
-      slowly: Type.Optional(Type.Boolean({ description: "Type one character at a time without clearing the field first, to trigger key handlers." })),
+      slowly: Type.Optional(Type.Boolean({ description: "Select the content and type one character at a time, as a person does. Needed for date, time and other masked fields, which drop text set at once, and to trigger key handlers." })),
       ...windowField,
     }, { additionalProperties: false }),
     resultSchema: snapshotSchema,
@@ -154,6 +172,77 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
     available: alwaysAvailable,
     executionMode: "sequential",
     run: async ({ caller, signal }, toolCallId, input) => ({ ...await browser.pressKey(caller.runId, input.target, input.key, { signal, toolCallId, window: input.window }) }),
+  }),
+  defineRunFunction({
+    name: "browser_operate",
+    label: "Operate browser",
+    description: "Do one thing with a real mouse and keyboard, like a person who sees the screen, and get pictures of what happened. Use it for charts, canvas, 3D views, sliders and animations, and to demonstrate something in a video. "
+      + "Every picture shows the mouse pointer; a blue ring around it means the left button is held. press holds the button at a place, move travels while it stays held, release lets go: turn or drag in pieces, look, correct, and release only when it is right. "
+      + "By default you get the state after the action and up to three pictures on the way. Every action is filmed for browser_save_video. Invoke this native tool directly; through TypeScript it returns no pictures. Requires an image-capable model.",
+    schema: Type.Object({
+      do: Type.Union(BROWSER_ACTS.map((act) => Type.Literal(act))),
+      at: Type.Optional(Type.Array(positionSchema, { minItems: 2, maxItems: 2, description: `[x, y] on the page, each from 0 to ${BROWSER_POSITION_RANGE}: [0, 0] is the top left corner, [${BROWSER_POSITION_RANGE}, ${BROWSER_POSITION_RANGE}] the bottom right. click, double_click, hover, press and move need at or target; release and wheel stay where the pointer is without them.` })),
+      target: Type.Optional(Type.Unsafe<BrowserTarget>({ ...furtherTargetSchema, description: "Element whose center to use instead of at; same fields and rules as target of browser_click." })),
+      amount: Type.Optional(Type.Integer({ minimum: -BROWSER_MAX_WHEEL_NOTCHES, maximum: BROWSER_MAX_WHEEL_NOTCHES, description: "wheel: notches, positive turns up." })),
+      text: Type.Optional(Type.String({ minLength: 1, description: "type: text for the focused element." })),
+      key: Type.Optional(Type.String({ minLength: 1, description: "key: key or chord such as Enter, Escape or ControlOrMeta+A." })),
+      seconds: Type.Optional(Type.Number({ minimum: 0, maximum: BROWSER_MAX_WAIT_SECONDS, description: "wait: how long." })),
+      look: Type.Optional(Type.Object({
+        perSecond: Type.Number({ minimum: BROWSER_MIN_PICTURE_RATE, maximum: BROWSER_MAX_PICTURE_RATE, description: "Pictures per second while something changes." }),
+        region: Type.Optional(regionSchema),
+      }, { additionalProperties: false, description: "Look more closely at this action: a series of small pictures with their times on one sheet, at most 24, then the whole page. Set it for movement, animation and small details, together with wait to only watch." })),
+      caption: Type.String({ minLength: 1, maxLength: 160, description: "What a viewer reads below the video during this action: one short sentence in the user's language, matter-of-fact." }),
+      show: Type.Boolean({ description: "false leaves this action out of the video, for trying out and correcting." }),
+      ...windowField,
+    }, { additionalProperties: false }),
+    resultSchema: Type.Object({
+      changed: Type.Optional(Type.Boolean({ description: "Whether the page looks different." })),
+      held: Type.Boolean({ description: "Whether the left button is held." }),
+    }, { additionalProperties: false }),
+    available: alwaysAvailable,
+    executionMode: "sequential",
+    run: async ({ caller, signal }, toolCallId, { window, at, look, ...act }) => ({ ...await browser.operate(caller.runId, {
+      ...act,
+      ...(at ? { at: at as unknown as BrowserPoint } : {}),
+      ...(look ? { look: { perSecond: look.perSecond, ...(look.region ? { region: look.region as unknown as BrowserRegion } : {}) } } : {}),
+    }, { signal, toolCallId, window }) }),
+  }),
+  defineRunFunction({
+    name: "browser_compare",
+    label: "Compare browser pictures",
+    description: "Put the page as it was at an earlier time next to the page now, or next to another earlier time, in one picture. Use it before you claim that something changed, moved or stayed the same: name what differs and what is equal, then decide. Knows the pictures of browser_operate since the last video.",
+    schema: Type.Object({
+      time: Type.Number({ minimum: 0, description: "Seconds as named with the earlier picture." }),
+      against: Type.Optional(Type.Number({ minimum: 0, description: "Seconds of the picture to compare it with; without it the page now. Name it when a picture looked wrong: by now the page may have recovered." })),
+      region: Type.Optional(regionSchema),
+      ...windowField,
+    }, { additionalProperties: false }),
+    resultSchema: Type.String(),
+    available: alwaysAvailable,
+    executionMode: "sequential",
+    run: async ({ caller, signal }, toolCallId, { window, time, against, region }) => {
+      await browser.compare(caller.runId, { time, ...(against === undefined ? {} : { against }), ...(region ? { region: region as unknown as BrowserRegion } : {}) }, { signal, toolCallId, window });
+      return "The comparison is ready.";
+    },
+  }),
+  defineRunFunction({
+    name: "browser_save_video",
+    label: "Save browser video",
+    description: "Save the browser_operate actions with show: true since the last video as one video, each with its caption below the picture; the time between actions is cut out. Takes as long as the video plays. The next browser_operate starts a new video.",
+    schema: Type.Object({
+      filename: Type.Optional(Type.String({
+        minLength: 1,
+        description: "Where the video goes, ending in .mp4 or .webm, named as read names a file: relative to the working directory on the machine where the browser runs, or starting with @documents; defaults to a new .mp4 under @documents/browser/.",
+      })),
+      ...windowField,
+    }, { additionalProperties: false }),
+    resultSchema: Type.String(),
+    available: alwaysAvailable,
+    executionMode: "sequential",
+    run: async ({ caller, signal }, toolCallId, { window, filename }) => {
+      const { reference, scenes, seconds } = await browser.saveVideo(caller.runId, filename, { signal, toolCallId, window });
+      return `Saved a video of ${seconds} seconds with ${scenes} ${scenes === 1 ? "action" : "actions"}${filename === undefined ? ` as ${reference}` : ""}.`;
+    },
   }),
   defineRunFunction({
     name: "browser_check",
@@ -258,13 +347,23 @@ export const createBrowserFunctions = (browser: RunBrowser): RunFunction[] => [
   }),
 ];
 
+const picturesOf = (browser: RunBrowser, runId: string, toolCallId: string | undefined): readonly ToolResultPart[] => {
+  const taken = browser.takenPictures(runId, toolCallId);
+  if (!taken) throw new Error("The pictures of this call are no longer available. Call browser_operate again.");
+  return [
+    ...pictureNotes(taken, taken.errors).map((text) => ({ type: "text" as const, text })),
+    ...taken.pictures.flatMap(({ label, data }) => [{ type: "text" as const, text: label }, { type: "image" as const, data, mimeType: "image/jpeg" }]),
+  ];
+};
+
 export const createBrowserImageContribution = (browser: RunBrowser): AgentContribution => ({
   id: "ragents.browser.image",
   afterToolCall: async ({ runId }, outcome, call) => {
-    if (outcome.toolName !== "browser_view_screenshot" || outcome.isError) return undefined;
+    if (outcome.isError || !imageTools.has(outcome.toolName)) return undefined;
     try {
       call.signal?.throwIfAborted();
       if (!call.modelReadsImages) throw new Error("The selected model does not support images. View the screenshot in the documents or choose an image-capable model.");
+      if (outcome.toolName !== "browser_view_screenshot") return { content: picturesOf(browser, runId, outcome.toolCallId) };
       const data = (await browser.image(runId, call.signal ? { signal: call.signal } : {})).toString("base64");
       call.signal?.throwIfAborted();
       return { content: [

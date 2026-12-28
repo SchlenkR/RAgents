@@ -123,6 +123,7 @@ from plugins.
 | `packages/workflow`   | workflow definitions and validation for server code and views |
 | `packages/agent`      | the agent runtime: agent loop, compaction, tools (read, write, edit, bash)                           |
 | `packages/workspace-executor` | the workstation executor made of modules: sandbox tools, language server client, files, processes, commands; plugins bring language servers and the browser as a contribution to the executor; with the same contributions in the server as on the workstation |
+| `packages/browser`    | operating a browser through Playwright: actions, pictures, comparison, video; knows nothing of runs and plugins, used by `ragents.browser` and `browser-control` |
 | `packages/ai`         | the LLM integration (OpenRouter, AI SDK packages of profile providers)                               |
 | `apps/server`         | Node backend, plugin discovery, profile composition; `plugin-support/` are host building blocks, not plugins |
 | `apps/web`            | Shared browser and VS Code panel; chat binding to quassel in `src/chat`, navigation in `src/panel`, run UI in `src/run-panel` |
@@ -528,7 +529,7 @@ with the extension against a running server); the
 other tools are grouped by topic in `scripts/homepage/` (generator, type checking, and tests of the
 homepage), `scripts/driver/` (`pnpm driver`), `scripts/remote/` (`pnpm connect`),
 `scripts/provision/` (`pnpm provision`), `scripts/package/` (`pnpm build:package`, `pnpm publish:package`, and the
-package's `ragents` command),
+package's commands `ragents` and `browser-control`), `scripts/browser-control/` (the program behind the latter),
 `scripts/release/` (shared release workflow, standalone archives, and their checks), `scripts/install/` (release
 installation scripts and update checks),
 `scripts/run-transfer/` (`pnpm run-transfer`: move a run to another server),
@@ -1165,6 +1166,7 @@ How to document your work:
   run transfer, Windows, data storage
 - `skills-for-agents/ragents/SKILL.md` - the short guide that a foreign AI agent loads to
   start RAgents locally and have it program a project
+- `skills-for-agents/browser-control/SKILL.md` - the same for operating a browser with `browser-control`
 - `docs/concepts/` - what is not yet, one file per concept with a status line
 - `docs/homepage/index.html` - the product homepage for users, published at
   https://schlenkr.github.io/RAgents/: what you can do, with a scroll sequence for the

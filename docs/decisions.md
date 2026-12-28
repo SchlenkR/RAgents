@@ -1,5 +1,57 @@
 # Decisions
 
+## 2026-12-28: One browser core, reached as a plugin and as a program
+
+Chapters `spec/plugins.md` (browser checks, imports), `usage.md` (Operate a browser from the command line).
+
+Agents outside RAgents should operate a browser and save videos in the same way. A subcommand
+`ragents browser` was rejected: it would need a running host, a profile that contains the plugin, and a run
+to hold the browser, and each command would have to name all of them. The core was therefore taken out of
+the plugin into `packages/browser`, and `browser-control` uses it without a host.
+
+The name comes first and the caller chooses it. A default browser would let two agents on one machine
+operate the same page without noticing, and generated names would have to be copied from command to command.
+
+The program returns pictures as files because a command line has no other channel for them; the plugin
+keeps returning image content. Its functions and their results did not change, with one addition:
+`browser_operate` takes an element as `target` instead of a position. In a trial an agent that knew only the
+guide gave a button's position in pixels and hit it by luck; only filmed actions appear in the video, so it
+had no way to name the button.
+
+`@ragents/browser` is bundled into the plugin instead of being provided by the host. As a host module it
+would have become part of the host API that foreign plugins depend on, and a workstation loads the
+executor half as a single file anyway.
+
+## 2026-12-27: Agents operate a page by sight and save it as a video
+
+Chapters `spec/plugins.md` (browser checks) and `usage.md`.
+
+The existing browser functions address elements by name. That fails for charts, canvas and 3D views, shows
+nothing of an animation, and leaves no evidence except single screenshots. Videos from prepared scripts were
+rejected: they show what the script expects, not what the application does.
+
+One image-capable model both decides and moves the mouse. A small model for the hand with a large one
+for supervision was left out: the two would have to exchange pictures and corrections constantly, and the
+large model handles the movements itself. The model also sets the picture rate, because a fixed rate is
+too slow for a spinner and wasteful for a menu.
+
+Close-ups arrive as sheets because the limit for tool results allows six pictures per call. In a comparison
+with four loading animations (even, stopped, jumping, off-center) a sheet was judged correctly 12 times out
+of 12, single pictures 10 out of 12, so the limit stays. Before the pictures were taken at even intervals and
+marked `unchanged`, the same model recognized no stopped animation. The browser
+encodes the video itself; ffmpeg would have been one more program to provide on every machine.
+Pictures lie on disk, since keeping them in memory ended a trial after a few minutes.
+
+`browser_compare` can place two earlier moments side by side. In a trial a chart jumped for half a second
+after a refresh. The model saw it, compared with the page as it was by then, found nothing wrong and
+dismissed its own observation. The text therefore also names a change that happened without an action.
+Instructions alone did not help: with a series of ten pictures the model still compared only the first
+with the last. That something came and went is therefore computed from the pixels, and only the judgment
+is left to the model.
+
+`browser_type` with `slowly` now replaces the content instead of adding to it. In a trial the model needed
+four calls for every masked date field, because filling at once was undone on Enter.
+
 ## 2026-12-27: An application gives its RAgents a home of its own
 
 Chapters `spec/profiles.md` (server start, data path), `spec/plugins.md` (project context) and

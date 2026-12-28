@@ -324,7 +324,8 @@ additional assets that go into the bundle:
 
 **Imports.** Host code comes only from the modules of the host API list in
 `apps/server/src/host-api.ts`: `@ragents/engine`, `@ragents/host/...`, `@ragents/web/...`,
-`react`, `typebox`, and the other entries there. From a host module a plugin imports only the
+`react`, `typebox`, and the other entries there. The one exception is `@ragents/browser/<file>`: it shares
+no state with the host, so the build bundles it into the plugin like any other library. From a host module a plugin imports only the
 values the list names; types are free. A library such as `react` or `typebox` counts whole. The
 chat building blocks of the web half come from the host as `@schlenkr/quassel`; the earlier name
 `quassel` still works for one more release as a deprecated alias for the same module, so existing

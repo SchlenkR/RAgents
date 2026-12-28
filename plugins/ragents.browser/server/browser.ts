@@ -7,6 +7,8 @@ import { DOCUMENTS_ALIAS, contentPathOf, documentsApiPrefix } from "@ragents/plu
 import {
   BROWSER_MAIN_WINDOW,
   BROWSER_OPERATIONS,
+  DEFAULT_VIEWPORT,
+  type BrowserAct,
   type BrowserCheck,
   type BrowserCheckResult,
   type BrowserClicking,
@@ -14,21 +16,28 @@ import {
   type BrowserNetworkState,
   type BrowserOpening,
   type BrowserPageState,
+  type BrowserPictures,
+  type BrowserRegion,
   type BrowserSnapshot,
   type BrowserStep,
   type BrowserTarget,
   type BrowserTyping,
+  type BrowserVideo,
   type BrowserViewport,
-} from "../executor/contract.js";
+} from "@ragents/browser/contract";
 import type { BrowserCallOptions, BrowserEvidence, BrowserRuntime } from "./contract.js";
-
-export const DEFAULT_VIEWPORT: BrowserViewport = { width: 1920, height: 1080 };
 
 /** A stored screenshot: the id the page knows it by and where it lies, named as read names a file. */
 interface SavedCapture {
   id: string;
   name: string;
   reference: string;
+}
+
+/** The pictures of the latest call, kept until the call's result reaches the model. */
+interface TakenPictures extends BrowserPictures {
+  readonly toolCallId: string | undefined;
+  readonly errors: readonly string[];
 }
 
 /** The capture list of a run stored before references named its files relative to the document store. */
@@ -69,6 +78,7 @@ export class RunBrowser implements BrowserRuntime {
   readonly #captureLoads = new Map<string, Promise<void>>();
   readonly #captureWrites = new Map<string, Promise<void>>();
   readonly #generations = new Map<string, number>();
+  readonly #taken = new Map<string, TakenPictures>();
   #shutdown = false;
 
   constructor(options: BrowserOptions) {
@@ -129,6 +139,32 @@ export class RunBrowser implements BrowserRuntime {
 
   pressKey(runId: string, target: BrowserTarget | undefined, key: string, options: BrowserCallOptions = {}): Promise<BrowserSnapshot> {
     return this.#run(runId, BROWSER_OPERATIONS.pressKey, { ...(target ? { target } : {}), key }, options);
+  }
+
+  operate(runId: string, act: BrowserAct, options: BrowserCallOptions = {}): Promise<Omit<BrowserPictures, "pictures">> {
+    return this.#take(runId, BROWSER_OPERATIONS.operate, act, options);
+  }
+
+  async compare(runId: string, input: { time: number; against?: number; region?: BrowserRegion }, options: BrowserCallOptions = {}): Promise<void> {
+    await this.#take(runId, BROWSER_OPERATIONS.compare, input, options);
+  }
+
+  /** The pictures of this call, once. */
+  takenPictures(runId: string, toolCallId: string | undefined): TakenPictures | undefined {
+    const taken = this.#taken.get(runId);
+    if (taken === undefined || taken.toolCallId !== toolCallId) return undefined;
+    this.#taken.delete(runId);
+    return taken;
+  }
+
+  /** Stores the video where `filename` names it, at the machine of that root; without one under the document store. */
+  async saveVideo(runId: string, filename: string | undefined, options: BrowserCallOptions = {}): Promise<Omit<BrowserVideo, "data"> & { reference: string }> {
+    const reference = filename ?? `${DOCUMENTS_ALIAS}/browser/${randomUUID()}.mp4`;
+    const format = path.extname(reference).slice(1).toLowerCase();
+    if (format !== "mp4" && format !== "webm") throw new Error("filename of a video ends in .mp4 or .webm.");
+    const { data, ...video } = await this.#run<BrowserVideo>(runId, BROWSER_OPERATIONS.saveVideo, { format }, options);
+    await this.#options.sandbox.execute(runId, BYTE_OPERATIONS.write, { path: reference, content: { kind: "file", content: data } }, options);
+    return { ...video, reference };
   }
 
   /** The time of a passed check is the server's, so it compares with its other times. */
@@ -198,6 +234,7 @@ export class RunBrowser implements BrowserRuntime {
     this.#captures.delete(runId);
     this.#captureLoads.delete(runId);
     this.#captureWrites.delete(runId);
+    this.#taken.delete(runId);
   }
 
   async shutdown(): Promise<void> {
@@ -207,6 +244,7 @@ export class RunBrowser implements BrowserRuntime {
     this.#captures.clear();
     this.#captureLoads.clear();
     this.#captureWrites.clear();
+    this.#taken.clear();
     const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
     if (failed) throw failed.reason;
   }
@@ -223,6 +261,13 @@ export class RunBrowser implements BrowserRuntime {
   #forget(runId: string): void {
     this.#generations.set(runId, this.#generation(runId) + 1);
     this.#pages.delete(runId);
+  }
+
+  async #take(runId: string, operation: string, input: object, options: BrowserCallOptions): Promise<Omit<BrowserPictures, "pictures">> {
+    const taken = await this.#run<BrowserPictures>(runId, operation, input, options);
+    const { pictures: _pictures, ...state } = taken;
+    this.#taken.set(runId, { ...taken, toolCallId: options.toolCallId, errors: this.#pages.get(runId)?.get(windowOf(options))?.errors ?? [] });
+    return state;
   }
 
   async #run<T>(runId: string, operation: string, input: object | null, options: BrowserCallOptions): Promise<T> {

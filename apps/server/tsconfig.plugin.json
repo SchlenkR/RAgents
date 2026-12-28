@@ -39,6 +39,9 @@
       "@ragents/workspace-executor/*": [
         "../../packages/workspace-executor/*"
       ],
+      "@ragents/browser/*": [
+        "../../packages/browser/src/*.ts"
+      ],
       "@ragents/workflow": [
         "../../packages/workflow/src/index.ts"
       ],

@@ -12,12 +12,12 @@ const root = path.resolve(import.meta.dirname, "../../..");
 const fixture = path.join(import.meta.dirname, "fixtures/agent-first-request.ts");
 const sha256 = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
 
-// Captured from the model transport at 53d572f9 with chat tools updated for ragents_hosts, the ask_user header change browser_navigate visible and the browser windows, prompts for the access levels.
+// Captured from the model transport at 53d572f9 with chat tools updated for ragents_hosts, the ask_user header change browser_navigate visible, the browser windows and operating a page by sight, prompts for the access levels.
 const expected = {
   core: {
     chat: {
-      system: "d2b17b2c1c20b7047a9316426f306bc00326d3662c4baa91015b153477bc9e13",
-      tools: "949873e2dcedef4ce93e2831d363f6f08cc700c8fe9c767978962edd834435a1",
+      system: "e22151be5d8e2e4aafeba837beaa9e3446f471fe9fda2aa5cef2e57e2b537172",
+      tools: "91f5de3c12499fdb0c6a58093e4e1a61b6b25736f6b0ae2841461354dca608e2",
     },
     worker: {
       system: "85f5f2a9989d226c5543e0c012377c4a43abaf65022e82320418e8b33a53878a",
@@ -26,14 +26,14 @@ const expected = {
   },
   developer: {
     chat: {
-      system: "8d8c7a39f75d31d9fe53f86a02a98e6360d764a49de6c9ebacd4ede6e6587be9",
-      tools: "cd14d4877a2b37f6cdf2331101746e43d42ba549e028ddc51b4c14a63b517cf6",
+      system: "0112b79d19350ec376f57d31dfceaa0f4171c52adabe030b2a933f54d41ffd4f",
+      tools: "5f532038dd569824229fb010780348928a023715cb8a42eb32cd1fdde83d98ff",
     },
   },
   showcase: {
     chat: {
-      system: "4b2b68ddd523a06500e921f22b06edcb997329fbe5ef52d3173402ec07ab36c8",
-      tools: "949873e2dcedef4ce93e2831d363f6f08cc700c8fe9c767978962edd834435a1",
+      system: "1b7161e44666921a9f99ec21efe2f3ee55a86c90eec64fb67906616e394824f2",
+      tools: "91f5de3c12499fdb0c6a58093e4e1a61b6b25736f6b0ae2841461354dca608e2",
     },
   },
   "remote-check": {

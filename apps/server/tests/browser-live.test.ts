@@ -13,8 +13,9 @@ import { WorkspaceOperationExecutor, executorMachine, sandboxToolsModule, worksp
 import type { Duplex } from "node:stream";
 import type { Browser } from "playwright-core";
 import { browserModule } from "../../../plugins/ragents.browser/executor/module.ts";
-import { BrowserPages } from "../../../plugins/ragents.browser/executor/pages.ts";
+import { BrowserPages } from "../../../packages/browser/src/pages.ts";
 import { launchChromium } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { browserWording } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { RunBrowser } from "../../../plugins/ragents.browser/server/browser.ts";
 import { hostRoot } from "../src/host-version.ts";
 
@@ -185,6 +186,7 @@ test("a real browser operates form and iframe, isolates cookies and checks scree
   assert.match(opened.snapshot, /Review draft/);
   assert.match(opened.snapshot, /\[ref=/);
   assert.equal(opened.title, "Browser-Test");
+  await browser.type("one", { label: "Title" }, { text: "Old entry" });
   await browser.type("one", { label: "Title" }, { text: "New entry", slowly: true });
   await browser.selectOption("one", { label: "Kind" }, ["Feature"]);
   await browser.click("one", { role: "button", name: "Save" });
@@ -371,6 +373,7 @@ for (const restricted of [false, true]) {
     const machine = executorMachine("/unused");
     const policy = restricted ? async () => ({ allowedOrigins: [url] }) : undefined;
     const pages = new BrowserPages({
+      wording: browserWording,
       launch: (runId) => launchChromium(machine, hostRoot(), runId, 5000, policy),
       timeoutMs: 5000, checkTimeoutMs: 3000,
     });

@@ -1095,6 +1095,14 @@ To check what happens without a connection, open the window with `disconnectable
 switch it with `browser_network_state_set`: `offline` ends its open WebSockets, event streams, and
 requests, while the other windows stay connected.
 
+An agent with an image-capable model can also operate a page by sight and save what it did as a
+video: "Turn the 3D chart to the back, zoom in, refresh, and save a video that shows the view stays."
+`browser_operate` moves the mouse, holds the button, turns the wheel, or types, and returns pictures of
+what happened. The agent chooses how closely it looks, for example eight pictures per second of a loading
+animation. `browser_compare` shows an earlier state next to the current one or two earlier states side by side, and
+`browser_save_video` writes an `.mp4` or `.webm` with a caption below each action, without the pauses in
+between. The skill `browser-video` describes the procedure.
+
 <!-- guide:clients -->
 ## Run panel and VS Code extension
 
@@ -1944,6 +1952,35 @@ start `ragents start developer --no-web` first. `ragents run` reuses that host.
 so `stop --host --profile <profile|path>` handles either startup path. Only `--port 0` cannot be
 remembered because it chooses its own port. The short guide for agents is in
 `skills-for-agents/ragents/SKILL.md`.
+
+## Operate a browser from the command line
+
+`browser-control` gives any AI agent or script with a shell the browser functions of RAgents. It is a
+program of its own in the same package and needs neither a host nor a model. In a checkout it is
+`node scripts/package/browser-control.mjs`.
+
+```sh
+browser-control install                                      # fetch Chromium, once per machine
+browser-control demo open http://localhost:3000 --width 1600 --height 900
+browser-control demo click --role button --name "Load"       # by name
+browser-control demo act wheel --at 500,400 --amount 2 --caption "The chart zooms in."
+browser-control demo compare 0                               # the page at the start next to the page now
+browser-control demo video zoom.mp4                          # every act with a caption
+browser-control list                                         # the open browsers
+browser-control demo close
+```
+
+The first argument names the browser. You choose the name at `open`; a name that is already open is
+refused, and a name that is not open is an error. Several browsers can be open side by side, each with
+its own cookies. A browser stays open between the commands and closes with `close` or after 30 minutes
+without a command.
+
+`act` and `compare` write pictures as files and print their paths with what they show, so the agent needs
+a way to read images. `close` deletes these pictures; saved videos and screenshots stay. Errors go to
+stderr with exit code 1, also for a failed `check`. `browser-control help` lists all commands. The guide
+for agents is in `skills-for-agents/browser-control/SKILL.md`.
+
+Agents inside a run use the browser tools of the run instead. Both share the code, not the open browsers.
 
 ## Drive runs from external clients
 

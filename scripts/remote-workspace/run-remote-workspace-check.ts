@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreContracts } from "../../apps/server/src/api/contracts.ts";
 import { RpcClient } from "@ragents/rpc-client";
-import { BROWSER_EXECUTABLE_VARIABLE } from "../../plugins/ragents.browser/executor/contract.ts";
+import { BROWSER_EXECUTABLE_VARIABLE } from "../../packages/browser/src/contract.ts";
 import { CHECK_SKILL, CONTAINER_ONLY, runChecks, SERVER_ONLY, type Users } from "./checks.ts";
 import {
   buildImage,

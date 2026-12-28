@@ -74,13 +74,13 @@ for (const name of [PACKAGE_NAME, HEADLESS_PACKAGE_NAME]) test(`${name} carries 
   assert.equal(manifest.name, name);
   assert.equal(manifest.version, readPackageVersion(), "the version comes from the repository's root package.json");
   assert.equal(manifest.type, "module");
-  assert.deepEqual(manifest.bin, { ragents: "scripts/package/ragents.mjs" });
+  assert.deepEqual(manifest.bin, { ragents: "scripts/package/ragents.mjs", "browser-control": "scripts/package/browser-control.mjs" });
   assert.deepEqual(manifest.publishConfig, { access: "public" }, "a scoped package is private otherwise");
   assert.deepEqual(manifest.ragents, { hostVersion: readHostVersion(), headless });
   assert.equal(result.manifest.version, manifest.version);
   assert.deepEqual(manifest.optionalDependencies,
     Object.fromEntries(WORKSPACE_TOOL_TARGETS.map((target) => [workspaceToolsPackageName(target), manifest.version])));
-  for (const command of Object.values(commands)) assert.equal(existsSync(path.join(target, command)), true, command);
+  for (const command of [...Object.values(commands), "scripts/package/browser-control.mjs", "scripts/browser-control/browser-control.ts"]) assert.equal(existsSync(path.join(target, command)), true, command);
   for (const file of ["apps/server/src/main.ts", "plugins/ragents.workspace/client/workspace-client.ts", "packages/workspace-executor/src/index.ts",
     "packages/rpc-client/src/client.ts", "packages/workflow/src/index.ts"]) {
     assert.equal(existsSync(path.join(target, file)), true, file);

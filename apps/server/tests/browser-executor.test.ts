@@ -14,10 +14,12 @@ import {
   type BrowserPageState,
   type BrowserSnapshot,
   type BrowserStep,
-} from "../../../plugins/ragents.browser/executor/contract.ts";
+} from "../../../packages/browser/src/contract.ts";
 import { browserModule, type BrowserModuleOptions } from "../../../plugins/ragents.browser/executor/module.ts";
-import { BrowserPages, browserLocator } from "../../../plugins/ragents.browser/executor/pages.ts";
-import { browserExecutable, hostPlaywright, type LaunchedBrowser } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { BrowserPages, browserLocator } from "../../../packages/browser/src/pages.ts";
+import { browserExecutable, type LaunchedBrowser } from "../../../packages/browser/src/launch.ts";
+import { hostPlaywright } from "../../../plugins/ragents.browser/executor/playwright.ts";
+import { browserWording } from "../../../plugins/ragents.browser/executor/settings.ts";
 import { stubBrowser, type StubDocument } from "./browser-stub.ts";
 
 const machine = executorMachine("/unused");
@@ -82,7 +84,7 @@ test("a run's page lives in the module: every operation reports its result and t
   assert.equal(focused.page.checked, false, "a key on the focused element is an action as well");
   await run(BROWSER_OPERATIONS.selectOption, { target: { label: "Title" }, values: ["Bug", "Feature"] });
   await run(BROWSER_OPERATIONS.type, { target: { label: "Title" }, text: "Slow", slowly: true, submit: true });
-  assert.deepEqual(stub.log.actions, ["fill Title=New", "click Save", "press Title Enter", "press Escape", "select Title=Bug,Feature", "type Title=Slow", "press Title Enter"]);
+  assert.deepEqual(stub.log.actions, ["fill Title=New", "click Save", "press Title Enter", "press Escape", "select Title=Bug,Feature", "select text Title", "type Title=Slow", "press Title Enter"]);
 
   stub.page().consoleError("Reported later");
   assert.deepEqual((await executor.execute("run-1", BROWSER_OPERATIONS.state, null) as BrowserPageState).errors, ["Console: Reported later"]);
@@ -232,8 +234,8 @@ test("playwright-core comes from this machine's host, Chrome from its environmen
   await assert.rejects(hostPlaywright(machine, path.join(tmpdir(), "no-host-here")), /playwright-core is not in the host/);
   const playwright = await hostPlaywright(machine, hostRoot);
   assert.equal(typeof playwright.chromium.launch, "function");
-  assert.equal(await browserExecutable(playwright, { [BROWSER_EXECUTABLE_VARIABLE]: process.execPath }), process.execPath);
-  await assert.rejects(browserExecutable(playwright, { [BROWSER_EXECUTABLE_VARIABLE]: "/no/chrome" }),
+  assert.equal(await browserExecutable(playwright, browserWording, { [BROWSER_EXECUTABLE_VARIABLE]: process.execPath }), process.execPath);
+  await assert.rejects(browserExecutable(playwright, browserWording, { [BROWSER_EXECUTABLE_VARIABLE]: "/no/chrome" }),
     /BROWSER_EXECUTABLE_PATH names \/no\/chrome; there is no executable browser there on this machine\. A workspace fetches Chromium with pnpm provision --workspace/);
 
   const executor = executorWith({});
@@ -242,8 +244,9 @@ test("playwright-core comes from this machine's host, Chrome from its environmen
 });
 
 test("the browser contribution never loads playwright-core on import, only as a type", async () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../plugins/ragents.browser/executor");
-  const files = (await readdir(root, { recursive: true })).filter((file) => file.endsWith(".ts"));
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+  const folders = ["plugins/ragents.browser/executor", "packages/browser/src"];
+  const files = (await Promise.all(folders.map(async (folder) => (await readdir(path.join(root, folder))).map((file) => path.join(folder, file))))).flat();
   const imports = await Promise.all(files.map(async (file) => {
     const source = await readFile(path.join(root, file), "utf8");
     return [...source.matchAll(/^import\s+(type\s+)?[^;]*?from\s+"playwright-core";/gm)].map((match) => ({ file, typeOnly: match[1] !== undefined }));
@@ -405,7 +408,7 @@ test("browser shutdown waits for an already closing browser and closes it once",
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const started = new Promise<void>((resolve) => { entered = resolve; });
   let calls = 0;
-  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: async (runId) => {
+  const pages = new BrowserPages({ wording: browserWording, timeoutMs: 500, checkTimeoutMs: 50, launch: async (runId) => {
     const browser = await stub.launch(runId);
     const close = browser.close.bind(browser);
     browser.close = async () => { calls++; entered(); await gate; await close(); };
@@ -428,7 +431,7 @@ test("browser shutdown waits for an already closing browser and closes it once",
 test("a changed visible restarts the run's browser, an omitted or equal one keeps it", async () => {
   const stub = stubBrowser(site);
   const shown: boolean[] = [];
-  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: (runId, visible) => { shown.push(visible); return stub.launch(runId); } });
+  const pages = new BrowserPages({ wording: browserWording, timeoutMs: 500, checkTimeoutMs: 50, launch: (runId, visible) => { shown.push(visible); return stub.launch(runId); } });
   await pages.navigate("own", "http://localhost/", viewport);
   await pages.navigate("own", "http://localhost/", viewport, undefined, { visible: false });
   assert.deepEqual(shown, [false]);
@@ -469,7 +472,7 @@ test("a window goes offline only if it was opened as disconnectable, which reope
 
 test("work that waits behind the close of the last window keeps the browser", async (t) => {
   const stub = stubBrowser(site);
-  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: stub.launch });
+  const pages = new BrowserPages({ wording: browserWording, timeoutMs: 500, checkTimeoutMs: 50, launch: stub.launch });
   t.after(() => pages.shutdown());
   await pages.navigate("one", "http://localhost/", viewport, undefined, {}, "a");
   await Promise.all([pages.closeWindow("one", "a"), pages.navigate("one", "http://localhost/two", viewport, undefined, {}, "b")]);
@@ -493,7 +496,7 @@ test("a failed browser close keeps its session for cleanup retry and blocks a re
   const stub = stubBrowser(site);
   let fail = true;
   let calls = 0;
-  const pages = new BrowserPages({ timeoutMs: 500, checkTimeoutMs: 50, launch: async (runId) => {
+  const pages = new BrowserPages({ wording: browserWording, timeoutMs: 500, checkTimeoutMs: 50, launch: async (runId) => {
     const browser = await stub.launch(runId);
     const close = browser.close.bind(browser);
     browser.close = async () => { calls++; if (fail) throw new Error("Browser cleanup failed"); await close(); };
