@@ -6,8 +6,8 @@ starts no RAgents host and shows no runs, and nothing in RAgents uses it.
 
 The package has two layers, and the import boundary test keeps them apart:
 
-- `src` drives Claude Code: process, events, permissions, saved sessions. It imports nothing from the
-  repository.
+- `src` drives Claude Code: process, events, permissions, saved sessions, and the relay for editors in
+  `src/relay`. It imports nothing from the repository.
 - `src/agent-host` connects that to the window. It is the only part that knows `@ragents/ahp`, the
   agent host library that `ragents ahp` uses too, and implements its interface `AgentBackend`.
 
@@ -45,7 +45,8 @@ Claude Code offers the to-do tools to newer models only on request.
   is listed. Subagents have no entry of their own.
 - Sessions started in the window carry the same mark, so their ids are kept in `sessions.json` of the
   data folder. Without that file they vanish from the list but stay in Claude Code.
-- Opening a session only reads its file. `claude` starts with the first prompt and continues it.
+- Opening a session only reads its file. `claude` starts with the first prompt and continues it, unless
+  the session is open elsewhere, see below.
 - Models, permission modes, and slash commands are the ones Claude Code reports; the mode set by the
   user's own settings comes first.
 - A permission request offers "Allow", "Allow for this session" if Claude Code suggests rules, and
@@ -56,6 +57,47 @@ Claude Code offers the to-do tools to newer models only on request.
 - Deleting a session is refused, because it would also vanish from the terminal.
 - Port and token are kept in `endpoint.json` (mode 0600) of `~/.local/share/ragents-claude`. The
   server listens on 127.0.0.1 only. `SIGINT`, `SIGTERM`, and `SIGHUP` close all sessions.
+
+## One process per session
+
+Two Claude Code processes on one session do not know of each other: each continues from the
+conversation it loaded, and the file splits into two branches. `ragents-claude` therefore never starts
+a second one.
+
+Every running Claude Code keeps a note, `sessions/<pid>.json` under `CLAUDE_CONFIG_DIR` or `~/.claude`,
+with its session and its start time. `src/session-holders.ts` reads these notes before each start. A note
+counts only while its process runs and began at the noted time, so what a crash leaves behind blocks
+nothing. If another process has the session, the prompt fails with a message that names the place and
+the process number. The conversation stays readable. Once that process has ended, the next prompt reads
+the file again if it has changed, and continues.
+
+## Sessions shared with an editor
+
+An editor whose Claude Code extension can start a wrapper shares its process instead. For VS Code that is
+the setting `claudeCode.claudeProcessWrapper` with the path of `claude-relay`, which `ragents-claude`
+writes into its data folder at every start. The relay (`src/relay/main.ts`) starts the `claude` that the
+editor names and passes all lines on unchanged. For a session with JSON lines in both directions it also
+listens on `relay/<pid of claude>.sock` in the data folder; every other call is only passed through.
+
+- When the window opens such a session, or its relay appears later, it joins. It gets the messages of the
+  newest turn and the open requests, reads what is older from the file, and then sees everything live.
+- The window can send messages, interrupt, choose model and permission mode, and answer questions and
+  permission requests. The relay refuses other requests. The first answer to a request counts; the dialog
+  on the other side closes.
+- The model of the editor stays until another one is chosen in the window. A permission mode that the window
+  does not offer, such as `bypassPermissions`, applies while the editor runs; afterwards the user's own
+  settings decide again.
+- An editor that continues a session asks for it on `relay/window.sock`. If the window's own Claude Code is
+  idle, it ends and the window joins the editor's. During a turn, an open request, or a background task
+  the relay ends with a message, which the editor shows. If `ragents-claude` does not run or does not answer
+  within 15 seconds, the editor starts normally.
+- When the editor closes the session, the window continues it with its own process at the next prompt. A
+  message that Claude Code had not taken by then fails with the request to send it again.
+- Without Node.js or the source of the relay, `claude-relay` says so on stderr and starts `claude` alone.
+
+The folder of the sockets is open to its owner only (mode 0700), and they need no token: any program of the
+same user can start `claude` or read its files anyway. Account data in the first response goes to the
+editor only. Two `ragents-claude` on the same data folder are refused.
 
 ## Events
 
@@ -96,7 +138,14 @@ the only place that reads its files, `projects/<folder>/<id>.jsonl` under `CLAUD
   choice if it does not know one of the modes.
 - Effort levels are reported with the models but cannot be set.
 - Images in a past conversation appear as `[Image]`.
-- A session that runs in the terminal at the same time is not mirrored live.
+- A session in a terminal is not shared, only protected: the window refuses to write into it. The other way
+  round nothing stops a terminal or an editor without the relay from opening a session while a turn runs in
+  the window.
+- The notes about running processes are internal to Claude Code. If a version stops writing them, a session
+  that is open elsewhere is no longer recognized.
+- A turn that began before the window joined appears without what was streamed of an unfinished message;
+  the message appears when it is complete.
+- Sessions are not shared with editors on Windows.
 - After `/clear` the conversation goes on in the same session of the window; after a restart of
   `ragents-claude` its new part is a session of its own.
 - File changes come from the file tools. What a shell command changes is not reported, and the

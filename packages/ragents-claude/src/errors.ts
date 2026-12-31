@@ -5,6 +5,7 @@ export type ClaudeErrorCode =
   | "not-logged-in"
   | "start-failed"
   | "stopped"
+  | "in-use"
   | "turn-failed"
   | "refused"
   | "request-closed";

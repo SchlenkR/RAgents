@@ -1,5 +1,30 @@
 # Decisions
 
+## 2026-12-31: One Claude Code per session, shared with an editor through a relay
+
+Chapters `spec/claude-code.md` (One process per session, Sessions shared with an editor, Open limits),
+`usage.md` (Show Claude Code in the Agents window).
+
+A session was open in the Claude Code panel of VS Code, and a message to it from the Agents window started a
+second process. Both went on from the state they had loaded, so the panel never saw the message and the file had two
+branches. A warning in the documentation did not prevent that; the check before every start does.
+
+The check alone means closing the panel each time. Writing into the running process instead is not possible from
+outside: its stdin is a pipe that belongs to the editor, and Claude Code offers no connection of its own for a second
+client. The extension does have a setting for a program that starts Claude Code. A relay in that place has both
+directions of the conversation and needs no change to Claude Code or the extension.
+
+The first answer to a request counts, because Claude Code accepts only one and nobody should have to know where
+the other dialog is open.
+
+The setting applies to every session of the editor, so the relay must not be able to lock the user out. If its files
+are gone it starts Claude Code directly, and it does the same if `ragents-claude` does not answer. Both are exceptions to the rule
+against silent fallbacks; the first is reported on stderr. In the second case no second process can be running in
+the window, except when the host hangs.
+
+A prompt on its way in the window used to stay in front of turns that arrived from elsewhere in the meantime. It now
+moves behind them.
+
 ## 2026-12-31: The Agents window gets a chat in pages
 
 Chapters `spec/profiles.md` (Agent host for VS Code), `usage.md` (Show RAgents in the Agents window of

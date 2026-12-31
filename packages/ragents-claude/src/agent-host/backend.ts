@@ -3,9 +3,12 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { Activity, AgentBackend, BackendListener, Choice, Command, NewSession, OpenSession, SessionEvent, SessionInfo } from "@ragents/ahp";
 import type { Capabilities } from "../capabilities.ts";
+import { endOf } from "../claude-process.ts";
 import { readCapabilities, type ClaudeOptions } from "../session.ts";
-import { readConversation, SessionCatalog } from "../stored-sessions.ts";
+import { sessionHolders } from "../session-holders.ts";
+import { SessionCatalog } from "../stored-sessions.ts";
 import { ClaudeChat } from "./chat.ts";
+import { EditorSessions } from "./editor-sessions.ts";
 import { OwnSessions } from "./own-sessions.ts";
 
 const LISTED_SESSIONS = 100;
@@ -24,7 +27,7 @@ interface KnownSession {
 export interface BackendOptions extends Omit<ClaudeOptions, "folder"> {
   /** Where models and modes are asked before a session has a folder. */
   readonly homeFolder: string;
-  /** Keeps which sessions were started in the window. */
+  /** Keeps which sessions were started in the window, and the sockets shared with editors. */
   readonly dataDirectory: string;
 }
 
@@ -37,12 +40,14 @@ export class ClaudeBackend implements AgentBackend {
   readonly description = "The Claude Code installed on this computer";
   readonly #catalog: SessionCatalog;
   readonly #own: OwnSessions;
+  readonly #editors: EditorSessions;
   readonly #known = new Map<string, KnownSession>();
   readonly #capabilities = new Map<string, Promise<Capabilities>>();
   readonly #listeners = new Set<BackendListener>();
 
   private constructor(private readonly options: BackendOptions, readonly version: string) {
     this.#own = new OwnSessions(options.dataDirectory);
+    this.#editors = new EditorSessions(options.dataDirectory);
     this.#catalog = new SessionCatalog(options.environment ?? process.env, LISTED_SESSIONS, ({ id, isScripted }) => !isScripted || this.#own.has(id));
   }
 
@@ -50,7 +55,24 @@ export class ClaudeBackend implements AgentBackend {
     const capabilities = await readCapabilities({ ...options, folder: options.homeFolder });
     const backend = new ClaudeBackend(options, capabilities.version);
     backend.#capabilities.set(options.homeFolder, Promise.resolve(capabilities));
+    await backend.#editors.start({ release: (claudeId) => backend.#release(claudeId), changed: () => backend.#follow() });
     return backend;
+  }
+
+  /** What an editor has to start instead of Claude Code to share its sessions. */
+  get launcher(): string | undefined { return this.#editors.launcher; }
+
+  async #release(claudeId: string): Promise<boolean> {
+    const chat = [...this.#known.values()].find((known) => known.chat && known.claudeId === claudeId)?.chat;
+    if (chat && !await chat.release()) return false;
+    await Promise.all((await sessionHolders(claudeId, this.options.environment)).map(({ pid }) => endOf(pid)));
+    return true;
+  }
+
+  #follow(): void {
+    for (const { chat, info } of this.#known.values()) {
+      void chat?.follow().catch((cause: unknown) => console.error(`The session ${info.id} could not be followed: ${cause instanceof Error ? cause.message : String(cause)}`));
+    }
   }
 
   #capabilitiesOf(folder: string): Promise<Capabilities> {
@@ -102,12 +124,12 @@ export class ClaudeBackend implements AgentBackend {
     const known = this.#known.get(id);
     if (!known) throw new Error("Claude Code has no such session on this computer.");
     const { claudeId, approvalMode, isNew, info: { folder } } = known;
-    const past = isNew ? [] : await readConversation(claudeId, this.options.environment);
     const { claudePath, environment } = this.options;
-    const chat = new ClaudeChat({
+    const chat = await ClaudeChat.open({
       folder,
       claudeId,
-      past,
+      isNew,
+      editors: this.#editors,
       ...claudePath === undefined ? {} : { claudePath },
       ...environment === undefined ? {} : { environment },
       ...approvalMode === undefined ? {} : { permissionMode: approvalMode },
@@ -149,7 +171,10 @@ export class ClaudeBackend implements AgentBackend {
 
   watch(listener: BackendListener): () => void {
     this.#listeners.add(listener);
-    const timer = setInterval(() => listener.sessionsChanged(), REFRESH_MS).unref();
+    const timer = setInterval(() => {
+      this.#follow();
+      listener.sessionsChanged();
+    }, REFRESH_MS).unref();
     return () => {
       clearInterval(timer);
       this.#listeners.delete(listener);
@@ -157,6 +182,7 @@ export class ClaudeBackend implements AgentBackend {
   }
 
   async close(): Promise<void> {
+    this.#editors.close();
     await Promise.all([...this.#known.values()].map(({ chat }) => chat?.stop()));
   }
 

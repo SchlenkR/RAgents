@@ -1,36 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
-import test, { type TestContext } from "node:test";
-import { startAgentHost } from "@ragents/ahp";
-import { chatUri, partText as textOf, sessionUri, TestClient, until } from "../../ragents-ahp/tests/client.ts";
+import test from "node:test";
+import { chatUri, sessionUri, until } from "../../ragents-ahp/tests/client.ts";
 import { ClaudeBackend } from "../src/agent-host/backend.ts";
-import { assistant, done, permissionRequest, setup, toolResult, toolUse, type Fake, type Scenario } from "./setup.ts";
-
-const partText = (parts: readonly Parameters<typeof textOf>[0][]): string => parts.map(textOf).join("\n");
-const TOKEN = "test-connection-token";
-
-const start = async (t: TestContext, scenario: Scenario = {}, prepare?: (fake: Fake) => void) => {
-  const fake = setup(t, scenario);
-  prepare?.(fake);
-  const dataDirectory = path.join(path.dirname(fake.folder), "data");
-  const backend = await ClaudeBackend.start({ homeFolder: fake.folder, dataDirectory, environment: fake.environment });
-  const host = await startAgentHost({ backend, dataDirectory, port: 0, token: TOKEN });
-  const client = await TestClient.connect(host.url, TOKEN);
-  t.after(async () => {
-    await client.close();
-    await host.close();
-    await backend.close();
-  });
-  return { fake, client, dataDirectory };
-};
-
-const prompt = async (client: TestClient, id: string, turnId: string, text: string): Promise<void> => {
-  await client.subscribe(chatUri(id));
-  client.dispatch(chatUri(id), { type: "chat/turnStarted", turnId, startedAt: new Date().toISOString(), message: { text, origin: { kind: "user" } } } as never);
-};
-
-const turnCount = (client: TestClient, id: string, count: number) => until(() => client.chat(id).turns.length === count, `${count} finished turns`);
+import { assistant, done, permissionRequest, toolResult, toolUse } from "./setup.ts";
+import { partText, prompt, start, turnCount } from "./window.ts";
 
 test("models and modes of Claude Code are offered, with the user's own mode first", async (t) => {
   const { client } = await start(t);
@@ -100,7 +74,7 @@ test("the list leaves out sessions of scripts but keeps those started in the win
     { type: "user", uuid: "prompt-1", parentUuid: null, cwd: folder, timestamp: "2030-01-01T10:00:00.000Z", message: { role: "user", content: text }, ...entrypoint === undefined ? {} : { entrypoint } },
   ];
   const continued = randomUUID();
-  const { client, fake, dataDirectory } = await start(t, { turns: [[assistant([{ type: "text", text: "Hello." }]), done]] }, (prepared) => {
+  const { client, fake, backend, dataDirectory } = await start(t, { turns: [[assistant([{ type: "text", text: "Hello." }]), done]] }, (prepared) => {
     for (const [entrypoint, text] of [["cli", "Terminal"], ["claude-vscode", "Editor"], [undefined, "Old version"], ["sdk-cli", "Script"], ["sdk-ts", "Program"]] as const)
       prepared.store(randomUUID(), saved(prepared.folder, entrypoint, text));
     prepared.store(continued, [...saved(prepared.folder, "sdk-cli", "Continued"),
@@ -114,6 +88,7 @@ test("the list leaves out sessions of scripts but keeps those started in the win
   await prompt(client, id, "turn-1", "Window");
   await turnCount(client, id, 1);
   fake.store(id, saved(fake.folder, "sdk-cli", "Window"));
+  await backend.close();
   const restarted = await ClaudeBackend.start({ homeFolder: fake.folder, dataDirectory, environment: fake.environment });
   t.after(() => restarted.close());
   assert.deepEqual((await restarted.listSessions()).map(({ title }) => title).sort(), ["Continued", "Editor", "Old version", "Terminal", "Window"]);

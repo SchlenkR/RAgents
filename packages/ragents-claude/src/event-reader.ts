@@ -132,7 +132,10 @@ export class EventReader {
       }
       case "content_block_delta": {
         const delta = objectFrom(event.delta);
-        const partId = `${this.#streaming.get(parent) ?? ""}:${numberFrom(event.index)}`;
+        const messageId = this.#streaming.get(parent);
+        // Who joins in the middle of a message gets it whole when it is complete.
+        if (messageId === undefined) return [];
+        const partId = `${messageId}:${numberFrom(event.index)}`;
         if (delta.type === "text_delta") return this.#text("text", partId, delta.text, parent);
         return delta.type === "thinking_delta" ? this.#text("thinking", partId, delta.thinking, parent) : [];
       }

@@ -1829,7 +1829,26 @@ token.
 
 The window lists your recent sessions from all folders, those from the terminal and editors included,
 and continues them. Sessions that a script started with `claude -p` are left out. You choose the model and the permission mode, answer questions, and allow or deny tool
-calls. Do not work on the same session in the terminal at the same time. Deleting sessions is refused.
+calls. Deleting sessions is refused.
+
+A session that is open in a terminal can be read in the window, but a message to it is refused with a note
+where it is open. Close it there and send the message again; the conversation then continues with everything
+that happened in the terminal.
+
+The Claude Code panel of VS Code can share its sessions with the window, so that you work on one
+conversation in both. Add this to the user settings of VS Code, with the path of your home folder, and
+reload its windows:
+
+```json
+{
+  "claudeCode.claudeProcessWrapper": "/home/user/.local/share/ragents-claude/claude-relay"
+}
+```
+
+Messages and replies then appear in both places, and you answer a question or a permission request in
+either one. A session at work in the window opens in the panel after the end of its turn; until then the panel
+says so. With this setting the panel's list also shows sessions that a program started, and Claude cannot read the
+terminals of VS Code. If `ragents-claude` does not run, the panel works alone as before. This does not work on Windows.
 
 ## Run external ACP actors
 

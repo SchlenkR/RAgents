@@ -1,5 +1,6 @@
 // Speaks the JSON lines of Claude Code and plays the turns of the scenario in FAKE_CLAUDE_SCENARIO.
-import { appendFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const scenario = JSON.parse(readFileSync(process.env.FAKE_CLAUDE_SCENARIO, "utf8"));
@@ -18,6 +19,13 @@ if (scenario.start) {
 
 let sessionId = option("--session-id") ?? option("--resume");
 let interrupt = () => {};
+
+// Every running Claude Code notes which session it has open.
+const notes = `${process.env.CLAUDE_CONFIG_DIR}/sessions`;
+mkdirSync(notes, { recursive: true });
+const procStart = execFileSync("ps", ["-o", "lstart=", "-p", String(process.pid)], { encoding: "utf8", env: { PATH: "/bin:/usr/bin", LC_ALL: "C", TZ: "UTC" } }).trim();
+writeFileSync(`${notes}/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId, procStart, entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT ?? "sdk-cli" }));
+process.on("exit", () => rmSync(`${notes}/${process.pid}.json`, { force: true }));
 const answered = new Map();
 
 const refusals = scenario.refuse ?? {};

@@ -19,8 +19,10 @@ const PERMISSION_MODES: readonly PermissionMode[] = [
   { id: "auto", name: "Auto" },
 ];
 
+export const isOfferedMode = (id: string): boolean => PERMISSION_MODES.some((mode) => mode.id === id);
+
 export const permissionModesWith = (current: string): readonly PermissionMode[] =>
-  PERMISSION_MODES.some((mode) => mode.id === current) ? PERMISSION_MODES : [...PERMISSION_MODES, { id: current, name: current }];
+  isOfferedMode(current) ? PERMISSION_MODES : [...PERMISSION_MODES, { id: current, name: current }];
 
 /** The same suggestions, kept only until the session ends instead of in a settings file. */
 export const forSession = (suggestions: readonly PermissionSuggestion[]): readonly PermissionSuggestion[] =>

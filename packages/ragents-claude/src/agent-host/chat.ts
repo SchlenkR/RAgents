@@ -1,12 +1,19 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { Activity, Answer, ApprovalDecision, OpenSession, Prompt, PromptAttachment, SessionEvent } from "@ragents/ahp";
+import { endOf } from "../claude-process.ts";
+import { ClaudeError } from "../errors.ts";
 import type { ClaudeEvent, PermissionSuggestion, Question } from "../events.ts";
 import { textFrom } from "../json.ts";
-import { forSession } from "../permissions.ts";
+import { forSession, isOfferedMode } from "../permissions.ts";
 import { ClaudeSession, type ClaudeOptions } from "../session.ts";
+import { sessionHolders, type SessionHolder } from "../session-holders.ts";
+import { conversationVersion, readConversation } from "../stored-sessions.ts";
 import { givenAnswers, shownAnswers, shownQuestions } from "./questions.ts";
 import { bounded, NOT_SHOWN, PLAN_TOOL, toolStarted } from "./tools.ts";
 
 const CANCEL_TIMEOUT_MS = 15_000;
+const OWN_END_TIMEOUT_MS = 10_000;
+const HANDOVER_POLL_MS = 250;
 const FOR_SESSION = "session";
 const TODO_STATUS = { pending: "pending", in_progress: "running", completed: "done" } as const;
 
@@ -15,11 +22,24 @@ interface Approval {
   readonly suggestions: readonly PermissionSuggestion[];
 }
 
+/** What the chat has to know about the editors that run Claude Code themselves. */
+export interface Editors {
+  /** The socket of the relay behind a process, if it runs through one. */
+  readonly socketOf: (pid: number) => string | undefined;
+  /** An editor got the session and may still be starting. */
+  readonly isTakingOver: (claudeId: string) => boolean;
+  /** The editor has started; waiting for it is over. */
+  readonly tookOver: (claudeId: string) => void;
+  readonly inUse: (holder: SessionHolder) => string;
+}
+
 export interface ChatOptions extends ClaudeOptions {
   /** The id under which Claude Code keeps the conversation. */
   readonly claudeId: string;
-  readonly past: readonly ClaudeEvent[];
+  /** Claude Code has not saved anything of it yet. */
+  readonly isNew: boolean;
   readonly permissionMode?: string;
+  readonly editors: Editors;
   readonly report: (event: SessionEvent) => void;
   readonly onTitle: (title: string) => void;
   readonly onActivity: (activity: Activity) => void;
@@ -39,7 +59,10 @@ const attachmentText = (attachment: PromptAttachment): string => {
   }
 };
 
-/** One conversation as a session of the agent host; Claude Code starts with the first prompt, not when the past is shown. */
+/**
+ * One conversation as a session of the agent host. Claude Code starts with the first prompt, not when the past is shown,
+ * and only when no other process has the session open; the relay of an editor is joined instead.
+ */
 export class ClaudeChat implements OpenSession {
   readonly #promptIds = new Map<string, string>();
   readonly #tools = new Set<string>();
@@ -53,26 +76,46 @@ export class ClaudeChat implements OpenSession {
   #running = false;
   #ends: readonly (() => void)[] = [];
   #part: { readonly type: "text" | "thinking"; readonly id: string } | undefined;
+  #isClosed = false;
+  /** The saved state that is shown here; another one means that somebody else continued the session. */
+  #version: Promise<number | undefined> = Promise.resolve(undefined);
 
-  constructor(private readonly options: ChatOptions) {
+  private constructor(private readonly options: ChatOptions) {
     this.#claudeId = options.claudeId;
-    this.#saved = options.past.length > 0;
+    this.#saved = !options.isNew;
     this.#permissionMode = options.permissionMode;
-    options.report({ type: "reset" });
-    this.#reportSettings();
-    for (const event of options.past) this.#take(event);
-    options.report({ type: "ready" });
+  }
+
+  static async open(options: ChatOptions): Promise<ClaudeChat> {
+    const chat = new ClaudeChat(options);
+    if (options.isNew) chat.#show([]);
+    else if (!await chat.follow()) await chat.#showPast();
+    return chat;
+  }
+
+  /** Shows the session live if an editor runs it through the relay; otherwise false. */
+  async follow(): Promise<boolean> {
+    if (this.#session || this.#isClosed || !this.#saved) return false;
+    const socket = this.#socketOf(await this.#holder());
+    if (socket === undefined || this.#session || this.#isClosed) return false;
+    return this.#use(this.#join(socket)).then(() => true, () => false);
+  }
+
+  /** Ends an idle Claude Code of this chat so that somebody else can continue the session; false while it is at work. */
+  async release(): Promise<boolean> {
+    const session = await this.#session?.catch(() => undefined);
+    if (!session || session.isJoined) return true;
+    if (session.isBusy) return false;
+    await session.close();
+    return true;
   }
 
   async sendPrompt(prompt: Prompt): Promise<void> {
     const text = [prompt.text, ...prompt.attachments.map(attachmentText)].filter(Boolean).join("\n\n");
     const images = prompt.attachments.flatMap((attachment) => attachment.kind === "data" ? [{ mediaType: attachment.mediaType, data: attachment.data }] : []);
-    const session = await this.#started(prompt.model);
-    if (prompt.model !== undefined && prompt.model !== this.#model) {
-      await session.setModel(prompt.model);
-      this.#model = prompt.model;
-      this.#reportSettings();
-    }
+    if (await this.#isContested()) await this.release();
+    const session = await (this.#session ?? this.#use(this.#connect(prompt)));
+    await this.#chooseModel(session, prompt.model);
     this.#promptIds.set(session.send(text, images), prompt.id);
     this.#saved = true;
     this.#running = true;
@@ -116,12 +159,103 @@ export class ClaudeChat implements OpenSession {
   close(): void { void this.stop(); }
 
   async stop(): Promise<void> {
+    this.#isClosed = true;
     await (await this.#session?.catch(() => undefined))?.close();
   }
 
-  #started(model: string | undefined): Promise<ClaudeSession> {
-    this.#session ??= this.#start(model).catch((cause: unknown) => { this.#session = undefined; throw cause; });
-    return this.#session;
+  #use(opening: Promise<ClaudeSession>): Promise<ClaudeSession> {
+    const session = opening.catch((cause: unknown) => {
+      if (this.#session === session) this.#session = undefined;
+      throw cause;
+    });
+    this.#session = session;
+    return session;
+  }
+
+  /** Another process that has the session open. */
+  async #holder(): Promise<SessionHolder | undefined> {
+    const holders = (await sessionHolders(this.#claudeId, this.options.environment)).filter(({ pid }) => endOf(pid) === undefined);
+    return holders.find((holder) => this.#socketOf(holder) !== undefined) ?? holders[0];
+  }
+
+  #socketOf(holder: SessionHolder | undefined): string | undefined {
+    return holder && this.options.editors.socketOf(holder.pid);
+  }
+
+  /** Somebody opened the session while the Claude Code of this chat was waiting. */
+  async #isContested(): Promise<boolean> {
+    const session = await this.#session?.catch(() => undefined);
+    return session !== undefined && !session.isJoined && !session.isBusy && await this.#holder() !== undefined;
+  }
+
+  async #connect(prompt: Prompt): Promise<ClaudeSession> {
+    if (!this.#saved) return this.#start(prompt.model);
+    await this.#ownEnd();
+    let holder = await this.#holder();
+    while (this.#socketOf(holder) === undefined && this.options.editors.isTakingOver(this.#claudeId)) {
+      await delay(HANDOVER_POLL_MS);
+      holder = await this.#holder();
+    }
+    const socket = this.#socketOf(holder);
+    if (socket !== undefined) return this.#join(socket, prompt);
+    if (holder) throw new ClaudeError("in-use", this.options.editors.inUse(holder));
+    if (await this.#version !== await conversationVersion(this.#claudeId, this.options.environment)) await this.#showPast(prompt);
+    return this.#start(prompt.model);
+  }
+
+  /** The Claude Code of an earlier view of this session may still be ending. */
+  async #ownEnd(): Promise<void> {
+    const ends = (await sessionHolders(this.#claudeId, this.options.environment)).flatMap(({ pid }) => endOf(pid) ?? []);
+    await Promise.race([Promise.all(ends), delay(OWN_END_TIMEOUT_MS, undefined, { ref: false })]);
+  }
+
+  async #join(socket: string, prompt?: Prompt): Promise<ClaudeSession> {
+    const early: ClaudeEvent[] = [];
+    let shown = false;
+    const { environment } = this.options;
+    const session = await ClaudeSession.join({
+      id: this.#claudeId,
+      socket,
+      ...environment === undefined ? {} : { environment },
+      onEvent: (event) => { if (shown) this.#take(event); else early.push(event); },
+    });
+    this.options.editors.tookOver(this.#claudeId);
+    this.#model = undefined;
+    this.#permissionMode = session.capabilities.permissionMode;
+    this.#show(early, prompt);
+    shown = true;
+    return session;
+  }
+
+  async #showPast(prompt?: Prompt): Promise<void> {
+    const { environment } = this.options;
+    this.#version = conversationVersion(this.#claudeId, environment);
+    await this.#version;
+    this.#show(await readConversation(this.#claudeId, environment), prompt);
+  }
+
+  /** Reports the whole conversation; a prompt that is on its way stays visible after it. */
+  #show(events: readonly ClaudeEvent[], prompt?: Prompt): void {
+    const { report } = this.options;
+    this.#tools.clear();
+    this.#approvals.clear();
+    this.#questions.clear();
+    this.#part = undefined;
+    this.#running = false;
+    report({ type: "reset" });
+    this.#reportSettings();
+    for (const event of events) this.#take(event);
+    report({ type: "ready" });
+    if (prompt) report({ type: "userMessage", id: prompt.id, text: prompt.text });
+  }
+
+  /** An editor's model stays until another one is chosen here; the first prompt only tells what is selected. */
+  async #chooseModel(session: ClaudeSession, model: string | undefined): Promise<void> {
+    if (model === undefined || model === this.#model) return;
+    const isFirst = session.isJoined && this.#model === undefined;
+    if (!isFirst) await session.setModel(model);
+    this.#model = model;
+    if (!isFirst) this.#reportSettings();
   }
 
   async #start(model: string | undefined): Promise<ClaudeSession> {
@@ -194,7 +328,12 @@ export class ClaudeChat implements OpenSession {
       case "permissionAsked": this.#askApproval(event); break;
       case "permissionClosed": this.#closeApproval(event.requestId, event.allowed); break;
       case "turnEnded": this.#endTurn(event); break;
-      case "closed": this.#session = undefined; return;
+      case "closed":
+        this.#session = undefined;
+        // A mode that cannot be chosen here ends with the editor; the user's settings decide again.
+        if (this.#permissionMode !== undefined && !isOfferedMode(this.#permissionMode)) this.#permissionMode = this.options.permissionMode;
+        this.#version = conversationVersion(this.#claudeId, this.options.environment);
+        return;
       default: return;
     }
     this.#updateActivity();

@@ -32,7 +32,10 @@ export const setup = (context: TestContext, scenario: Scenario = {}) => {
   return {
     folder,
     environment,
+    program,
     received,
+    /** The arguments of every start so far. */
+    starts: () => received().flatMap((entry) => Array.isArray(entry.args) ? [entry.args as readonly string[]] : []),
     started: () => received()[0] as { readonly pid: number; readonly args: readonly string[]; readonly folder: string; readonly todoTools: string },
     /** What the client answered to a request of Claude Code. */
     answerTo: (requestId: string) => received()

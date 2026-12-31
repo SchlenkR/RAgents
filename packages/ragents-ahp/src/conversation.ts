@@ -172,10 +172,13 @@ export class Conversation {
     const kept = differing < 0 ? old.turns.length : differing;
     const continued = kept === old.turns.length && old.activeTurn?.id !== undefined && turns[kept]?.id === old.activeTurn.id
       && isExtendedBy(old.activeTurn.responseParts, turns[kept]!.responseParts) ? old.activeTurn.responseParts : undefined;
-    if (kept < old.turns.length || (old.activeTurn && !continued && !waiting)) {
+    const moved = waiting && (kept < old.turns.length || kept < turns.length) ? old.activeTurn : undefined;
+    if (kept < old.turns.length || moved || (old.activeTurn && !continued && !waiting)) {
       this.apply({ type: ActionType.ChatTruncated, ...kept > 0 ? { turnId: old.turns[kept - 1]!.id } : {} });
     }
     turns.slice(kept).forEach((turn, index) => this.#republish(turn, index === 0 ? continued : undefined));
+    // The waiting prompt comes after everything that happened before it was sent.
+    if (moved) this.#republish(moved, undefined);
     this.#trouble = undefined;
     this.#activity(next.#state.activity);
     this.#unreported = unreported;

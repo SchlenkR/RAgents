@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import path from "node:path";
+import { configFolder } from "./config-folder.ts";
 import { ClaudeError } from "./errors.ts";
 import { EventReader } from "./event-reader.ts";
 import type { ClaudeEvent } from "./events.ts";
@@ -34,10 +34,17 @@ interface StoredTurn {
   readonly records: JsonObject[];
 }
 
+/** What a running Claude Code reports itself, so that it is not read from the file as well. */
+export interface LiveTurn {
+  readonly messageIds: ReadonlySet<string>;
+  /** The end of the turn before, as an ISO timestamp. */
+  readonly after: string;
+}
+
 type RecordKind = "prompt" | "background" | "interrupt" | "queued" | "output" | "other";
 
 const projectsFolder = (environment: NodeJS.ProcessEnv): string =>
-  path.join(environment.CLAUDE_CONFIG_DIR ?? path.join(homedir(), ".claude"), "projects");
+  path.join(configFolder(environment), "projects");
 
 const namesIn = async (folder: string): Promise<readonly string[]> => {
   try {
@@ -103,6 +110,14 @@ const turnsFrom = (records: readonly JsonObject[]): readonly StoredTurn[] => {
   const turns: StoredTurn[] = [];
   for (let turn = last; turn; turn = turn.previous) turns.unshift(turn);
   return turns;
+};
+
+const isLive = ({ records: [first] }: StoredTurn, { messageIds, after }: LiveTurn): boolean =>
+  messageIds.has(textFrom(first?.uuid) ?? "") || (textFrom(first?.timestamp) ?? "") > after;
+
+const turnsBefore = (turns: readonly StoredTurn[], live: LiveTurn | undefined): readonly StoredTurn[] => {
+  const start = live ? turns.findIndex((turn) => isLive(turn, live)) : -1;
+  return start < 0 ? turns : turns.slice(0, start);
 };
 
 const taken = (id: unknown, content: unknown, timestamp: unknown): JsonObject => ({ type: "user", isReplay: true, uuid: id, timestamp, message: { content } });
@@ -172,10 +187,19 @@ const firstPrompt = (records: readonly JsonObject[]): string | undefined => {
   return prompt && titleFrom(rawText(prompt));
 };
 
+/** Changes whenever something was added to the conversation; undefined as long as nothing is saved. */
+export const conversationVersion = async (id: string, environment: NodeJS.ProcessEnv = process.env): Promise<number | undefined> => {
+  try {
+    return (await stat(await conversationFile(id, environment))).size;
+  } catch {
+    return undefined;
+  }
+};
+
 /** The conversation so far, as the events that a live session reports; read from the files of Claude Code. */
-export const readConversation = async (id: string, environment: NodeJS.ProcessEnv = process.env): Promise<readonly ClaudeEvent[]> => {
+export const readConversation = async (id: string, environment: NodeJS.ProcessEnv = process.env, live?: LiveTurn): Promise<readonly ClaudeEvent[]> => {
   const records = await Array.fromAsync(recordsOf(await conversationFile(id, environment)));
-  const messages = turnsFrom(records).flatMap(messagesFrom);
+  const messages = turnsBefore(turnsFrom(records), live).flatMap(messagesFrom);
   const inputs = questionInputs(messages);
   const reader = new EventReader(id, undefined);
   const title = givenTitle(records) ?? firstPrompt(records);

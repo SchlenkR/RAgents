@@ -16,6 +16,7 @@ export class FakeBackend implements AgentBackend {
   listener: BackendListener | undefined;
   failure: string | undefined;
   opening: Promise<void> | undefined;
+  sending: Promise<void> | undefined;
 
   store(id: string, folder: string, info: Partial<SessionInfo> = {}, history: readonly SessionEvent[] = []): void {
     this.stored.set(id, { id, folder, title: `Session ${id}`, activity: "idle", unread: false, createdAt: TIME, modifiedAt: TIME, ...info });
@@ -47,6 +48,7 @@ export class FakeBackend implements AgentBackend {
         this.calls.push(["prompt", id, prompt.text]);
         if (this.failure) throw new Error(this.failure);
         this.prompts.push(prompt);
+        await this.sending;
         report({ type: "userMessage", id: prompt.id, text: prompt.text });
       },
       cancel: async () => { this.calls.push(["cancel", id]); report({ type: "turnEnded", outcome: "cancelled" }); },

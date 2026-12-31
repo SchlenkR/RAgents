@@ -13,5 +13,6 @@ export type {
 } from "./events.ts";
 export { findClaude } from "./find-claude.ts";
 export { forSession, type PermissionDecision, type PermissionMode } from "./permissions.ts";
-export { ClaudeSession, readCapabilities, type ClaudeOptions, type Image, type SessionOptions } from "./session.ts";
-export { listSessions, readConversation, SessionCatalog, type StoredSession } from "./stored-sessions.ts";
+export { ClaudeSession, readCapabilities, type ClaudeOptions, type Image, type JoinOptions, type SessionOptions } from "./session.ts";
+export { placeOf, sessionHolders, type SessionHolder } from "./session-holders.ts";
+export { conversationVersion, listSessions, readConversation, SessionCatalog, type LiveTurn, type StoredSession } from "./stored-sessions.ts";

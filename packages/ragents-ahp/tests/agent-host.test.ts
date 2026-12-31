@@ -364,6 +364,24 @@ test("a lost backend connection ends the turn with an error and the chat recover
   await assert.rejects(client.subscribe(chatUri("kept")), { code: -32001 });
 });
 
+test("a prompt on its way stays behind what the backend reports from elsewhere", async (t) => {
+  const finished = (id: string, text: string): SessionEvent[] => [{ type: "userMessage", id, text }, { type: "text", text: `Answer to ${text}` }, { type: "turnEnded", outcome: "completed" }];
+  const { backend, connect } = await start(t, (backend, folder) => backend.store("kept", folder, {}, finished("old-1", "Hello")));
+  const client = await connect();
+  await client.openSession("kept");
+  const sent = Promise.withResolvers<void>();
+  backend.sending = sent.promise;
+  await client.prompt("kept", "turn-1", "Go on");
+  await until(() => backend.prompts.length === 1, "the prompt");
+  backend.report("kept", { type: "reset" }, ...finished("old-1", "Hello"), ...finished("elsewhere", "From another place"), { type: "ready" });
+  await until(() => client.chat("kept").turns.length === 2, "the turn from elsewhere");
+  assert.deepEqual([client.chat("kept").turns.map(({ id }) => id), client.chat("kept").activeTurn?.id], [["old-1", "elsewhere"], "turn-1"]);
+  sent.resolve();
+  backend.report("kept", { type: "text", text: "Done" }, { type: "turnEnded", outcome: "completed" });
+  await until(() => client.chat("kept").turns.length === 3, "the end");
+  assert.deepEqual(client.chat("kept").turns.at(-1)?.responseParts.map(partText), ["Done"]);
+});
+
 for (const repository of [true, false]) test(`file changes of commands appear ${repository ? "in a Git repository" : "without a repository"}`, async (t) => {
   const { backend, folder, connect } = await start(t, (backend, folder) => {
     writeFileSync(path.join(folder, "old.txt"), "one\ntwo\n");
