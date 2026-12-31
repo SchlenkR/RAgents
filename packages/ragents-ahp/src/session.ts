@@ -6,9 +6,10 @@ import { ActionType, changesetReducer, ChangesetStatus, ChatInputResponseKind, C
   type SessionState, type SessionSummary, type StateAction } from "@microsoft/agent-host-protocol";
 import type { Activity, AgentBackend, Choice, OpenSession, SessionEvent, SessionInfo } from "./backend.ts";
 import { Conversation } from "./conversation.ts";
-import { messageOf } from "./error.ts";
+import { invalidParams, messageOf } from "./error.ts";
 import { fileUri, type Files } from "./files.ts";
 import type { ChangedFile, Changes, FolderChanges } from "./folder-changes.ts";
+import { pageStart } from "./pages.ts";
 import { promptOf } from "./prompt.ts";
 
 export const SESSION_PREFIX = "ahp-session:/";
@@ -60,6 +61,8 @@ export class Session {
   readonly chatUri: string;
   #state: SessionState;
   #conversation: Conversation;
+  /** The first completed turn that every subscriber of the chat knows; earlier ones are sent on request. */
+  #shownFrom = 0;
   #replay: Conversation | undefined;
   #handle: OpenSession | undefined;
   #opening: Promise<void> | undefined;
@@ -101,8 +104,40 @@ export class Session {
   }
 
   #publishChat(action: ChatAction, origin?: ActionOrigin): void {
+    if (action.type === ActionType.ChatTruncated) this.#showEnd();
     this.host.publish(this.chatUri, action, origin);
     this.#sync();
+  }
+
+  get #olderTurns(): Pick<ChatState, "turnsNextCursor"> {
+    return this.#shownFrom > 0 ? { turnsNextCursor: this.#conversation.state.turns[this.#shownFrom]!.id } : {};
+  }
+
+  #showFrom(start: number): void {
+    const turns = this.#conversation.state.turns.slice(start, this.#shownFrom);
+    this.#shownFrom = start;
+    this.host.publish(this.chatUri, { type: ActionType.ChatTurnsLoaded, turns, ...this.#olderTurns });
+  }
+
+  /** A client can cut the chat only after a turn it knows. */
+  #showEnd(): void {
+    const { length } = this.#conversation.state.turns;
+    if (length === 0) this.#shownFrom = 0;
+    else if (length <= this.#shownFrom) this.#showFrom(pageStart(this.#conversation.state.turns, length));
+  }
+
+  /** Limits the chat to its last page, because VS Code builds all turns it gets at once. */
+  showLastPage(): void {
+    const { turns } = this.#conversation.state;
+    this.#shownFrom = pageStart(turns, turns.length);
+  }
+
+  /** Publishes the page before the cursor, unless an earlier request already did. */
+  showOlder(cursor: string | undefined): void {
+    const { turns } = this.#conversation.state;
+    const before = cursor === undefined ? this.#shownFrom : turns.findIndex(({ id }) => id === cursor);
+    if (before < 0) throw invalidParams("The chat has no such older turns.");
+    if (before <= this.#shownFrom) this.#showFrom(pageStart(turns, before));
   }
 
   #publishSession(action: SessionAction, origin?: ActionOrigin): void {
@@ -201,6 +236,7 @@ export class Session {
     this.#opening = undefined;
     this.#replay = undefined;
     this.#conversation = this.#newConversation((action) => this.#publishChat(action));
+    this.#shownFrom = 0;
   }
 
   connectionLost(reason: string): void {
@@ -364,7 +400,10 @@ export class Session {
 
   stateOf(channel: string): SessionState | ChatState | ChangesetState | undefined {
     if (channel === this.uri) return this.#current;
-    if (channel === this.chatUri) return { ...this.#conversation.state, title: this.#chatTitle };
+    if (channel === this.chatUri) {
+      const { state } = this.#conversation;
+      return { ...state, title: this.#chatTitle, turns: state.turns.slice(this.#shownFrom), ...this.#olderTurns };
+    }
     return (Object.keys(CHANGESETS) as ChangesetKind[]).filter((kind) => channel === this.#changesetUri(kind)).map((kind) => this.#changesets[kind])[0];
   }
 

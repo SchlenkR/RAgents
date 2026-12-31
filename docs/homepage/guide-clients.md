@@ -827,7 +827,8 @@ their folders, so treat it like a password.
 What you find in the Agents window:
 
 - The list shows every run bound to a folder on this machine with title, state, time and folder,
-  also while it changes in the browser or in the RAgents panel. Opening a run shows its history.
+  also while it changes in the browser or in the RAgents panel. Opening a run shows the end of its
+  history; earlier messages load when you scroll up.
 - A new session becomes a run with its first prompt. Choosing a folder alone creates nothing.
 - Replies and visible thinking stream in; tool calls show their input, state and result. The to-do
   list of the agent is one entry of the turn that updates in place.

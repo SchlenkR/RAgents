@@ -48,7 +48,7 @@ const handlersOf = (host: AgentHost, versions: Map<string, string>): Handlers =>
   disposeSession: (params) => host.disposeSession(params),
   createTerminal: (params) => host.createTerminal(params),
   disposeTerminal: (params) => host.disposeTerminal(params),
-  fetchTurns: async () => ({}),
+  fetchTurns: (params) => host.fetchTurns(params),
   resolveSessionConfig: async (params) => host.resolveConfig(params),
   sessionConfigCompletions: async () => ({ items: [] }),
   completions: (params) => host.completions(params),

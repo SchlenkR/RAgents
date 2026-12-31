@@ -239,6 +239,8 @@ export class AgentHost implements SessionHost {
 
   /** Reads the state and subscribes in one step, so no action falls in between. */
   #attach(client: Client, channel: string): Snapshot {
+    const session = this.#sessions.get(this.#sessionIdOf(channel) ?? "");
+    if (session?.chatUri === channel && ![...this.#clients].some(({ channels }) => channels.has(channel))) session.showLastPage();
     const state = this.#stateOf(channel);
     if (!state) throw notFound(`The channel does not exist: ${channel}`);
     client.channels.add(channel);
@@ -250,6 +252,14 @@ export class AgentHost implements SessionHost {
   async subscribe(client: Client, channel: string): Promise<() => SubscribeResult> {
     await this.#load(channel);
     return () => ({ snapshot: this.#attach(client, channel) });
+  }
+
+  async fetchTurns({ channel, cursor }: CommandMap["fetchTurns"]["params"]): Promise<CommandMap["fetchTurns"]["result"]> {
+    const session = this.#sessionOf(channel);
+    if (channel !== session.chatUri) throw invalidParams(`Not a chat: ${channel}`);
+    await this.#load(channel);
+    session.showOlder(cursor);
+    return {};
   }
 
   unsubscribe(client: Client, channel: string): void {

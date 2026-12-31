@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-31: The Agents window gets a chat in pages
+
+Chapters `spec/profiles.md` (Agent host for VS Code), `usage.md` (Show RAgents in the Agents window of
+VS Code).
+
+The host sent the whole history when a chat was opened. VS Code builds everything it receives at once:
+with 455 turns and about 4,000 tool calls its window did not respond for 48 seconds, while the host
+needed less than one. With the last page the same chat appears in about 0.2 seconds.
+
+VS Code asks for a limited view only over its relay connections, not over a plain WebSocket. The host
+therefore limits the page by itself. It counts parts as well as turns, because a single turn can hold
+several hundred tool calls. A turn is never split, since the protocol has no way to do that.
+
+The loaded range belongs to the chat and not to the client: actions go to all subscribers, so a range
+per client would need separate actions for each of them.
+
 ## 2026-12-28: One browser core, reached as a plugin and as a program
 
 Chapters `spec/plugins.md` (browser checks, imports), `usage.md` (Operate a browser from the command line).

@@ -7,7 +7,7 @@ import test, { type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { TerminalState } from "@microsoft/agent-host-protocol";
 import { WebSocket } from "ws";
-import { startAgentHost, type AgentHostServer } from "../src/index.ts";
+import { startAgentHost, type AgentHostServer, type SessionEvent } from "../src/index.ts";
 import { chatUri, partText, sessionUri, TestClient, until } from "./client.ts";
 import { FakeBackend } from "./fake-backend.ts";
 
@@ -140,6 +140,55 @@ test("history, streaming, tools, notices and the to-do list form one consistent 
   assert.deepEqual(todo.toolCall.content, [{ type: "text", text: "[x] Read\n[>] Write" }]);
   assert.deepEqual(JSON.parse(shell.toolCall.status === "completed" ? shell.toolCall.toolInput as string : ""), { command: "npm test" });
   assert.equal(client.chat("kept").activity, undefined);
+});
+
+const turnsOf = (numbers: readonly number[], parts = 1): readonly SessionEvent[] => numbers.flatMap((number): SessionEvent[] => [
+  { type: "userMessage", id: `turn-${number}`, text: `Question ${number}` },
+  ...Array.from({ length: parts }, (_part, index): SessionEvent => index % 2 === 0 ? { type: "text", text: `Answer ${number}` } : { type: "reasoning", text: "Thinking" }),
+  { type: "turnEnded", outcome: "completed" },
+]);
+const range = (from: number, to: number): readonly number[] => Array.from({ length: to - from + 1 }, (_number, index) => from + index);
+const ids = (numbers: readonly number[]): readonly string[] => numbers.map((number) => `turn-${number}`);
+
+test("a long chat starts with its last page and loads older turns on request", async (t) => {
+  const { backend, connect } = await start(t, (backend, folder) => {
+    backend.store("long", folder, {}, turnsOf(range(1, 50)));
+    backend.store("heavy", folder, {}, [...turnsOf(range(1, 3), 90), ...turnsOf([4], 300)]);
+  });
+  const shown = (client: TestClient, id = "long") => client.chat(id).turns.map((turn) => turn.id);
+  const loadOlder = (client: TestClient, id = "long", cursor = client.chat(id).turnsNextCursor) => client.client.request("fetchTurns", { channel: chatUri(id), ...cursor ? { cursor } : {} });
+  const client = await connect("client-1");
+  await client.openSession("long");
+  assert.deepEqual(shown(client), ids(range(31, 50)));
+
+  await Promise.all([loadOlder(client), loadOlder(client)]);
+  assert.deepEqual(shown(client), ids(range(11, 50)));
+  const second = await connect("client-2");
+  await second.openSession("long");
+  assert.deepEqual(shown(second), ids(range(11, 50)));
+  await loadOlder(second);
+  await until(() => client.chat("long").turnsNextCursor === undefined, "the beginning in both windows");
+  for (const { chat } of [client, second].map((each) => ({ chat: each.chat("long") }))) assert.deepEqual(chat.turns.map(({ id }) => id), ids(range(1, 50)));
+  await assert.rejects(loadOlder(client, "long", "unknown"), { code: -32602 });
+  await assert.rejects(client.client.request("fetchTurns", { channel: sessionUri("long") }), { code: -32602 });
+
+  for (const each of [client, second]) await each.client.unsubscribe(chatUri("long"));
+  await client.client.request("ping", { channel: "ahp-root://" });
+  await second.client.request("ping", { channel: "ahp-root://" });
+  await client.subscribe(chatUri("long"));
+  assert.deepEqual(shown(client), ids(range(31, 50)));
+
+  backend.report("long", { type: "reset" }, ...turnsOf(range(1, 25)), ...turnsOf([60]), { type: "ready" });
+  await until(() => client.chat("long").turns.at(-1)?.id === "turn-60", "the changed history");
+  assert.deepEqual(shown(client), ids([...range(6, 25), 60]));
+  await loadOlder(client);
+  assert.deepEqual(shown(client), ids([...range(1, 25), 60]));
+  assert.equal(client.chat("long").turnsNextCursor, undefined);
+
+  await client.openSession("heavy");
+  assert.deepEqual(shown(client, "heavy"), ids([4]));
+  await loadOlder(client, "heavy");
+  assert.deepEqual(shown(client, "heavy"), ids([2, 3, 4]));
 });
 
 test("read markers go to the backend and never change the modification time", async (t) => {

@@ -944,6 +944,12 @@ is not repeated as a message. Turns that start elsewhere, trigger inputs and mes
 engine appear live. A prompt during a turn is either sent at once and marked as taken when the
 engine reports it as steered, or held by the host until the turn ends.
 
+**History.** Subscribing to a chat returns its last page of completed turns: at most 20 turns and
+200 parts, but always one whole turn. `fetchTurns` publishes the page before it. All subscribers of
+a chat share the loaded range; it returns to the last page when nobody shows the chat any more. If
+the history is replaced from a turn before the loaded range, the host first publishes the page that
+ends with the last kept turn. The host itself always holds the whole conversation.
+
 | In RAgents | In AHP |
 | --- | --- |
 | run state running, waiting, idle | session status in progress, input needed, idle |
