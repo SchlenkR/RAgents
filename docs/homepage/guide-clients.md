@@ -872,9 +872,11 @@ The window lists your recent sessions from all folders, those from the terminal 
 and continues them. Sessions that a script started with `claude -p` are left out. You choose the model and the permission mode, answer questions, and allow or deny tool
 calls. Deleting sessions is refused.
 
-A session that is open in a terminal can be read in the window, but a message to it is refused with a note
-where it is open. Close it there and send the message again; the conversation then continues with everything
-that happened in the terminal.
+A session that is open in a terminal can be read in the window. If you send a message to it, the window asks
+whether to take it over. "Take over" ends Claude Code in the terminal, also in the middle of a turn, and continues
+here with everything that was finished there. To go back, wait for the end of the turn in the window and run the
+`claude --resume` command that the terminal shows. On Windows the message is refused instead; close the
+session in the terminal first.
 
 The Claude Code panel of VS Code can share its sessions with the window, so that you work on one
 conversation in both. Add this to the user settings of VS Code, with the path of your home folder, and

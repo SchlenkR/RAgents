@@ -1,3 +1,5 @@
+import type { SessionHolder } from "./session-holders.ts";
+
 export type ClaudeErrorCode =
   | "claude-not-found"
   | "folder-not-found"
@@ -14,6 +16,13 @@ export class ClaudeError extends Error {
   constructor(readonly code: ClaudeErrorCode, message: string) {
     super(message);
     this.name = "ClaudeError";
+  }
+}
+
+/** Another process has the session open. */
+export class SessionInUse extends ClaudeError {
+  constructor(readonly holder: SessionHolder, message: string) {
+    super("in-use", message);
   }
 }
 

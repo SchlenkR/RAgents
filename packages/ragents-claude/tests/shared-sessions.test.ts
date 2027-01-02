@@ -7,7 +7,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import test, { type TestContext } from "node:test";
 import { chatUri, sessionUri, until, type TestClient } from "../../ragents-ahp/tests/client.ts";
-import { sessionHolders } from "../src/index.ts";
+import { endHolder, sessionHolders } from "../src/index.ts";
 import { assistant, done, permissionRequest, toolResult, toolUse, type Fake } from "./setup.ts";
 import { partText, prompt, start, turnCount } from "./window.ts";
 
@@ -44,7 +44,22 @@ const startElsewhere = async (t: TestContext, fake: Fake, command: readonly stri
 const texts = (client: TestClient, id: string) => client.chat(id).turns.map((turn) => [turn.message.text, partText(turn.responseParts)]);
 const activeTool = (client: TestClient, id: string, status: string) => () => client.chat(id).activeTurn?.responseParts.some((part) => part.kind === "toolCall" && part.toolCall.status === status);
 
-test("a session that is open in a terminal can be read but gets no second process, and continues after its end", async (t) => {
+const openQuestion = (client: TestClient, id: string) => client.chat(id).activeTurn?.responseParts.flatMap((part) => part.kind === "inputRequest" && part.response === undefined ? [part.request] : []).at(-1);
+
+/** Waits for the question whether to take over and returns what it asks and how to answer it. */
+const takeoverQuestion = async (client: TestClient, id: string, text: RegExp) => {
+  await until(() => text.test(JSON.stringify(openQuestion(client, id))), `the question ${text}`);
+  const { id: requestId } = openQuestion(client, id)!;
+  return (choice: string) => client.send(chatUri(id), { type: "chat/inputCompleted", requestId, response: "accept",
+    answers: { "question-1": { state: "submitted", value: { kind: "selected", value: choice } } } });
+};
+
+const noteStatus = (fake: Fake, pid: number, status: string): void => {
+  const file = path.join(fake.environment.CLAUDE_CONFIG_DIR, "sessions", `${pid}.json`);
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")) as Json, status }));
+};
+
+test("a session that is open in a terminal can be read, and is taken over only when the user agrees", async (t) => {
   const id = randomUUID();
   const { client, fake } = await start(t, { turns: [hello("From the window.")] }, (prepared) => prepared.store(id, saved(prepared, "First")));
   const terminal = await startElsewhere(t, fake, [fake.program, "--resume", id], "cli");
@@ -53,26 +68,63 @@ test("a session that is open in a terminal can be read but gets no second proces
   assert.deepEqual(texts(client, id), [["First", "Answer to First"]]);
   const before = fake.starts().length;
 
-  await prompt(client, id, "turn-refused", "Do it here");
+  await prompt(client, id, "turn-declined", "Do it here");
+  const decline = await takeoverQuestion(client, id, new RegExp(`open in a terminal, process ${terminal.child.pid}`));
+  assert.equal(await client.send(chatUri(id), { type: "chat/pendingMessageSet", kind: "steering", id: "more", message: { text: "More", origin: { kind: "user" } } }), undefined);
+  await until(() => JSON.stringify(client.chat(id).activeTurn?.responseParts).includes("First answer whether to take over"), "the refusal of a second message");
+  assert.equal(await decline("Do not send"), undefined);
   await turnCount(client, id, 2);
-  const refused = client.chat(id).turns[1]!;
-  assert.equal(refused.state, "error");
-  assert.match(JSON.stringify(refused.responseParts), new RegExp(`open in a terminal, process ${terminal.child.pid}, so the message was not sent`));
-  assert.equal(fake.starts().length, before);
+  assert.equal(client.chat(id).turns[1]!.state, "cancelled");
+  assert.match(partText(client.chat(id).turns[1]!.responseParts), /The message was not sent\./);
+  assert.deepEqual([fake.starts().length, terminal.child.exitCode, terminal.child.signalCode], [before, null, null]);
 
   fake.store(id, saved(fake, "First", "In the terminal"));
-  await terminal.close();
   await prompt(client, id, "turn-3", "And now here");
-  await until(() => texts(client, id).at(-1)?.[1] === "From the window.", "the answer");
-  assert.deepEqual(texts(client, id), [["First", "Answer to First"], ["In the terminal", "Answer to In the terminal"], ["And now here", "From the window."]]);
+  const agree = await takeoverQuestion(client, id, /Taking over ends Claude Code there/);
+  assert.equal(await agree("Take over"), undefined);
+  assert.deepEqual(await terminal.ended, [null, "SIGTERM"]);
+  await until(() => texts(client, id).at(-1)?.[1]?.includes("From the window."), "the answer");
+  assert.deepEqual(texts(client, id).map(([text]) => text), ["First", "In the terminal", "And now here"]);
+  assert.equal(client.chat(id).turns.at(-1)!.state, "complete");
   assert.equal(fake.starts().length, before + 1);
   assert.equal(fake.starts().at(-1)![fake.starts().at(-1)!.indexOf("--resume") + 1], id);
+});
 
-  const later = await startElsewhere(t, fake, [fake.program, "--resume", id], "cli");
-  await later.ready();
-  await prompt(client, id, "turn-4", "Still here?");
-  await until(() => client.chat(id).turns.at(-1)?.state === "error", "the refusal");
-  assert.deepEqual((await sessionHolders(id, fake.environment)).map(({ pid }) => pid), [later.child.pid]);
+test("a turn that starts in the terminal after the question is not cut off without asking again", async (t) => {
+  const id = randomUUID();
+  const { client, fake } = await start(t, { turns: [hello("From the window.")] }, (prepared) => prepared.store(id, saved(prepared, "First")));
+  const terminal = await startElsewhere(t, fake, [fake.program, "--resume", id], "cli");
+  await terminal.ready();
+  await prompt(client, id, "turn-2", "Here");
+  const agree = await takeoverQuestion(client, id, /Taking over ends Claude Code there/);
+  noteStatus(fake, terminal.child.pid!, "busy");
+  await agree("Take over");
+  await takeoverQuestion(client, id, /cuts off its current turn/);
+  assert.equal(await client.send(chatUri(id), { type: "chat/turnCancelled", turnId: "turn-2" }), undefined);
+  await turnCount(client, id, 2);
+  assert.deepEqual([client.chat(id).turns[1]!.state, terminal.child.signalCode], ["cancelled", null]);
+
+  await prompt(client, id, "turn-3", "Here again");
+  const continueHere = await takeoverQuestion(client, id, /cuts off its current turn/);
+  await terminal.close();
+  await continueHere("Take over");
+  await until(() => client.chat(id).turns.at(-1)?.state === "complete", "the answer");
+  assert.match(texts(client, id).at(-1)![1]!, /From the window\./);
+});
+
+test("other programs that have the session open are not ended, and one that ignores the request is not forced", async (t) => {
+  const id = randomUUID();
+  const { client, fake } = await start(t, { turns: [], stubborn: true }, (prepared) => prepared.store(id, saved(prepared, "First")));
+  const editor = await startElsewhere(t, fake, [fake.program, "--resume", id], "claude-vscode");
+  t.after(() => editor.child.kill("SIGKILL"));
+  await editor.ready();
+  await prompt(client, id, "turn-refused", "Do it here");
+  await turnCount(client, id, 2);
+  assert.equal(client.chat(id).turns[1]!.state, "error");
+  assert.match(JSON.stringify(client.chat(id).turns[1]!.responseParts), new RegExp(`process ${editor.child.pid}, so the message was not sent`));
+  assert.equal(await endHolder(id, editor.child.pid!, 300, fake.environment), false);
+  assert.deepEqual((await sessionHolders(id, fake.environment)).map(({ pid }) => pid), [editor.child.pid]);
+  assert.equal(await endHolder(randomUUID(), editor.child.pid!, 300, fake.environment), true);
 });
 
 test("notes of processes that no longer run do not block a session", async (t) => {

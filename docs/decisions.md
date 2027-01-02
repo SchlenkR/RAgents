@@ -1,5 +1,20 @@
 # Decisions
 
+## 2027-01-02: The Agents window can take a session over from a terminal
+
+Chapters `spec/claude-code.md` (One process per session, Open limits), `usage.md` (Show Claude Code in the Agents
+window).
+
+A message to a session that was open in a terminal failed with the request to close it there. The terminal is often
+on another desktop or another screen, and the user has already decided to continue in the window. The window now
+asks and ends the other Claude Code itself.
+
+Sharing the process as with an editor is not possible: Claude Code in a terminal draws its own interface and offers
+no second connection. Ending it is safe because Claude Code saves each finished message at once and SIGTERM is a
+normal exit there. A turn that is running is cut off and loses its unfinished message, so the question says when
+that is the case, and a process that ignores the request is never killed. Only terminals can be taken over: scripts
+would fail without anyone noticing, and a panel in an editor has the relay.
+
 ## 2026-12-31: One Claude Code per session, shared with an editor through a relay
 
 Chapters `spec/claude-code.md` (One process per session, Sessions shared with an editor, Open limits),

@@ -67,9 +67,18 @@ a second one.
 Every running Claude Code keeps a note, `sessions/<pid>.json` under `CLAUDE_CONFIG_DIR` or `~/.claude`,
 with its session and its start time. `src/session-holders.ts` reads these notes before each start. A note
 counts only while its process runs and began at the noted time, so what a crash leaves behind blocks
-nothing. If another process has the session, the prompt fails with a message that names the place and
-the process number. The conversation stays readable. Once that process has ended, the next prompt reads
-the file again if it has changed, and continues.
+nothing. The conversation stays readable while another process has the session. What a prompt does then
+depends on that process:
+
+- In a terminal, the window asks in the chat whether to take the session over, and says so if a turn is
+  running there, because that turn is cut off and its unfinished message is lost. With "Take over" Claude
+  Code in the terminal gets SIGTERM, which it treats like a normal exit: it restores the terminal and prints
+  the command that resumes the session. The prompt then continues in the window. The window never ends the
+  process by force; if it still runs after 10 seconds, the prompt fails. If a turn has started there since the question, the window asks again.
+  "Do not send", a dismissed question, and Cancel leave the terminal alone and drop the prompt.
+- Anywhere else, and on Windows, the prompt fails with a message that names the place and the process number.
+
+Once the other process has ended, the next prompt reads the file again if it has changed, and continues.
 
 ## Sessions shared with an editor
 
@@ -138,7 +147,7 @@ the only place that reads its files, `projects/<folder>/<id>.jsonl` under `CLAUD
   choice if it does not know one of the modes.
 - Effort levels are reported with the models but cannot be set.
 - Images in a past conversation appear as `[Image]`.
-- A session in a terminal is not shared, only protected: the window refuses to write into it. The other way
+- A session in a terminal is not shared; the window can only take it over. The other way
   round nothing stops a terminal or an editor without the relay from opening a session while a turn runs in
   the window.
 - The notes about running processes are internal to Claude Code. If a version stops writing them, a session

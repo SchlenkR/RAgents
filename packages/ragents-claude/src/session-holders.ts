@@ -1,17 +1,21 @@
 import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { configFolder } from "./config-folder.ts";
 import { parseObject, textFrom } from "./json.ts";
 
 const run = promisify(execFile);
+const END_POLL_MS = 100;
 const PLACES: Readonly<Record<string, string>> = { cli: "in a terminal", "claude-vscode": "in the Claude Code panel of VS Code" };
 
 /** A running Claude Code that has a session open. */
 export interface SessionHolder {
   readonly pid: number;
   readonly entrypoint: string;
+  /** A turn is running there, or it waits for an answer. */
+  readonly isBusy: boolean;
 }
 
 const isAlive = (pid: number): boolean => {
@@ -47,9 +51,21 @@ export const sessionHolders = async (id: string, environment: NodeJS.ProcessEnv 
     const pid = Number.parseInt(name, 10);
     const note = parseObject(await readFile(path.join(folder, name), "utf8").catch(() => ""));
     if (note.sessionId !== id || !await isNoted(pid, textFrom(note.procStart))) return [];
-    return [{ pid, entrypoint: textFrom(note.entrypoint) ?? "" }];
+    return [{ pid, entrypoint: textFrom(note.entrypoint) ?? "", isBusy: (textFrom(note.status) ?? "idle") !== "idle" }];
   }));
   return holders.flat();
+};
+
+/** Asks the process that has the session open to end, never by force; false if it still runs after the given time. */
+export const endHolder = async (id: string, pid: number, milliseconds: number, environment: NodeJS.ProcessEnv = process.env): Promise<boolean> => {
+  if (!(await sessionHolders(id, environment)).some((holder) => holder.pid === pid)) return true;
+  try { process.kill(pid, "SIGTERM"); } catch { return !isAlive(pid); }
+  const deadline = Date.now() + milliseconds;
+  while (isAlive(pid)) {
+    if (Date.now() > deadline) return false;
+    await delay(END_POLL_MS);
+  }
+  return true;
 };
 
 export const placeOf = ({ pid, entrypoint }: SessionHolder): string =>

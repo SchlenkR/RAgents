@@ -1,25 +1,35 @@
+import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Activity, Answer, ApprovalDecision, OpenSession, Prompt, PromptAttachment, SessionEvent } from "@ragents/ahp";
 import { endOf } from "../claude-process.ts";
-import { ClaudeError } from "../errors.ts";
+import { SessionInUse } from "../errors.ts";
 import type { ClaudeEvent, PermissionSuggestion, Question } from "../events.ts";
 import { textFrom } from "../json.ts";
 import { forSession, isOfferedMode } from "../permissions.ts";
 import { ClaudeSession, type ClaudeOptions } from "../session.ts";
-import { sessionHolders, type SessionHolder } from "../session-holders.ts";
+import { endHolder, sessionHolders, type SessionHolder } from "../session-holders.ts";
 import { conversationVersion, readConversation } from "../stored-sessions.ts";
 import { givenAnswers, shownAnswers, shownQuestions } from "./questions.ts";
+import { canTakeOver, isAgreed, takeoverQuestion } from "./takeover.ts";
 import { bounded, NOT_SHOWN, PLAN_TOOL, toolStarted } from "./tools.ts";
 
 const CANCEL_TIMEOUT_MS = 15_000;
 const OWN_END_TIMEOUT_MS = 10_000;
 const HANDOVER_POLL_MS = 250;
+const TERMINAL_END_TIMEOUT_MS = 10_000;
 const FOR_SESSION = "session";
 const TODO_STATUS = { pending: "pending", in_progress: "running", completed: "done" } as const;
 
 interface Approval {
   readonly requestId: string;
   readonly suggestions: readonly PermissionSuggestion[];
+}
+
+/** A prompt that waits for the decision whether to end the Claude Code that has the session open. */
+interface Takeover {
+  readonly id: string;
+  readonly prompt: Prompt;
+  readonly holder: SessionHolder;
 }
 
 /** What the chat has to know about the editors that run Claude Code themselves. */
@@ -61,7 +71,7 @@ const attachmentText = (attachment: PromptAttachment): string => {
 
 /**
  * One conversation as a session of the agent host. Claude Code starts with the first prompt, not when the past is shown,
- * and only when no other process has the session open; the relay of an editor is joined instead.
+ * and only when no other process has the session open; the relay of an editor is joined instead, and a terminal can be taken over.
  */
 export class ClaudeChat implements OpenSession {
   readonly #promptIds = new Map<string, string>();
@@ -73,6 +83,7 @@ export class ClaudeChat implements OpenSession {
   #saved: boolean;
   #model: string | undefined;
   #permissionMode: string | undefined;
+  #takeover: Takeover | undefined;
   #running = false;
   #ends: readonly (() => void)[] = [];
   #part: { readonly type: "text" | "thinking"; readonly id: string } | undefined;
@@ -95,7 +106,7 @@ export class ClaudeChat implements OpenSession {
 
   /** Shows the session live if an editor runs it through the relay; otherwise false. */
   async follow(): Promise<boolean> {
-    if (this.#session || this.#isClosed || !this.#saved) return false;
+    if (this.#session || this.#takeover || this.#isClosed || !this.#saved) return false;
     const socket = this.#socketOf(await this.#holder());
     if (socket === undefined || this.#session || this.#isClosed) return false;
     return this.#use(this.#join(socket)).then(() => true, () => false);
@@ -111,6 +122,14 @@ export class ClaudeChat implements OpenSession {
   }
 
   async sendPrompt(prompt: Prompt): Promise<void> {
+    if (this.#takeover) throw new Error("First answer whether to take over the session.");
+    try { await this.#deliver(prompt); } catch (cause) {
+      if (!(cause instanceof SessionInUse) || !canTakeOver(cause.holder)) throw cause;
+      this.#offerTakeover(prompt, cause.holder);
+    }
+  }
+
+  async #deliver(prompt: Prompt): Promise<void> {
     const text = [prompt.text, ...prompt.attachments.map(attachmentText)].filter(Boolean).join("\n\n");
     const images = prompt.attachments.flatMap((attachment) => attachment.kind === "data" ? [{ mediaType: attachment.mediaType, data: attachment.data }] : []);
     if (await this.#isContested()) await this.release();
@@ -124,6 +143,7 @@ export class ClaudeChat implements OpenSession {
   }
 
   async cancel(): Promise<void> {
+    if (this.#takeover) { this.#declineTakeover(this.#takeover); return; }
     const session = await this.#session;
     if (!session || !this.#running) return;
     const ended = Promise.withResolvers<void>();
@@ -133,6 +153,7 @@ export class ClaudeChat implements OpenSession {
   }
 
   async answerQuestion(id: string, answers: readonly Answer[] | "dismissed"): Promise<void> {
+    if (this.#takeover?.id === id) return isAgreed(answers) ? this.#takeOver(this.#takeover, answers) : this.#declineTakeover(this.#takeover, answers);
     const session = await this.#session;
     const questions = this.#questions.get(id);
     if (!session || !questions) throw new Error("This question is no longer open.");
@@ -198,9 +219,45 @@ export class ClaudeChat implements OpenSession {
     }
     const socket = this.#socketOf(holder);
     if (socket !== undefined) return this.#join(socket, prompt);
-    if (holder) throw new ClaudeError("in-use", this.options.editors.inUse(holder));
+    if (holder) throw new SessionInUse(holder, this.options.editors.inUse(holder));
     if (await this.#version !== await conversationVersion(this.#claudeId, this.options.environment)) await this.#showPast(prompt);
     return this.#start(prompt.model);
+  }
+
+  #offerTakeover(prompt: Prompt, holder: SessionHolder): void {
+    const id = randomUUID();
+    this.#takeover = { id, prompt, holder };
+    this.options.report({ type: "questionAsked", id, questions: [takeoverQuestion(holder)] });
+    this.#updateActivity();
+  }
+
+  #closeTakeover({ id }: Takeover, answers: readonly Answer[] | "dismissed"): void {
+    this.#takeover = undefined;
+    this.options.report({ type: "questionClosed", id, ...answers === "dismissed" ? {} : { answers } });
+  }
+
+  #declineTakeover(takeover: Takeover, answers: readonly Answer[] | "dismissed" = "dismissed"): void {
+    this.#closeTakeover(takeover, answers);
+    this.options.report({ type: "notice", text: "The message was not sent." });
+    this.options.report({ type: "turnEnded", outcome: "cancelled" });
+    this.#updateActivity();
+  }
+
+  /** Asks again if a turn has started in the terminal since the question; nobody agreed to cut that one off. */
+  async #takeOver(takeover: Takeover, answers: readonly Answer[] | "dismissed"): Promise<void> {
+    const { prompt, holder } = takeover;
+    const { environment } = this.options;
+    this.#closeTakeover(takeover, answers);
+    try {
+      const current = (await sessionHolders(this.#claudeId, environment)).find(({ pid }) => pid === holder.pid);
+      if (current?.isBusy && !holder.isBusy) { this.#offerTakeover(prompt, current); return; }
+      if (!await endHolder(this.#claudeId, holder.pid, TERMINAL_END_TIMEOUT_MS, environment))
+        throw new SessionInUse(holder, `Claude Code in the terminal, process ${holder.pid}, did not end, so the message was not sent. Close it there and send the message again.`);
+      await this.sendPrompt(prompt);
+    } catch (cause) {
+      this.options.report({ type: "turnEnded", outcome: "failed", error: cause instanceof Error ? cause.message : String(cause) });
+      this.#updateActivity();
+    }
   }
 
   /** The Claude Code of an earlier view of this session may still be ending. */
@@ -284,7 +341,7 @@ export class ClaudeChat implements OpenSession {
   }
 
   #updateActivity(): void {
-    this.options.onActivity(this.#approvals.size + this.#questions.size > 0 ? "waiting" : this.#running ? "running" : "idle");
+    this.options.onActivity(this.#takeover || this.#approvals.size + this.#questions.size > 0 ? "waiting" : this.#running ? "running" : "idle");
   }
 
   #take(event: ClaudeEvent): void {
